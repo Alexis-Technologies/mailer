@@ -25,7 +25,7 @@ worker of 1.2 holds reads the same.
   `EMAIL_JOB_VERSION`, and the types without `Mail` (`MailJobData` → `JobData`, `MailQueue` →
   `MessageQueue`, `MailWorkerOptions` → `JobHandlerOptions`); in `./bullmq`,
   `BullMQMailJobOptions` → `BullMQJobOptions`, `BullMQMailWorkerOptions` → `BullMQWorkerOptions`.
-  The `queue.*` codes, the options and the behavior do not change.
+  The other `queue.*` codes, the options and the behavior do not change.
 - **Update dashboards and alerts:** the metrics are `mailer.message.*` (was `mailer.email.*`,
   and `mailer.email.message.size` is `mailer.message.size`) with `mailer.channel`, the priority
   attribute `mailer.priority` (was `email.priority`); the events of `./logger` are `message.*`
@@ -55,9 +55,24 @@ worker of 1.2 holds reads the same.
   audit sink, a handler or a store that throws, and a token that cannot be made anew, are a
   `warn` record with their `code` (`MAILER_BREAKER_LISTENER_FAILED`, `MAILER_AUDIT_FAILED`…),
   no longer a process warning; without one they still are.
+- **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
+  `QueueError` an enqueue throws for a key used before for another message.
+- **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
+  `code` of `TemplateNotFoundError`.
+- **Match `ALX_ERR_TEMPLATE_RENDER`** where you matched `MAILER_TEMPLATE_RENDER`: the `code` of
+  `TemplateRenderError`.
+- **Match `ALX_ERR_TEMPLATE_LOAD`** where you matched `MAILER_TEMPLATE_LOAD`: the `code` of
+  `TemplateLoadError`.
 
 ### Changed (breaking)
 
+- **The codes only thrown take the prefix of the Alexis libraries.** `queue.key_reused` is
+  `ALX_ERR_QUEUE_KEY_REUSED`, and `MAILER_TEMPLATE_NOT_FOUND`, `MAILER_TEMPLATE_RENDER` and
+  `MAILER_TEMPLATE_LOAD` are `ALX_ERR_TEMPLATE_NOT_FOUND`, `ALX_ERR_TEMPLATE_RENDER` and
+  `ALX_ERR_TEMPLATE_LOAD`. The codes that stores keep do not change: those of a job's failure
+  and of its audit (`queue.*`, `render.*`, the six a `QueueError` of `parseJob` shares with
+  them), and the `category` and `code` of a receipt; nor do the codes of process warnings
+  (`MAILER_*`), which are not thrown.
 - **A warning goes to the logger when there is one.** `./breaker`, `./tee` (its `onMirror`),
   `./queue`, `./bullmq`, `./mongodb` and the memory queue told a function of the application
   that threw as a process warning even when they had a logger, and so did the token caches of

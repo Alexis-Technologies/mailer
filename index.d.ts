@@ -2090,7 +2090,8 @@ export interface RawMessage {
  * - `ALX_ERR_LIMIT_EXCEEDED`: a size, a count or a depth over its limit;
  * - `ALX_ERR_NOT_ALLOWED`: a URL, a path or a name the options do not allow.
  *
- * The table of the docs (`/guide/errors`) lists the same codes.
+ * The table of the docs (`/guide/errors`) lists them, with the codes of
+ * `QueueError` (`./queue`) and of the errors of `./templates`.
  */
 export type ErrorCode =
   | 'ALX_ERR_INVALID_CONFIG'

@@ -82,7 +82,7 @@ describe('Queue', () => {
     assert.deepStrictEqual([again.id, again.duplicate], [first.id, true]);
     await assert.rejects(
       queue.enqueue(resetJob({ to: 'mallory@example.com' })),
-      (error) => error instanceof QueueError && error.code === 'queue.key_reused',
+      (error) => error instanceof QueueError && error.code === 'ALX_ERR_QUEUE_KEY_REUSED',
     );
     assert.strictEqual(audit.events.length, 1, 'a duplicate is not queued again');
     assert.strictEqual(driver.list().length, 1);
@@ -305,7 +305,7 @@ describe('Queue', () => {
     ];
     const error = await queue.enqueueMany(batch).catch((thrown) => thrown);
     assert.ok(error instanceof QueueError);
-    assert.strictEqual(error.code, 'queue.key_reused');
+    assert.strictEqual(error.code, 'ALX_ERR_QUEUE_KEY_REUSED');
     assert.strictEqual(error.jobIds.length, 1);
     assert.deepStrictEqual(
       error.answers.map((answer) => answer.duplicate),

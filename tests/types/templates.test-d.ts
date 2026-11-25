@@ -139,14 +139,14 @@ typed.render({ template: 'welcome', context: { name: 'Ada' } });
 expectError(typed.render({ template: 'welcome', context: { url: 'x' } }));
 
 const missing = new TemplateNotFoundError('welcome', ['welcome.hbs'], { from: 'layout' });
-expectType<'MAILER_TEMPLATE_NOT_FOUND'>(missing.code);
+expectType<'ALX_ERR_TEMPLATE_NOT_FOUND'>(missing.code);
 expectType<false>(missing.retryable);
 expectType<readonly string[]>(missing.tried);
 const broken = new TemplateRenderError('welcome', 'compile', 'x', { engine: 'handlebars' });
-expectType<'MAILER_TEMPLATE_RENDER'>(broken.code);
+expectType<'ALX_ERR_TEMPLATE_RENDER'>(broken.code);
 expectType<string | undefined>(broken.requested);
 expectType<TemplateRenderPhase | undefined>(missing.phase);
 expectType<string | undefined>(missing.locale);
 const failed = new TemplateLoadError('welcome.hbs', { from: 'layout', cause: new Error('EMFILE') });
-expectType<'MAILER_TEMPLATE_LOAD'>(failed.code);
+expectType<'ALX_ERR_TEMPLATE_LOAD'>(failed.code);
 expectType<true | undefined>(failed.retryable);

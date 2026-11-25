@@ -107,7 +107,7 @@ describe('MongoDB (replica set)', () => {
       ['queued', 'rendered', 'submitted', 'accepted'],
     );
     await assert.rejects(queue.enqueue({ ...input, to: 'other@example.com' }), {
-      code: 'queue.key_reused',
+      code: 'ALX_ERR_QUEUE_KEY_REUSED',
     });
   });
 

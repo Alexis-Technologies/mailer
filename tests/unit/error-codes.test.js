@@ -1,6 +1,7 @@
-// Not ported: the codes of the errors mailer throws for input it refuses
-// (ALX_ERR_*) are those the union ErrorCode of index.d.ts and the table of
-// docs/guide/errors.md list, and they list no other.
+// Not ported: the codes of the errors mailer throws (ALX_ERR_*) are those the
+// declarations list (the unions of codes, such as ErrorCode and
+// QueueErrorCode, and the `code` of an error class) and the table of
+// docs/guide/errors.md, and those list no other.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,6 +19,29 @@ const codesOfSource = () => {
     if (!name.endsWith('.js')) continue;
     const text = fs.readFileSync(path.join(src, name), 'utf8');
     for (const match of text.matchAll(QUOTED_CODE)) codes.add(match[1]);
+  }
+  return codes;
+};
+
+const declarationFiles = () => {
+  const files = [path.join(ROOT, 'index.d.ts')];
+  const src = path.join(ROOT, 'src');
+  for (const name of fs.readdirSync(src, { recursive: true })) {
+    if (name.endsWith('.d.ts')) files.push(path.join(src, name));
+  }
+  return files;
+};
+
+// The codes of the unions of codes (`export type …Code = …;`) and of the
+// `readonly code: '…'` of an error class; not those a comment names.
+const codesOfDeclarations = () => {
+  const codes = new Set();
+  for (const file of declarationFiles()) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/export type \w*Code =([^;]*);/g)) {
+      for (const code of match[1].match(CODE) ?? []) codes.add(code);
+    }
+    for (const match of text.matchAll(/readonly code: '(ALX_ERR_[A-Z_]+)'/g)) codes.add(match[1]);
   }
   return codes;
 };
@@ -43,10 +67,24 @@ const codesOfGuide = () => {
 const sorted = (codes) => [...codes].sort();
 
 describe('Error codes', () => {
-  it('should declare in ErrorCode every code the source throws, and no other', () => {
+  it('should declare every code the source throws, and no other', () => {
     const thrown = codesOfSource();
     assert.ok(thrown.size > 0);
-    assert.deepEqual(sorted(codesOfUnion()), sorted(thrown));
+    assert.deepEqual(sorted(codesOfDeclarations()), sorted(thrown));
+  });
+
+  it('should keep in ErrorCode the codes of MailerTypeError and MailerRangeError alone', () => {
+    const ofClasses = new Set();
+    const src = path.join(ROOT, 'src');
+    for (const name of fs.readdirSync(src, { recursive: true })) {
+      if (!name.endsWith('.js')) continue;
+      const text = fs.readFileSync(path.join(src, name), 'utf8');
+      for (const match of text.matchAll(/new Mailer(?:Type|Range)Error\(\s*'(ALX_ERR_[A-Z_]+)'/g)) {
+        ofClasses.add(match[1]);
+      }
+      for (const match of text.matchAll(/super\('(ALX_ERR_[A-Z_]+)'/g)) ofClasses.add(match[1]);
+    }
+    assert.deepEqual(sorted(codesOfUnion()), sorted(ofClasses));
   });
 
   it('should list in the errors guide every code the source throws, and no other', () => {

@@ -186,9 +186,9 @@ expectError(createJobHandler({ transport, signingKeys: [{ id: 'k', secret: 1 }] 
 expectType<1>(EMAIL_JOB_VERSION);
 expectType<2>(CHANNEL_JOB_VERSION);
 expectType<'mail'>(EMAIL_JOB_NAME);
-const error = new QueueError('queue.key_reused', 'x');
+const error = new QueueError('ALX_ERR_QUEUE_KEY_REUSED', 'x');
 expectType<
-  | 'queue.key_reused'
+  | 'ALX_ERR_QUEUE_KEY_REUSED'
   | 'queue.invalid_job'
   | 'queue.unsupported_version'
   | 'queue.hash_mismatch'

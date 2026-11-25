@@ -69,7 +69,7 @@ describe('BullMQ (Valkey)', () => {
     assert.equal(first.duplicate, false);
     assert.equal(again.duplicate, true);
     await assert.rejects(queue.enqueue({ ...input, to: 'other@example.com' }), {
-      code: 'queue.key_reused',
+      code: 'ALX_ERR_QUEUE_KEY_REUSED',
     });
     worker({ transport });
     await until(async () => (await driver.queue.getJob(first.id))?.finishedOn);

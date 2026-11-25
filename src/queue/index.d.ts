@@ -425,7 +425,7 @@ export declare function parseJob(
 
 /** The code of a {@link QueueError}. */
 export type QueueErrorCode =
-  | 'queue.key_reused'
+  | 'ALX_ERR_QUEUE_KEY_REUSED'
   | 'queue.invalid_job'
   | 'queue.unsupported_version'
   | 'queue.hash_mismatch'
@@ -436,9 +436,9 @@ export type QueueErrorCode =
 /** A failure of the queue, by its code. */
 export declare class QueueError extends Error {
   readonly code: QueueErrorCode;
-  /** `queue.key_reused`: the jobs whose keys were used before for other messages. */
+  /** `ALX_ERR_QUEUE_KEY_REUSED`: the jobs whose keys were used before for other messages. */
   readonly jobIds?: readonly string[];
-  /** `queue.key_reused` of `enqueueMany`: what the other jobs of the call gave. */
+  /** `ALX_ERR_QUEUE_KEY_REUSED` of `enqueueMany`: what the other jobs of the call gave. */
   readonly answers?: readonly EnqueueResult[];
   constructor(code: QueueErrorCode, message: string, options?: ErrorOptions);
 }
@@ -624,7 +624,7 @@ export interface MessageQueue<TDriver extends QueueDriver = QueueDriver> {
    * `ALX_ERR_INVALID_ARGUMENT` if the template or its context is;
    * `ALX_ERR_INVALID_CONFIG` if an option is.
    * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the job is too large.
-   * @throws {QueueError} `queue.key_reused` if its key was used for another message.
+   * @throws {QueueError} `ALX_ERR_QUEUE_KEY_REUSED` if its key was used for another message.
    */
   enqueue(input: EmailJobInput, options?: QueueEnqueueOptions): Promise<EmailEnqueueResult>;
   enqueue<C extends OtherChannel>(

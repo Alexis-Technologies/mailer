@@ -53,7 +53,7 @@ const queuedEventOf = (data, request) => {
 const keyReused = (jobIds, answers) =>
   Object.assign(
     new QueueError(
-      'queue.key_reused',
+      'ALX_ERR_QUEUE_KEY_REUSED',
       jobIds.length === 1
         ? `The key of job ${jobIds[0]} was used before for another message.`
         : `The keys of ${jobIds.length} jobs were used before for other messages: ${jobIds.join(', ')}.`,
@@ -249,7 +249,7 @@ const createQueue = (options = {}) => {
           answers.push(answer);
           if (answer.duplicate !== true) firsts.push(prepared[index]);
         } catch (error) {
-          if (error?.code !== 'queue.key_reused') throw error;
+          if (error?.code !== 'ALX_ERR_QUEUE_KEY_REUSED') throw error;
           reused.push(prepared[index].request.id);
         }
       }

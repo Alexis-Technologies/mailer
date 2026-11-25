@@ -707,12 +707,22 @@ does otherwise, and it wins.
   - the SMTP client keeps upstream's plain `TypeError` for a connection that closed, a timeout
     and a reply out of turn (`smtp-connection.js`, `data-stream.js`): they are failures of a
     send, which become its receipt, not input refused;
-  - **the codes that came before `ALX_ERR_`, a temporary exception:** the `code` of a
-    `QueueError` (`queue.*`) and of the errors of `./templates` (`MAILER_TEMPLATE_*`), and the
-    codes of the process warnings (`MAILER_*`), keep their format in 2.0; a code that is data
-    rather than a thrown error keeps it for good: the `category` and `code` of a receipt's
-    errors (a classification, and the provider's own codes), the codes of a job's outcome and
-    of its audit (persisted), and the messages of log records.
+  - **codes that are data keep their format, for good:** the codes of a job's failure and
+    outcome (`queue.*`, `render.*`) and of its audit events, which the outbox, BullMQ and an
+    audit sink keep, so a new name would split the records of one failure in two; the
+    `category` and `code` of a receipt's errors, a classification and the provider's own codes
+    (`telegram.bad_request`, `http.429`), which route a retry or a failover rather than being
+    thrown; the codes of process warnings and of log records (`MAILER_*`, `queue.lease.lost`),
+    which are told, not thrown, as Node's warnings have codes of their own form. `ALX_ERR_` names
+    the `code` of an error mailer throws;
+  - **thrown codes that are persisted too, a temporary exception until 3.0:** the six codes
+    `parseJob` throws in a `QueueError` (`queue.invalid_job`, `queue.unsupported_version`,
+    `queue.hash_mismatch`, `queue.signature_invalid`, `queue.codec_missing`,
+    `queue.codec_failed`) are also the codes of a job's failure in a store and the audit; 3.0
+    gives the thrown error an `ALX_ERR_QUEUE_*` code of its own and leaves the failure its code.
+    The codes that were only thrown took the prefix in 2.0: `ALX_ERR_QUEUE_KEY_REUSED` (was
+    `queue.key_reused`) and `ALX_ERR_TEMPLATE_NOT_FOUND`, `_RENDER` and `_LOAD` (were
+    `MAILER_TEMPLATE_*`).
 - Conventional Commits (`feat(scope):`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor!:`).
   A commit per subpath and per fix: a feature that spans subpaths lands as a commit for each, so
   that a review reads one at a time (the 1.2 commit of four subpaths, 88 files, was not).

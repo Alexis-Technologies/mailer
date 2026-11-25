@@ -2,7 +2,7 @@
 // again under its key for another message, or a job that is not one.
 
 /**
- * A failure of the queue: `queue.key_reused`, `queue.invalid_job`,
+ * A failure of the queue: `ALX_ERR_QUEUE_KEY_REUSED`, `queue.invalid_job`,
  * `queue.unsupported_version`, `queue.hash_mismatch`,
  * `queue.signature_invalid`, `queue.codec_missing` or `queue.codec_failed`.
  */

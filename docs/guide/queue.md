@@ -224,7 +224,7 @@ can seal can still forge, so seal with `signingKeys` too.
 
 The id of a job is a UUID of its namespace, tenant and `idempotencyKey`: the
 same message enqueued again is the same job (`duplicate: true`), and another
-message under the key is refused with `QueueError` `queue.key_reused`, its
+message under the key is refused with `QueueError` `ALX_ERR_QUEUE_KEY_REUSED`, its
 `jobIds` the jobs refused. `enqueueMany` refuses them only once every other
 job of the call is enqueued and told to the audit, and gives what those gave as
 the error's `answers`.
@@ -426,7 +426,7 @@ code in step.
 | `queue.signature_invalid` | failure | not signed by a key of `signingKeys` |
 | `queue.codec_missing` | failure | sealed, and the worker has no codec: given back, then failed after a week |
 | `queue.codec_failed` | failure | the codec could not open it |
-| `queue.key_reused` | thrown | a key enqueued before for another message |
+| `ALX_ERR_QUEUE_KEY_REUSED` | thrown | a key enqueued before for another message |
 | `queue.refused` | failure | `checkJob` threw |
 | `queue.expired` | failure | past `expiresAt`, or its retry would be |
 | `queue.attempts_exhausted` | failure | a retryable failure on the last attempt |

@@ -322,9 +322,9 @@ them kept). A record is built only when the logger writes `debug`.
 
 | Thrown | When | `retryable` |
 | --- | --- | --- |
-| `TemplateNotFoundError` (`MAILER_TEMPLATE_NOT_FOUND`) | no template, include, partial or layout; `tried` lists the names looked up | `false` |
-| `TemplateRenderError` (`MAILER_TEMPLATE_RENDER`) | syntax, a helper that threw, MJML under `strict`, the inliner; `phase`, `engine`, `cause` | `false` |
-| `TemplateLoadError` (`MAILER_TEMPLATE_LOAD`) | the loader failed (`EMFILE`, a database timeout); `template` names what it read, `cause` is its error | `true`; unset for a bug of the loader (`TypeError`…) |
+| `TemplateNotFoundError` (`ALX_ERR_TEMPLATE_NOT_FOUND`) | no template, include, partial or layout; `tried` lists the names looked up | `false` |
+| `TemplateRenderError` (`ALX_ERR_TEMPLATE_RENDER`) | syntax, a helper that threw, MJML under `strict`, the inliner; `phase`, `engine`, `cause` | `false` |
+| `TemplateLoadError` (`ALX_ERR_TEMPLATE_LOAD`) | the loader failed (`EMFILE`, a database timeout); `template` names what it read, `cause` is its error | `true`; unset for a bug of the loader (`TypeError`…) |
 | `MailerTypeError` (`ALX_ERR_INVALID_ARGUMENT`, `ALX_ERR_INVALID_CONFIG`), `MailerRangeError` (`ALX_ERR_NOT_ALLOWED`, `ALX_ERR_LIMIT_EXCEEDED`), and Intl's `RangeError` | a name that is not one, a bad locale or context, a template out of its directory, includes over `maxIncludes` | — |
 
 Each of the three tells what a worker needs without reading its message:

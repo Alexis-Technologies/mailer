@@ -654,7 +654,7 @@ describe('Queue', () => {
     const leaky = {
       render() {
         throw Object.assign(new Error('helper failed on {"card":"4242 4242 4242 4242"}'), {
-          code: 'MAILER_TEMPLATE_RENDER',
+          code: 'ALX_ERR_TEMPLATE_RENDER',
           template: 'welcome.uk.hbs',
           phase: 'render',
           engine: 'handlebars',

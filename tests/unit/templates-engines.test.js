@@ -1029,7 +1029,7 @@ describe('Templates', () => {
       assert.ok(error instanceof TemplateLoadError, engine.name);
       assert.deepStrictEqual(
         [error.code, error.template, error.retryable, error.cause],
-        ['MAILER_TEMPLATE_LOAD', include, true, outage],
+        ['ALX_ERR_TEMPLATE_LOAD', include, true, outage],
         engine.name,
       );
     }

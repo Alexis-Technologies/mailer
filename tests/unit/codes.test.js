@@ -14,7 +14,8 @@ const SOURCES = [
   'src/internal/polling-driver.js',
   'src/otel/handler.js',
 ];
-const CODE = /'((?:queue|render|audit)\.[a-z_.]+|MAILER_(?:QUEUE|AUDIT)[A-Z_]*|delivery_unknown)'/g;
+const CODE =
+  /'((?:queue|render|audit)\.[a-z_.]+|MAILER_(?:QUEUE|AUDIT)[A-Z_]*|ALX_ERR_QUEUE_[A-Z_]+|delivery_unknown)'/g;
 
 const filesOf = (entry) => {
   const full = path.join(ROOT, entry);

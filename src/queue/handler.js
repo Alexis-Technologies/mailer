@@ -36,7 +36,7 @@ const DEFAULT_OPERATOR_DELAY_MS = 5 * 60_000;
 // event loop blocked) before the job is given up.
 const DEFAULT_MAX_REDELIVERIES = 3;
 // The errors of a template that fails again the same way.
-const TEMPLATE_CODES = new Set(['MAILER_TEMPLATE_NOT_FOUND', 'MAILER_TEMPLATE_RENDER']);
+const TEMPLATE_CODES = new Set(['ALX_ERR_TEMPLATE_NOT_FOUND', 'ALX_ERR_TEMPLATE_RENDER']);
 // The jobs this worker cannot read yet, written by a later version or sealed
 // for a codec it lacks: they are given back, their attempts not spent, for a
 // worker that can, as during a rolling deploy.
@@ -317,7 +317,7 @@ const settleThrown = (run, error, code) => {
 // text to the log at debug.
 const templateFailureOf = (run, error) => {
   // A template not found names only templates.
-  if (error?.code !== 'MAILER_TEMPLATE_RENDER') return error;
+  if (error?.code !== 'ALX_ERR_TEMPLATE_RENDER') return error;
   run.config.log.write(
     'debug',
     () => ({ jobId: run.job.id, code: error.code, reason: reasonOf(messageOf(error)) }),

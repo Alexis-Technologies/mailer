@@ -161,7 +161,7 @@ describe('Templates', () => {
     const { renderer } = rendererOf({}, { defaultLocale: 'en' });
     const error = await renderer.render({ template: 'nope', locale: 'uk' }).catch((e) => e);
     assert.ok(error instanceof TemplateNotFoundError);
-    assert.strictEqual(error.code, 'MAILER_TEMPLATE_NOT_FOUND');
+    assert.strictEqual(error.code, 'ALX_ERR_TEMPLATE_NOT_FOUND');
     assert.strictEqual(error.retryable, false);
     assert.deepStrictEqual(error.tried, [
       'nope.uk.tpl',
@@ -517,7 +517,7 @@ describe('Templates', () => {
     assert.ok(syntax instanceof TemplateRenderError);
     assert.deepStrictEqual(
       [syntax.phase, syntax.engine, syntax.code],
-      ['compile', 'fake', 'MAILER_TEMPLATE_RENDER'],
+      ['compile', 'fake', 'ALX_ERR_TEMPLATE_RENDER'],
     );
     assert.ok(syntax.cause instanceof SyntaxError);
     assert.strictEqual(syntax.retryable, false);
@@ -552,7 +552,7 @@ describe('Templates', () => {
     assert.ok(include instanceof TemplateLoadError);
     assert.deepStrictEqual(
       [include.code, include.template, include.retryable, include.cause],
-      ['MAILER_TEMPLATE_LOAD', 'b.tpl', true, outage],
+      ['ALX_ERR_TEMPLATE_LOAD', 'b.tpl', true, outage],
     );
     assert.match(include.message, /The template "b.tpl" failed to load: EMFILE/);
     const failing = createTemplateRenderer({

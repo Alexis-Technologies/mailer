@@ -397,7 +397,7 @@ export interface TemplateNotFoundErrorOptions extends TemplateErrorOptions {
 
 /** No template, include, partial or layout by that name. Not retryable. */
 export declare class TemplateNotFoundError extends Error implements TemplateErrorFields {
-  readonly code: 'MAILER_TEMPLATE_NOT_FOUND';
+  readonly code: 'ALX_ERR_TEMPLATE_NOT_FOUND';
   readonly retryable: false;
   /** The name looked up: the template asked for, or an include, partial or layout of it. */
   readonly template: string;
@@ -425,7 +425,7 @@ export interface TemplateLoadErrorOptions extends TemplateErrorOptions {
  * is unset, for a queue to classify by the cause.
  */
 export declare class TemplateLoadError extends Error implements TemplateErrorFields {
-  readonly code: 'MAILER_TEMPLATE_LOAD';
+  readonly code: 'ALX_ERR_TEMPLATE_LOAD';
   readonly retryable?: true;
   /** The name the loader was asked for. */
   readonly template: string;
@@ -452,7 +452,7 @@ export interface TemplateRenderErrorOptions extends ErrorOptions {
  * another attempt.
  */
 export declare class TemplateRenderError extends Error implements TemplateErrorFields {
-  readonly code: 'MAILER_TEMPLATE_RENDER';
+  readonly code: 'ALX_ERR_TEMPLATE_RENDER';
   /** false; true for phase `timeout`. */
   readonly retryable: boolean;
   /** The template that failed, as its loader names it: `welcome.uk.hbs`, a layout, a partial. */

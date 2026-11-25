@@ -42,7 +42,7 @@ class TemplateNotFoundError extends Error {
     const looked = tried.length === 0 ? '' : `: tried ${listOf(tried)}`;
     super(`No template ${JSON.stringify(template)}${from}${looked}.`, options);
     this.name = 'TemplateNotFoundError';
-    this.code = 'MAILER_TEMPLATE_NOT_FOUND';
+    this.code = 'ALX_ERR_TEMPLATE_NOT_FOUND';
     this.retryable = false;
     this.template = template;
     if (options.from !== undefined) this.from = options.from;
@@ -70,7 +70,7 @@ class TemplateRenderError extends Error {
     const failed = phase === 'timeout' ? 'did not render in time' : `failed to ${phase}`;
     super(`The template ${JSON.stringify(template)} ${failed}: ${message}`, options);
     this.name = 'TemplateRenderError';
-    this.code = 'MAILER_TEMPLATE_RENDER';
+    this.code = 'ALX_ERR_TEMPLATE_RENDER';
     this.retryable = phase === 'timeout';
     this.template = template;
     describe(this, { ...options, phase });
@@ -105,7 +105,7 @@ class TemplateLoadError extends Error {
     const reason = cause instanceof Error ? cause.message : String(cause);
     super(`The template ${JSON.stringify(template)} failed to load: ${reason}`, options);
     this.name = 'TemplateLoadError';
-    this.code = 'MAILER_TEMPLATE_LOAD';
+    this.code = 'ALX_ERR_TEMPLATE_LOAD';
     if (cause?.retryable !== false && !isBug(cause)) this.retryable = true;
     this.template = template;
     if (options.from !== undefined) this.from = options.from;
