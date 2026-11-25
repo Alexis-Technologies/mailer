@@ -395,10 +395,15 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 
 ### Tooling
 
-- **The skills of alexiskills 1.1:** `@alexify/metaskills` 1.1.0, a devDependency, is linked
+- **The skills of alexiskills 1.1:** `@alexify/metaskills` 1.1.2, a devDependency, is linked
   into `.claude/skills` by `prepare` (`alexiskills claude`), in place of the seven skills of
   metarhia/metaskills 1.0.5 the repository kept; what they said of mailer alone is in
   `CLAUDE.md`. `check:pack` packs with `ignore-scripts`, as `pnpm pack` now runs `prepare`.
+- **alexiskills 1.1.2,** which lets library code loop with `for…of` over any iterable and
+  `for…in` over a literal or JSON, and asks a loop that replaces an array method on a caller's
+  array to skip its holes as the method did: the `Object.keys` loops of `src/` stay, and the
+  loops over the caller's arrays, none of which replaced a method in 2.0, read a sparse array as
+  1.x did.
 - **The code of the rules of alexiskills 1.1, with no change of behavior:** strict
   comparisons, `null` included (`eqeqeq` without its `null` option, `no-void` off for
   `return void fn()`); no array destructuring in `src/`; every `let` with a value of its kind;

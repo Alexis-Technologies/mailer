@@ -671,9 +671,9 @@ does otherwise, and it wins.
     objects stay for fixed shapes;
   - **`Object.create(null)`** for dictionaries and for tables keyed by the caller's or a peer's
     input (headers, metadata, the fields of a provider's JSON);
-  - **a plain object the library receives** (options, headers, a payload, metadata, a peer's
-    JSON) is walked with `Object.keys` and an index loop, never `for…in`, `Object.entries` or
-    `Object.values`;
+  - **one loop over an object, `Object.keys` and an index loop**, a peer's JSON and a literal
+    included, where alexiskills 1.1.2 would let `for…in` walk those two: `src/` holds no
+    `for…in`, so a reader never asks whether an object is of known origin;
   - **logging:** a component tells what happens to the pino-like `logger` it is given
     (`createLog` of `src/internal/log.js`), and never logs on its own. Without one it prints
     only what the application must hear: a degradation of mail (`warnDegradation`,
@@ -714,6 +714,11 @@ does otherwise, and it wins.
   - the waiting lists of `src/internal/gate.js`, `./ratelimit` and `./sendmail` are arrays read
     with `shift()`: the application's own calls grow them, bounded by its concurrency, never a
     peer;
+  - a hole of an array the caller passes (recipients, attachments, buttons, media, mirrors,
+    transports, signing keys) reads as `undefined` and is refused by the check of its item, as
+    on 1.x: the loops of `src/` replaced no array method in 2.0 (they were loops before it), so
+    the skip of holes alexiskills 1.1.2 asks of such a loop changed nothing here (checked against
+    `feature/messenger` on 2026-11-25, sparse arrays of each option giving the same result);
   - the SMTP client keeps upstream's plain `TypeError` for a connection that closed, a timeout
     and a reply out of turn (`smtp-connection.js`, `data-stream.js`): they are failures of a
     send, which become its receipt, not input refused;
@@ -739,7 +744,7 @@ does otherwise, and it wins.
 
 ## Skills
 
-The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.1.0, a
+The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.1.2, a
 devDependency: the skills of the Alexis libraries, forked from
 [metarhia/metaskills](https://github.com/metarhia/metaskills). All 37 of them are linked, from
 the seven packs (`core`, `design`, `library`, `runtime`, `backend`, `security`, `realtime`).
