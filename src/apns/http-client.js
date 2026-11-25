@@ -119,7 +119,7 @@ const createApnsClient = (config) => {
       issued = { token, at };
       return { token, expiresAt: at + TOKEN_LIFETIME_MS };
     },
-    { now: config.now },
+    { now: config.now, logger: config.logger },
   );
   // A token APNs says expired is dropped, unless it is younger than the
   // twenty minutes between two tokens: a new one would be refused too.

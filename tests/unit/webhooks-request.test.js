@@ -562,6 +562,29 @@ describe('Webhooks', () => {
     );
   });
 
+  it('should tell an onVerify that throws to the logger, and nothing with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record, message) => records.push([record.code, message]) };
+    for (const option of [false, logger]) {
+      const postmark = createPostmarkWebhookVerifier({
+        username: 'u',
+        password: 'p',
+        logger: option,
+        onVerify: () => {
+          throw new Error('metrics down');
+        },
+      });
+      // The refusal stands, as without a logger.
+      await assert.rejects(postmark.verify({ body: '{}' }), WebhookVerificationError);
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(records, [
+      ['MAILER_WEBHOOK_LISTENER_FAILED', 'The onVerify of a webhook verifier threw: metrics down'],
+    ]);
+  });
+
   it('should leave the id alone on a late commit or release under another token', async () => {
     // Before: commit and release took the id alone, so a request whose lease
     // ran out freed the reservation of the delivery that held the id now, and
@@ -618,6 +641,24 @@ describe('Webhooks', () => {
     }
     assert.deepStrictEqual(warned, ['MAILER_REPLAY_EVICTED']);
     assert.strictEqual(store.reserve('a', 1000, 'again'), 'reserved');
+  });
+
+  it('should have the memory replay store tell its logger of an id dropped, and nothing with logger: false', (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record) => records.push(record.code) };
+    for (const option of [false, logger]) {
+      const store = createMemoryReplayStore({ maxEntries: 2, now: () => 0, logger: option });
+      for (const id of ['a', 'b', 'c']) {
+        store.reserve(id, 1000, id);
+        store.commit(id, 60_000, id);
+      }
+      // The oldest id is dropped all the same, and the next one to hold it.
+      assert.strictEqual(store.reserve('a', 1000, 'again'), 'reserved');
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(records, ['MAILER_REPLAY_EVICTED', 'MAILER_REPLAY_EVICTED']);
   });
 
   it('should have the handler of the guide take again a delivery whose handling failed', async (t) => {

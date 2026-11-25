@@ -7,8 +7,8 @@
 // its events.
 
 const { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } = require('node:crypto');
-const { warnThrown } = require('../internal/callback.js');
-const { warnLimited } = require('../internal/warn.js');
+const { warnProcess, warnThrown } = require('../internal/callback.js');
+const { createLog } = require('../internal/log.js');
 const {
   checkOptionalFunction,
   checkPositiveInteger,
@@ -80,7 +80,8 @@ class WebhookVerificationError extends Error {
  * (`MAILER_REPLAY_EVICTED`); a pending id is never dropped before its lease
  * ends.
  *
- * @param options `maxEntries` (10000) and `now`.
+ * @param options `maxEntries` (10000), `now`, and `logger`, which hears the
+ * warning of ids dropped before their time (`false`: no warning).
  * @returns `{ reserve(id, leaseMs, token), commit(id, ttlMs, token),
  * release(id, token) }`.
  * @throws {TypeError} If an option is invalid.
@@ -89,6 +90,7 @@ const createMemoryReplayStore = (options = {}) => {
   const maxEntries = checkPositiveInteger(options.maxEntries ?? 10000, 'maxEntries');
   // Leases and times are intervals, on a clock no change of the time of day moves.
   const now = checkOptionalFunction(options.now, 'now') ?? (() => performance.now());
+  const log = createLog(options.logger, { component: 'webhooks' });
   const entries = new Map();
 
   // A Map iterates in the order of insertion, and an entry is written anew
@@ -106,7 +108,8 @@ const createMemoryReplayStore = (options = {}) => {
     // A committed id dropped before its time can be taken again: the store
     // is too small for the rate of the requests.
     if (dropped > 0) {
-      warnLimited(
+      warnProcess(
+        log,
         'MAILER_REPLAY_EVICTED',
         `The memory replay store dropped ${dropped} id(s) before their time to hold ` +
           `${maxEntries}: a request sent again may be taken twice. Raise maxEntries.`,
@@ -177,13 +180,14 @@ const resolveCommonOptions = (options, defaultToleranceMs) => ({
   leaseMs: checkPositiveNumber(options.leaseMs ?? DEFAULT_LEASE_MS, 'leaseMs'),
   onVerify: checkOptionalFunction(options.onVerify, 'onVerify'),
   maxBodyBytes: checkPositiveNumber(options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES, 'maxBodyBytes'),
+  log: createLog(options.logger, { component: 'webhooks' }),
 });
 
-const tell = (listener, report) => {
+const tell = (listener, report, log) => {
   try {
     listener(report);
   } catch (error) {
-    warnThrown('The onVerify of a webhook verifier', error, 'MAILER_WEBHOOK_LISTENER_FAILED');
+    warnThrown(log, 'The onVerify of a webhook verifier', error, 'MAILER_WEBHOOK_LISTENER_FAILED');
   }
 };
 
@@ -191,7 +195,7 @@ const tell = (listener, report) => {
  * Tells `onVerify` of each request a verifier takes or refuses: the
  * provider, `taken`, `refused` with its reason, or `error` for what is not a
  * refusal (a body that is not raw, a store that fails), the events taken and
- * the time it took.  A listener that throws is a process warning.
+ * the time it took.  A listener that throws is a warning (internal/callback.js).
  *
  * @internal
  */
@@ -205,21 +209,29 @@ const observed = (common, provider, verify) => {
       delivery = await verify(request);
     } catch (error) {
       const refused = error instanceof WebhookVerificationError;
-      tell(listener, {
-        provider,
-        status: refused ? 'refused' : 'error',
-        reason: refused ? error.reason : undefined,
-        events: 0,
-        durationMs: performance.now() - started,
-      });
+      tell(
+        listener,
+        {
+          provider,
+          status: refused ? 'refused' : 'error',
+          reason: refused ? error.reason : undefined,
+          events: 0,
+          durationMs: performance.now() - started,
+        },
+        common.log,
+      );
       throw error;
     }
-    tell(listener, {
-      provider,
-      status: 'taken',
-      events: delivery.events.length,
-      durationMs: performance.now() - started,
-    });
+    tell(
+      listener,
+      {
+        provider,
+        status: 'taken',
+        events: delivery.events.length,
+        durationMs: performance.now() - started,
+      },
+      common.log,
+    );
     return delivery;
   };
 };

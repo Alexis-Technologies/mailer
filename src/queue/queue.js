@@ -78,7 +78,7 @@ const appendQueued = async (queue, jobs, transaction) => {
     }
   } catch (error) {
     if (queue.auditStrict) throw error;
-    warnThrown('The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
+    warnThrown(queue.log, 'The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
   }
 };
 

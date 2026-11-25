@@ -200,6 +200,34 @@ describe('Idempotency', () => {
     ]);
   });
 
+  it('should tell the logger a store that throws after a send, and nothing with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record) => records.push([record.code, record.error]) };
+    for (const option of [false, logger]) {
+      const memory = createMemoryIdempotencyStore();
+      const store = {
+        reserve: (...args) => memory.reserve(...args),
+        complete: async () => {
+          throw new Error('cannot write');
+        },
+        release: (...args) => memory.release(...args),
+      };
+      const once = new IdempotencyTransport(
+        fakeTransport(() => sent('one')),
+        {
+          store,
+          logger: option,
+        },
+      );
+      // The send stands, as without a logger.
+      assert.strictEqual((await once.send(message({ idempotencyKey: 'a' }))).messageId, 'one');
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(records, [['MAILER_IDEMPOTENCY_STORE_FAILED', 'cannot write']]);
+  });
+
   it('should free a reserved key again after leaseMs, and keep a receipt for ttlMs', async () => {
     let time = 0;
     const store = createMemoryIdempotencyStore({ now: () => time });

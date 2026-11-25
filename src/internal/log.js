@@ -1,6 +1,7 @@
 // Not ported: the logging of what happens inside a transport, through
 // the pino-like logger the application passes in.  Without one a transport
-// writes nothing, except the warnings of warnDegradation.
+// writes nothing, except the warnings of warnDegradation and of
+// internal/callback.js; with `logger: false`, not even those.
 
 // What a logger's failure is, by its name and code alone: its text may name
 // a recipient of the record it failed to write.
@@ -16,12 +17,14 @@ const failureOf = (error) => {
  * that throws changes nothing of a send: its failure becomes a process
  * warning.
  *
- * @param logger The logger of the application, if any.
+ * @param logger The logger of the application, if any, or `false` for no
+ * record and no warning.
  * @param bindings The properties of every record, such as `{ transport }`.
  * @returns The log of the component.
  * @internal
  */
 const createLog = (logger, bindings) => {
+  if (logger === false) return QUIET;
   if (logger === undefined || logger === null) return SILENT;
   const bound = typeof logger.child === 'function' ? logger.child(bindings) : logger;
   const merge = bound === logger;
@@ -32,6 +35,7 @@ const createLog = (logger, bindings) => {
     typeof bound[level] === 'function' && (bound.isLevelEnabled?.(level) ?? true);
   return {
     hasLogger: true,
+    quiet: false,
     isEnabled,
     /**
      * Writes a record, its properties given as an object or as a function
@@ -56,6 +60,16 @@ const createLog = (logger, bindings) => {
 
 const SILENT = Object.freeze({
   hasLogger: false,
+  quiet: false,
+  isEnabled: () => false,
+  write: () => {},
+});
+
+// `logger: false`: no record, and none of the warnings a component prints
+// without a logger.
+const QUIET = Object.freeze({
+  hasLogger: false,
+  quiet: true,
   isEnabled: () => false,
   write: () => {},
 });
@@ -64,7 +78,7 @@ const SILENT = Object.freeze({
  * Warns that mail goes out with less protection than was asked for, such as
  * without TLS or without its DKIM signature: through the logger when there is
  * one, through `console.warn` otherwise, as the one thing a transport writes
- * without a logger.
+ * without a logger, and not at all with `logger: false`.
  *
  * @param log The log of the component.
  * @param code The code of the warning, such as `MAILER_SMTP_PLAINTEXT`.
@@ -74,6 +88,7 @@ const SILENT = Object.freeze({
  */
 const warnDegradation = (log, code, message, properties) => {
   if (log.hasLogger) return void log.write('warn', () => ({ code, ...properties }), message);
+  if (log.quiet) return;
   // oxlint-disable-next-line no-console -- mail sent with less protection than asked, without a logger to tell
   console.warn(`${code}: ${message}`);
 };

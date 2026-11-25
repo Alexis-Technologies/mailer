@@ -131,6 +131,44 @@ describe('Hooks', () => {
     ]);
   });
 
+  it('should tell a hook that throws to its logger, and nothing with logger: false', async (t) => {
+    // Before: a process warning, with a logger or with `false`.
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warnings.push(options?.code));
+    const printed = [];
+    t.mock.method(console, 'warn', (text) => printed.push(text));
+    const inner = fakeTransport((m, _index, options) => {
+      if (m.subject === 'boom') return { throw: new Error('socket') };
+      options.onRetry({ attempt: 1, delayMilliseconds: 0, error: new Error('busy') });
+      return sent('ok');
+    });
+    const broken = (text) => () => {
+      throw new Error(text);
+    };
+    const hooksOf = (logger) =>
+      new HooksTransport(inner, {
+        afterSend: broken('audit down'),
+        onError: broken('alert down'),
+        onRetry: broken('hook broke'),
+        logger,
+      });
+    const run = async (hooked) => {
+      assert.strictEqual((await hooked.send(message())).messageId, 'ok');
+      await assert.rejects(hooked.send(message('boom')), /socket/);
+    };
+    await run(hooksOf(false));
+    assert.deepStrictEqual(warnings, []);
+    assert.deepStrictEqual(printed, []);
+    const records = [];
+    await run(hooksOf({ warn: (record, text) => records.push([record.code, text]) }));
+    assert.deepStrictEqual(records, [
+      ['MAILER_HOOK_FAILED', 'The onRetry hook of HooksTransport threw: hook broke'],
+      ['MAILER_HOOK_FAILED', 'The afterSend hook of HooksTransport threw: audit down'],
+      ['MAILER_HOOK_FAILED', 'The onError hook of HooksTransport threw: alert down'],
+    ]);
+    assert.deepStrictEqual(warnings, []);
+  });
+
   it('should call the hooks of each message of sendMany, through the wrapped sendMany', async () => {
     const inner = fakeTransport(
       (m, index) => (m.subject === 'bad' ? failed('validation') : sent(`m${index}`)),

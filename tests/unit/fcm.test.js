@@ -103,6 +103,41 @@ describe('FCM', () => {
     assert.strictEqual(sends().at(-1).headers.get('authorization'), 'Bearer ya29.token-2');
   });
 
+  it('should tell its logger of a token Google did not give anew, and no one with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    t.mock.method(console, 'warn', (...args) => warned.push(args));
+    let tokens = 0;
+    stubFetch(t, (request) => {
+      if (!request.url.startsWith('https://oauth2.googleapis.com/')) return named();
+      tokens++;
+      // The second token of each transport, asked for near the end of the
+      // first, finds the endpoint down: the one held serves.
+      if (tokens % 2 === 0) throw new TypeError('fetch failed');
+      return json({ access_token: `ya29.token-${tokens}`, expires_in: 3600 });
+    });
+    const records = [];
+    const logger = { warn: (properties, message) => records.push({ ...properties, message }) };
+    const receipts = [];
+    for (const config of [{ logger }, { logger: false }]) {
+      let time = NOW;
+      const sender = transport({ ...config, now: () => time });
+      await sender.send(push());
+      time = NOW + 57 * 60_000;
+      receipts.push(await sender.send(push()));
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(tokens, 4);
+    assert.equal(receipts[0].successful, true);
+    assert.deepEqual(receipts[1], receipts[0]);
+    assert.deepEqual(
+      records.map((record) => record.code),
+      ['MAILER_TOKEN_REFRESH_FAILED'],
+    );
+    assert.match(records[0].message, /could not be made anew; the one held serves.*fetch failed/);
+    assert.deepEqual(warned, [], 'no process warning, no console.warn');
+  });
+
   it('should send a topic, a picture, the priority and the expiry on each platform', async (t) => {
     // Before (V16): visulima set the TTL on Android alone, so an iOS or a web
     // push outlived it.

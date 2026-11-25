@@ -250,6 +250,21 @@ describe('MIME', () => {
     });
   });
 
+  it('should send unsigned on a DKIM failure without a word with logger: false', async (t) => {
+    const message = createMessage({ ...base, subject: 'Signed' });
+    const signatures = [{ signingDomain: 'example.com', selector: 's', privateKey: 'not a key' }];
+    const consoleWarn = t.mock.method(console, 'warn', () => {});
+    const emitWarning = t.mock.method(process, 'emitWarning', () => {});
+    const text = await wire(message, {
+      dkim: { signatures, onSigningFailure: 'send-unsigned' },
+      logger: false,
+    });
+    assert.doesNotMatch(headerBlock(text), /^DKIM-Signature:/m);
+    assert.strictEqual((await PostalMime.parse(text)).subject, 'Signed');
+    assert.strictEqual(consoleWarn.mock.callCount(), 0);
+    assert.strictEqual(emitWarning.mock.callCount(), 0);
+  });
+
   it('should make a boundary random, not derived from the clock and Math.random', async (t) => {
     t.mock.method(Math, 'random', () => 0.5);
     t.mock.timers.enable({ apis: ['Date'], now: 0 });

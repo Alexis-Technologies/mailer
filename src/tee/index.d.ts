@@ -64,8 +64,9 @@ export interface TeeConfig<TMessage extends AnyMessage = Message> {
   /**
    * A pino-like logger: without `onMirror`, it hears a failed copy at `warn`
    * (`tee.mirror_failed`) in place of a process warning.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /**

@@ -736,6 +736,53 @@ describe('Internal', () => {
     assert.match(warnings[0][1], /threw Error; its later failures are not told/);
     assert.doesNotMatch(warnings[0][1], /bob@example\.com/);
   });
+
+  it('should write nothing with logger: false, not even the warnings of no logger', (t) => {
+    const { createLog, warnDegradation } = require('../../src/internal/log.js');
+    const { warnProcess, warnThrown } = require('../../src/internal/callback.js');
+    const warnings = t.mock.method(process, 'emitWarning', () => {});
+    const consoleWarn = t.mock.method(console, 'warn', () => {});
+    const quiet = createLog(false, { transport: 'smtp' });
+    assert.equal(quiet.hasLogger, false);
+    assert.equal(quiet.quiet, true);
+    assert.equal(quiet.isEnabled('warn'), false);
+    quiet.write('warn', {}, 'x');
+    warnDegradation(quiet, 'MAILER_SMTP_PLAINTEXT', 'Sent without TLS.');
+    warnProcess(quiet, 'MAILER_RATELIMIT_EVICTED', 'Dropped.');
+    warnThrown(quiet, 'The onMirror of TeeTransport', new Error('broke'), 'MAILER_TEE_FAILED');
+    assert.equal(warnings.mock.callCount(), 0);
+    assert.equal(consoleWarn.mock.callCount(), 0);
+    // Without a logger, a warning of its own kind, as before.
+    warnProcess(createLog(undefined, {}), 'MAILER_RATELIMIT_EVICTED', 'Dropped.');
+    assert.equal(warnings.mock.calls[0].arguments[1].code, 'MAILER_RATELIMIT_EVICTED');
+  });
+
+  it('should tell a callback that threw to the logger when there is one, as a process warning when none', (t) => {
+    const { createLog } = require('../../src/internal/log.js');
+    const { warnThrown } = require('../../src/internal/callback.js');
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (text, options) => warnings.push([options.code, text]));
+    const records = [];
+    const logger = { warn: (properties, message) => records.push([properties, message]) };
+    const error = new Error('cannot write to bob@example.com');
+    warnThrown(
+      createLog(logger, { decorator: 'hooks' }),
+      'The afterSend hook',
+      error,
+      'MAILER_HOOK_FAILED',
+    );
+    assert.deepEqual(records, [
+      [
+        { decorator: 'hooks', code: 'MAILER_HOOK_FAILED' },
+        'The afterSend hook threw: cannot write to [REDACTED]',
+      ],
+    ]);
+    assert.deepEqual(warnings, []);
+    warnThrown(createLog(undefined, {}), 'The afterSend hook', error, 'MAILER_HOOK_FAILED');
+    assert.deepEqual(warnings, [
+      ['MAILER_HOOK_FAILED', 'The afterSend hook threw: cannot write to [REDACTED]'],
+    ]);
+  });
 });
 
 describe('Receipts', () => {

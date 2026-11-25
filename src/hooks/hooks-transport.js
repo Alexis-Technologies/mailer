@@ -23,6 +23,7 @@ const {
   verifyWrapped,
 } = require('../internal/decorator.js');
 const { gatedSendMany } = require('../internal/gate.js');
+const { createLog } = require('../internal/log.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 
 const HOOK_FAILED = 'MAILER_HOOK_FAILED';
@@ -36,12 +37,14 @@ class HooksTransport {
   id;
   config;
   wrappedTransport;
+  #log;
 
   /**
    * @param transport The transport to wrap.
    * @param hooks `beforeSend`, `beforeSendRaw`, `afterSend`, `onRetry`,
-   * `onError`, and `now`.
-   * @throws {TypeError} If a hook is not a function.
+   * `onError`, `now`, and `logger` (`false` silences the warnings of a hook
+   * that throws).
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if a hook is not a function.
    */
   constructor(transport, hooks = {}) {
     this.wrappedTransport = transport;
@@ -49,7 +52,9 @@ class HooksTransport {
     const config = {};
     for (const name of HOOKS) config[name] = checkOptionalFunction(hooks[name], name);
     config.now = checkOptionalFunction(hooks.now, 'now') ?? Date.now;
+    config.logger = hooks.logger;
     this.config = config;
+    this.#log = createLog(hooks.logger, { transport: transport.id, decorator: 'hooks' });
   }
 
   /**
@@ -139,9 +144,11 @@ class HooksTransport {
           // Not awaited, as a retry does not wait for it; a promise that
           // rejects is told all the same.
           const result = hook(event, context);
-          if (typeof result?.then === 'function') result.then(undefined, warnRetryHook);
+          if (typeof result?.then === 'function') {
+            result.then(undefined, (error) => warnRetryHook(this.#log, error));
+          }
         } catch (error) {
-          warnRetryHook(error);
+          warnRetryHook(this.#log, error);
         }
         onRetry?.(event);
       },
@@ -210,7 +217,7 @@ class HooksTransport {
     try {
       await this.config.afterSend(receipt, message, context);
     } catch (error) {
-      warnThrown('The afterSend hook of HooksTransport', error, HOOK_FAILED);
+      warnThrown(this.#log, 'The afterSend hook of HooksTransport', error, HOOK_FAILED);
     }
   }
 
@@ -219,7 +226,7 @@ class HooksTransport {
     try {
       await this.config.onError(error, message, context);
     } catch (hookError) {
-      warnThrown('The onError hook of HooksTransport', hookError, HOOK_FAILED);
+      warnThrown(this.#log, 'The onError hook of HooksTransport', hookError, HOOK_FAILED);
     }
   }
 }
@@ -237,8 +244,8 @@ const isShaped = (name, value) => {
   return typeof value.sender?.address === 'string' && Array.isArray(value.recipients);
 };
 
-const warnRetryHook = (error) =>
-  warnThrown('The onRetry hook of HooksTransport', error, HOOK_FAILED);
+const warnRetryHook = (log, error) =>
+  warnThrown(log, 'The onRetry hook of HooksTransport', error, HOOK_FAILED);
 
 const abandonedError = () =>
   new DOMException(

@@ -14,7 +14,7 @@
 const { createFailedReceipt } = require('../core/receipt.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
 const { Fifo, gatedSendMany } = require('../internal/gate.js');
-const { warnLimited } = require('../internal/warn.js');
+const { warnProcess } = require('../internal/warn.js');
 const { createLog } = require('../internal/log.js');
 const { abortReason, sleep, timerMs } = require('../internal/sleep.js');
 const { createRateLimitConfig } = require('./config.js');
@@ -330,7 +330,7 @@ class RateLimitTransport {
     if (this.#log.hasLogger) {
       this.#log.write('warn', () => ({ code: 'ratelimit.evicted', dropped }), text);
     } else {
-      warnLimited('MAILER_RATELIMIT_EVICTED', text);
+      warnProcess(this.#log, 'MAILER_RATELIMIT_EVICTED', text);
     }
   }
 }

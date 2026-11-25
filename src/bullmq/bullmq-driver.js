@@ -109,6 +109,7 @@ const createDriverConfig = (options) => {
     // Kept by time, not by count: the window of duplicates does not shrink
     // under load.
     retention: retentionOf(options),
+    logger: options.logger,
   };
 };
 
@@ -145,7 +146,7 @@ const channelFieldOf = (job) => {
 
 // Tells the audit of a job BullMQ gave up itself, which the handler never
 // settled: it may have been sent, by a run that stalled after its send.
-const auditLost = async (audit, job, error) => {
+const auditLost = async (audit, job, error, log) => {
   const attempt = Math.max(1, job?.attemptsMade ?? 1);
   const event = {
     id: toUuid(`${job?.id}\u0000${attempt}\u0000delivery_unknown`),
@@ -167,7 +168,7 @@ const auditLost = async (audit, job, error) => {
   try {
     await audit.append(event);
   } catch (thrown) {
-    warnThrown('The audit sink of a BullMQ queue', thrown, 'MAILER_AUDIT_FAILED');
+    warnThrown(log, 'The audit sink of a BullMQ queue', thrown, 'MAILER_AUDIT_FAILED');
   }
 };
 
@@ -197,6 +198,7 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
     signal: consumeOptions.signal,
     retainData: config.retainData,
     now: config.now,
+    logger: config.logger,
   });
   const worker = new Worker(config.queueName, processor, {
     ...workerOptions,
@@ -222,7 +224,7 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
         'queue.job.lost',
       );
       if (typeof consumeOptions.audit?.append === 'function') {
-        auditLost(consumeOptions.audit, job, error);
+        auditLost(consumeOptions.audit, job, error, log);
       }
     }
   });
@@ -271,7 +273,7 @@ const createBullMQDriver = (options = {}) => {
         prefix: config.prefix,
       })
     : config.bullmq.Queue;
-  const log = createLog(options.logger, { component: 'queue', queue: config.queueName });
+  const log = createLog(config.logger, { component: 'queue', queue: config.queueName });
   return {
     id: 'bullmq',
     queue,
@@ -318,6 +320,7 @@ const createBullMQDriver = (options = {}) => {
       createBullMQProcessor(handler, {
         retainData: config.retainData,
         now: config.now,
+        logger: config.logger,
         ...processorOptions,
       }),
     async close() {

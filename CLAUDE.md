@@ -660,6 +660,15 @@ does otherwise, and it wins.
   - **a plain object the library receives** (options, headers, a payload, metadata, a peer's
     JSON) is walked with `Object.keys` and an index loop, never `for…in`, `Object.entries` or
     `Object.values`;
+  - **logging:** a component tells what happens to the pino-like `logger` it is given
+    (`createLog` of `src/internal/log.js`), and never logs on its own. Without one it prints
+    only what the application must hear: a degradation of mail (`warnDegradation`,
+    `console.warn`), and the failure of a function of the application or of a token, as a
+    process warning of a few a minute (`warnProcess` and `warnThrown` of
+    `src/internal/callback.js`), which go to the logger at `warn` when there is one. Every
+    entry that can print takes `logger: false`, which silences those too. The one print left
+    is a logger that throws (`MAILER_LOGGER_FAILED`, and `./logger`'s own), told once as a
+    process warning: it is the logger the application gave;
   - **`"type": "commonjs"`** stays in `package.json`, though it is Node's default: Deno reads a
     `.js` without it as ESM;
   - **a transport reports a failure in its `Receipt`** (`{ successful: false, errors }`) rather

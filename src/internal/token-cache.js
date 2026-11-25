@@ -5,7 +5,8 @@
 
 const { untilAborted } = require('./until-aborted.js');
 const { isUnsentRequestError, markUnsent } = require('./unsent.js');
-const { warnLimited } = require('./warn.js');
+const { warnProcess } = require('./warn.js');
+const { createLog } = require('./log.js');
 const { MailerTypeError } = require('../core/errors.js');
 
 // A failure of its own for each caller that waited for one token: the cache
@@ -32,13 +33,15 @@ const RETRY_PAUSE_MS = 30 * 1000;
  * milliseconds of `now`; what it throws fails each caller waiting, and the
  * next call makes it again.
  * @param options `refreshMs`, how long before its end a token is made anew (5
- * minutes); `now` (`Date.now`).
+ * minutes); `now` (`Date.now`); `logger`, the transport's, which hears a
+ * refresh that failed (`false`: no warning).
  * @returns `{ get(signal), invalidate(token) }`.
  * @internal
  */
 const createTokenCache = (make, options = {}) => {
   const refreshMs = options.refreshMs ?? DEFAULT_REFRESH_MS;
   const now = options.now ?? Date.now;
+  const log = createLog(options.logger, { component: 'token' });
   let held = null;
   let pending = null;
   let quietUntil = 0;
@@ -92,7 +95,8 @@ const createTokenCache = (make, options = {}) => {
             quietUntil = now() + RETRY_PAUSE_MS;
             // Told, as the sends fail once the token held ends.
             const text = error instanceof Error ? error.message : String(error);
-            warnLimited(
+            warnProcess(
+              log,
               'MAILER_TOKEN_REFRESH_FAILED',
               `A token could not be made anew; the one held serves until it ends: ${text.slice(0, 300)}`,
             );

@@ -326,7 +326,9 @@ enqueue (in the transaction of an outbox), `rendered`, `submitted` just before
 the send, then `accepted` (and `sent`, for a receipt that says so), `failed` or
 `delivery_unknown`, and `queued` again for a retry. An event of a job of a
 channel carries its `channel` and no Message-ID; one of email names no
-channel, as in 1.x. A sink that fails is a warning (`MAILER_AUDIT_FAILED`);
+channel, as in 1.x. A sink that fails is a warning (`MAILER_AUDIT_FAILED`), to
+the `logger` of the queue or the worker, a process warning without one, and none
+with `logger: false`;
 `auditStrict: true` makes it retry the job before the send, so that no message
 goes unrecorded. Without a transaction, `queued` is told before the job is
 enqueued, so a strict sink that fails refuses the enqueue and nothing is

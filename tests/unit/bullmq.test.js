@@ -523,6 +523,49 @@ describe('BullMQ', () => {
     await consumer.close();
   });
 
+  it('should tell a handler, a store or a sink that throws to the logger, and nothing with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record, message) => records.push([record.code, message]) };
+    for (const option of [false, logger]) {
+      // A handler that throws is retried, as without a logger.
+      const throwing = createBullMQProcessor(
+        async () => {
+          throw new Error('bug');
+        },
+        { logger: option },
+      );
+      const error = await failureOf(throwing(fakeJob({ attemptsMade: 1 })));
+      assert.strictEqual(createBullMQBackoffStrategy()(2, MAILER_BACKOFF_TYPE, error), 2000);
+      // A store that fails to drop the data leaves the send acknowledged.
+      const readonly = fakeJob({
+        updateData: async () => {
+          throw new Error('READONLY');
+        },
+      });
+      const acking = createBullMQProcessor(async () => ({ type: 'ack' }), { logger: option });
+      assert.strictEqual(await acking(readonly, 'tok'), null);
+      // A sink that fails the audit of a lost job.
+      const bullmq = fakeBullMQ();
+      const audit = { append: () => Promise.reject(new Error('audit down')) };
+      const consumer = createBullMQDriver({ bullmq, logger: option }).consume(
+        async () => ({ type: 'ack' }),
+        { audit },
+      );
+      const lost = new Error('job stalled more than allowable limit');
+      bullmq.workers[0].emit('failed', fakeJob({ attemptsMade: 1 }), lost);
+      await new Promise(setImmediate);
+      await consumer.close();
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(records, [
+      ['MAILER_QUEUE_HANDLER_THREW', 'The handler of a BullMQ queue threw: bug'],
+      ['MAILER_QUEUE_RETAIN_FAILED', 'The data of a finished BullMQ job threw: READONLY'],
+      ['MAILER_AUDIT_FAILED', 'The audit sink of a BullMQ queue threw: audit down'],
+    ]);
+  });
+
   it('should tell a job of a channel BullMQ gives up with its channel, sealed or not', async () => {
     const { createMemoryAuditSink } = require('../../src/audit/index.js');
     const bullmq = fakeBullMQ();

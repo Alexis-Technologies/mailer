@@ -267,6 +267,49 @@ describe('Breaker', () => {
     assert.strictEqual(defaults.id, 'fake');
   });
 
+  it('should tell a listener that throws to its logger, and nothing with logger: false', async (t) => {
+    // Before: a process warning, with a logger or with `false`.
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warnings.push(options?.code));
+    const printed = [];
+    t.mock.method(console, 'warn', (text) => printed.push(text));
+    const broken = () => {
+      throw new Error('listener broke');
+    };
+    const breakerOf = (logger) =>
+      new CircuitBreakerTransport(
+        fakeTransport(() => failed('network')),
+        { failureThreshold: 1, now: broken, isFailure: broken, onStateChange: broken, logger },
+      );
+    const quiet = breakerOf(false);
+    const receipt = await quiet.send(message());
+    assert.strictEqual(receipt.errors[0].category, 'network');
+    assert.strictEqual(quiet.state, 'open');
+    assert.deepStrictEqual(warnings, []);
+    assert.deepStrictEqual(printed, []);
+    const records = [];
+    const logged = breakerOf({ warn: (record, text) => records.push([record.code, text]) });
+    assert.strictEqual((await logged.send(message())).errors[0].category, 'network');
+    assert.deepStrictEqual(
+      records.filter((record) => record[0] === 'MAILER_BREAKER_LISTENER_FAILED'),
+      [
+        [
+          'MAILER_BREAKER_LISTENER_FAILED',
+          'The isFailure of CircuitBreakerTransport threw: listener broke',
+        ],
+        [
+          'MAILER_BREAKER_LISTENER_FAILED',
+          'The now of CircuitBreakerTransport threw: listener broke',
+        ],
+        [
+          'MAILER_BREAKER_LISTENER_FAILED',
+          'The onStateChange of CircuitBreakerTransport threw: listener broke',
+        ],
+      ],
+    );
+    assert.deepStrictEqual(warnings, []);
+  });
+
   it('should free the place of a probe a batch left before its answer', async () => {
     // Before: a probe admitted while the wrapped transport read ahead, and left
     // unanswered when the caller stopped reading, kept the circuit probing: it

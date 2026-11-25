@@ -8,6 +8,7 @@ import type {
   WebhookVerifierOptions,
   WebhookVerifyListener,
 } from '../index.js';
+import type { Logger } from '../../../index.js';
 
 /**
  * The options of {@link createAzureWebhookVerifier}.
@@ -15,6 +16,11 @@ import type {
 export interface AzureWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The token the Event Grid subscription sends as a secret delivery property. */
   readonly token: string;
   /**

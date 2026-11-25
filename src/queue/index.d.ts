@@ -547,7 +547,8 @@ export interface JobHandlerOptions {
    * @default 'send'
    */
   readonly redelivered?: 'send' | 'delivery_unknown';
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
   readonly random?: () => number;
   readonly now?: () => number;
 }
@@ -574,7 +575,8 @@ export interface QueueOptions extends Omit<JobOptions, 'now'> {
    * `() => { const carrier = {}; propagation.inject(context.active(), carrier); return carrier.traceparent; }`.
    */
   readonly traceContext?: () => string | undefined;
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
   readonly now?: () => number;
 }
 
@@ -665,7 +667,8 @@ export interface PollingDriverOptions {
   readonly defaultRetryDelayMilliseconds?: number;
   readonly now?: () => number;
   readonly sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
 }
 
 /**

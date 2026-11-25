@@ -97,8 +97,9 @@ export interface RateLimitConfig<TMessage extends AnyMessage = Message> {
    * with `waitMs`, and `ratelimit.waited`, with `waitedMs`, once it has its
    * tokens), and buckets dropped before they were full at `warn`
    * (`ratelimit.evicted`).
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
   /**
    * The buckets the processes share, in place of the ones of this process:
    * a send waits, while `maxWaitMs` allows, for the time the store says (or,

@@ -246,6 +246,26 @@ describe('Queue', () => {
     assert.ok(warnings.includes('MAILER_AUDIT_FAILED'));
   });
 
+  it('should tell a sink that fails to the logger of the queue, and nothing with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record, message) => records.push([record.code, message]) };
+    const broken = { append: () => Promise.reject(new Error('audit down')) };
+    for (const option of [false, logger]) {
+      const driver = createMemoryQueue();
+      const answer = await createQueue({ driver, audit: broken, logger: option }).enqueue(
+        resetJob(),
+      );
+      assert.strictEqual(answer.duplicate, false);
+      assert.strictEqual(driver.list().length, 1);
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(records, [
+      ['MAILER_AUDIT_FAILED', 'The audit sink of the queue threw: audit down'],
+    ]);
+  });
+
   it('should log the enqueues of the queue, and check its options', async () => {
     const records = [];
     const logger = {

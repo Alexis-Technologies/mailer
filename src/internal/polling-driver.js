@@ -189,7 +189,7 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
   try {
     outcome = await handler(lease.job, signal);
   } catch (error) {
-    warnThrown('The handler of a queue', error, 'MAILER_QUEUE_HANDLER_THREW');
+    warnThrown(log, 'The handler of a queue', error, 'MAILER_QUEUE_HANDLER_THREW');
     outcome = {
       type: 'retry',
       delayMilliseconds: config.defaultRetryDelayMilliseconds * lease.job.attempt,

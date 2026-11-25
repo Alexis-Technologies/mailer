@@ -134,6 +134,48 @@ describe('Tee', () => {
     ]);
   });
 
+  it('should write nothing of a failed copy with logger: false, and tell a listener that throws to its logger', async (t) => {
+    // Before: a process warning, with `false`, and for the listener with a
+    // logger too.
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warnings.push(options?.code));
+    const printed = [];
+    t.mock.method(console, 'warn', (text) => printed.push(text));
+    const primary = fakeTransport(() => sent('p'));
+    const failing = fakeTransport(() => failed('timeout'));
+    const listener = () => {
+      throw new Error('listener broke');
+    };
+    const quiet = new TeeTransport(primary, {
+      mirrors: [failing],
+      awaitMirrors: true,
+      logger: false,
+    });
+    assert.strictEqual((await quiet.send(message())).messageId, 'p');
+    const quietListener = new TeeTransport(primary, {
+      mirrors: [failing],
+      awaitMirrors: true,
+      onMirror: listener,
+      logger: false,
+    });
+    assert.strictEqual((await quietListener.send(message())).messageId, 'p');
+    assert.strictEqual(failing.calls.length, 2);
+    assert.deepStrictEqual(warnings, []);
+    assert.deepStrictEqual(printed, []);
+    const records = [];
+    const logged = new TeeTransport(primary, {
+      mirrors: [failing],
+      awaitMirrors: true,
+      onMirror: listener,
+      logger: { warn: (record, text) => records.push([record.code, text]) },
+    });
+    assert.strictEqual((await logged.send(message())).messageId, 'p');
+    assert.deepStrictEqual(records, [
+      ['MAILER_TEE_LISTENER_FAILED', 'The onMirror of TeeTransport threw: listener broke'],
+    ]);
+    assert.deepStrictEqual(warnings, []);
+  });
+
   it('should bound the detached copies in flight', async () => {
     const primary = fakeTransport(() => sent('p'));
     const slow = hanging();

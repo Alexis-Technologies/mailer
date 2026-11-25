@@ -58,6 +58,7 @@ const classifyRbm = (status, json) => {
 const createRbmClient = (config) => {
   const auth = createGoogleAuth({
     serviceAccount: config.serviceAccount,
+    logger: config.logger,
     scopes: SCOPES,
     fetch: (url, init) => (config.fetch ?? globalThis.fetch)(url, init),
     tokenUrl: config.tokenUrl,

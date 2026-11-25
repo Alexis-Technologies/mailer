@@ -193,7 +193,11 @@ its receipts do not tell: the retries of an HTTP request at `debug` (with the
 attempt, the wait and the status, never an address), and for SMTP its
 connections and protocol (see [diagnostics](/transports/smtp#diagnostics)).
 Without one a transport writes nothing, except a `console.warn` for mail sent
-without TLS or without the DKIM signature it was asked for.
+without TLS or without the DKIM signature it was asked for, and a process
+warning for a token it holds that could not be made anew (APNs, FCM, RBM,
+Google Chat, Teams). `logger: false` silences those too, on every entry that
+takes a `logger`: a decorator, the queue, its drivers, a webhook verifier, the
+MJML engine.
 
 Every transport also takes `generateId`, which makes the identifiers otherwise
 drawn from `crypto.randomUUID()`: a generated Message-ID, an idempotency key,

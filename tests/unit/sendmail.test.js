@@ -315,6 +315,27 @@ describe('Sendmail', () => {
     assert.ok(!util.inspect(transport, { depth: 10 }).includes('PRIVATE KEY'));
   });
 
+  it('should tell of a message sent unsigned through console.warn, and not with logger: false', async (t) => {
+    const consoleWarn = t.mock.method(console, 'warn', () => {});
+    const emitWarning = t.mock.method(process, 'emitWarning', () => {});
+    const dkim = {
+      signatures: [{ signingDomain: 'example.com', selector: 's', privateKey: 'not a key' }],
+      onSigningFailure: 'send-unsigned',
+    };
+    const told = fakeSpawn();
+    const receipt = await new SendmailTransport({ spawn: told.spawn, dkim }).send(message());
+    assert.strictEqual(receipt.successful, true);
+    assert.strictEqual(consoleWarn.mock.callCount(), 1);
+    assert.match(consoleWarn.mock.calls[0].arguments[0], /^MAILER_DKIM_UNSIGNED: /);
+
+    const quiet = fakeSpawn();
+    const transport = new SendmailTransport({ spawn: quiet.spawn, dkim, logger: false });
+    assert.strictEqual((await transport.send(message())).successful, true);
+    assert.doesNotMatch(quiet.calls[0].input(), /^DKIM-Signature:/m);
+    assert.strictEqual(consoleWarn.mock.callCount(), 1);
+    assert.strictEqual(emitWarning.mock.callCount(), 0);
+  });
+
   it('should give a real process the message on stdin and the arguments', async (t) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-sendmail-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

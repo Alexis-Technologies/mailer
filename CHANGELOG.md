@@ -51,9 +51,20 @@ worker of 1.2 holds reads the same.
   invalid option, argument or message throws a `MailerTypeError` or a `MailerRangeError` with an
   `ALX_ERR_*` code. `instanceof TypeError` and `instanceof RangeError` hold as before; a check
   of `error.name === 'TypeError'` does not, as `name` is that of the class.
+- **Read the warnings of a decorator from its logger:** with a `logger`, a listener, a hook, an
+  audit sink, a handler or a store that throws, and a token that cannot be made anew, are a
+  `warn` record with their `code` (`MAILER_BREAKER_LISTENER_FAILED`, `MAILER_AUDIT_FAILED`…),
+  no longer a process warning; without one they still are.
 
 ### Changed (breaking)
 
+- **A warning goes to the logger when there is one.** `./breaker`, `./tee` (its `onMirror`),
+  `./queue`, `./bullmq`, `./mongodb` and the memory queue told a function of the application
+  that threw as a process warning even when they had a logger, and so did the token caches of
+  `./apns`, `./fcm`, `./rbm`, `./google-chat` and `./teams` of a token that could not be made
+  anew, where `./idempotency`, `./ratelimit` and `./tee` (a mirror that failed) told their
+  logger: every one tells it to the logger now, and a process warning stays for a component
+  without one.
 - **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
   that an invalid option, argument or message threw is a `MailerTypeError` or a
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:
@@ -127,6 +138,13 @@ worker of 1.2 holds reads the same.
 
 ### Added
 
+- **`logger: false` on every entry that prints without a logger.** A transport, a decorator,
+  the queue and its drivers, the outbox, a webhook verifier, the memory replay store and the
+  MJML engine write nothing with it: not the `console.warn` of mail sent without TLS or
+  without its DKIM signature, not the process warnings of a listener, a hook, a sink or a
+  store that threw, of ids or buckets dropped, or of a token that could not be made anew.
+  `./hooks`, `createBullMQProcessor`, the webhook verifiers, `createMemoryReplayStore` and
+  `createMjmlEngine` take a `logger` for the first time.
 - **`tenantId` of a message,** 1 to 256 characters without control characters, as a job takes
   it. No provider is sent it; the fingerprint of a message and the keys of `./idempotency`
   leave it out, so that a job 1.2 began to send finds its key after the upgrade.

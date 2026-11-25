@@ -66,8 +66,9 @@ export interface CircuitBreakerConfig {
   /**
    * A pino-like logger: it hears a change of state, at `warn` when the circuit opens, `info`
    * otherwise, and a refused send at `debug`, each with its `code`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /**

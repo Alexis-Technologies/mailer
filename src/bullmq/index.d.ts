@@ -133,8 +133,12 @@ export interface BullMQDriverOptions<Q extends BullMQQueueLike, W extends BullMQ
   readonly retainFailedSeconds?: number;
   /** The clock a delay is counted from: that of the queue, for `scheduledAt`. */
   readonly now?: () => number;
-  /** Hears the events of the workers: errors, jobs BullMQ failed itself, stalls. */
-  readonly logger?: Logger;
+  /**
+   * Hears the events of the workers: errors, jobs BullMQ failed itself, stalls.
+   * Without one, an audit sink, a handler or a store that throws is a process
+   * warning; `false` silences those warnings too.
+   */
+  readonly logger?: Logger | false;
 }
 
 /** A processor of BullMQ. */
@@ -153,6 +157,11 @@ export interface BullMQProcessorOptions {
   readonly retainData?: 'all' | 'failed' | 'none';
   /** The clock a release with a delay counts from. */
   readonly now?: () => number;
+  /**
+   * A pino-like logger. Without one, a handler or a store that throws is a
+   * process warning; `false` silences those warnings too.
+   */
+  readonly logger?: Logger | false;
 }
 
 /** A consumer of a BullMQ driver: its worker. */

@@ -316,6 +316,27 @@ describe('Queue', () => {
     assert.ok(warnings.includes('MAILER_QUEUE_HANDLER_THREW'));
   });
 
+  it('should tell a handler that throws to the logger of the queue, and nothing with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record, message) => records.push([record.code, message]) };
+    for (const option of [false, logger]) {
+      const clock = manualClock(0);
+      const queue = createMemoryQueue({ now: clock.now, sleep: clock.sleep, logger: option });
+      await queue.enqueue(requestOf('a', { maxAttempts: 1 }));
+      await consumeAll(queue, async () => {
+        throw new Error('handler bug');
+      });
+      const job = queue.get('a');
+      assert.deepStrictEqual([job.state, job.failure.code], ['failed', 'queue.attempts_exhausted']);
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(records, [
+      ['MAILER_QUEUE_HANDLER_THREW', 'The handler of a queue threw: handler bug'],
+    ]);
+  });
+
   it('should wait for the jobs in flight when closing, then abort them past its timeout', async () => {
     const queue = createMemoryQueue({ pollIntervalMilliseconds: 5 });
     await queue.enqueue(requestOf('slow'));

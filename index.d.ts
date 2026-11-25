@@ -1115,10 +1115,12 @@ export interface TransportDependencies extends IdOptions {
    * SMTP protocol, `warn` for a degradation).  The failures of messages are
    * in their receipts and are not logged again.  Without a logger the
    * transport writes nothing, except a warning through `console.warn` when it
-   * sends mail without TLS or without the DKIM signature it was asked for.
+   * sends mail without TLS or without the DKIM signature it was asked for, and
+   * a process warning when a token it holds (APNs, FCM, RBM, Google Chat,
+   * Teams) could not be made anew; `false` writes nothing, not even those.
    * Credentials and addresses are never logged.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
   /**
    * The `fetch` of the requests, such as one bound to an undici `Agent` with
    * keep-alive and connection limits, a `ProxyAgent` or mTLS:

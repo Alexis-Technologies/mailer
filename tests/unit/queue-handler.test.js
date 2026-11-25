@@ -480,6 +480,25 @@ describe('Queue', () => {
     assert.strictEqual((await run(silent, jobOf())).type, 'ack');
   });
 
+  it('should tell a sink that fails to the logger of the worker, and nothing with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const records = [];
+    const logger = { warn: (record, message) => records.push([record.code, message]) };
+    const broken = { append: () => Promise.reject(new Error('audit store down')) };
+    for (const option of [false, logger]) {
+      const { handler, transport } = handlerOf({ audit: broken, logger: option });
+      assert.strictEqual((await run(handler, jobOf())).type, 'ack');
+      assert.strictEqual(transport.calls.length, 1);
+    }
+    assert.deepStrictEqual(warned, []);
+    // One record of each failed append, with the code of the warning.
+    assert.ok(records.length > 0);
+    for (const record of records) {
+      assert.deepStrictEqual(record, ['MAILER_AUDIT_FAILED', 'queue.audit.failed']);
+    }
+  });
+
   it('should log what the worker does, never an address', async () => {
     const records = [];
     const logger = {};
@@ -676,9 +695,7 @@ describe('Queue', () => {
 
   it('should tell what escapes the steps, and log each outcome with its duration', async (t) => {
     const warnings = [];
-    const listener = (warning) => warnings.push(warning.code);
-    process.on('warning', listener);
-    t.after(() => process.off('warning', listener));
+    t.mock.method(process, 'emitWarning', (_text, options) => warnings.push(options?.code));
     const records = [];
     const logger = {
       error: (record, message) => records.push([message, record]),
@@ -703,27 +720,32 @@ describe('Queue', () => {
     await run(refusing, jobOf({ idempotencyKey: 'r' }));
     const failed = records.find(([message]) => message === 'queue.job.failed');
     assert.ok(failed[1].durationMs > 0);
-    const broken = await run(
+    const breaking = (option) =>
       createJobHandler({
         transport: fakeTransport(() => failure('server-error', { retryable: true })),
         renderer: templates,
-        logger,
+        logger: option,
         now: () => clock,
         classify: () => {
           throw new Error('classify broke');
         },
-      }),
-      jobOf({ idempotencyKey: 'b' }),
-    );
+      });
+    const broken = await run(breaking(logger), jobOf({ idempotencyKey: 'b' }));
     assert.deepStrictEqual([broken.type, broken.code], ['fail', 'queue.thrown']);
+    // With a logger, what escaped is its error record, with the code of the
+    // warning, and no process warning. Before: it was a process warning too.
     assert.ok(
       records.some(
         ([message, record]) =>
-          message === 'queue.worker.error' && record.reason === 'classify broke',
+          message === 'queue.worker.error' &&
+          record.reason === 'classify broke' &&
+          record.code === 'MAILER_QUEUE_WORKER_THREW',
       ),
     );
-    await new Promise(setImmediate);
-    assert.ok(warnings.includes('MAILER_QUEUE_WORKER_THREW'));
+    // With logger: false, the job fails the same, and nothing is told.
+    const quiet = await run(breaking(false), jobOf({ idempotencyKey: 'q' }));
+    assert.deepStrictEqual([quiet.type, quiet.code], ['fail', 'queue.thrown']);
+    assert.deepStrictEqual(warnings, []);
   });
 
   it('should retry a render that timed out, or a loader out of reach, but not a broken template', async () => {

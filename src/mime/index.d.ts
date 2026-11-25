@@ -23,8 +23,9 @@ export interface ComposeMessageOptions {
   /**
    * Where a DKIM signature that failed under `onSigningFailure: 'send-unsigned'`
    * is told (`warn`, code `MAILER_DKIM_UNSIGNED`); `console.warn` without one.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /** Stable, replayable MIME bytes with a separate delivery envelope. @since 0.6.0 */
 export interface ComposedMessage extends RawMessage {

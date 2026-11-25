@@ -115,8 +115,9 @@ export interface IdempotencyConfig<TMessage extends AnyMessage = Message> {
    * out at `info` (`idempotency.in_flight`), a key used again and a store
    * that throws after a send at `warn`, the latter in place of a process
    * warning.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /**

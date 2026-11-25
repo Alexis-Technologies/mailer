@@ -76,7 +76,8 @@ export interface MongoOutboxOptions extends PollingDriverOptions {
    * @default 'none'
    */
   readonly fairness?: 'none' | 'tenant';
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
 }
 
 /** A job of the outbox, as it holds it. */

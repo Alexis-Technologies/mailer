@@ -182,7 +182,8 @@ Some engines behave a little differently here than they do on their own:
 - **MJML** renders after the engine inside it (`.mjml.hbs`), once the layout is
   applied, so the layout of an MJML template is MJML too. A static `.mjml` is
   rendered once. What MJML finds wrong under `validationLevel: 'soft'` goes to
-  `onErrors`, or to a warning (`MAILER_TEMPLATE_MJML`); `'strict'` fails the
+  `onErrors`, or to a warning (`MAILER_TEMPLATE_MJML`: to the engine's `logger`,
+  a process warning without one, none with `logger: false`); `'strict'` fails the
   render. `mj-include` reads files itself, unchecked, so it is off unless
   `includes: true`. Use the engine's partials instead.
 - **React Email**: its templates are its components, by name (`welcome.uk` for

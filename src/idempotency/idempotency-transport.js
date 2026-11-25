@@ -307,7 +307,9 @@ class IdempotencyTransport {
   // A store that failed after the send: the logger hears of it when there is
   // one, the process otherwise.
   #storeThrew(error) {
-    if (!this.#log.hasLogger) return void warnThrown('The idempotency store', error, STORE_FAILED);
+    if (!this.#log.hasLogger) {
+      return void warnThrown(this.#log, 'The idempotency store', error, STORE_FAILED);
+    }
     this.#log.write(
       'warn',
       () => ({ code: STORE_FAILED, error: describeThrown(error) }),

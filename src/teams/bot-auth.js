@@ -52,7 +52,7 @@ const createBotAuth = (config) => {
     }
     return { token: json.access_token, expiresAt: config.now() + json.expires_in * 1000 };
   };
-  const cache = createTokenCache(make, { now: config.now });
+  const cache = createTokenCache(make, { now: config.now, logger: config.logger });
   return {
     token: (signal) => cache.get(signal),
     invalidate: (token) => cache.invalidate(token),

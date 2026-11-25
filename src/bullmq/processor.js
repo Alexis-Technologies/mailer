@@ -4,6 +4,7 @@
 // and a job moved back for a release, which spends no attempt.
 
 const { warnThrown } = require('../internal/callback.js');
+const { createLog } = require('../internal/log.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 const { checkRetainData } = require('../internal/queue-options.js');
 const { redactRecipients } = require('../internal/redact-addresses.js');
@@ -48,7 +49,7 @@ const release = async (job, token, outcome, now) => {
 // The data of a job done with, by `retainData`: its version and its hash,
 // by which an enqueue again is still told a duplicate, and no message. A
 // store that fails it leaves the message there, and the send stands.
-const dropData = async (job) => {
+const dropData = async (job, log) => {
   if (typeof job.updateData !== 'function') return;
   const kept = {};
   if (job.data?.v !== undefined) kept.v = job.data.v;
@@ -56,7 +57,7 @@ const dropData = async (job) => {
   try {
     await job.updateData(kept);
   } catch (error) {
-    warnThrown('The data of a finished BullMQ job', error, 'MAILER_QUEUE_RETAIN_FAILED');
+    warnThrown(log, 'The data of a finished BullMQ job', error, 'MAILER_QUEUE_RETAIN_FAILED');
   }
 };
 
@@ -68,7 +69,8 @@ const dropData = async (job) => {
  * @param handler The handler, such as `createJobHandler()`.
  * @param options `rateLimit(ms)`, the queue's `rateLimit`, for a retry of the
  * whole queue (it needs the worker's `limiter`); `signal`; `retainData`
- * ('failed'), the finished jobs whose data is kept; `now`.
+ * ('failed'), the finished jobs whose data is kept; `now`; `logger`, whose
+ * `false` silences the warnings of a handler or a store that threw.
  * @returns The processor, with `shutdown(reason)`, which aborts the jobs it
  * runs.
  * @throws {TypeError} If the handler is not a function.
@@ -82,6 +84,7 @@ const createBullMQProcessor = (handler, options = {}) => {
     throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'rateLimit must be a function.');
   }
   const retainData = checkRetainData(options.retainData);
+  const log = createLog(options.logger, { component: 'queue' });
   const now = checkOptionalFunction(options.now, 'now') ?? Date.now;
   const shutdown = new AbortController();
   const signals = [shutdown.signal];
@@ -94,7 +97,7 @@ const createBullMQProcessor = (handler, options = {}) => {
     try {
       outcome = await handler(run, aborted);
     } catch (error) {
-      warnThrown('The handler of a BullMQ queue', error, 'MAILER_QUEUE_HANDLER_THREW');
+      warnThrown(log, 'The handler of a BullMQ queue', error, 'MAILER_QUEUE_HANDLER_THREW');
       outcome = {
         type: 'retry',
         delayMilliseconds: 1000 * run.attempt,
@@ -104,7 +107,7 @@ const createBullMQProcessor = (handler, options = {}) => {
     }
     switch (outcome?.type) {
       case 'ack':
-        if (retainData !== 'all') await dropData(job);
+        if (retainData !== 'all') await dropData(job, log);
         return outcome.result ?? null;
       case 'retry':
         if (outcome.scope === 'queue' && rateLimit !== undefined) {
@@ -113,7 +116,7 @@ const createBullMQProcessor = (handler, options = {}) => {
         }
         throw retryError(outcome);
       case 'fail':
-        if (retainData === 'none') await dropData(job);
+        if (retainData === 'none') await dropData(job, log);
         // Its reason goes into the dashboards of the queue.
         throw namedError(
           'UnrecoverableError',

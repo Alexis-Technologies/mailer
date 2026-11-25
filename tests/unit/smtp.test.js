@@ -839,6 +839,24 @@ describe('SMTP', () => {
     }
   });
 
+  it('should send in plain text to another host without a word with logger: false', async (t) => {
+    t.mock.method(SmtpConnection.prototype, 'isLocal', () => false);
+    const consoleWarn = t.mock.method(console, 'warn', () => {});
+    const emitWarning = t.mock.method(process, 'emitWarning', () => {});
+    const server = new MockSmtpServer();
+    const port = await server.start();
+    try {
+      const quiet = new SmtpTransport({ host: 'localhost', port, pool: false, logger: false });
+      const receipt = await quiet.send(message());
+      assert.strictEqual(receipt.successful, true);
+      assert.strictEqual(server.getReceivedMessages().length, 1);
+      assert.strictEqual(consoleWarn.mock.callCount(), 0);
+      assert.strictEqual(emitWarning.mock.callCount(), 0);
+    } finally {
+      await server.stop();
+    }
+  });
+
   it('should take a certificate refused in the handshake for a configuration failure, not retry it', async (t) => {
     const { connect } = require('node:net');
     const cases = [

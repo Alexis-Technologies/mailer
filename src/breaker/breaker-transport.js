@@ -92,7 +92,12 @@ class CircuitBreakerTransport {
     try {
       this.#lastNow = this.config.now();
     } catch (error) {
-      warnThrown('The now of CircuitBreakerTransport', error, 'MAILER_BREAKER_LISTENER_FAILED');
+      warnThrown(
+        this.#log,
+        'The now of CircuitBreakerTransport',
+        error,
+        'MAILER_BREAKER_LISTENER_FAILED',
+      );
     }
     return this.#lastNow;
   }
@@ -241,6 +246,7 @@ class CircuitBreakerTransport {
       return this.config.isFailure(receipt) === true;
     } catch (error) {
       warnThrown(
+        this.#log,
         'The isFailure of CircuitBreakerTransport',
         error,
         'MAILER_BREAKER_LISTENER_FAILED',
@@ -303,6 +309,7 @@ class CircuitBreakerTransport {
       this.config.onStateChange?.(state, previous);
     } catch (error) {
       warnThrown(
+        this.#log,
         'The onStateChange of CircuitBreakerTransport',
         error,
         'MAILER_BREAKER_LISTENER_FAILED',

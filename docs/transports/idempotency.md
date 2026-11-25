@@ -62,8 +62,9 @@ deduplication, not exactly once.
 
 When the store fails to reserve a key, that message alone fails, retryable
 (`idempotency.store_failed`); when it fails to keep the receipt of a send that
-went, the receipt still comes back and the failure becomes a process warning
-(`MAILER_IDEMPOTENCY_STORE_FAILED`). The receipts the decorator makes, except
+went, the receipt still comes back and the failure is told to `logger`, or is a
+process warning without one (`MAILER_IDEMPOTENCY_STORE_FAILED`; none with
+`logger: false`). The receipts the decorator makes, except
 `key_reused`, are of the category `unknown`, so [`./breaker`](/transports/breaker)
 does not count them against the provider, whatever the key says.
 

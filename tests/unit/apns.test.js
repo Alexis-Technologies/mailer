@@ -190,6 +190,34 @@ describe('APNs', () => {
     );
   });
 
+  it('should tell its logger of a token it could not make anew, and no one with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    t.mock.method(console, 'warn', (...args) => warned.push(args));
+    stubFetch(t, () => accepted());
+    const records = [];
+    const logger = { warn: (properties, message) => records.push({ ...properties, message }) };
+    const receipts = [];
+    for (const config of [{ logger }, { logger: false }]) {
+      clock = NOW;
+      const apns = transport(config);
+      await apns.send(push());
+      // A key that signs nothing: the next token fails, the one held serves.
+      apns.config.privateKey = null;
+      clock = NOW + 51 * 60_000;
+      receipts.push(await apns.send(push()));
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(receipts[0].successful, true);
+    assert.deepEqual(receipts[1], receipts[0]);
+    assert.deepEqual(
+      records.map((record) => record.code),
+      ['MAILER_TOKEN_REFRESH_FAILED'],
+    );
+    assert.match(records[0].message, /could not be made anew; the one held serves/);
+    assert.deepEqual(warned, [], 'no process warning, no console.warn');
+  });
+
   it('should drop an expired token and send the push once more with a new one', async (t) => {
     // Before (T4): thinwrap left a token APNs refused to the application to
     // evict, so every send failed until it did.

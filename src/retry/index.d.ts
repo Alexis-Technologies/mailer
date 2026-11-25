@@ -174,8 +174,9 @@ export interface RetryConfig<TProviderId extends string = string> extends IdOpti
   readonly sendMany?: SendManyRetryConfig;
   /**
    * A logger: it hears each retry it schedules at `debug`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved retry configuration with defaults applied.

@@ -183,6 +183,43 @@ describe('Teams', () => {
     assert.strictEqual(tokens(), 1, 'the token is shared');
   });
 
+  it('should tell its logger of a token of the bot not given anew, and no one with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    t.mock.method(console, 'warn', (...args) => warned.push(args));
+    let tokens = 0;
+    stubFetch(t, (request) => {
+      if (!request.url.startsWith('https://login.microsoftonline.com/')) {
+        return json({ id: '1:activity-1' }, 201);
+      }
+      tokens++;
+      // The second token of each transport, asked for near the end of the
+      // first, finds the endpoint down: the one held serves.
+      if (tokens % 2 === 0) throw new TypeError('fetch failed');
+      return json({ access_token: `bot-token-${tokens}`, expires_in: 3600 });
+    });
+    const records = [];
+    const logger = { warn: (properties, message) => records.push({ ...properties, message }) };
+    const receipts = [];
+    for (const config of [{ logger }, { logger: false }]) {
+      let time = 0;
+      const sender = transport({ webhookUrl: undefined, bot: BOT, ...config, now: () => time });
+      await sender.send(toBot());
+      time = 57 * 60_000;
+      receipts.push(await sender.send(toBot()));
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert.equal(tokens, 4);
+    assert.equal(receipts[0].successful, true);
+    assert.deepEqual(receipts[1], receipts[0]);
+    assert.deepEqual(
+      records.map((record) => record.code),
+      ['MAILER_TOKEN_REFRESH_FAILED'],
+    );
+    assert.match(records[0].message, /could not be made anew; the one held serves.*fetch failed/);
+    assert.deepEqual(warned, [], 'no process warning, no console.warn');
+  });
+
   it('should ask the tenant for the token of the bot, and ask anew on a 401', async (t) => {
     const requests = stubFetch(t, (request, index) => {
       if (request.url.includes('login.microsoftonline.com')) {

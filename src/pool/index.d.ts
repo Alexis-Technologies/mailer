@@ -140,8 +140,9 @@ export interface PoolConfig<
   /**
    * A logger: it hears a failover at `debug`, and a selector that throws at
    * `warn`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved pool configuration with defaults applied.

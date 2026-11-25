@@ -314,8 +314,9 @@ export interface TemplateRendererOptions<TSource = string> {
    * compile, and `templates.rendered` (`template`, `requested`, `locale`,
    * `engine`, `cache`: `'hit'`, or `'miss'` when the render resolved or
    * compiled a template itself, `durationMs`) for each render. None by default.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /** A renderer of templates by name, a `Renderer` of `./render`. */
@@ -590,6 +591,11 @@ export interface MjmlEngineOptions {
   readonly includes?: boolean;
   /** Hears what MJML finds under 'soft'; by default a process warning (MAILER_TEMPLATE_MJML). */
   readonly onErrors?: (errors: readonly MjmlError[], template: string) => void;
+  /**
+   * Hears, at `warn`, what MJML found when there is no `onErrors`; without one
+   * that is a process warning (`MAILER_TEMPLATE_MJML`), and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** @default ['.mjml'], or '.mjml' before each extension of `engine` (['.mjml.hbs', '.mjml.handlebars']) */
   readonly extensions?: readonly string[];
 }

@@ -355,6 +355,27 @@ describe('RateLimit', () => {
     assert.deepStrictEqual(warned, ['MAILER_RATELIMIT_EVICTED']);
   });
 
+  it('should write nothing of a bucket dropped before it was full with logger: false', async (t) => {
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    const printed = [];
+    t.mock.method(console, 'warn', (text) => printed.push(text));
+    const limiter = new RateLimitTransport(fakeTransport(), {
+      limit: 1,
+      mode: 'reject',
+      maxKeys: 1,
+      key: (m) => m.recipients[0].address,
+      now: () => 0,
+      logger: false,
+    });
+    // a is empty, so b drops it before it is full.
+    assert.strictEqual((await limiter.send(message('x', 'a@example.com'))).successful, true);
+    assert.strictEqual((await limiter.send(message('x', 'b@example.com'))).successful, true);
+    assert.strictEqual((await limiter.send(message('x', 'a@example.com'))).successful, true);
+    assert.deepStrictEqual(warned, []);
+    assert.deepStrictEqual(printed, []);
+  });
+
   it('should stop the next message on an abort between two messages, though tokens are there', async () => {
     // Before: only a message that had to wait heard the aborted signal; one
     // whose tokens were there took them and went.

@@ -47,7 +47,8 @@ const checkServiceAccount = (account) => {
  * @param options `serviceAccount`, the parsed JSON of the account; `scopes`,
  * the OAuth scopes the token is for; `fetch`; `tokenUrl`
  * (`https://oauth2.googleapis.com/token`, HTTPS or loopback HTTP);
- * `timeout` (30 seconds), `now`.
+ * `timeout` (30 seconds), `now`; `logger`, the transport's (`false`: no
+ * warning of a refresh that failed).
  * @returns `{ token(signal), invalidate(token) }`.
  * @throws {TypeError} If the account, its key, the scopes or the URL are invalid.
  * @internal
@@ -116,7 +117,7 @@ const createGoogleAuth = (options) => {
     return { token: json.access_token, expiresAt: now() + json.expires_in * 1000 };
   };
 
-  const cache = createTokenCache(make, { now });
+  const cache = createTokenCache(make, { now, logger: options.logger });
   return {
     token: (signal) => cache.get(signal),
     invalidate: (token) => cache.invalidate(token),

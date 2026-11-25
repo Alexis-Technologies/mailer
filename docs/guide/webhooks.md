@@ -196,6 +196,7 @@ const replayStore = {
 | `maxBodyBytes` | 5 MiB | The longest body taken. |
 | `now` | `Date.now` | The clock of `toleranceMs`. |
 | `onVerify` | | Hears each request: `{ provider, status, reason, events, durationMs }`, `status` being `taken`, `refused` or `error`, for a metric of refusals by `reason`. |
+| `logger` | | Hears, at `warn`, an `onVerify` that throws (`MAILER_WEBHOOK_LISTENER_FAILED`), which is a process warning without one; `false` silences it. `createMemoryReplayStore()` takes one too, for the ids it drops before their time (`MAILER_REPLAY_EVICTED`). |
 
 ## Amazon SES
 

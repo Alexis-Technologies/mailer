@@ -691,6 +691,26 @@ describe('Templates', () => {
     assert.strictEqual(output.subject, 'Static subject');
   });
 
+  it('should tell the logger what MJML finds wrong, and nothing with logger: false', async (t) => {
+    const bad =
+      '<mjml><mj-body><mj-section><mj-column><mj-unknown/></mj-column></mj-section></mj-body></mjml>';
+    const warned = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warned.push(options?.code));
+    t.mock.method(console, 'warn', (text) => warned.push(text));
+    const records = [];
+    const logger = { warn: (record, message) => records.push([record.code, message]) };
+    for (const option of [false, logger]) {
+      const engine = createMjmlEngine({ mjml2html, logger: option });
+      // The template renders as it does without a logger.
+      const output = await renderWith(engine, { 'a.mjml': bad }, { template: 'a' });
+      assert.strictEqual(typeof output.html, 'string');
+    }
+    assert.deepStrictEqual(warned, []);
+    assert.strictEqual(records.length, 1);
+    assert.strictEqual(records[0][0], 'MAILER_TEMPLATE_MJML');
+    assert.match(records[0][1], /^MJML found errors in a\.mjml: /);
+  });
+
   it('should hear what MJML finds wrong, and fail the render when strict', async (t) => {
     const bad =
       '<mjml><mj-body><mj-section><mj-column><mj-unknown/></mj-column></mj-section></mj-body></mjml>';

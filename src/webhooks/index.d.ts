@@ -1,7 +1,7 @@
 // Types ported from sently v1.2.2 (src/webhooks)
 // https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx contributors
 
-import type { DeliveryEvent } from '../../index.js';
+import type { DeliveryEvent, Logger } from '../../index.js';
 
 /**
  * A request as a webhook receives it: its raw body, before any parsing, as
@@ -106,6 +106,12 @@ export interface MemoryReplayStoreOptions {
    * default, which no change of the time of day moves.
    */
   readonly now?: () => number;
+  /**
+   * Hears, at `warn`, the ids dropped before their time
+   * (`MAILER_REPLAY_EVICTED`); without one that is a process warning, and
+   * `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 
 /**
@@ -148,6 +154,11 @@ export type WebhookVerifyListener = (report: WebhookVerifyReport) => void;
 export interface WebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The clock, in milliseconds. */
   readonly now?: () => number;
   /** How far from now a request may be signed, in milliseconds. */
@@ -251,6 +262,11 @@ export interface SnsConfirmation {
 export interface BasicWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   readonly username: string;
   readonly password: string;
   /**
@@ -268,6 +284,11 @@ export interface BasicWebhookVerifierOptions {
 export interface SignedBodyWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The signing secret of the webhook. */
   readonly secret: string;
   /** The ids taken, as {@link WebhookVerifierOptions.replayStore}. */

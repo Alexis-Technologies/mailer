@@ -194,7 +194,10 @@ const emit = async (run, state, extra = {}, attempt = run.job.attempt) => {
       () => ({ jobId: job.id, state, code: 'MAILER_AUDIT_FAILED' }),
       'queue.audit.failed',
     );
-    warnThrown('The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
+    // The record above tells the logger; a process warning, the rest.
+    if (!config.log.hasLogger) {
+      warnThrown(config.log, 'The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
+    }
     if (!config.auditStrict || (state !== 'rendered' && state !== 'submitted')) return undefined;
     return {
       type: 'retry',
@@ -649,8 +652,14 @@ const createJobHandler = (options) => {
       // What escaped the steps: a bug of this worker, or a sink or logger
       // that threw where it is not guarded. Told, not only failed.
       const reason = reasonOf(messageOf(error), run.data);
-      warnThrown('The worker of the queue', error, 'MAILER_QUEUE_WORKER_THREW');
-      config.log.write('error', () => ({ jobId: job.id, reason }), 'queue.worker.error');
+      if (!config.log.hasLogger) {
+        warnThrown(config.log, 'The worker of the queue', error, 'MAILER_QUEUE_WORKER_THREW');
+      }
+      config.log.write(
+        'error',
+        () => ({ jobId: job.id, reason, code: 'MAILER_QUEUE_WORKER_THREW' }),
+        'queue.worker.error',
+      );
       return { type: 'fail', code: 'queue.thrown', reason };
     }
   };

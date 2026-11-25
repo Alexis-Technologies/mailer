@@ -5,7 +5,8 @@
 // what MJML found wrong, and could not render a static MJML at all.
 
 const { checkOptionalFunction } = require('../internal/options.js');
-const { warnLimited } = require('../internal/warn.js');
+const { warnProcess } = require('../internal/warn.js');
+const { createLog } = require('../internal/log.js');
 const { checkEngineExtensions, checkEngineOptions, checkModule } = require('./options.js');
 const { MailerTypeError } = require('../core/errors.js');
 
@@ -34,7 +35,8 @@ const describeErrors = (errors) => {
  * template MJML renders after; `options` of MJML, such as `validationLevel`
  * ('soft'); `includes` (false), to let `mj-include` read the files next to a
  * template on disk, which MJML reads itself; `onErrors(errors, template)`, for
- * what MJML finds under 'soft', a warning by default; `extensions`.
+ * what MJML finds under 'soft', a warning by default; `logger`, which hears
+ * that warning (`false`: none); `extensions`.
  * @returns The engine.
  * @throws {TypeError} If `mjml2html` is not a function or an option is
  * invalid.
@@ -58,6 +60,7 @@ const createMjmlEngine = (options = {}) => {
     throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'includes must be a boolean.');
   }
   const onErrors = checkOptionalFunction(options.onErrors, 'onErrors');
+  const log = createLog(options.logger, { component: 'templates', engine: 'mjml' });
   const defaults = [];
   if (inner === undefined) defaults.push('.mjml');
   else for (const extension of inner.extensions) defaults.push(`.mjml${extension}`);
@@ -73,7 +76,8 @@ const createMjmlEngine = (options = {}) => {
     const errors = result?.errors;
     if (Array.isArray(errors) && errors.length > 0) {
       if (onErrors === undefined) {
-        warnLimited(
+        warnProcess(
+          log,
           'MAILER_TEMPLATE_MJML',
           `MJML found errors in ${context.name}: ${describeErrors(errors)}`,
         );

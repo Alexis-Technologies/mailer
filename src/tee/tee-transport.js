@@ -12,7 +12,7 @@
 
 const { pinMessageId } = require('../core/message-id.js');
 const { isRawTransport } = require('../core/transport.js');
-const { describeThrown, warnLimited, warnThrown } = require('../internal/callback.js');
+const { describeThrown, warnProcess, warnThrown } = require('../internal/callback.js');
 const { redactRecipients } = require('../internal/redact-addresses.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
 const { createLog } = require('../internal/log.js');
@@ -208,7 +208,8 @@ class TeeTransport {
           `The mirror ${outcome.mirror} failed: ${describe(outcome)}`,
         );
       } else if (outcome.receipt?.successful !== true) {
-        warnLimited(
+        warnProcess(
+          this.#log,
           'MAILER_TEE_MIRROR_FAILED',
           `The mirror ${outcome.mirror} failed: ${describe(outcome)}`,
         );
@@ -218,7 +219,7 @@ class TeeTransport {
     try {
       listener(outcome);
     } catch (error) {
-      warnThrown('The onMirror of TeeTransport', error, 'MAILER_TEE_LISTENER_FAILED');
+      warnThrown(this.#log, 'The onMirror of TeeTransport', error, 'MAILER_TEE_LISTENER_FAILED');
     }
   }
 }
