@@ -13,13 +13,17 @@ const { checkDefaultCountry } = require('./channel-job.js');
 const { checkIdSecret, prepareJob } = require('./job.js');
 const { keyringOf } = require('./signing.js');
 const { strategyOfData } = require('./strategies.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // A W3C traceparent, as `traceContext` gives it.
 const TRACEPARENT = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/;
 
 const checkDriver = (driver) => {
   if (typeof driver?.enqueue !== 'function' || typeof driver?.consume !== 'function') {
-    throw new TypeError('A queue needs a driver, with enqueue() and consume().');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A queue needs a driver, with enqueue() and consume().',
+    );
   }
   return driver;
 };
@@ -84,7 +88,8 @@ const transactionOf = (driver, enqueueOptions) => {
   const { transaction } = enqueueOptions;
   if (transaction === undefined || transaction === null) return undefined;
   if (driver.transactional !== true) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_ARGUMENT',
       `The ${driver.id} driver writes no transaction: the job would not go with yours.`,
     );
   }
@@ -137,10 +142,15 @@ const createQueueConfig = (options) => {
   const driver = checkDriver(options.driver);
   const { audit } = options;
   if (audit !== undefined && typeof audit?.append !== 'function') {
-    throw new TypeError('The audit sink of a queue must have append().');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'The audit sink of a queue must have append().',
+    );
   }
   const auditStrict = options.auditStrict ?? false;
-  if (typeof auditStrict !== 'boolean') throw new TypeError('auditStrict must be a boolean.');
+  if (typeof auditStrict !== 'boolean') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'auditStrict must be a boolean.');
+  }
   keyringOf(options.signingKeys);
   checkIdSecret(options.idSecret);
   checkDefaultCountry(options.defaultCountry);

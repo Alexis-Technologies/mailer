@@ -2,6 +2,7 @@
 // token, the region of the account, the sender and the callback of its
 // delivery reports.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
@@ -22,13 +23,14 @@ const DELIVERY_REPORTS = new Set([
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createSinchConfig = (config = {}) => {
   const region = config.region ?? 'us';
   if (!REGIONS.has(region)) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `SinchTransport: region must be one of us, eu, au, br and ca: ${String(region)}`,
     );
   }
@@ -55,7 +57,8 @@ const createSinchConfig = (config = {}) => {
   checkSecureUrl(resolved.baseUrl, 'baseUrl');
   if (resolved.callbackUrl !== undefined) checkWebhookUrl(resolved.callbackUrl, 'callbackUrl');
   if (resolved.deliveryReport !== undefined && !DELIVERY_REPORTS.has(resolved.deliveryReport)) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'SinchTransport: deliveryReport must be none, summary, full, per_recipient or ' +
         `per_recipient_final: ${String(resolved.deliveryReport)}`,
     );

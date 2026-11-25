@@ -240,7 +240,11 @@ describe('SparkPost', () => {
     assert.strictEqual(requests[0].headers.get('authorization'), 'sp-secret');
     await assert.rejects(transport().verify(), /SparkPost refused the credentials/);
     assert.throws(() => new SparkPostTransport({}), /needs apiKey/);
-    assert.throws(() => transport({ region: 'asia' }), /region must be 'us' or 'eu'/);
+    assert.throws(() => transport({ region: 'asia' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /region must be 'us' or 'eu'/,
+    });
     assert.throws(() => transport({ campaignId: 42 }), /campaignId must be a non-empty string/);
     assert.throws(() => transport({ transactional: 'yes' }), /transactional must be a boolean/);
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), /baseUrl/);

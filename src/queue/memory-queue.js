@@ -11,6 +11,7 @@ const { createPollingDriver } = require('../internal/polling-driver.js');
 const { checkOptionalFunction, checkPositiveInteger } = require('../internal/options.js');
 const { checkRetainData, retentionOf } = require('../internal/queue-options.js');
 const { isJobRequest, rankOf } = require('../internal/priority.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 // The data of a job as a store gives it back: a copy, never the object
 // enqueued.
@@ -175,7 +176,10 @@ class MemorySource {
     const entry = this.jobs.get(id);
     if (entry === undefined || entry.state !== 'failed') return false;
     if (entry.data === undefined) {
-      throw new TypeError(`The job ${id} keeps no data to send again: retainData dropped it.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_ARGUMENT',
+        `The job ${id} keeps no data to send again: retainData dropped it.`,
+      );
     }
     entry.attempt = 0;
     entry.redeliveries = 0;
@@ -326,12 +330,20 @@ class MemorySource {
   }
 
   async enqueue(request) {
-    if (!isJobRequest(request)) throw new TypeError('The memory queue takes a job request.');
+    if (!isJobRequest(request)) {
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_ARGUMENT',
+        'The memory queue takes a job request.',
+      );
+    }
     this.#sweep(this.#config.now());
     const held = this.jobs.get(request.id);
     if (held !== undefined) return { id: request.id, duplicate: true, existingHash: held.hash };
     if (this.#open >= this.#config.maxJobs) {
-      throw new RangeError(`The memory queue holds ${this.#config.maxJobs} jobs.`);
+      throw new MailerRangeError(
+        'ALX_ERR_LIMIT_EXCEEDED',
+        `The memory queue holds ${this.#config.maxJobs} jobs.`,
+      );
     }
     const entry = {
       id: request.id,
@@ -538,7 +550,7 @@ const createMemoryQueue = (options = {}) => {
     ...retentionOf(options),
   };
   if (config.fairness !== 'none' && config.fairness !== 'tenant') {
-    throw new TypeError("fairness must be 'none' or 'tenant'.");
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', "fairness must be 'none' or 'tenant'.");
   }
   const source = new MemorySource(config);
   const driver = createPollingDriver(source, { ...options, now: config.now });

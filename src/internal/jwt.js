@@ -5,6 +5,7 @@
 
 const { Buffer } = require('node:buffer');
 const { createPrivateKey, sign } = require('node:crypto');
+const { MailerTypeError } = require('../core/errors.js');
 
 const ALGORITHMS = new Map([
   ['RS256', { type: 'rsa', options: undefined }],
@@ -21,17 +22,22 @@ const base64url = (text) => Buffer.from(text).toString('base64url');
  * @param algorithm `RS256` or `ES256`.
  * @param name How the error names it.
  * @returns The key object.
- * @throws {TypeError} If it is no private key of the algorithm.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if it is no private key of the
+ * algorithm.
  * @internal
  */
 const privateKeyOf = (key, algorithm, name) => {
   const spec = ALGORITHMS.get(algorithm);
-  if (spec === undefined) throw new TypeError(`No JWT algorithm ${algorithm}.`);
+  if (spec === undefined) {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', `No JWT algorithm ${algorithm}.`);
+  }
   let object = null;
   try {
     object = typeof key === 'string' ? createPrivateKey(key) : key;
   } catch (error) {
-    throw new TypeError(`${name} is no private key in PEM.`, { cause: error });
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} is no private key in PEM.`, {
+      cause: error,
+    });
   }
   const details = object?.asymmetricKeyDetails;
   if (
@@ -39,7 +45,8 @@ const privateKeyOf = (key, algorithm, name) => {
     object.asymmetricKeyType !== spec.type ||
     (spec.curve !== undefined && details?.namedCurve !== spec.curve)
   ) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `${name} must be a private key of ${algorithm === 'ES256' ? 'P-256' : 'RSA'}.`,
     );
   }
@@ -58,7 +65,9 @@ const privateKeyOf = (key, algorithm, name) => {
  */
 const signJwt = (header, claims, key) => {
   const spec = ALGORITHMS.get(header.alg);
-  if (spec === undefined) throw new TypeError(`No JWT algorithm ${header.alg}.`);
+  if (spec === undefined) {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', `No JWT algorithm ${header.alg}.`);
+  }
   const input = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(claims))}`;
   const signature = sign(
     'sha256',

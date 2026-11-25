@@ -8,6 +8,7 @@ const { Buffer } = require('node:buffer');
 const { timingSafeEqual } = require('node:crypto');
 const { QueueError } = require('./errors.js');
 const { macJson } = require('../internal/canonical-json.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const MIN_SECRET_BYTES = 32;
 const KEY_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -23,17 +24,23 @@ const checkKey = (key, keys) => {
   const id = key?.id;
   const secret = key?.secret;
   if (typeof id !== 'string' || !KEY_ID.test(id)) {
-    throw new TypeError('The id of a signing key is 1 to 64 of A-Z, a-z, 0-9, ".", "_" and "-".');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'The id of a signing key is 1 to 64 of A-Z, a-z, 0-9, ".", "_" and "-".',
+    );
   }
   if (
     (typeof secret !== 'string' && !(secret instanceof Uint8Array)) ||
     secretBytes(secret) < MIN_SECRET_BYTES
   ) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `The secret of the signing key ${id} must hold ${MIN_SECRET_BYTES} bytes at least.`,
     );
   }
-  if (keys.has(id)) throw new TypeError(`The signing key ${id} is given twice.`);
+  if (keys.has(id)) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `The signing key ${id} is given twice.`);
+  }
   keys.set(id, secret);
 };
 
@@ -51,7 +58,10 @@ const checkKey = (key, keys) => {
 const keyringOf = (signingKeys) => {
   if (signingKeys === undefined) return undefined;
   if (!Array.isArray(signingKeys) || signingKeys.length === 0) {
-    throw new TypeError('signingKeys must be a non-empty array of { id, secret }.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'signingKeys must be a non-empty array of { id, secret }.',
+    );
   }
   const known = keyrings.get(signingKeys);
   if (known !== undefined) return known;

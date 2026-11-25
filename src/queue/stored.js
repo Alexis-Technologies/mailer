@@ -6,6 +6,7 @@ const { Buffer } = require('node:buffer');
 const { toBase64 } = require('../internal/base64.js');
 // One test of an object and of content for the messages and their jobs.
 const { isContent, isObject } = require('../internal/channel/message.js');
+const { MailerRangeError } = require('../core/errors.js');
 
 /**
  * Whether a value is a string of 1 to `max` characters.
@@ -29,7 +30,8 @@ const isText = (value, max) => typeof value === 'string' && value.length > 0 && 
 const storeBytes = (content, counter, config, what) => {
   counter.bytes += content.byteLength;
   if (counter.bytes > config.maxInlineAttachmentBytes) {
-    throw new RangeError(
+    throw new MailerRangeError(
+      'ALX_ERR_LIMIT_EXCEEDED',
       `The ${what} of a job hold more than ${config.maxInlineAttachmentBytes} bytes; ` +
         'give larger ones as { ref }, resolved by the worker.',
     );

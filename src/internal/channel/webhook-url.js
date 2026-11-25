@@ -4,6 +4,7 @@
 // written into the error, which would put the secret into a log.
 
 const { isLoopbackHost } = require('../loopback.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 /**
  * Checks the URL of a webhook without showing it.
@@ -19,17 +20,22 @@ const checkWebhookUrl = (value, name) => {
   try {
     url = new URL(value);
   } catch {
-    throw new TypeError(`\`${name}\` must be a URL; it is a credential, not shown here.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `\`${name}\` must be a URL; it is a credential, not shown here.`,
+    );
   }
   // fetch refuses a URL with credentials, and its error prints the URL whole.
   if (url.username !== '' || url.password !== '') {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `\`${name}\` must carry no user or password; it is a credential, not shown here.`,
     );
   }
   if (url.protocol === 'https:') return url;
   if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) return url;
-  throw new TypeError(
+  throw new MailerTypeError(
+    'ALX_ERR_INVALID_CONFIG',
     `\`${name}\` must use HTTPS, or plain HTTP only to a loopback host; it is a credential, ` +
       'not shown here.',
   );

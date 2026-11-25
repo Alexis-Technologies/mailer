@@ -1,18 +1,22 @@
 // Ported from upyo v0.7.0 (packages/pool/src/config.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
+
 /**
  * Creates a resolved pool configuration with defaults applied.
  *
  * @param config The pool configuration.
  * @returns The resolved configuration with defaults.
- * @throws {Error} If the configuration is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is set.
+ * @throws {Error} If the configuration is invalid otherwise.
  */
 const createPoolConfig = (config) => {
   // Upstream accepted it and never read it; honored, it would send a message
   // that went out through one transport again through the others.
   if (config.continueOnSuccess) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       '`continueOnSuccess` is not supported: it would deliver a sent message again through ' +
         'the other transports.',
     );

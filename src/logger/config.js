@@ -2,6 +2,8 @@
 // pino-like logger passed in: pino's level names, and no LogTape category.
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
+
 /** The level names of pino (LogTape's `warning` is pino's `warn`). */
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 const LEVEL_NAMES = new Set(LEVELS);
@@ -11,8 +13,8 @@ const LEVEL_NAMES = new Set(LEVELS);
  *
  * @param options User-provided transport options.
  * @returns Fully resolved transport options.
- * @throws {TypeError} If the logger is missing, a level is not one of pino's,
- *                     or the logger has no method for a configured level (that
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the logger is missing,
+ *                     a level is not one of pino's, or the logger has no method for a configured level (that
  *                     of the retries only when a transport is wrapped).
  */
 const resolveLoggerTransportOptions = (options) => {
@@ -22,7 +24,8 @@ const resolveLoggerTransportOptions = (options) => {
     logger === null ||
     (typeof logger !== 'object' && typeof logger !== 'function')
   ) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'Expected a logger: an object with a method per level, such as a pino logger.',
     );
   }
@@ -41,12 +44,16 @@ const resolveLoggerTransportOptions = (options) => {
     // method for the retries.
     if (event === 'retrying' && !wrapped) continue;
     if (!LEVEL_NAMES.has(level)) {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         `Expected levels.${event} to be one of ${LEVELS.join(', ')}: ${JSON.stringify(level)}`,
       );
     }
     if (typeof logger[level] !== 'function') {
-      throw new TypeError(`Expected the logger to have a ${level}() method for levels.${event}.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `Expected the logger to have a ${level}() method for levels.${event}.`,
+      );
     }
   }
   return {

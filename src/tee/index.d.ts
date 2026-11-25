@@ -106,7 +106,7 @@ export declare class TeeTransport<
   /**
    * @param primary The transport whose receipt is returned.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(primary: Transport<TProviderId, TMessage>, config: TeeConfig<TMessage>);
   /**

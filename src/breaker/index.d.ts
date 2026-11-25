@@ -109,7 +109,7 @@ export declare class CircuitBreakerTransport<
   /**
    * @param transport The transport to guard.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if an option is invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: CircuitBreakerConfig);
   /** The state of the circuit, `half-open` when the next send would be a probe. */

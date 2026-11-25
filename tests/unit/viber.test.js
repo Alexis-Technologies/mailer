@@ -185,8 +185,14 @@ describe('Viber', () => {
   });
 
   it('should check the options when made, the token never shown', () => {
-    assert.throws(() => new ViberTransport({ authToken: TOKEN }), /needs sender.name/);
-    assert.throws(() => transport({ sender: { name: 'x'.repeat(29) } }), /28 characters/);
+    assert.throws(() => new ViberTransport({ authToken: TOKEN }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs sender.name/,
+    });
+    assert.throws(() => transport({ sender: { name: 'x'.repeat(29) } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /28 characters/,
+    });
     assert.throws(
       () => transport({ sender: { name: 'S', avatar: 'http://x.example/a' } }),
       TypeError,

@@ -124,7 +124,10 @@ describe('Render', () => {
     );
     const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6;
     assert.ok(elapsedMs < 2000, `took ${elapsedMs} ms`);
-    assert.throws(() => htmlToText(undefined), /htmlToText takes a string/);
+    assert.throws(() => htmlToText(undefined), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /htmlToText takes a string/,
+    });
   });
 
   it('should drop the spaces and tabs before a break, in however many pieces', () => {
@@ -189,12 +192,18 @@ describe('Render', () => {
       content: await renderContent(upper, 'hello'),
     });
     assert.deepStrictEqual(message.content, { html: '<p>HELLO</p>', text: 'HELLO' });
-    await assert.rejects(renderContent({}, 'x'), /renderer must have a render method/);
+    await assert.rejects(renderContent({}, 'x'), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /renderer must have a render method/,
+    });
     await assert.rejects(
       renderContent(upper, 'x', { autoText: 'yes' }),
       /autoText must be a boolean/,
     );
-    await assert.rejects(renderContent({ render: () => ({}) }), /neither html nor text/);
+    await assert.rejects(renderContent({ render: () => ({}) }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /neither html nor text/,
+    });
     await assert.rejects(renderContent({ render: () => undefined }), /neither html nor text/);
     await assert.rejects(renderContent({ render: () => ({ html: 1 }) }), /as strings/);
     await assert.rejects(renderContent({ render: () => ({ html: '', text: 2 }) }), /as strings/);
@@ -221,10 +230,10 @@ describe('Render', () => {
     });
     await assert.rejects(renderFields({}, 'x'), /renderer must have a render method/);
     await assert.rejects(renderFields(plain, 'x', { autoText: 1 }), /autoText must be a boolean/);
-    await assert.rejects(
-      renderFields({ render: () => ({ text: 'x', subject: 1 }) }),
-      /subject as a string/,
-    );
+    await assert.rejects(renderFields({ render: () => ({ text: 'x', subject: 1 }) }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /subject as a string/,
+    });
     await assert.rejects(renderFields({ render: () => undefined }), /neither html nor text/);
   });
 
@@ -267,8 +276,14 @@ describe('Render', () => {
     ]);
     // Changed in the port: unemail fell back to the derived text unseen.
     await assert.rejects(reactEmail.render('broken'), /no plain text/);
-    await assert.rejects(reactEmail.render(null), /needs an element/);
-    assert.throws(() => createReactEmailRenderer(), /needs render/);
+    await assert.rejects(reactEmail.render(null), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /needs an element/,
+    });
+    assert.throws(() => createReactEmailRenderer(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs render/,
+    });
     assert.throws(() => createReactEmailRenderer({ render: fake, plainText: 1 }), /plainText/);
   });
 });

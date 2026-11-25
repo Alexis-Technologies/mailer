@@ -108,7 +108,8 @@ const message = createMessage({ ...fields, content: { html }, attachments });
 ```
 
 Each image holds at most `maxBytes` (25 MiB), and HTML longer than `maxLength`
-(64 Mi characters) is refused with a `RangeError` before it is read.
+(64 Mi characters) is refused with a `MailerRangeError` (`ALX_ERR_LIMIT_EXCEEDED`) before it
+is read.
 
 ## Multiple attachments
 
@@ -271,7 +272,7 @@ If the content type comes from outside your application, pass it to
 The SMTP transport writes the content type and the content ID into the MIME
 part headers as given, so a value carrying a carriage return or line feed would
 end that header field and turn the rest into further header fields.
-`createMessage()` rejects both characters with a `TypeError`.  A browser's
+`createMessage()` rejects both characters with a `MailerTypeError` (`ALX_ERR_INVALID_MESSAGE`).  A browser's
 declared upload type is a common source of such a value.
 
 Whether you're working with simple file uploads or complex inline attachments

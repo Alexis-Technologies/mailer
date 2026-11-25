@@ -5,12 +5,13 @@
 // in, LF line endings by default, DKIM from ./mime, and a timeout and a bound
 // on the processes at once, which nodemailer had not.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkDkimConfig } = require('../mime/dkim/types.js');
 
 const NEWLINES = new Set(['lf', 'crlf']);
 
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
 };
 
 // 0 and Infinity mean none, as for the other transports.
@@ -49,7 +50,7 @@ const checkArgs = (args) => {
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if an option is invalid.
  * @internal
  */
 const createSendmailConfig = (config = {}) => {

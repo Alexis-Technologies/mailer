@@ -303,7 +303,7 @@ describe('composeMessage()', () => {
       composeMessage(message(), {
         dkim: { signatures: [{ ...signature, signingDomain: 'x'.repeat(1000) }] },
       }),
-      TypeError,
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG' },
     );
     await assert.rejects(
       composeMessage(message(), {
@@ -311,7 +311,11 @@ describe('composeMessage()', () => {
           signatures: [{ ...signature, headerFields: Array(100).fill('x-long-field-name') }],
         },
       }),
-      RangeError,
+      {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+        message: 'Signed MIME header exceeds the RFC 5322 line limit.',
+      },
     );
   });
 

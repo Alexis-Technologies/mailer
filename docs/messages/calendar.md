@@ -95,7 +95,7 @@ const message = createMessage({
 ```
 
 An object declaring a different method, or none at all, is rejected with a
-`TypeError` rather than sent as something a client will mishandle.  Line endings
+`MailerTypeError` (`ALX_ERR_INVALID_MESSAGE`) rather than sent as something a client will mishandle.  Line endings
 are normalized to the CRLF [RFC 5545] requires, so an object held with plain
 newlines works as it is.
 

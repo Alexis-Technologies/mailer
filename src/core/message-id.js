@@ -3,6 +3,7 @@
 
 const { generateId } = require('./id.js');
 const { isDotAtomText, isDtextBetween } = require('./text.js');
+const { MailerTypeError } = require('./errors.js');
 
 /**
  * Generates a globally unique message identifier rooted in a domain.
@@ -87,7 +88,10 @@ const parseMessageId = (value) => {
  */
 const formatMessageId = (id) => {
   if (!isMessageId(id)) {
-    throw new TypeError(`Invalid message ID: ${JSON.stringify(id)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      `Invalid message ID: ${JSON.stringify(id)}`,
+    );
   }
   return `<${id}>`;
 };
@@ -123,7 +127,10 @@ const isMessageId = (id) => {
  */
 const normalizeIdRight = (domain) => {
   if (typeof domain !== 'string' || !isIdRight(domain)) {
-    throw new TypeError(`Invalid message ID domain: ${JSON.stringify(domain)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_ARGUMENT',
+      `Invalid message ID domain: ${JSON.stringify(domain)}`,
+    );
   }
   if (!hasNonAscii(domain) || !dnsNamePattern.test(domain)) return domain;
   // `URL` applies IDNA, which is the only Punycode implementation available on

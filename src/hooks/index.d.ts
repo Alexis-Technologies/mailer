@@ -108,7 +108,7 @@ export declare class HooksTransport<
   /**
    * @param transport The transport to wrap.
    * @param hooks The hooks.
-   * @throws {TypeError} If a hook is not a function.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if a hook is not a function.
    */
   constructor(transport: Transport<TProviderId, TMessage>, hooks?: Hooks<TMessage>);
   /** Sends one message between its hooks. */

@@ -167,7 +167,10 @@ describe('Audit', () => {
     sink.clear();
     assert.deepStrictEqual(sink.events, []);
     assert.strictEqual(sink.stateOf('c1'), undefined);
-    assert.throws(() => sink.append({}), /has an id/);
+    assert.throws(() => sink.append({}), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /has an id/,
+    });
     assert.throws(() => createMemoryAuditSink({ maxEvents: 0 }), /maxEvents/);
     assert.strictEqual(createMemoryAuditSink().events.length, 0);
   });
@@ -200,7 +203,10 @@ describe('Audit', () => {
       ['warn', 'message.complained', 'complained', 'audit'],
       ['info', 'message.other', 'other', 'audit'],
     ]);
-    assert.throws(() => createLoggerAuditSink(), /needs a logger/);
+    assert.throws(() => createLoggerAuditSink(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs a logger/,
+    });
     assert.throws(
       () => createLoggerAuditSink(logger, { levels: { failed: 'loud' } }),
       /level of failed/,
@@ -230,7 +236,10 @@ describe('Audit', () => {
       .catch((error) => error);
     assert.ok(twice instanceof AggregateError);
     assert.strictEqual(twice.errors.length, 2);
-    assert.throws(() => combineAuditSinks(ok, {}), /has append/);
+    assert.throws(() => combineAuditSinks(ok, {}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /has append/,
+    });
   });
 
   it('should tell whether a sink holds an event, combined ones if any can', async () => {

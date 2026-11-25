@@ -36,7 +36,11 @@ describe('index', () => {
             serviceName: 'my-email-service',
             serviceVersion: '1.2.3',
           }),
-        { name: 'TypeError', message: /^serviceName is not supported/ },
+        {
+          name: 'MailerTypeError',
+          code: 'ALX_ERR_INVALID_CONFIG',
+          message: /^serviceName is not supported/,
+        },
       );
     });
 
@@ -52,7 +56,11 @@ describe('index', () => {
               metrics: { endpoint: 'http://prometheus:9090/api/v1/write' },
             },
           }),
-        { name: 'TypeError', message: /^auto is not supported/ },
+        {
+          name: 'MailerTypeError',
+          code: 'ALX_ERR_INVALID_CONFIG',
+          message: /^auto is not supported/,
+        },
       );
     });
 

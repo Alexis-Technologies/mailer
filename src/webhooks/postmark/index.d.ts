@@ -9,7 +9,7 @@ import type { BasicWebhookVerifierOptions, WebhookResult, WebhookVerifier } from
  * Postmark signs no time or id, so nothing holds a request to a window or
  * takes it once.  A bounce is read by its type.
  *
- * @throws {TypeError} If a credential is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a credential is missing.
  */
 export declare function createPostmarkWebhookVerifier(
   options: BasicWebhookVerifierOptions,

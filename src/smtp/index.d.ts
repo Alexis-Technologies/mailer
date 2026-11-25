@@ -736,8 +736,11 @@ export declare class SmtpTransport
    *
    * @param config SMTP configuration including server details, authentication,
    *               and options.
-   * @throws {RangeError} If `config.poolSize` is neither a positive integer nor
-   *                        `Infinity`.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if `config.poolSize` is
+   *                        neither a positive integer nor `Infinity`.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the DKIM configuration
+   *                     is invalid, or a PEM key of it cannot be read (unless it
+   *                     sends unsigned), or another option is invalid.
    */
   constructor(config: SmtpConfig);
   /**

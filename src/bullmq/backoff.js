@@ -4,6 +4,8 @@
 // in BullMQ as it does in the queue.  The errors are told apart by name, as
 // BullMQ reads them, so the package imports nothing of it.
 
+const { MailerTypeError } = require('../core/errors.js');
+
 // The backoff type of the jobs of the queue, read by the strategy below.
 const MAILER_BACKOFF_TYPE = 'alexify-mailer';
 
@@ -68,7 +70,10 @@ const isSettledError = (error) => typeof error === 'object' && error !== null &&
  */
 const createBullMQBackoffStrategy = (fallback) => {
   if (fallback !== undefined && typeof fallback !== 'function') {
-    throw new TypeError('The fallback backoff strategy must be a function.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'The fallback backoff strategy must be a function.',
+    );
   }
   return (attemptsMade, type, error, job) => {
     if (type === MAILER_BACKOFF_TYPE) {

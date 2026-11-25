@@ -199,7 +199,11 @@ describe('Scaleway', () => {
     await assert.rejects(transport().verify(), /Scaleway refused the credentials/);
     assert.throws(() => new ScalewayTransport({ projectId: PROJECT }), /needs secretKey/);
     assert.throws(() => new ScalewayTransport({ secretKey: 'k' }), /needs projectId/);
-    assert.throws(() => transport({ region: 'fr-par/../x' }), /region must be a Scaleway region/);
+    assert.throws(() => transport({ region: 'fr-par/../x' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /region must be a Scaleway region/,
+    });
     assert.throws(() => transport({ region: 1 }), /region must be a Scaleway region/);
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), /baseUrl/);
     const made = transport();

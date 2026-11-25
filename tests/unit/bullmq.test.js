@@ -138,7 +138,10 @@ describe('BullMQ', () => {
     assert.strictEqual(own.closed, 0);
     // Without Worker, a driver only enqueues.
     const producer = createBullMQDriver({ bullmq: { Queue: own } });
-    assert.throws(() => producer.consume(async () => ({ type: 'ack' })), /bullmq\.Worker/);
+    assert.throws(() => producer.consume(async () => ({ type: 'ack' })), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /bullmq\.Worker/,
+    });
   });
 
   it('should run the processor in a worker with the strategy of the queue, its events logged', async () => {
@@ -254,7 +257,10 @@ describe('BullMQ', () => {
     assert.strictEqual(strategy(2, MAILER_BACKOFF_TYPE, new Error('other')), 2000);
     assert.strictEqual(strategy(3, MAILER_BACKOFF_TYPE), 3000);
     assert.throws(() => strategy(1, 'custom'), /Unknown backoff strategy custom/);
-    assert.throws(() => createBullMQBackoffStrategy(1), /must be a function/);
+    assert.throws(() => createBullMQBackoffStrategy(1), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /must be a function/,
+    });
     // A failure is unrecoverable, its addresses redacted.
     const fail = await failureOf(
       processorOf({ type: 'fail', code: 'x.rejected', reason: 'for ada@example.com' })(fakeJob()),
@@ -357,11 +363,14 @@ describe('BullMQ', () => {
     assert.strictEqual(createBullMQBackoffStrategy()(2, MAILER_BACKOFF_TYPE, error), 2000);
     await new Promise(setImmediate);
     assert.ok(warnings.includes('MAILER_QUEUE_HANDLER_THREW'));
-    assert.throws(() => createBullMQProcessor(), /needs a handler/);
-    assert.throws(
-      () => createBullMQProcessor(async () => {}, { rateLimit: 1 }),
-      /rateLimit must be a function/,
-    );
+    assert.throws(() => createBullMQProcessor(), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /needs a handler/,
+    });
+    assert.throws(() => createBullMQProcessor(async () => {}, { rateLimit: 1 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /rateLimit must be a function/,
+    });
   });
 
   it('should rate limit a queue-wide retry through the queue, or the worker of an old BullMQ', async () => {
@@ -405,7 +414,10 @@ describe('BullMQ', () => {
     for (const [options, pattern] of cases) {
       assert.throws(() => createBullMQDriver(options), pattern);
     }
-    assert.throws(() => createBullMQDriver(), /needs bullmq/);
+    assert.throws(() => createBullMQDriver(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs bullmq/,
+    });
     const driver = createBullMQDriver({ bullmq, priorities: { high: 10 } });
     assert.throws(() => driver.consume(async () => {}, { concurrency: 0 }), /concurrency/);
     assert.strictEqual(typeof driver.createProcessor(async () => ({ type: 'ack' })), 'function');

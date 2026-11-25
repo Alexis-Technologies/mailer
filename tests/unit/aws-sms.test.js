@@ -236,9 +236,18 @@ describe('AWS SMS', () => {
   });
 
   it('should check the options when made, the secret never shown', () => {
-    assert.throws(() => new AwsSmsTransport({}), /needs credentials/);
-    assert.throws(() => transport({ region: 'evil.example/' }), /Invalid AWS region/);
-    assert.throws(() => transport({ messageType: 'OTP' }), /TRANSACTIONAL/);
+    assert.throws(() => new AwsSmsTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs credentials/,
+    });
+    assert.throws(() => transport({ region: 'evil.example/' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /Invalid AWS region/,
+    });
+    assert.throws(() => transport({ messageType: 'OTP' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /TRANSACTIONAL/,
+    });
     assert.ok(!JSON.stringify(transport()).includes('secret-key'));
   });
 

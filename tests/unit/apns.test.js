@@ -382,22 +382,41 @@ describe('APNs', () => {
       if (before === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = before;
     });
-    assert.throws(() => transport({ environment: undefined }), /environment must be production/);
-    assert.throws(() => transport({ teamId: 'team' }), /teamId must be the ten characters/);
-    assert.throws(() => transport({ keyId: undefined }), /keyId must be/);
-    assert.throws(() => transport({ topic: '' }), /needs topic/);
+    assert.throws(() => transport({ environment: undefined }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /environment must be production/,
+    });
+    assert.throws(() => transport({ teamId: 'team' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /teamId must be the ten characters/,
+    });
+    assert.throws(() => transport({ keyId: undefined }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /keyId must be/,
+    });
+    assert.throws(() => transport({ topic: '' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs topic/,
+    });
     const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
     assert.throws(() => transport({ privateKey: rsa }), /P-256/);
     assert.throws(() => transport({ privateKey: 'not a key' }), /no private key/);
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), TypeError);
     for (const name of ['pingIntervalMs', 'pingTimeoutMs']) {
       for (const value of [0, -1, Number.NaN, 2 ** 31, '10']) {
-        assert.throws(() => transport({ [name]: value }), /must be a positive number/, name);
+        assert.throws(
+          () => transport({ [name]: value }),
+          { code: 'ALX_ERR_INVALID_CONFIG', message: /must be a positive number/ },
+          name,
+        );
       }
       assert.ok(transport({ [name]: 5000 }));
     }
     for (const value of [0, 65, 1.5, '2']) {
-      assert.throws(() => transport({ maxSessions: value }), /maxSessions must be/);
+      assert.throws(() => transport({ maxSessions: value }), {
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /maxSessions must be/,
+      });
     }
     assert.ok(transport({ maxSessions: 4 }));
     const body = KEY.split('\n')[1];

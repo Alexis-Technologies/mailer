@@ -35,11 +35,13 @@ describe('Retry', () => {
   it('should validate the options', () => {
     const base = sequence(success);
     assert.throws(() => createRetryTransport(base, { maxAttempts: 0 }), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'maxAttempts must be an integer greater than or equal to 1.',
     });
     assert.throws(() => createRetryTransport(base, { backoff: { factor: 0.5 } }), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'backoff.factor must be greater than or equal to 1.',
     });
     assert.ok(new RetryTransport(base) instanceof RetryTransport);

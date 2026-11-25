@@ -3,6 +3,7 @@
 // read by, is refused rather than accepted and never read.
 
 const { checkExtensions } = require('./environment.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 /**
  * Checks the options passed on to an engine, and gives a copy of them.
@@ -17,11 +18,15 @@ const { checkExtensions } = require('./environment.js');
 const checkEngineOptions = (options, reserved, engine) => {
   if (options === undefined) return {};
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
-    throw new TypeError(`The options of the ${engine} engine must be an object.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `The options of the ${engine} engine must be an object.`,
+    );
   }
   for (const name of Object.keys(options)) {
     if (reserved.has(name)) {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         `${name} is set by the ${engine} engine of ./templates, which reads templates ` +
           'through its loader.',
       );
@@ -46,12 +51,15 @@ const checkEngineOptions = (options, reserved, engine) => {
  */
 const checkEscaping = (options, given, switches, engine) => {
   const allowed = options.allowUnescaped ?? false;
-  if (typeof allowed !== 'boolean') throw new TypeError('allowUnescaped must be a boolean.');
+  if (typeof allowed !== 'boolean') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'allowUnescaped must be a boolean.');
+  }
   if (allowed) return;
   for (const name of Object.keys(given)) {
     const turnsOff = switches.get(name);
     if (turnsOff !== undefined && turnsOff(given[name])) {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         `${name} turns off the escaping of the ${engine} engine: pass it allowUnescaped: true ` +
           'to allow that.',
       );
@@ -67,7 +75,9 @@ const checkEscaping = (options, given, switches, engine) => {
 const checkEngineExtensions = (extensions, defaults) => {
   if (extensions === undefined) return Object.freeze([...defaults]);
   const checked = checkExtensions(extensions, 'extensions');
-  if (checked.length === 0) throw new TypeError('extensions must name one at least.');
+  if (checked.length === 0) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'extensions must name one at least.');
+  }
   return checked;
 };
 
@@ -79,11 +89,11 @@ const checkEngineExtensions = (extensions, defaults) => {
 const checkFunctions = (record, what) => {
   if (record === undefined) return {};
   if (typeof record !== 'object' || record === null || Array.isArray(record)) {
-    throw new TypeError(`${what} must be an object of functions.`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must be an object of functions.`);
   }
   for (const name of Object.keys(record)) {
     if (typeof record[name] !== 'function') {
-      throw new TypeError(`${what}.${name} must be a function.`);
+      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what}.${name} must be a function.`);
     }
   }
   return record;
@@ -97,7 +107,7 @@ const checkFunctions = (record, what) => {
 const checkModule = (value, member, message) => {
   const ok =
     member === undefined ? typeof value === 'function' : typeof value?.[member] === 'function';
-  if (!ok) throw new TypeError(message);
+  if (!ok) throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
   return value;
 };
 

@@ -18,7 +18,7 @@ export interface MailgunWebhookVerifierOptions extends WebhookVerifierOptions {
  * soft bounce, a suppression `rejected`; the user variables are the
  * metadata.
  *
- * @throws {TypeError} If the key is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the key is missing.
  */
 export declare function createMailgunWebhookVerifier(
   options: MailgunWebhookVerifierOptions,

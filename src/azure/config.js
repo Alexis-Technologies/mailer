@@ -5,6 +5,7 @@
 // `process.env`, and the endpoint must be HTTPS (or HTTP to this machine),
 // where unemail took any `http:` one.
 
+const { MailerTypeError } = require('../core/errors.js');
 const {
   checkConcurrency,
   checkOptionalBoolean,
@@ -23,7 +24,8 @@ const credentialsOf = (config) => {
         ? parseConnectionString(config.connectionString)
         : undefined;
     if (parsed === undefined) {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         'connectionString must be `endpoint=https://…;accesskey=…`, as the Keys of the ' +
           'resource show it.',
       );
@@ -31,7 +33,10 @@ const credentialsOf = (config) => {
     return parsed;
   }
   if (typeof config.endpoint !== 'string' || config.endpoint === '') {
-    throw new TypeError('AzureTransport needs connectionString, or endpoint and accessKey.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'AzureTransport needs connectionString, or endpoint and accessKey.',
+    );
   }
   return { endpoint: config.endpoint, accessKey: config.accessKey };
 };
@@ -41,18 +46,24 @@ const credentialsOf = (config) => {
  *
  * @param config The options.
  * @returns The options with their defaults, the credentials split.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createAzureConfig = (config = {}) => {
   const credentials = credentialsOf(config);
   if (!isAccessKey(credentials.accessKey)) {
-    throw new TypeError('accessKey must be the base64 key of the resource, as its Keys show it.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'accessKey must be the base64 key of the resource, as its Keys show it.',
+    );
   }
   checkSecureUrl(credentials.endpoint, 'endpoint');
   const apiVersion = config.apiVersion ?? '2025-09-01';
   if (typeof apiVersion !== 'string' || !API_VERSION.test(apiVersion)) {
-    throw new TypeError(`apiVersion must be a date such as 2025-09-01: ${String(apiVersion)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `apiVersion must be a date such as 2025-09-01: ${String(apiVersion)}`,
+    );
   }
   const resolved = {
     endpoint: credentials.endpoint.replace(/\/+$/, ''),

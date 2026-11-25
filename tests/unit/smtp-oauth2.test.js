@@ -420,7 +420,11 @@ describe('OAuth2TokenManager', () => {
           refreshToken: 'refresh-token',
           tokenEndpoint: 'http://oauth2.example.com/token',
         }),
-      TypeError,
+      {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /^OAuth 2\.0 token endpoint must use HTTPS/,
+      },
     );
   });
 

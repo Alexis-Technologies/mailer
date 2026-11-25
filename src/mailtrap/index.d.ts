@@ -129,7 +129,8 @@ export type ResolvedMailtrapConfig = Required<
  *
  * @param config The Mailtrap configuration with optional fields.
  * @returns A resolved configuration with all defaults applied.
- * @throws {RangeError} If `sandbox` is `true` and `inboxId` is missing.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` If `sandbox` is `true` and `inboxId`
+ *                            is missing.
  */
 export declare function createMailtrapConfig(config: MailtrapConfig): ResolvedMailtrapConfig;
 
@@ -232,8 +233,10 @@ export interface MailtrapEmail {
  * @param config The resolved Mailtrap configuration.
  * @param signal Optional abort signal for cancellation.
  * @returns JSON object ready for Mailtrap API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If the message has no text or HTML content.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an invalid message
+ *   identifier.
+ * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` If the message has no text or HTML
+ *                            content.
  * @throws {Error} If the caller aborts the operation.
  */
 

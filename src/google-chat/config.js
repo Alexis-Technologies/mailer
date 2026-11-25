@@ -1,6 +1,7 @@
 // Not ported: the options of the Google Chat transport: the URL of a webhook
 // of a space, the service account of a Chat app, or both.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
@@ -10,7 +11,8 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid, or neither credential given.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid, or
+ * neither credential given.
  * @internal
  */
 const createGoogleChatConfig = (config = {}) => {
@@ -20,10 +22,16 @@ const createGoogleChatConfig = (config = {}) => {
       : checkCredential(config.webhookUrl, 'webhookUrl', 'GoogleChatTransport');
   const account = config.serviceAccount;
   if (account !== undefined && (account === null || typeof account !== 'object')) {
-    throw new TypeError('serviceAccount of GoogleChatTransport is the parsed JSON of an account.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'serviceAccount of GoogleChatTransport is the parsed JSON of an account.',
+    );
   }
   if (webhookUrl === undefined && account === undefined) {
-    throw new TypeError('GoogleChatTransport needs webhookUrl, serviceAccount or both.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'GoogleChatTransport needs webhookUrl, serviceAccount or both.',
+    );
   }
   const resolved = {
     webhookUrl,

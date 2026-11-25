@@ -270,7 +270,7 @@ describe('resolveCalendarContent()', () => {
         resolveCalendarContent({
           content: ics('BEGIN:VCALENDAR', 'METHOD:REQ', '', ' UEST', 'END:VCALENDAR'),
         }),
-      { name: 'TypeError', message: /empty line/ },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /empty line/ },
     );
   });
 
@@ -309,7 +309,8 @@ describe('resolveCalendarContent()', () => {
 
   it('should reject a method that disagrees with the content', () => {
     assert.throws(() => resolveCalendarContent({ method: 'CANCEL', content: request }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /METHOD/,
     });
   });
@@ -321,7 +322,7 @@ describe('resolveCalendarContent()', () => {
           method: 'REQUEST',
           content: ics('BEGIN:VCALENDAR', 'VERSION:2.0', 'END:VCALENDAR'),
         }),
-      { name: 'TypeError', message: /METHOD/ },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /METHOD/ },
     );
   });
 
@@ -365,7 +366,8 @@ describe('resolveCalendarContent()', () => {
   for (const [description, calendar] of Object.entries(invalid)) {
     it(`should reject ${description}`, () => {
       assert.throws(() => resolveCalendarContent(calendar), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
       });
     });
   }
@@ -396,7 +398,8 @@ describe('createCalendarAttachment()', () => {
 
   it('should reject invalid calendar content', () => {
     assert.throws(() => createCalendarAttachment({ content: 'nope' }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 });

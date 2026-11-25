@@ -127,7 +127,10 @@ describe('Webhooks MailerSend', () => {
       verifier.verify({ body: notEvent, headers: { signature: hmac('ms-secret', notEvent) } }),
       'payload',
     );
-    assert.throws(() => createMailerSendWebhookVerifier({}), /secret/);
+    assert.throws(() => createMailerSendWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /secret/,
+    });
   });
 });
 
@@ -251,7 +254,10 @@ describe('Webhooks Mailtrap', () => {
       ).events,
       [],
     );
-    assert.throws(() => createMailtrapWebhookVerifier({}), /secret/);
+    assert.throws(() => createMailtrapWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /secret/,
+    });
   });
 });
 
@@ -325,7 +331,10 @@ describe('Webhooks Brevo', () => {
     assert.deepStrictEqual({ ...many.events[5].metadata }, {});
     await rejects(custom.verify({ body: '"x"', headers: { 'x-webhook-token': 't0k' } }), 'payload');
     assert.throws(() => createBrevoWebhookVerifier({}), /token is required/);
-    assert.throws(() => createBrevoWebhookVerifier({ token: 't', header: '' }), /header/);
+    assert.throws(() => createBrevoWebhookVerifier({ token: 't', header: '' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /header/,
+    });
   });
 });
 
@@ -400,7 +409,10 @@ describe('Webhooks Mailjet', () => {
       verifier.verify({ body: '[]', headers: { authorization: basic('mj', 'pw') } }),
       'payload',
     );
-    assert.throws(() => createMailjetWebhookVerifier({ username: 'mj' }), /password is required/);
+    assert.throws(() => createMailjetWebhookVerifier({ username: 'mj' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /password is required/,
+    });
   });
 });
 
@@ -471,6 +483,9 @@ describe('Webhooks SparkPost', () => {
       verifier.verify({ body: '{}', headers: { Authorization: basic('sp', 'pw') } }),
       'payload',
     );
-    assert.throws(() => createSparkPostWebhookVerifier({}), /username is required/);
+    assert.throws(() => createSparkPostWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /username is required/,
+    });
   });
 });

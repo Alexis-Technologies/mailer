@@ -173,10 +173,16 @@ describe('Internal', () => {
   it('should take a timeout as a number of milliseconds or none, retries as a whole number', () => {
     for (const timeoutMs of [0, 1, 30_000, Infinity]) checkRequestOptions(timeoutMs, 0);
     for (const timeoutMs of [-1, Number.NaN, '30000', undefined]) {
-      assert.throws(() => checkRequestOptions(timeoutMs, 3), RangeError);
+      assert.throws(() => checkRequestOptions(timeoutMs, 3), {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     for (const retries of [-1, 1.5, Infinity, '3']) {
-      assert.throws(() => checkRequestOptions(30_000, retries), RangeError);
+      assert.throws(() => checkRequestOptions(30_000, retries), {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   });
 
@@ -233,7 +239,11 @@ describe('Internal', () => {
     ];
     for (const url of allowed) checkSecureUrl(url, 'baseUrl');
     for (const url of ['http://api.example.com', 'http://10.0.0.1/', 'ftp://a.example', 'nope']) {
-      assert.throws(() => checkSecureUrl(url, 'baseUrl'), TypeError, url);
+      assert.throws(
+        () => checkSecureUrl(url, 'baseUrl'),
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG' },
+        url,
+      );
     }
   });
 
@@ -298,11 +308,17 @@ describe('Internal', () => {
     assert.strictEqual(await readText(new Response(null)), '');
 
     const long = counted(100, 1024);
-    await assert.rejects(readText(new Response(long.stream), 10 * 1024), RangeError);
+    await assert.rejects(readText(new Response(long.stream), 10 * 1024), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
     assert.ok(long.pulled() < 20, String(long.pulled()));
 
     const declared = new Response('small', { headers: { 'Content-Length': '999999999' } });
-    await assert.rejects(readText(declared), RangeError);
+    await assert.rejects(readText(declared), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   });
 
   it('should not retry an ambiguous failure of a send, unless it has a key', async () => {
@@ -586,7 +602,11 @@ describe('Internal', () => {
     const { checkConcurrency } = require('../../src/internal/config.js');
     for (const concurrency of [1, 8]) checkConcurrency(concurrency);
     for (const concurrency of [0, -1, 1.5, Infinity, '2', undefined]) {
-      assert.throws(() => checkConcurrency(concurrency), RangeError, String(concurrency));
+      assert.throws(
+        () => checkConcurrency(concurrency),
+        { name: 'MailerRangeError', code: 'ALX_ERR_INVALID_CONFIG' },
+        String(concurrency),
+      );
     }
   });
 
@@ -764,5 +784,101 @@ describe('Receipts', () => {
       }
     }
     assert.deepStrictEqual(unnamed, []);
+  });
+});
+
+describe('Errors', () => {
+  const { MailerRangeError, MailerTypeError } = require('../../src/core/errors.js');
+
+  it('should give a refusal of a converter the code ALX_ERR_UNSUPPORTED, a RangeError still', () => {
+    const { RefusalError, refusalFailure } = require('../../src/internal/refusal.js');
+    const refusal = new RefusalError('Plunk takes at most five attachments.');
+    assert.ok(refusal instanceof MailerRangeError);
+    assert.ok(refusal instanceof RangeError);
+    assert.strictEqual(refusal.name, 'MailerRangeError');
+    assert.strictEqual(refusal.code, 'ALX_ERR_UNSUPPORTED');
+    assert.strictEqual(refusal.message, 'Plunk takes at most five attachments.');
+    const receipt = refusalFailure('plunk', refusal);
+    assert.strictEqual(receipt.errors[0].category, 'unsupported');
+    assert.strictEqual(receipt.retryable, false);
+  });
+
+  it('should give an invalid message of a channel the code ALX_ERR_INVALID_MESSAGE', () => {
+    const {
+      InvalidMessageError,
+      channelFailure,
+    } = require('../../src/internal/channel/failure.js');
+    const cause = new Error('the cause');
+    const invalid = new InvalidMessageError('A text of Slack is at most 40000 characters.', {
+      cause,
+    });
+    assert.ok(invalid instanceof MailerTypeError);
+    assert.ok(invalid instanceof TypeError);
+    assert.strictEqual(invalid.code, 'ALX_ERR_INVALID_MESSAGE');
+    assert.strictEqual(invalid.cause, cause);
+    const receipt = channelFailure('slack', 'slack', invalid);
+    assert.strictEqual(receipt.errors[0].category, 'validation');
+    assert.strictEqual(receipt.channel, 'slack');
+  });
+
+  it('should refuse what JSON has not with the code of the caller', () => {
+    const { toJson } = require('../../src/internal/json.js');
+    const { createChannelMessage } = require('../../src/channels/index.js');
+    assert.throws(() => toJson({ at: new Date(0) }, 'context'), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: 'context.at is a Date; pass an ISO string, which JSON has not.',
+    });
+    assert.throws(() => toJson([Number.NaN], 'payload', 'ALX_ERR_INVALID_MESSAGE'), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: 'payload[0] is NaN, which JSON has not.',
+    });
+    assert.throws(
+      () => createChannelMessage({ channel: 'slack', text: 'Hi', payload: { at: new Map() } }),
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /payload\.at/ },
+    );
+  });
+
+  it('should refuse a key of a message, or of what the caller names by its code', () => {
+    const { checkKey } = require('../../src/internal/message-checks.js');
+    assert.throws(() => checkKey('', 'tenantId'), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: 'tenantId must be a string of 1 to 256 characters.',
+    });
+    assert.throws(() => checkKey('a\u0000b', 'locale', 'ALX_ERR_INVALID_ARGUMENT'), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+  });
+
+  it('should refuse a source, a handler or a text of the wrong kind by their codes', () => {
+    const { createPollingDriver } = require('../../src/internal/polling-driver.js');
+    const { countSegments } = require('../../src/internal/channel/segments.js');
+    const noop = async () => undefined;
+    const source = {
+      id: 'memory',
+      enqueue: noop,
+      reserve: noop,
+      extend: noop,
+      ack: noop,
+      retry: noop,
+      fail: noop,
+      release: noop,
+    };
+    assert.throws(() => createPollingDriver({ ...source, ack: undefined }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: 'A queue source has ack(): memory',
+    });
+    assert.throws(() => createPollingDriver(source).consume('handler'), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: 'consume() needs a handler.',
+    });
+    assert.throws(() => countSegments(42), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: 'countSegments needs a string.',
+    });
   });
 });

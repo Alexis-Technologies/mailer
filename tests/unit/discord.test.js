@@ -304,8 +304,14 @@ describe('Discord', () => {
   });
 
   it('should check the credentials when the transport is made, and verify them by reads', async (t) => {
-    assert.throws(() => new DiscordTransport({}), /needs botToken, webhookUrl or both/);
-    assert.throws(() => new DiscordTransport({ botToken: 'a b' }), /holds a space/);
+    assert.throws(() => new DiscordTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs botToken, webhookUrl or both/,
+    });
+    assert.throws(() => new DiscordTransport({ botToken: 'a b' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /holds a space/,
+    });
     assert.throws(
       () => new DiscordTransport({ webhookUrl: 'http://discord.com/api/webhooks/1/SECRET' }),
       (error) => !error.message.includes('SECRET'),

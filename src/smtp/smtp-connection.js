@@ -10,6 +10,7 @@ const { Buffer } = require('node:buffer');
 const { isIP, Socket } = require('node:net');
 const { StringDecoder } = require('node:string_decoder');
 const { connect: tlsConnect, TLSSocket } = require('node:tls');
+const { MailerRangeError, MailerTypeError } = require('../core/errors.js');
 const { generateId } = require('../core/id.js');
 const { createLog } = require('../internal/log.js');
 const { redactRecipients } = require('../internal/redact-addresses.js');
@@ -36,7 +37,8 @@ const MAX_REPLY_LINE_LENGTH = 8192;
 const MAX_REPLY_LINES = 1000;
 
 const createReplyLimitError = () =>
-  new RangeError(
+  new MailerRangeError(
+    'ALX_ERR_LIMIT_EXCEEDED',
     `SMTP reply exceeds ${MAX_REPLY_LINE_LENGTH} characters in a line ` +
       `or ${MAX_REPLY_LINES} lines.`,
   );
@@ -601,7 +603,10 @@ class SmtpConnection {
         typeof tunnel.write !== 'function' ||
         typeof tunnel.setTimeout !== 'function'
       ) {
-        throw new TypeError('connect must resolve to a connected net.Socket.');
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_CONFIG',
+          'connect must resolve to a connected net.Socket.',
+        );
       }
       combined.throwIfAborted();
       this.tunneled = true;
@@ -1215,7 +1220,10 @@ class SmtpConnection {
         : ` ${dsn.mailParameters.join(' ')}`;
     const checkSize = (size, phase = 'preflight') => {
       if (!Number.isSafeInteger(size)) {
-        throw new RangeError('Message size exceeds the safe integer range.');
+        throw new MailerRangeError(
+          'ALX_ERR_LIMIT_EXCEEDED',
+          'Message size exceeds the safe integer range.',
+        );
       }
       if (
         sizeCapability !== null &&

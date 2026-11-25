@@ -1,6 +1,7 @@
 // Not ported: the options of the Vonage transport: the key and secret of
 // the account, the sender, and the URL its delivery receipts go to.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
@@ -12,7 +13,7 @@ const MAX_CALLBACK = 100;
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createVonageConfig = (config = {}) => {
@@ -36,7 +37,10 @@ const createVonageConfig = (config = {}) => {
     checkWebhookUrl(resolved.callback, 'callback');
     // The longest callback the SMS API takes.
     if (resolved.callback.length > MAX_CALLBACK) {
-      throw new TypeError(`VonageTransport: callback is more than ${MAX_CALLBACK} characters.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `VonageTransport: callback is more than ${MAX_CALLBACK} characters.`,
+      );
     }
   }
   checkConcurrency(resolved.concurrency);

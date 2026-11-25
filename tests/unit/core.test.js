@@ -109,7 +109,8 @@ describe('Address', () => {
 describe('Message', () => {
   it('should reject an attachment that is neither a File nor an Attachment', () => {
     assert.throws(() => createMessage({ ...base, attachments: [{}] }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: 'Invalid attachment: {}',
     });
     assert.throws(() => createMessage({ ...base, date: '2020-01-01' }), {
@@ -121,7 +122,8 @@ describe('Message', () => {
 describe('Calendar', () => {
   it('should require the content to begin with a VCALENDAR object', () => {
     assert.throws(() => resolveCalendarContent({ content: 'BEGIN:VEVENT\r\nEND:VEVENT\r\n' }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: 'The calendar content begins with "VEVENT" rather than a VCALENDAR object.',
     });
   });
@@ -202,18 +204,21 @@ describe('Attachment', () => {
 
   it('should reject content of the wrong type', async () => {
     await assert.rejects(readAttachmentContent(Promise.resolve('text')), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: 'Expected attachment bytes to be a Uint8Array.',
     });
     await assert.rejects(readAttachmentContent('text'), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: 'Expected replayable attachment content.',
     });
     const strings = async function* () {
       yield 'not bytes';
     };
     await assert.rejects(readAttachmentContent(strings), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: 'Expected an attachment chunk to be a Uint8Array.',
     });
   });
@@ -387,7 +392,8 @@ describe('Core', () => {
       42,
     ]) {
       assert.throws(() => generateMessageId('example.com', { generateId: () => wrong }), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
         message: /^Invalid message-id from generateId/,
       });
     }
@@ -401,7 +407,11 @@ describe('Message', () => {
     assert.strictEqual(message.tenantId, 'acme');
     assert.strictEqual(createMessage(base).tenantId, undefined);
     for (const tenantId of ['', 'a\nb', 'x'.repeat(257), 42, null]) {
-      assert.throws(() => createMessage({ ...base, tenantId }), TypeError, String(tenantId));
+      assert.throws(
+        () => createMessage({ ...base, tenantId }),
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' },
+        String(tenantId),
+      );
     }
     assert.strictEqual(createMessage({ ...base, tenantId: 'x'.repeat(256) }).tenantId.length, 256);
   });

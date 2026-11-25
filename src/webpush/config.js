@@ -2,6 +2,7 @@
 // application, the time a push lives without an expiry of its own, and the
 // check of the endpoints it sends to.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions } = require('../internal/config.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 const { checkVapid } = require('./vapid.js');
@@ -14,7 +15,7 @@ const DEFAULT_TTL_SECONDS = 28 * 24 * 60 * 60;
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createWebPushConfig = (config = {}) => {
@@ -33,7 +34,10 @@ const createWebPushConfig = (config = {}) => {
     now: checkOptionalFunction(config.now, 'now') ?? Date.now,
   };
   if (!Number.isInteger(resolved.ttl) || resolved.ttl < 0) {
-    throw new TypeError('ttl of WebPushTransport is a whole number of seconds.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'ttl of WebPushTransport is a whole number of seconds.',
+    );
   }
   checkRequestOptions(resolved.timeout, resolved.retries);
   checkConcurrency(resolved.concurrency);

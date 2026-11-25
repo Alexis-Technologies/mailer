@@ -7,6 +7,7 @@
 const net = require('node:net');
 const { domainToASCII } = require('node:url');
 const { ATEXT, isDotAtomText } = require('./text.js');
+const { MailerTypeError } = require('./errors.js');
 
 /**
  * Formats an address object into a string representation.  This function is
@@ -65,7 +66,10 @@ const checkDisplayName = (name) => {
   for (let i = 0; i < name.length; i++) {
     const code = name.charCodeAt(i);
     if ((code < 0x20 && code !== 0x09) || code === 0x7f) {
-      throw new TypeError('A display name must not contain a control character.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        'A display name must not contain a control character.',
+      );
     }
   }
 };

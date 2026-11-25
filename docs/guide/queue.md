@@ -332,7 +332,7 @@ goes unrecorded. Without a transaction, `queued` is told before the job is
 enqueued, so a strict sink that fails refuses the enqueue and nothing is
 enqueued, rather than a job enqueued and reported as failed. A driver that
 writes no transaction (BullMQ, the memory queue) refuses `{ transaction }` with
-a `TypeError` rather than ignore it; the outbox is `transactional`.
+a `MailerTypeError` (`ALX_ERR_INVALID_ARGUMENT`) rather than ignore it; the outbox is `transactional`.
 
 Spans and metrics of the worker (`mailer.queue.jobs`, `mailer.queue.lag`,
 `mailer.queue.job.duration`, `mailer.queue.redeliveries`) come from

@@ -6,6 +6,8 @@ import {
   generateMessageId,
   isRawTransport,
   isVerifiableTransport,
+  MailerRangeError,
+  MailerTypeError,
   parseAddress,
   RawMessageValidationError,
   type Address,
@@ -25,6 +27,7 @@ import {
   type DeliveryEvent,
   type DeliveryUnknownReason,
   type DeliveryEventType,
+  type ErrorCode,
   type ReceiptError,
   type ReceiptErrorCategory,
   type RetryEvent,
@@ -251,6 +254,15 @@ expectType<Promise<Receipt<'router'>>>(router.send(sms));
 expectType<Promise<Receipt<'router'>>>(router.send(message));
 
 expectAssignable<TypeError>(new RawMessageValidationError('Bad line.', 'content', 12, 2));
+
+// The errors of refused input keep the built-in they replace, with a code of
+// the union.
+const configError = new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'retries must be a number.');
+expectAssignable<TypeError>(configError);
+expectType<ErrorCode>(configError.code);
+expectAssignable<RangeError>(new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', 'Too long.'));
+expectAssignable<ErrorCode>('ALX_ERR_NOT_ALLOWED');
+expectError(new MailerTypeError('ERR_INVALID_ARG_TYPE', 'Not ours.'));
 
 // onRetry hears each retry of a transport and of the decorators around it.
 declare const retried: Transport;

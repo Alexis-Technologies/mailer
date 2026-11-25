@@ -16,7 +16,7 @@ export interface LettermintWebhookVerifierOptions extends WebhookVerifierOptions
  * and body in `X-Lettermint-Signature` (`t=…,v1=…`), within five minutes, its
  * delivery id taken once.
  *
- * @throws {TypeError} If the secret is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the secret is missing.
  */
 export declare function createLettermintWebhookVerifier(
   options: LettermintWebhookVerifierOptions,

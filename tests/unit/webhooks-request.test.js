@@ -246,7 +246,10 @@ describe('Webhooks', () => {
       secret: 'mt',
       replayStore: { ...store, reserve: () => true },
     });
-    await assert.rejects(odd.verify(signMailtrap(mailtrapBatch('ev-9'))), /answered true/);
+    await assert.rejects(odd.verify(signMailtrap(mailtrapBatch('ev-9'))), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /answered true/,
+    });
     const silent = createMailtrapWebhookVerifier({
       secret: 'mt',
       replayStore: { ...store, reserve: async () => {} },
@@ -359,10 +362,12 @@ describe('Webhooks', () => {
           trustChain: sns.scaleway.trustChain,
         }),
     ];
-    for (const make of makers) assert.throws(make, /replayStore is required/);
+    for (const make of makers) {
+      assert.throws(make, { code: 'ALX_ERR_INVALID_CONFIG', message: /replayStore is required/ });
+    }
     assert.throws(
       () => createMailtrapWebhookVerifier({ secret: 's', replayStore: { reserve() {} } }),
-      /replayStore must have a commit method/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /replayStore must have a commit method/ },
     );
     assert.throws(
       () => createMailtrapWebhookVerifier({ secret: 's', replayStore: null, leaseMs: 0 }),
@@ -388,7 +393,10 @@ describe('Webhooks', () => {
     ];
     for (const make of makers) {
       assert.ok(make({}));
-      assert.throws(() => make({ toleranceMs: 60_000 }), /toleranceMs is not read/);
+      assert.throws(() => make({ toleranceMs: 60_000 }), {
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /toleranceMs is not read/,
+      });
       assert.throws(() => make({ now: Date.now }), /now is not read/);
     }
   });
@@ -407,10 +415,10 @@ describe('Webhooks', () => {
       (more) => createSparkPostWebhookVerifier({ username: 'u', password: 'p', ...more }),
     ];
     for (const make of makers) {
-      assert.throws(
-        () => make({ replayStore: createMemoryReplayStore() }),
-        /replayStore is not read/,
-      );
+      assert.throws(() => make({ replayStore: createMemoryReplayStore() }), {
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /replayStore is not read/,
+      });
       assert.throws(() => make({ leaseMs: 1000 }), /leaseMs is not read/);
       assert.throws(() => make({ toleranceMs: 1000 }), /toleranceMs is not read/);
     }
@@ -523,7 +531,10 @@ describe('Webhooks', () => {
     await (await mailtrap.verify(request)).commit();
     await assert.rejects(mailtrap.verify(request));
     await assert.rejects(mailtrap.verify({ body: '{}', headers: {} }));
-    await assert.rejects(mailtrap.verify({ body: {} }), TypeError);
+    await assert.rejects(mailtrap.verify({ body: {} }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
     assert.deepStrictEqual(
       reports.map((report) => [report.provider, report.status, report.reason, report.events]),
       [

@@ -209,7 +209,8 @@ export declare class MockTransport<
    * at the specified rate instead of using the configured responses.
    *
    * @param rate The failure rate as a decimal between 0.0 and 1.0.
-   * @throws {RangeError} When rate is not between 0.0 and 1.0.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` when rate is not between
+   *         0.0 and 1.0.
    */
   setFailureRate(rate: number): void;
   /**
@@ -218,7 +219,8 @@ export declare class MockTransport<
    * This overrides any random delay range that was previously configured.
    *
    * @param milliseconds The delay in milliseconds (must be non-negative).
-   * @throws {RangeError} When milliseconds is negative.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` when milliseconds is
+   *         negative.
    */
   setDelay(milliseconds: number): void;
   /**
@@ -228,7 +230,8 @@ export declare class MockTransport<
    *
    * @param min The minimum delay in milliseconds.
    * @param max The maximum delay in milliseconds.
-   * @throws {RangeError} When min or max is negative, or min > max.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` when min or max is
+   *         negative, or min > max.
    */
   setRandomDelay(min: number, max: number): void;
   /**

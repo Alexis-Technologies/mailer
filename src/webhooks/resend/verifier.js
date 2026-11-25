@@ -30,6 +30,7 @@ const {
   stringListOf,
   stringOf,
 } = require('../request.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const TYPES = new Map([
@@ -51,10 +52,15 @@ const TYPES = new Map([
  * @internal
  */
 const svixKeyOf = (secret, name) => {
-  if (typeof secret !== 'string') throw new TypeError(`${name} is the signing secret, whsec_….`);
+  if (typeof secret !== 'string') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} is the signing secret, whsec_….`);
+  }
   const encoded = secret.startsWith('whsec_') ? secret.slice(6) : secret;
   if (encoded.length === 0 || encoded.length % 4 !== 0 || !BASE64.test(encoded)) {
-    throw new TypeError(`${name} must be the signing secret, whsec_ and base64.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `${name} must be the signing secret, whsec_ and base64.`,
+    );
   }
   return Buffer.from(encoded, 'base64');
 };

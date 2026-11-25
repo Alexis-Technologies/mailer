@@ -295,7 +295,10 @@ describe('Webhooks SES', () => {
       ),
       'payload',
     );
-    await assert.rejects(verify({ body: { Type: 'Notification' } }), /raw body/);
+    await assert.rejects(verify({ body: { Type: 'Notification' } }), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /raw body/,
+    });
   });
 
   it('should refuse a certificate that cannot be read or is not valid now', async () => {
@@ -329,7 +332,10 @@ describe('Webhooks SES', () => {
 
   it('should check the options, and take a replay store or none', async () => {
     assert.throws(() => createSesWebhookVerifier({}), /topicArns must list/);
-    assert.throws(() => createSesWebhookVerifier({ topicArns: [''] }), /topic ARN is a string/);
+    assert.throws(() => createSesWebhookVerifier({ topicArns: [''] }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /topic ARN is a string/,
+    });
     assert.throws(
       () => createSesWebhookVerifier({ topicArns: [TOPIC] }),
       /replayStore is required/,
@@ -504,7 +510,10 @@ describe('Webhooks SES', () => {
       2,
     );
     assert.throws(() => verifier({ signatureVersions: [] }), /signatureVersions/);
-    assert.throws(() => verifier({ signatureVersions: ['3'] }), /signatureVersions takes/);
+    assert.throws(() => verifier({ signatureVersions: ['3'] }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /signatureVersions takes/,
+    });
     assert.throws(() => verifier({ certificateTimeoutMs: 0 }), /certificateTimeoutMs/);
     const slow = createSesWebhookVerifier({
       topicArns: [TOPIC],

@@ -9,6 +9,7 @@ const path = require('node:path');
 const { isWithin } = require('../internal/path.js');
 const { checkPositiveInteger } = require('../internal/options.js');
 const { checkExtensions, hasExtension } = require('./environment.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 const NAME = /^[A-Za-z0-9_@-][A-Za-z0-9_.@/-]*$/;
 const MAX_NAME_LENGTH = 256;
@@ -41,8 +42,9 @@ const isTemplateName = (name) => {
  *
  * @internal
  */
-const notTemplateName = (name, what) =>
-  new TypeError(
+const notTemplateName = (name, what, code) =>
+  new MailerTypeError(
+    code,
     `${what} must be a template name such as "welcome" or "auth/reset-password", ` +
       `not a path: ${JSON.stringify(name)}`,
   );
@@ -53,8 +55,8 @@ const notTemplateName = (name, what) =>
  * @throws {TypeError} If it is not one.
  * @internal
  */
-const checkTemplateName = (name, what) => {
-  if (!isTemplateName(name)) throw notTemplateName(name, what);
+const checkTemplateName = (name, what, code) => {
+  if (!isTemplateName(name)) throw notTemplateName(name, what, code);
   return name;
 };
 
@@ -122,12 +124,18 @@ const isNoFile = (error) => isMissing(error) || error?.code === 'EISDIR';
 // A real path under the root of the files, or a refusal.
 const checkWithin = (files, name, real) => {
   if (!isWithin(real, files.root)) {
-    throw new RangeError(`The template ${JSON.stringify(name)} leads out of ${files.dir}.`);
+    throw new MailerRangeError(
+      'ALX_ERR_NOT_ALLOWED',
+      `The template ${JSON.stringify(name)} leads out of ${files.dir}.`,
+    );
   }
 };
 
 const tooLong = (files, name) =>
-  new RangeError(`The template ${JSON.stringify(name)} holds more than ${files.maxBytes} bytes.`);
+  new MailerRangeError(
+    'ALX_ERR_LIMIT_EXCEEDED',
+    `The template ${JSON.stringify(name)} holds more than ${files.maxBytes} bytes.`,
+  );
 
 const sourceOf = (files, name, real, bytes) => {
   if (bytes.length > files.maxBytes) throw tooLong(files, name);
@@ -209,7 +217,10 @@ const loadFileSync = (files, name) => {
 const createFileLoader = (options = {}) => {
   const { dir } = options;
   if (typeof dir !== 'string' || dir === '') {
-    throw new TypeError('createFileLoader needs dir, the directory of the templates.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'createFileLoader needs dir, the directory of the templates.',
+    );
   }
   const files = {
     dir,
@@ -238,11 +249,14 @@ const createFileLoader = (options = {}) => {
  */
 const createMemoryLoader = (templates) => {
   if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
-    throw new TypeError('createMemoryLoader needs the templates by name.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'createMemoryLoader needs the templates by name.',
+    );
   }
   const sources = new Map();
   for (const name of Object.keys(templates)) {
-    checkTemplateName(name, 'A key of the memory loader');
+    checkTemplateName(name, 'A key of the memory loader', 'ALX_ERR_INVALID_CONFIG');
     sources.set(name, templates[name]);
   }
   const loadSync = (name) => (sources.has(name) ? { name, source: sources.get(name) } : undefined);

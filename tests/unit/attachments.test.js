@@ -72,20 +72,32 @@ describe('Attachments', () => {
       (await fromPath(path.join(root, '..notes.txt'), { root })).filename,
       '..notes.txt',
     );
-    await assert.rejects(fromPath(path.join(root, '../secret.txt'), { root }), RangeError);
+    await assert.rejects(fromPath(path.join(root, '../secret.txt'), { root }), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
     // sently compared the paths as written, so a link inside the root that
     // points out of it passed.
     if (process.platform !== 'win32') {
       fs.symlinkSync(path.join(dir, 'secret.txt'), path.join(root, 'link.txt'));
-      await assert.rejects(fromPath(path.join(root, 'link.txt'), { root }), /is outside/);
+      await assert.rejects(fromPath(path.join(root, 'link.txt'), { root }), {
+        code: 'ALX_ERR_NOT_ALLOWED',
+        message: /is outside/,
+      });
     }
-    await assert.rejects(fromPath(root), /is not a file/);
+    await assert.rejects(fromPath(root), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /is not a file/,
+    });
     await assert.rejects(fromPath(path.join(root, 'missing.txt')), { code: 'ENOENT' });
-    await assert.rejects(fromPath(''), TypeError);
-    await assert.rejects(
-      fromPath(path.join(root, 'ok.txt'), { inline: true }),
-      /needs the contentId/,
-    );
+    await assert.rejects(fromPath(''), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+    await assert.rejects(fromPath(path.join(root, 'ok.txt'), { inline: true }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /needs the contentId/,
+    });
   });
 
   it('should stop the reading of fromPath on abort', async (t) => {
@@ -171,17 +183,21 @@ describe('Attachments', () => {
     assert.deepStrictEqual(seen, [`${base}/start`, `${base}/next`, `${other.base}/a.txt`]);
     assert.strictEqual(requests[0].headers.authorization, 'Bearer secret');
     assert.strictEqual(other.requests[0].headers.authorization, undefined);
-    await assert.rejects(
-      fromUrl(`${base}/start`, { allowUrl: (url) => url.origin === base }),
-      /not allowed/,
-    );
+    await assert.rejects(fromUrl(`${base}/start`, { allowUrl: (url) => url.origin === base }), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_NOT_ALLOWED',
+      message: /not allowed/,
+    });
     await assert.rejects(fromUrl(`${base}/loop`, { allowUrl: anyUrl }), /More than 5 redirects/);
     await assert.rejects(
       fromUrl(`${base}/start`, { allowUrl: anyUrl, maxRedirects: 1 }),
       /More than 1 redirects/,
     );
     await assert.rejects(fromUrl(`${base}/nowhere`, { allowUrl: anyUrl }), /without a Location/);
-    await assert.rejects(fromUrl(`${base}/ftp`, { allowUrl: anyUrl }), /must be http or https/);
+    await assert.rejects(fromUrl(`${base}/ftp`, { allowUrl: anyUrl }), {
+      code: 'ALX_ERR_NOT_ALLOWED',
+      message: /must be http or https/,
+    });
   });
 
   it('should bound the bytes and the time of fromUrl, and fail on an error status', async (t) => {
@@ -202,7 +218,10 @@ describe('Attachments', () => {
       '/gone': (request, response) => response.writeHead(410).end(),
     });
     const options = { allowUrl: anyUrl, maxBytes: 1024 };
-    await assert.rejects(fromUrl(`${base}/big`, options), /exceeds 1024 bytes/);
+    await assert.rejects(fromUrl(`${base}/big`, options), {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+      message: /exceeds 1024 bytes/,
+    });
     await assert.rejects(fromUrl(`${base}/chunked`, options), /exceeds 1024 bytes/);
     await assert.rejects(fromUrl(`${base}/slow`, { allowUrl: anyUrl, timeout: 50 }), {
       name: 'TimeoutError',
@@ -246,7 +265,10 @@ describe('Attachments', () => {
       assert.strictEqual(isPublicUrl(new URL(url)), true, url);
     }
     await assert.rejects(fromUrl('file:///etc/passwd'), /must be http or https/);
-    await assert.rejects(fromUrl('not a url'), /Invalid attachment URL/);
+    await assert.rejects(fromUrl('not a url'), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /Invalid attachment URL/,
+    });
     const calls = [];
     const attachment = await fromUrl('https://cdn.example.com/a.css', {
       lookup: publicLookup,
@@ -263,8 +285,14 @@ describe('Attachments', () => {
       fetch: async () => new Response('x'),
     });
     assert.strictEqual(raw.filename, 'a%E0.txt');
-    await assert.rejects(fromUrl('https://example.com', { maxBytes: 0 }), /maxBytes/);
-    await assert.rejects(fromUrl('https://example.com', { timeout: -1 }), /timeout/);
+    await assert.rejects(fromUrl('https://example.com', { maxBytes: 0 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /maxBytes/,
+    });
+    await assert.rejects(fromUrl('https://example.com', { timeout: -1 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /timeout/,
+    });
     await assert.rejects(fromUrl('https://example.com', { maxRedirects: 1.5 }), /maxRedirects/);
   });
 
@@ -343,7 +371,7 @@ describe('Attachments', () => {
         fetch: redirecting('http://cdn.example.com/b.txt'),
         headers: { authorization: 'Bearer secret' },
       }),
-      /not allowed.*downgrade/s,
+      { code: 'ALX_ERR_NOT_ALLOWED', message: /not allowed.*downgrade/s },
     );
     assert.deepStrictEqual(calls, ['https://cdn.example.com/a.txt']);
     // It is refused even when allowUrl allows everything, and when the host is another one.
@@ -402,18 +430,22 @@ describe('Attachments', () => {
       42,
     ];
     for (const uri of invalid) {
-      assert.throws(() => fromDataUri(uri), /Invalid data URI/, String(uri));
+      assert.throws(
+        () => fromDataUri(uri),
+        { code: 'ALX_ERR_INVALID_ARGUMENT', message: /Invalid data URI/ },
+        String(uri),
+      );
     }
-    assert.throws(
-      () => fromDataUri(`data:;base64,${'A'.repeat(4000)}`, { maxBytes: 1000 }),
-      RangeError,
-    );
+    assert.throws(() => fromDataUri(`data:;base64,${'A'.repeat(4000)}`, { maxBytes: 1000 }), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
     assert.throws(() => fromDataUri(`data:,${'a'.repeat(1001)}`, { maxBytes: 1000 }), RangeError);
     assert.throws(() => fromDataUri('data:,x', { maxBytes: -1 }), /maxBytes/);
-    assert.throws(
-      () => fromDataUri('data:,x', { filename: 'a\r\nb' }),
-      /Invalid attachment filename/,
-    );
+    assert.throws(() => fromDataUri('data:,x', { filename: 'a\r\nb' }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /Invalid attachment filename/,
+    });
     assert.throws(
       () => fromDataUri('data:,x', { contentType: 'pdf' }),
       /Invalid attachment content type/,
@@ -422,7 +454,10 @@ describe('Attachments', () => {
       () => fromDataUri('data:,x', { contentId: 'a b' }),
       /Invalid attachment content ID/,
     );
-    assert.throws(() => fromDataUri('data:,x', { inline: 'yes' }), /inline must be a boolean/);
+    assert.throws(() => fromDataUri('data:,x', { inline: 'yes' }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /inline must be a boolean/,
+    });
   });
 
   it('should refuse in fromDataUri a percent-encoded part that cannot fit before decoding it', () => {
@@ -476,12 +511,15 @@ describe('Attachments', () => {
       })(),
     );
     assert.strictEqual(await textOf(iterable), 'it');
-    await assert.rejects(fromStream(Readable.from(['text'])), /reads bytes/);
+    await assert.rejects(fromStream(Readable.from(['text'])), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /reads bytes/,
+    });
     await assert.rejects(fromStream('text'), /async iterable of bytes/);
-    await assert.rejects(
-      fromStream(Readable.from([Buffer.alloc(2000)]), { maxBytes: 1000 }),
-      RangeError,
-    );
+    await assert.rejects(fromStream(Readable.from([Buffer.alloc(2000)]), { maxBytes: 1000 }), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
     const controller = new AbortController();
     controller.abort(new Error('stop'));
     await assert.rejects(
@@ -524,8 +562,14 @@ describe('Attachments', () => {
       () => inlineDataUrls('<img src="data:image/png;base64,!!!!">'),
       /Invalid data URI/,
     );
-    assert.throws(() => inlineDataUrls(42), TypeError);
-    assert.throws(() => inlineDataUrls('', { domain: 'a b' }), /Content-ID domain/);
+    assert.throws(() => inlineDataUrls(42), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+    assert.throws(() => inlineDataUrls('', { domain: 'a b' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /Content-ID domain/,
+    });
   });
 
   it('should read a long input in linear time in inlineDataUrls', () => {
@@ -603,7 +647,10 @@ describe('Attachments', () => {
     // Before: no bound, and the whole file was buffered for a provider.
     const file = path.join(tempDir(t), 'big.bin');
     fs.writeFileSync(file, Buffer.alloc(16));
-    await assert.rejects(fromPath(file, { maxBytes: 8 }), /holds more than 8 bytes/);
+    await assert.rejects(fromPath(file, { maxBytes: 8 }), {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+      message: /holds more than 8 bytes/,
+    });
     await assert.rejects(fromPath(file, { maxBytes: 0 }), /maxBytes must be/);
     const attachment = await fromPath(file, { maxBytes: 16 });
     fs.appendFileSync(file, Buffer.alloc(1));
@@ -630,7 +677,10 @@ describe('Attachments', () => {
       if (error.code === 'EPERM') return;
       throw error;
     }
-    await assert.rejects(textOf(attachment), /no longer the file it was/);
+    await assert.rejects(textOf(attachment), {
+      code: 'ALX_ERR_NOT_ALLOWED',
+      message: /no longer the file it was/,
+    });
   });
 
   it('should refuse in fromUrl a name that resolves to a private address', async () => {
@@ -673,20 +723,23 @@ describe('Attachments', () => {
     await fromUrl('http://93.184.215.14/a', { fetch, lookup: unused });
     await fromUrl('https://intranet.local/a', { fetch, lookup: unused, allowUrl: () => true });
     assert.strictEqual(fetched.length, 3);
-    await assert.rejects(
-      fromUrl('https://a.example/', { lookup: 'x' }),
-      /lookup must be a function/,
-    );
+    await assert.rejects(fromUrl('https://a.example/', { lookup: 'x' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /lookup must be a function/,
+    });
   });
 
   it('should refuse in inlineDataUrls HTML past maxLength before it reads it', () => {
     // Before: nothing bounded the HTML read; the plan of the review asked for
     // its length to be checked before any scan.
-    assert.throws(
-      () => inlineDataUrls('<p>x</p>'.repeat(10), { maxLength: 79 }),
-      /at most 79 characters: 80/,
-    );
+    assert.throws(() => inlineDataUrls('<p>x</p>'.repeat(10), { maxLength: 79 }), {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+      message: /at most 79 characters: 80/,
+    });
     assert.strictEqual(inlineDataUrls('<p>x</p>', { maxLength: 8 }).html, '<p>x</p>');
-    assert.throws(() => inlineDataUrls('<p>', { maxLength: -1 }), /maxLength/);
+    assert.throws(() => inlineDataUrls('<p>', { maxLength: -1 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /maxLength/,
+    });
   });
 });

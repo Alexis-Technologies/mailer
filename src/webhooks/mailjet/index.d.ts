@@ -9,7 +9,7 @@ import type { BasicWebhookVerifierOptions, WebhookResult, WebhookVerifier } from
  * of the receipt; the custom campaign is the tag, the event payload the
  * metadata.
  *
- * @throws {TypeError} If a credential is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a credential is missing.
  */
 export declare function createMailjetWebhookVerifier(
   options: BasicWebhookVerifierOptions,

@@ -4,6 +4,7 @@
 // check of a credential, so that a provider of a channel takes them without
 // the address, attachment and calendar code of email.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { createFailedReceipt } = require('../core/receipt.js');
 const { isCallerAbort } = require('./abort.js');
 const { providerFailure } = require('./api-client.js');
@@ -29,7 +30,7 @@ const mergeBatch = function* (slots, receiptOf) {
  */
 const checkCredential = (value, name, label) => {
   if (typeof value !== 'string' || value === '') {
-    throw new TypeError(`${label} needs ${name}.`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${label} needs ${name}.`);
   }
   return value;
 };

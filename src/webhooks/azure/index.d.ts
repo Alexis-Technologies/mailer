@@ -62,7 +62,7 @@ export interface AzureWebhookResult extends WebhookResult<'azure'> {
  * engagement reports.  Event Grid signs nothing, so every notification must
  * carry the token of the subscription; each event is taken once by its id.
  *
- * @throws {TypeError} If the token is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the token is missing.
  */
 export declare function createAzureWebhookVerifier(
   options: AzureWebhookVerifierOptions,

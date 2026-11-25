@@ -137,7 +137,10 @@ describe('Queue', () => {
     const root = deep;
     for (let index = 0; index < 40; index++) deep = deep.next = {};
     assert.throws(() => prepare({ context: root }), /nested more than 32/);
-    assert.throws(() => prepare({ context: [1] }), /context must be an object/);
+    assert.throws(() => prepare({ context: [1] }), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /context must be an object/,
+    });
     // undefined in an object is left out; null and a null-prototype object stay.
     const plain = Object.assign(Object.create(null), { x: 1 });
     assert.deepStrictEqual(prepare({ context: { a: undefined, b: null, plain } }).data.context, {
@@ -179,12 +182,15 @@ describe('Queue', () => {
           { attachments: [{ filename: 'big', content: new Uint8Array(11) }] },
           { maxInlineAttachmentBytes: 10 },
         ),
-      /more than 10 bytes; give larger ones as \{ ref \}/,
+      {
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+        message: /more than 10 bytes; give larger ones as \{ ref \}/,
+      },
     );
-    assert.throws(
-      () => prepare({ attachments: [{ filename: 'x' }] }),
-      /needs content as bytes, or a ref/,
-    );
+    assert.throws(() => prepare({ attachments: [{ filename: 'x' }] }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /needs content as bytes, or a ref/,
+    });
     assert.throws(
       () => prepare({ attachments: [{ filename: 'x', content: 'text' }] }),
       /needs content/,
@@ -198,7 +204,10 @@ describe('Queue', () => {
       /needs its filename/,
     );
     assert.throws(() => prepare({ attachments: [null] }), /\{ filename, content \}/);
-    assert.throws(() => prepare({ attachments: {} }), /must be an array/);
+    assert.throws(() => prepare({ attachments: {} }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /must be an array/,
+    });
     assert.throws(
       () => prepare({ attachments: [{ filename: 'x', ref: 'r', inline: 'yes' }] }),
       /invalid contentType, inline or contentId/,
@@ -212,30 +221,42 @@ describe('Queue', () => {
   it('should check a job as createMessage checks a message, before it is enqueued', () => {
     assert.throws(() => prepare({ to: 'not an address' }), /Invalid recipient address/);
     assert.throws(() => prepare({ headers: { 'X-A': 'a\r\nBcc: evil@example.com' } }), TypeError);
-    assert.throws(
-      () => prepare({ headers: { 'Message-ID': '<x@y>' } }),
-      /as messageId, not as a header/,
-    );
+    assert.throws(() => prepare({ headers: { 'Message-ID': '<x@y>' } }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /as messageId, not as a header/,
+    });
     assert.throws(() => prepare({ metadata: { 'bad key': 'x' } }), /Invalid metadata key/);
     assert.throws(
       () => prepare({ correlationId: 'a', metadata: { correlationId: 'b' } }),
       /differ/,
     );
-    assert.throws(() => prepare({ scheduledAt: 'tomorrow' }), /scheduledAt must be a Date/);
+    assert.throws(() => prepare({ scheduledAt: 'tomorrow' }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /scheduledAt must be a Date/,
+    });
     assert.throws(() => prepare({ expiresAt: new Date('nope') }), /expiresAt must be a Date/);
     assert.throws(() => prepare({ maxAttempts: 0 }), /maxAttempts/);
     assert.throws(() => prepare({ tenantId: '' }), /tenantId must be a string/);
     assert.throws(() => prepare({ idempotencyKey: 'a\nb' }), /idempotencyKey/);
-    assert.throws(() => prepare({ template: '' }), /template must be a name/);
+    assert.throws(() => prepare({ template: '' }), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /template must be a name/,
+    });
     assert.throws(() => prepare({ locale: 1 }), /locale/);
     assert.throws(() => prepareJob(null), /A job is/);
-    assert.throws(() => prepareJob({ kind: 'sms' }), /A job is/);
-    assert.throws(() => prepare({}, { maxAttempts: 0 }), /maxAttempts must be a positive integer/);
+    assert.throws(() => prepareJob({ kind: 'sms' }), {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+      message: /A job is/,
+    });
+    assert.throws(() => prepare({}, { maxAttempts: 0 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /maxAttempts must be a positive integer/,
+    });
     assert.throws(() => prepare({}, { namespace: '' }), /namespace/);
-    assert.throws(
-      () => prepare({ context: { blob: 'x'.repeat(300) } }, { maxJobBytes: 200 }),
-      RangeError,
-    );
+    assert.throws(() => prepare({ context: { blob: 'x'.repeat(300) } }, { maxJobBytes: 200 }), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
     // The correlation id of the metadata is taken, and scheduledAt is a delay.
     const at = new Date(NOW + 3_600_000);
     const { data, request } = prepare({
@@ -466,10 +487,10 @@ describe('Queue', () => {
   it('should require deriveId to derive, and to give ids a driver and a header field take', () => {
     let count = 0;
     const generating = () => `job_${++count}`;
-    assert.throws(
-      () => prepare({ idempotencyKey: 'k' }, { deriveId: generating }),
-      /deriveId gave another job-id for the same seed: it must derive, not generate/,
-    );
+    assert.throws(() => prepare({ idempotencyKey: 'k' }, { deriveId: generating }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /deriveId gave another job-id for the same seed: it must derive, not generate/,
+    });
     const refusals = [
       [(kind, seed) => (kind === 'job-id' ? `job:${seed}` : seed), /Invalid job-id/],
       [(kind, seed) => (kind === 'job-id' ? '12345' : seed), /Invalid job-id/],
@@ -480,6 +501,9 @@ describe('Queue', () => {
     for (const [deriveId, pattern] of refusals) {
       assert.throws(() => prepare({ idempotencyKey: 'k' }, { deriveId }), pattern);
     }
-    assert.throws(() => prepare({}, { deriveId: 'uuid' }), /deriveId must be a function/);
+    assert.throws(() => prepare({}, { deriveId: 'uuid' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /deriveId must be a function/,
+    });
   });
 });

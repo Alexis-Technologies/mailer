@@ -4,6 +4,7 @@
 
 const { rankOf, stateOf } = require('../audit/states.js');
 const { checkCollection, sessionOf } = require('./collection.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // An event as a document: its id the key, its time a Date, and the rank of
 // its state, which orders the events of one time and attempt.
@@ -71,7 +72,9 @@ const createMongoAuditSink = (options = {}) => {
       return found !== null && found !== undefined;
     },
     async append(event, context) {
-      if (typeof event?.id !== 'string') throw new TypeError('An audit event has an id.');
+      if (typeof event?.id !== 'string') {
+        throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'An audit event has an id.');
+      }
       await collection.updateOne(
         { _id: event.id },
         { $setOnInsert: documentOfEvent(event) },
@@ -82,7 +85,9 @@ const createMongoAuditSink = (options = {}) => {
     async appendMany(events, context) {
       const operations = [];
       for (const event of events) {
-        if (typeof event?.id !== 'string') throw new TypeError('An audit event has an id.');
+        if (typeof event?.id !== 'string') {
+          throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'An audit event has an id.');
+        }
         operations.push({
           updateOne: {
             filter: { _id: event.id },

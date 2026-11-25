@@ -101,14 +101,14 @@ export interface FileLoaderOptions {
 /**
  * Makes a loader of the templates in a directory.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createFileLoader(options: FileLoaderOptions): SyncTemplateLoader<string>;
 
 /**
  * Makes a loader of templates held in memory, by name.
  *
- * @throws {TypeError} If a key is not a template name.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a key is not a template name.
  */
 export declare function createMemoryLoader<TSource = string>(
   templates: Readonly<Record<string, TSource>>,
@@ -137,7 +137,7 @@ export interface TemplateIncludes<TSource = string> {
    */
   join(from: string | undefined, include: string): string | undefined;
   read(name: string): Promise<TemplateSource<TSource> | undefined>;
-  /** @throws {TypeError} If the loader has no loadSync. */
+  /** @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the loader has no loadSync. */
   readSync(name: string): TemplateSource<TSource> | undefined;
   /**
    * The template an include names: as joined, then under each directory of
@@ -229,7 +229,7 @@ export interface CssInlinerOptions {
 /**
  * Makes the CSS inliner of a template renderer.
  *
- * @throws {TypeError} If `inline` is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `inline` is not a function.
  */
 export declare function createCssInliner(options: CssInlinerOptions): CssInliner;
 
@@ -326,7 +326,7 @@ export interface TemplateRenderer<
    * @throws {TemplateNotFoundError} If there is no such template.
    * @throws {TemplateRenderError} If it does not render.
    * @throws {TemplateLoadError} If the loader failed to read one.
-   * @throws {TypeError} If the input is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the input is invalid.
    * @throws {RangeError} If the locale is no BCP 47 tag.
    */
   render(input: TInput): Promise<TemplateOutput>;
@@ -349,8 +349,8 @@ export interface TemplateRenderer<
  *   template: 'reset-password', context: { url }, locale: 'uk',
  * });
  * ```
- * @throws {TypeError} If an option is invalid, or a layout is given with an
- * engine that gives its parts at once.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid, or a layout is given
+ * with an engine that gives its parts at once.
  * @throws {RangeError} If `defaultLocale` or one of `locales` is no BCP 47 tag.
  */
 export declare function createTemplateRenderer<

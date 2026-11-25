@@ -188,7 +188,7 @@ export interface BullMQDriver<
  * const driver = createBullMQDriver({ bullmq: { Queue, Worker }, connection: { host: 'localhost' } });
  * const queue = createQueue({ driver });
  * ```
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createBullMQDriver<
   Q extends BullMQQueueLike = BullMQQueueLike,
@@ -199,7 +199,8 @@ export declare function createBullMQDriver<
  * Makes a BullMQ processor of a queue handler, for a `Worker` of your own,
  * which needs `settings: { backoffStrategy: createBullMQBackoffStrategy() }`.
  *
- * @throws {TypeError} If the handler is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the handler is not a function, and
+ * `ALX_ERR_INVALID_CONFIG` if an option is invalid.
  */
 export declare function createBullMQProcessor(
   handler: QueueHandler,
@@ -210,7 +211,7 @@ export declare function createBullMQProcessor(
  * Makes the backoff strategy of a worker of the jobs of the queue: the delay the queue
  * chose, and `fallback` for jobs of other custom types.
  *
- * @throws {TypeError} If `fallback` is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `fallback` is not a function.
  */
 export declare function createBullMQBackoffStrategy(
   fallback?: BullMQBackoffStrategy,

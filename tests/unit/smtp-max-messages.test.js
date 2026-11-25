@@ -104,10 +104,11 @@ describe('maxMessages', () => {
       assert.strictEqual(server.getConnectionCount(), 1);
     });
     for (const maxMessages of [0, -1, 1.5, '10', Number.NaN]) {
-      assert.throws(
-        () => new SmtpTransport({ host: 'localhost', maxMessages }),
-        /maxMessages must be a positive whole number/,
-      );
+      assert.throws(() => new SmtpTransport({ host: 'localhost', maxMessages }), {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /maxMessages must be a positive whole number/,
+      });
     }
   });
 });

@@ -8,6 +8,7 @@ const { checkOptionalFunction } = require('../internal/options.js');
 const { checkRetainData } = require('../internal/queue-options.js');
 const { redactRecipients } = require('../internal/redact-addresses.js');
 const { namedError, rateLimitError, retryError } = require('./backoff.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const jobOf = (job) => ({
   id: job.id,
@@ -73,10 +74,12 @@ const dropData = async (job) => {
  * @throws {TypeError} If the handler is not a function.
  */
 const createBullMQProcessor = (handler, options = {}) => {
-  if (typeof handler !== 'function') throw new TypeError('createBullMQProcessor needs a handler.');
+  if (typeof handler !== 'function') {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'createBullMQProcessor needs a handler.');
+  }
   const { rateLimit } = options;
   if (rateLimit !== undefined && typeof rateLimit !== 'function') {
-    throw new TypeError('rateLimit must be a function.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'rateLimit must be a function.');
   }
   const retainData = checkRetainData(options.retainData);
   const now = checkOptionalFunction(options.now, 'now') ?? Date.now;

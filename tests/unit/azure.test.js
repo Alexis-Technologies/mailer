@@ -315,25 +315,31 @@ describe('Azure', () => {
     // unemail read the connection string from here when none was given.
     process.env.COMMUNICATION_SERVICES_CONNECTION_STRING = `endpoint=${ENDPOINT};accesskey=${KEY}`;
     t.after(() => delete process.env.COMMUNICATION_SERVICES_CONNECTION_STRING);
-    assert.throws(
-      () => new AzureTransport({}),
-      /needs connectionString, or endpoint and accessKey/,
-    );
-    assert.throws(
-      () => transport({ connectionString: 'accesskey=abc' }),
-      /connectionString must be/,
-    );
+    assert.throws(() => new AzureTransport({}), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs connectionString, or endpoint and accessKey/,
+    });
+    assert.throws(() => transport({ connectionString: 'accesskey=abc' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /connectionString must be/,
+    });
     assert.throws(() => transport({ connectionString: 'endpoint' }), /connectionString must be/);
     assert.throws(() => transport({ connectionString: 42 }), /connectionString must be/);
     assert.throws(
       () => transport({ connectionString: `endpoint=${ENDPOINT};accesskey=not base64!` }),
-      /accessKey must be the base64 key/,
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG', message: /accessKey must be/ },
     );
     assert.throws(
       () => transport({ connectionString: `endpoint=http://contoso.example.com;accesskey=${KEY}` }),
       /`endpoint` must use HTTPS/,
     );
-    assert.throws(() => transport({ apiVersion: '2025-09-01&x=1' }), /apiVersion must be a date/);
+    assert.throws(() => transport({ apiVersion: '2025-09-01&x=1' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /apiVersion must be a date/,
+    });
     assert.throws(
       () => transport({ userEngagementTrackingDisabled: 'yes' }),
       /userEngagementTrackingDisabled must be a boolean/,

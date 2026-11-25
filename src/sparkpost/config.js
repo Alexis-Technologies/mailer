@@ -2,6 +2,7 @@
 // SparkPost transport, the key and the region.
 // https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx contributors
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api.js');
 const {
   checkConcurrency,
@@ -18,13 +19,16 @@ const BASE_URLS = { us: 'https://api.sparkpost.com', eu: 'https://api.eu.sparkpo
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createSparkPostConfig = (config = {}) => {
   const region = config.region ?? 'us';
   if (!Object.hasOwn(BASE_URLS, region)) {
-    throw new TypeError(`region must be 'us' or 'eu': ${String(region)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `region must be 'us' or 'eu': ${String(region)}`,
+    );
   }
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'SparkPostTransport'),

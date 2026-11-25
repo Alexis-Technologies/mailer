@@ -24,6 +24,7 @@ const { parseJob } = require('./parse.js');
 const { keyringOf } = require('./signing.js');
 const { bytesOf } = require('./stored.js');
 const { strategyOfData } = require('./strategies.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const DEFAULT_BACKOFF = Object.freeze({
   baseDelayMilliseconds: 30_000,
@@ -71,11 +72,14 @@ const checkBackoff = (given) => {
   const backoff = { ...DEFAULT_BACKOFF, ...given };
   for (const name of ['baseDelayMilliseconds', 'maxDelayMilliseconds']) {
     if (!Number.isFinite(backoff[name]) || backoff[name] < 0) {
-      throw new TypeError(`backoff.${name} must be a number of milliseconds.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `backoff.${name} must be a number of milliseconds.`,
+      );
     }
   }
   if (!Number.isFinite(backoff.factor) || backoff.factor < 1) {
-    throw new TypeError('backoff.factor must be at least 1.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'backoff.factor must be at least 1.');
   }
   return backoff;
 };
@@ -83,24 +87,36 @@ const checkBackoff = (given) => {
 const createHandlerConfig = (options = {}) => {
   const { transport, renderer, audit } = options;
   if (typeof transport?.send !== 'function') {
-    throw new TypeError('A worker needs a transport.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A worker needs a transport.');
   }
   if (renderer !== undefined && typeof renderer?.render !== 'function') {
-    throw new TypeError('The renderer of a worker must have render().');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'The renderer of a worker must have render().',
+    );
   }
   if (audit !== undefined && typeof audit?.append !== 'function') {
-    throw new TypeError('The audit sink of a worker must have append().');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'The audit sink of a worker must have append().',
+    );
   }
   const rateLimitScope = options.rateLimitScope ?? 'job';
   if (rateLimitScope !== 'job' && rateLimitScope !== 'queue' && rateLimitScope !== 'tenant') {
-    throw new TypeError("rateLimitScope must be 'job', 'queue' or 'tenant'.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "rateLimitScope must be 'job', 'queue' or 'tenant'.",
+    );
   }
   if (options.auditStrict !== undefined && typeof options.auditStrict !== 'boolean') {
-    throw new TypeError('auditStrict must be a boolean.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'auditStrict must be a boolean.');
   }
   const redelivered = options.redelivered ?? 'send';
   if (redelivered !== 'send' && redelivered !== 'delivery_unknown') {
-    throw new TypeError("redelivered must be 'send' or 'delivery_unknown'.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "redelivered must be 'send' or 'delivery_unknown'.",
+    );
   }
   // Checked now, so that a bad key fails the worker, not each job.
   const keyring = keyringOf(options.signingKeys);

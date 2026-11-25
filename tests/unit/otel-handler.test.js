@@ -145,12 +145,23 @@ describe('OTel handler', () => {
       metrics: false,
     });
     assert.deepStrictEqual(await bare(jobOf(), new AbortController().signal), { type: 'release' });
-    assert.throws(() => instrumentHandler(), /needs a handler/);
-    assert.throws(() => instrumentHandler(async () => {}), /tracerProvider/);
-    assert.throws(() => instrumentHandler(async () => {}, { tracing: false }), /meterProvider/);
+    assert.throws(() => instrumentHandler(), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /needs a handler/,
+    });
+    assert.throws(() => instrumentHandler(async () => {}), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /tracerProvider/,
+    });
+    assert.throws(() => instrumentHandler(async () => {}, { tracing: false }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /meterProvider/,
+    });
     assert.throws(
       () => instrumentHandler(async () => {}, { tracing: false, metrics: false, withSpan: 1 }),
-      /withSpan/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /withSpan/ },
     );
   });
 

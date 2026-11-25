@@ -178,7 +178,8 @@ describe('MIME', () => {
       headers: { 'X-Long': 'y'.repeat(1200) },
     });
     await assert.rejects(wire(message), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
       message: 'Header field X-Long contains a token too long to fold.',
     });
   });
@@ -243,7 +244,8 @@ describe('MIME', () => {
     assert.match(records[0][0].error, /Failed to import private key/);
 
     await assert.rejects(composeMessage(message, { dkim: { signatures, bodyMode: 'eager' } }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'Expected DKIM bodyMode to be buffered or streaming.',
     });
   });

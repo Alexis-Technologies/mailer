@@ -6,6 +6,7 @@
 
 const { isIP } = require('node:net');
 const os = require('node:os');
+const { MailerTypeError } = require('../core/errors.js');
 const { checkDkimConfig } = require('../mime/dkim/types.js');
 
 /**
@@ -82,7 +83,10 @@ const defaultLocalName = () => {
 const checkLocalName = (name) => {
   // oxlint-disable-next-line no-control-regex -- the controls are what it refuses
   if (typeof name !== 'string' || name === '' || /[\s\0-\x1f\x7f]/.test(name)) {
-    throw new TypeError(`Invalid localName: ${JSON.stringify(name)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `Invalid localName: ${JSON.stringify(name)}`,
+    );
   }
   return name;
 };
@@ -93,7 +97,10 @@ const checkLocalName = (name) => {
 const checkMaxMessages = (value) => {
   if (value === undefined) return 100;
   if (value !== Number.POSITIVE_INFINITY && (!Number.isSafeInteger(value) || value < 1)) {
-    throw new TypeError(`maxMessages must be a positive whole number or Infinity: ${value}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `maxMessages must be a positive whole number or Infinity: ${value}`,
+    );
   }
   return value;
 };
@@ -102,14 +109,20 @@ const checkMaxMessages = (value) => {
 const checkLocalAddress = (address) => {
   if (address === undefined) return undefined;
   if (typeof address !== 'string' || isIP(address) === 0) {
-    throw new TypeError(`localAddress must be an IP address: ${JSON.stringify(address)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `localAddress must be an IP address: ${JSON.stringify(address)}`,
+    );
   }
   return address;
 };
 
 const checkConnect = (connect) => {
   if (connect !== undefined && typeof connect !== 'function') {
-    throw new TypeError('connect must be a function that resolves to a connected socket.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'connect must be a function that resolves to a connected socket.',
+    );
   }
   return connect;
 };
@@ -124,7 +137,10 @@ const checkAuthMethod = (auth) => {
   const methods =
     'accessToken' in auth || 'refreshToken' in auth ? OAUTH2_METHODS : PASSWORD_METHODS;
   if (!methods.has(auth.method)) {
-    throw new TypeError(`Unsupported authentication method: ${auth.method}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `Unsupported authentication method: ${auth.method}`,
+    );
   }
 };
 

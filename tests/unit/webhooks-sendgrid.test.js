@@ -158,10 +158,13 @@ describe('Webhooks SendGrid', () => {
       replayStore: null,
     });
     assert.strictEqual((await fromPem.verify(signed([record('delivered')]))).events.length, 1);
-    assert.throws(() => createSendGridWebhookVerifier({}), /publicKey is the verification key/);
-    assert.throws(
-      () => createSendGridWebhookVerifier({ publicKey: 'bm90IGEga2V5' }),
-      /not a public key/,
-    );
+    assert.throws(() => createSendGridWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /publicKey is the verification key/,
+    });
+    assert.throws(() => createSendGridWebhookVerifier({ publicKey: 'bm90IGEga2V5' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /not a public key/,
+    });
   });
 });

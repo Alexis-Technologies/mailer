@@ -231,9 +231,15 @@ describe('Google Chat', () => {
   });
 
   it('should check the options when made, never showing the secrets', () => {
-    assert.throws(() => new GoogleChatTransport({}), /needs webhookUrl, serviceAccount or both/);
+    assert.throws(() => new GoogleChatTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs webhookUrl, serviceAccount or both/,
+    });
     assert.throws(() => transport({ webhookUrl: 'http://chat.example.com/x' }), TypeError);
-    assert.throws(() => transport({ serviceAccount: 'json' }), /parsed JSON/);
+    assert.throws(() => transport({ serviceAccount: 'json' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /parsed JSON/,
+    });
     assert.throws(() => transport({ serviceAccount: { client_email: 'a@b' } }), TypeError);
     const shown = JSON.stringify(transport({ serviceAccount: ACCOUNT }));
     assert.ok(!shown.includes('ChatWebhookToken') && !shown.includes('PRIVATE KEY'));

@@ -5,6 +5,7 @@
 const { CHANNELS } = require('../internal/channel/channels.js');
 const { channelJob } = require('./channel-job.js');
 const { emailJob } = require('./email-job.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 /**
  * The strategy of the input of a job: email unless it names another channel.
@@ -15,7 +16,12 @@ const { emailJob } = require('./email-job.js');
 const strategyOfInput = (input) => {
   const { channel } = input;
   if (channel === undefined || channel === 'email') return emailJob;
-  if (!CHANNELS.has(channel)) throw new TypeError(`Unknown channel: ${JSON.stringify(channel)}.`);
+  if (!CHANNELS.has(channel)) {
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      `Unknown channel: ${JSON.stringify(channel)}.`,
+    );
+  }
   return channelJob;
 };
 

@@ -256,8 +256,14 @@ describe('Slack', () => {
   });
 
   it('should check the credentials when the transport is made, the webhook never shown', () => {
-    assert.throws(() => new SlackTransport({}), /needs botToken, webhookUrl or both/);
-    assert.throws(() => new SlackTransport({ botToken: 'xoxb bad' }), /holds a space/);
+    assert.throws(() => new SlackTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs botToken, webhookUrl or both/,
+    });
+    assert.throws(() => new SlackTransport({ botToken: 'xoxb bad' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /holds a space/,
+    });
     assert.throws(
       () => new SlackTransport({ webhookUrl: 'http://hooks.slack.com/services/T/B/SECRET' }),
       (error) => error instanceof TypeError && !error.message.includes('SECRET'),

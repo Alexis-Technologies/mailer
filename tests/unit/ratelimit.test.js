@@ -202,8 +202,16 @@ describe('RateLimit', () => {
     ]();
     assert.strictEqual(disposed, 1);
     assert.throws(() => new RateLimitTransport(inner, {}), /limit must be a positive number/);
-    assert.throws(() => new RateLimitTransport(inner, { limit: 1, mode: 'drop' }), /mode/);
-    assert.throws(() => new RateLimitTransport(inner, { limit: 1, maxWaitMs: -1 }), /maxWaitMs/);
+    assert.throws(() => new RateLimitTransport(inner, { limit: 1, mode: 'drop' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /mode/,
+    });
+    assert.throws(() => new RateLimitTransport(inner, { limit: 1, maxWaitMs: -1 }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /maxWaitMs/,
+    });
     assert.throws(() => new RateLimitTransport(inner, { limit: 1, maxKeys: 0 }), /maxKeys/);
     assert.throws(() => new RateLimitTransport(inner, { limit: 1, key: 'tenant' }), /key must be/);
     const defaults = new RateLimitTransport(inner, { limit: 5 });
@@ -313,10 +321,11 @@ describe('RateLimit', () => {
     await clock.advance(0);
     await first[Symbol.asyncDispose]();
     await assert.rejects(held, { name: 'AbortError' });
-    assert.throws(
-      () => new RateLimitTransport(fakeTransport(), { limit: 1, store: {} }),
-      /take method/,
-    );
+    assert.throws(() => new RateLimitTransport(fakeTransport(), { limit: 1, store: {} }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /take method/,
+    });
   });
 
   it('should drop a full bucket before one that is not, and tell when it drops one that is not', async (t) => {

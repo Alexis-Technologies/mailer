@@ -144,10 +144,10 @@ describe('Vonage', () => {
     assert.strictEqual(requests[0].form.get('client-ref'), 'c'.repeat(100));
     await transport().send(sms({ metadata: { correlationId: 'c'.repeat(101) } }));
     assert.strictEqual(requests[1].form.get('client-ref'), null);
-    assert.throws(
-      () => transport({ callback: `https://example.com/${'x'.repeat(90)}` }),
-      /more than 100 characters/,
-    );
+    assert.throws(() => transport({ callback: `https://example.com/${'x'.repeat(90)}` }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /more than 100 characters/,
+    });
   });
 
   it('should name no number in the receipt of a refused part', async (t) => {

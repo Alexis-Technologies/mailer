@@ -6,6 +6,7 @@ const { isTemplateError, TemplateLoadError, TemplateNotFoundError } = require('.
 const { checkTemplateName, isTemplateName, notTemplateName } = require('./loader.js');
 const { createCache, memoize } = require('./cache.js');
 const { hasExtension } = require('./environment.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 // The name a path stands for, its segments read in one pass, `.` dropped and
 // `..` taking the one before; undefined when `..` leads out of the root.
@@ -124,7 +125,8 @@ const spend = () => {
   if (current === null) return;
   current.includes++;
   if (current.includes > current.maxIncludes) {
-    throw new RangeError(
+    throw new MailerRangeError(
+      'ALX_ERR_LIMIT_EXCEEDED',
       `The render reads more than ${current.maxIncludes} includes (maxIncludes).`,
     );
   }
@@ -143,7 +145,9 @@ const readsOf = (loader, options) => {
     return timeout === undefined ? options.signal : AbortSignal.any([timeout, options.signal]);
   };
   const read = (name) => {
-    if (!isTemplateName(name)) return Promise.reject(notTemplateName(name, READ));
+    if (!isTemplateName(name)) {
+      return Promise.reject(notTemplateName(name, READ, 'ALX_ERR_INVALID_ARGUMENT'));
+    }
     return memoize(
       sources,
       name,
@@ -158,9 +162,10 @@ const readsOf = (loader, options) => {
     );
   };
   const readSync = (name) => {
-    checkTemplateName(name, READ);
+    checkTemplateName(name, READ, 'ALX_ERR_INVALID_ARGUMENT');
     if (typeof loader.loadSync !== 'function') {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         'This engine reads its includes synchronously, and the loader has no loadSync.',
       );
     }
@@ -188,7 +193,8 @@ const depthsOf = (options) => {
     of(include, from) {
       const depth = (from === undefined ? 0 : (depths.get(from) ?? 0)) + 1;
       if (depth > maxIncludeDepth) {
-        throw new RangeError(
+        throw new MailerRangeError(
+          'ALX_ERR_LIMIT_EXCEEDED',
           `The include ${JSON.stringify(include)} of ${from} is more than ${maxIncludeDepth} ` +
             'includes deep (maxIncludeDepth).',
         );

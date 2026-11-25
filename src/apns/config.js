@@ -2,6 +2,7 @@
 // id of token authentication, the topic of the app, and the environment,
 // which is named, never read from NODE_ENV (AP1).
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { privateKeyOf } = require('../internal/jwt.js');
 
@@ -17,7 +18,10 @@ const APPLE_ID = /^[A-Z0-9]{10}$/;
 const checkMilliseconds = (value, name) => {
   if (value === undefined) return undefined;
   if (typeof value !== 'number' || !(value > 0) || value > 2 ** 31 - 1) {
-    throw new TypeError(`ApnsTransport: ${name} must be a positive number of milliseconds.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `ApnsTransport: ${name} must be a positive number of milliseconds.`,
+    );
   }
   return value;
 };
@@ -26,14 +30,20 @@ const checkMilliseconds = (value, name) => {
 const checkSessions = (value) => {
   if (value === undefined) return undefined;
   if (!Number.isInteger(value) || value < 1 || value > 64) {
-    throw new TypeError('ApnsTransport: maxSessions must be a whole number of 1 to 64.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'ApnsTransport: maxSessions must be a whole number of 1 to 64.',
+    );
   }
   return value;
 };
 
 const checkAppleId = (value, name) => {
   if (typeof value !== 'string' || !APPLE_ID.test(value)) {
-    throw new TypeError(`ApnsTransport: ${name} must be the ten characters Apple gives it.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `ApnsTransport: ${name} must be the ten characters Apple gives it.`,
+    );
   }
   return value;
 };
@@ -43,19 +53,23 @@ const checkAppleId = (value, name) => {
  *
  * @param config The options.
  * @returns The options with their defaults, the key read.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createApnsConfig = (config = {}) => {
   const host = HOSTS.get(config.environment);
   if (host === undefined) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'ApnsTransport: environment must be production or sandbox, as the token of a ' +
         'device is of one of them.',
     );
   }
   if (typeof config.topic !== 'string' || config.topic === '') {
-    throw new TypeError('ApnsTransport needs topic, the bundle id of the app.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'ApnsTransport needs topic, the bundle id of the app.',
+    );
   }
   const resolved = {
     teamId: checkAppleId(config.teamId, 'teamId'),

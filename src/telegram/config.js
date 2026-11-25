@@ -1,6 +1,7 @@
 // Not ported: the options of the Telegram transport, the token of its bot,
 // the markup of its texts, and the Bot API server it sends through.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
@@ -14,16 +15,22 @@ const PARSE_MODES = new Set(['HTML', 'MarkdownV2']);
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createTelegramConfig = (config = {}) => {
   const botToken = checkCredential(config.botToken, 'botToken', 'TelegramTransport');
   if (!BOT_TOKEN.test(botToken)) {
-    throw new TypeError('botToken of TelegramTransport is no token of a bot: <id>:<secret>.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'botToken of TelegramTransport is no token of a bot: <id>:<secret>.',
+    );
   }
   if (config.parseMode !== undefined && !PARSE_MODES.has(config.parseMode)) {
-    throw new TypeError("parseMode of TelegramTransport is 'HTML' or 'MarkdownV2'.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "parseMode of TelegramTransport is 'HTML' or 'MarkdownV2'.",
+    );
   }
   const resolved = {
     botToken,

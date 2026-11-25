@@ -11,6 +11,7 @@ const {
   checkEscaping,
   checkModule,
 } = require('./options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const RESERVED = new Set(['views', 'cache', 'cacheFilepaths', 'defaultExtension']);
 // The options of Eta that turn off its escaping, or replace it.
@@ -48,7 +49,9 @@ const createEtaEngine = (options = {}) => {
   const given = checkEngineOptions(options.options, RESERVED, 'eta');
   checkEscaping(options, given, UNESCAPED, 'eta');
   const async = options.async ?? false;
-  if (typeof async !== 'boolean') throw new TypeError('async must be a boolean.');
+  if (typeof async !== 'boolean') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'async must be a boolean.');
+  }
   const extensions = checkEngineExtensions(options.extensions, ['.eta']);
   const instanceOf = perIncludes((includes) => {
     const eta = new Eta({ ...given, cache: includes.cache, cacheFilepaths: false });

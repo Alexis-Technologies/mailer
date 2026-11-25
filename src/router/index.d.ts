@@ -49,7 +49,7 @@ export declare class RouterTransport<TRoutes extends Routes = Routes>
   readonly id: 'router';
   /**
    * @param routes The transport of each channel.
-   * @throws {TypeError} If a route is no transport, or no channel.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a route is no transport, or no channel.
    */
   constructor(routes: TRoutes);
   send(
@@ -86,7 +86,7 @@ export declare class RouterTransport<TRoutes extends Routes = Routes>
  * Makes a router: a transport of every channel, which sends each message
  * through the transport of its channel.
  *
- * @throws {TypeError} If a route is no transport, or no channel.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a route is no transport, or no channel.
  */
 export declare function createRouter<TRoutes extends Routes>(
   routes: TRoutes,

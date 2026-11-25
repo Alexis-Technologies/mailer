@@ -17,6 +17,7 @@ const childProcess = require('node:child_process');
 const { once } = require('node:events');
 const fsp = require('node:fs/promises');
 const nodePath = require('node:path');
+const { MailerTypeError } = require('../core/errors.js');
 const { generateId } = require('../core/id.js');
 const { parseMessageId, pinMessageId } = require('../core/message-id.js');
 const {
@@ -73,7 +74,10 @@ const failureOf = (error) => {
 // keeps the recipients from being read as one too.
 const checkArgument = (address) => {
   if (address.startsWith('-') || address.startsWith('"-')) {
-    throw new TypeError('A sendmail envelope address must not start with "-".');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      'A sendmail envelope address must not start with "-".',
+    );
   }
   return address;
 };

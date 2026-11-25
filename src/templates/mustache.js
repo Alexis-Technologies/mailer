@@ -9,6 +9,7 @@
 
 const { perIncludes } = require('./environment.js');
 const { checkEngineExtensions, checkModule } = require('./options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // The fields of a partial's token in Mustache 4: its name, and the
 // indentation of a standalone partial.
@@ -25,7 +26,10 @@ const checkTags = (tags) => {
     typeof tags[0] !== 'string' ||
     typeof tags[1] !== 'string'
   ) {
-    throw new TypeError('tags must be two strings, such as ["<%", "%>"].');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'tags must be two strings, such as ["<%", "%>"].',
+    );
   }
   return Object.freeze([...tags]);
 };

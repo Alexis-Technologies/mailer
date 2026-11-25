@@ -9,7 +9,7 @@ import type { SignedBodyWebhookVerifierOptions, WebhookResult, WebhookVerifier }
  * The category and the `tag_` variables are the tags, the other custom
  * variables the metadata, as `./mailtrap` sends them.
  *
- * @throws {TypeError} If the secret is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the secret is missing.
  */
 export declare function createMailtrapWebhookVerifier(
   options: SignedBodyWebhookVerifierOptions,

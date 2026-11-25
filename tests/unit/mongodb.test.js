@@ -73,7 +73,10 @@ describe('MongoDB', () => {
       requestOf('p', { priority: 'urgent' }),
       requestOf('m', { maxAttempts: 0 }),
     ]) {
-      await assert.rejects(source.enqueue(bad), /takes a job request/);
+      await assert.rejects(source.enqueue(bad), {
+        code: 'ALX_ERR_INVALID_ARGUMENT',
+        message: /takes a job request/,
+      });
     }
   });
 
@@ -181,7 +184,10 @@ describe('MongoDB', () => {
     const failed = await outbox.failed();
     assert.strictEqual((await outbox.failed({ name: failed[0].name })).length, 1);
     assert.strictEqual((await outbox.failed({ name: 'telegram' })).length, 0);
-    await assert.rejects(outbox.stats({ name: '' }), /name must be/);
+    await assert.rejects(outbox.stats({ name: '' }), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /name must be/,
+    });
   });
 
   it('should drop a pause by the index of expiry an hour after its end', async () => {
@@ -256,16 +262,16 @@ describe('MongoDB', () => {
   });
 
   it('should check the options of the outbox', () => {
-    assert.throws(
-      () => createMongoOutbox(),
-      /needs a collection of the MongoDB driver, with updateOne/,
-    );
+    assert.throws(() => createMongoOutbox(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs a collection of the MongoDB driver, with updateOne/,
+    });
     assert.throws(() => createMongoOutbox({ collection: { updateOne() {} } }), /with updateMany/);
     const collection = fakeCollection();
-    assert.throws(
-      () => createMongoOutbox({ collection, changeStream: 'yes' }),
-      /changeStream must be a boolean/,
-    );
+    assert.throws(() => createMongoOutbox({ collection, changeStream: 'yes' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /changeStream must be a boolean/,
+    });
     assert.throws(
       () =>
         createMongoOutbox({ collection: { ...collection, watch: undefined }, changeStream: true }),
@@ -355,7 +361,10 @@ describe('MongoDB', () => {
     ]);
     assert.strictEqual(await sink.stateOf('c1'), 'accepted');
     assert.strictEqual(await sink.stateOf('none'), undefined);
-    await assert.rejects(sink.append({}), /has an id/);
+    await assert.rejects(sink.append({}), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /has an id/,
+    });
     await sink.ensureIndexes();
     assert.deepStrictEqual(collection.indexes, [
       [{ correlationId: 1, at: 1, attempt: 1, rank: 1 }, { name: 'mailer_correlation' }],
@@ -479,10 +488,10 @@ describe('MongoDB', () => {
       () => outboxOf({ extra: { clockSkewToleranceMilliseconds: -1 } }),
       /clockSkewToleranceMilliseconds must be a whole number/,
     );
-    assert.throws(
-      () => outboxOf({ extra: { leaseMilliseconds: 15_000 } }),
-      /more than 3 times clockSkewToleranceMilliseconds/,
-    );
+    assert.throws(() => outboxOf({ extra: { leaseMilliseconds: 15_000 } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /more than 3 times clockSkewToleranceMilliseconds/,
+    });
   });
 
   it('should keep no data of a job done with, unless told, and still tell its duplicates', async () => {

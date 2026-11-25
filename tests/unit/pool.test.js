@@ -260,7 +260,11 @@ describe('Pool', () => {
     const transports = [{ transport: new MockTransport() }];
     assert.throws(
       () => new PoolTransport({ strategy: 'priority', transports, continueOnSuccess: true }),
-      { name: 'TypeError', message: /deliver a sent message again/ },
+      {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /deliver a sent message again/,
+      },
     );
     assert.ok(new PoolTransport({ strategy: 'priority', transports, continueOnSuccess: false }));
   });

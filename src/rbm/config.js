@@ -1,6 +1,7 @@
 // Not ported: the options of the RBM transport: the service account of the
 // agent, its id, and the region of the API.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
 // The hosts of the regions of the API.
@@ -15,21 +16,30 @@ const HOSTS = new Map([
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createRbmConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account === null || typeof account !== 'object') {
-    throw new TypeError('RbmTransport needs serviceAccount, the parsed JSON of a service account.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'RbmTransport needs serviceAccount, the parsed JSON of a service account.',
+    );
   }
   if (typeof config.agentId !== 'string' || config.agentId === '') {
-    throw new TypeError('RbmTransport needs agentId, the id of the agent.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'RbmTransport needs agentId, the id of the agent.',
+    );
   }
   const region = config.region ?? 'global';
   const host = HOSTS.get(region);
   if (host === undefined) {
-    throw new TypeError(`RbmTransport: region must be global, europe or asia: ${String(region)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `RbmTransport: region must be global, europe or asia: ${String(region)}`,
+    );
   }
   const resolved = {
     serviceAccount: account,

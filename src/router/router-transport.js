@@ -3,6 +3,7 @@
 // channels is given, as email has no facade either. A message without a
 // channel is an email message, as 1.x made them.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { createFailedReceipt } = require('../core/receipt.js');
 const { CHANNELS } = require('../internal/channel/channels.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
@@ -16,7 +17,10 @@ const isTransport = (value) =>
 
 const checkRoutes = (routes) => {
   if (typeof routes !== 'object' || routes === null || Array.isArray(routes)) {
-    throw new TypeError('A router needs its routes: { email, sms, telegram, … }.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A router needs its routes: { email, sms, telegram, … }.',
+    );
   }
   const map = new Map();
   const channels = Object.keys(routes);
@@ -24,14 +28,22 @@ const checkRoutes = (routes) => {
     const channel = channels[i];
     if (routes[channel] === undefined) continue;
     if (channel !== 'email' && !CHANNELS.has(channel)) {
-      throw new TypeError(`A router routes no channel ${JSON.stringify(channel)}.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `A router routes no channel ${JSON.stringify(channel)}.`,
+      );
     }
     if (!isTransport(routes[channel])) {
-      throw new TypeError(`The route of ${channel} must be a transport, with send and sendMany.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `The route of ${channel} must be a transport, with send and sendMany.`,
+      );
     }
     map.set(channel, routes[channel]);
   }
-  if (map.size === 0) throw new TypeError('A router needs a route at least.');
+  if (map.size === 0) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A router needs a route at least.');
+  }
   return map;
 };
 
@@ -77,7 +89,7 @@ class RouterTransport {
   /**
    * @param routes The transport of each channel, by its name: `email`,
    * `sms`, `telegram`…
-   * @throws {TypeError} If a route is no transport, or no channel.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a route is no transport, or no channel.
    */
   constructor(routes) {
     this.#routes = checkRoutes(routes);
@@ -184,7 +196,7 @@ class RouterTransport {
  *
  * @param routes The transport of each channel.
  * @returns The router.
- * @throws {TypeError} If a route is no transport, or no channel.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a route is no transport, or no channel.
  */
 const createRouter = (routes) => new RouterTransport(routes);
 

@@ -18,6 +18,7 @@ const {
   isSettledError,
 } = require('./backoff.js');
 const { createBullMQProcessor } = require('./processor.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // What the driver sets on each job itself.
 const RESERVED_JOB_OPTIONS = new Set([
@@ -42,10 +43,15 @@ const DUPLICATE_READS = 32;
 const checkReserved = (options, reserved, what) => {
   if (options === undefined) return {};
   if (typeof options !== 'object' || options === null) {
-    throw new TypeError(`${what} must be an object.`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must be an object.`);
   }
   for (const name of Object.keys(options)) {
-    if (reserved.has(name)) throw new TypeError(`${what}.${name} is set by the BullMQ driver.`);
+    if (reserved.has(name)) {
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `${what}.${name} is set by the BullMQ driver.`,
+      );
+    }
   }
   return options;
 };
@@ -55,7 +61,10 @@ const checkPriorities = (given) => {
   for (const name of Object.keys(DEFAULT_PRIORITIES)) {
     const value = priorities[name];
     if (!Number.isInteger(value) || value < 1 || value > MAX_PRIORITY) {
-      throw new TypeError(`priorities.${name} must be an integer from 1 to ${MAX_PRIORITY}.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `priorities.${name} must be an integer from 1 to ${MAX_PRIORITY}.`,
+      );
     }
   }
   return priorities;
@@ -66,20 +75,24 @@ const createDriverConfig = (options) => {
   const QueueOrInstance = bullmq?.Queue;
   const owned = typeof QueueOrInstance === 'function';
   if (!owned && typeof QueueOrInstance?.add !== 'function') {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'createBullMQDriver needs bullmq: { Queue, Worker } of the bullmq package.',
     );
   }
   if (bullmq.Worker !== undefined && typeof bullmq.Worker !== 'function') {
-    throw new TypeError('bullmq.Worker must be the Worker class.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'bullmq.Worker must be the Worker class.');
   }
   const detectDuplicates = options.detectDuplicates ?? true;
   if (detectDuplicates !== true && detectDuplicates !== false && detectDuplicates !== 'bulk') {
-    throw new TypeError("detectDuplicates must be true, false or 'bulk'.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "detectDuplicates must be true, false or 'bulk'.",
+    );
   }
   const queueName = options.queueName ?? (owned ? 'mail' : QueueOrInstance.name);
   if (typeof queueName !== 'string' || queueName === '') {
-    throw new TypeError('queueName must be a name.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'queueName must be a name.');
   }
   return {
     bullmq,
@@ -161,7 +174,10 @@ const auditLost = async (audit, job, error) => {
 const startWorker = (config, queue, handler, consumeOptions, log) => {
   const { Worker } = config.bullmq;
   if (typeof Worker !== 'function') {
-    throw new TypeError('A BullMQ driver consumes with bullmq.Worker, which it was not given.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A BullMQ driver consumes with bullmq.Worker, which it was not given.',
+    );
   }
   const concurrency = checkPositiveInteger(consumeOptions.concurrency ?? 1, 'concurrency');
   const workerOptions = config.workerOptions;

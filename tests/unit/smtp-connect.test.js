@@ -150,14 +150,16 @@ describe('SMTP connect', () => {
   });
 
   it('should check localAddress and connect when the transport is made', () => {
-    assert.throws(
-      () => new SmtpTransport({ host: 'h', localAddress: 'eth0' }),
-      /localAddress must be an IP/,
-    );
-    assert.throws(
-      () => new SmtpTransport({ host: 'h', connect: 'proxy' }),
-      /connect must be a function/,
-    );
+    assert.throws(() => new SmtpTransport({ host: 'h', localAddress: 'eth0' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /localAddress must be an IP/,
+    });
+    assert.throws(() => new SmtpTransport({ host: 'h', connect: 'proxy' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /connect must be a function/,
+    });
   });
 });
 
@@ -301,28 +303,42 @@ describe('SMTP proxy', () => {
   });
 
   it('should check the options and the destination', async () => {
-    assert.throws(() => createHttpProxyConnector(), /needs \{ url \}/);
-    assert.throws(() => createHttpProxyConnector({ url: 'socks5://proxy:1080' }), /http or https/);
-    assert.throws(() => createHttpProxyConnector({ url: 'not a url' }), /not a URL/);
+    const invalid = (pattern) => ({
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: pattern,
+    });
+    assert.throws(() => createHttpProxyConnector(), invalid(/needs \{ url \}/));
+    assert.throws(
+      () => createHttpProxyConnector({ url: 'socks5://proxy:1080' }),
+      invalid(/http or https/),
+    );
+    assert.throws(() => createHttpProxyConnector({ url: 'not a url' }), invalid(/not a URL/));
     assert.throws(
       () => createHttpProxyConnector({ url: 'http://proxy', headers: { 'Bad Name': 'x' } }),
-      /Invalid proxy header field/,
+      invalid(/Invalid proxy header field/),
     );
     assert.throws(
       () => createHttpProxyConnector({ url: 'http://proxy', headers: { 'X-A': 'a\r\nB: b' } }),
-      /Invalid proxy header field/,
+      invalid(/Invalid proxy header field/),
     );
-    assert.throws(() => createHttpProxyConnector({ url: 'http://proxy', timeout: -1 }), /timeout/);
+    assert.throws(
+      () => createHttpProxyConnector({ url: 'http://proxy', timeout: -1 }),
+      invalid(/timeout/),
+    );
     const connector = createHttpProxyConnector({ url: 'http://127.0.0.1:9' });
-    await assert.rejects(connector({ host: 'a\r\nb', port: 25 }), /destination host/);
-    await assert.rejects(connector({ host: 'smtp.example.com', port: 0 }), /destination port/);
+    await assert.rejects(connector({ host: 'a\r\nb', port: 25 }), invalid(/destination host/));
+    await assert.rejects(
+      connector({ host: 'smtp.example.com', port: 0 }),
+      invalid(/destination port/),
+    );
   });
 
   it('should send credentials to an http proxy only on this machine, unless allowed', () => {
     // Before: Basic credentials of the proxy URL went in clear to any host.
     assert.throws(
       () => createHttpProxyConnector({ url: 'http://user:pass@proxy.example.com:3128' }),
-      /would go in clear/,
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG', message: /would go in clear/ },
     );
     assert.throws(
       () => createHttpProxyConnector({ url: 'http://:pass@10.0.0.2:3128' }),

@@ -143,7 +143,9 @@ describe('convertMessage', () => {
     await assert.rejects(
       () => convertMessage(createBaseMessage({ tags: ['one', 'two'] }), baseConfig),
       {
-        name: 'RangeError',
+        // Changed after the port: a MailerRangeError with its code.
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_UNSUPPORTED',
         message: 'Lettermint supports at most one tag per message.',
       },
     );
@@ -369,7 +371,7 @@ describe('convertMessage() calendar', () => {
           }),
           baseConfig,
         ),
-      { name: 'TypeError' },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   });
 });

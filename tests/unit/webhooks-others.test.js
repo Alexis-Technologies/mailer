@@ -168,13 +168,13 @@ describe('Webhooks Scaleway', () => {
       { SigningCertURL: 'https://sns.eu-west-1.amazonaws.com/c.pem' },
     );
     await rejects(foreign.verify({ body: JSON.stringify(offHost) }), 'certificate');
-    assert.throws(
-      () => createScalewayWebhookVerifier({ topicArns: [SCW_TOPIC] }),
-      /trustChain is the PEM/,
-    );
+    assert.throws(() => createScalewayWebhookVerifier({ topicArns: [SCW_TOPIC] }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /trustChain is the PEM/,
+    });
     assert.throws(
       () => createScalewayWebhookVerifier({ topicArns: [SCW_TOPIC], trustChain: 'no certificate' }),
-      /holds no certificate/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /holds no certificate/ },
     );
     assert.throws(
       () => createScalewayWebhookVerifier({ trustChain: scaleway.trustChain }),
@@ -268,7 +268,10 @@ describe('Webhooks Lettermint', () => {
     );
     assert.deepStrictEqual(soft.events[0].bounce, { kind: 'soft' });
     await rejects(verifier.verify(sign('[]')), 'payload');
-    assert.throws(() => createLettermintWebhookVerifier({}), /secret/);
+    assert.throws(() => createLettermintWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /secret/,
+    });
   });
 });
 
@@ -363,7 +366,10 @@ describe('Webhooks Maileroo', () => {
       'signature',
     );
     await rejects(verifier.verify(sign('{}')), 'payload');
-    assert.throws(() => createMailerooWebhookVerifier({}), /secret/);
+    assert.throws(() => createMailerooWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /secret/,
+    });
   });
 });
 
@@ -457,7 +463,10 @@ describe('Webhooks SMTP2GO', () => {
       verifier.verify({ body: 'nothing=1', headers: { authorization: basic('hook', 'pw') } }),
       'payload',
     );
-    assert.throws(() => createSmtp2goWebhookVerifier({}), /username is required/);
+    assert.throws(() => createSmtp2goWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /username is required/,
+    });
   });
 });
 
@@ -597,7 +606,10 @@ describe('Webhooks Azure', () => {
     });
     const ok = await custom.verify({ body: '[]', headers: { 'x-webhook-token': 't' } });
     assert.deepStrictEqual(ok.events, []);
-    assert.throws(() => createAzureWebhookVerifier({}), /token is required/);
+    assert.throws(() => createAzureWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /token is required/,
+    });
   });
 
   it('should send a validation nowhere but Event Grid, and check a token it carries', async () => {

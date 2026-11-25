@@ -30,10 +30,10 @@ describe('Mailtrap', () => {
       createMailtrapConfig({ apiToken: 't', sandbox: true, inboxId: '42' }).inboxId,
       '42',
     );
-    assert.throws(
-      () => createMailtrapConfig({ apiToken: 't', sandbox: true, inboxId: '  ' }),
-      RangeError,
-    );
+    assert.throws(() => createMailtrapConfig({ apiToken: 't', sandbox: true, inboxId: '  ' }), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   });
 
   it('should send custom headers and inline attachments', async (t) => {

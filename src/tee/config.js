@@ -1,6 +1,7 @@
 // Ported from unemail v0.7.0 (src/drivers/tee.ts): the options of the tee.
 // https://github.com/productdevbook/unemail — MIT, Copyright 2025 Wind
 
+const { MailerTypeError } = require('../core/errors.js');
 const {
   checkOptionalFunction,
   checkPositiveInteger,
@@ -12,22 +13,28 @@ const {
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createTeeConfig = (config = {}) => {
   const mirrors = config.mirrors;
   if (!Array.isArray(mirrors) || mirrors.length === 0) {
-    throw new TypeError('mirrors must be a non-empty array of transports.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'mirrors must be a non-empty array of transports.',
+    );
   }
   for (const mirror of mirrors) {
     if (typeof mirror?.send !== 'function') {
-      throw new TypeError('Every mirror must be a transport with a send method.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        'Every mirror must be a transport with a send method.',
+      );
     }
   }
   const awaitMirrors = config.awaitMirrors ?? false;
   if (typeof awaitMirrors !== 'boolean') {
-    throw new TypeError('awaitMirrors must be a boolean.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'awaitMirrors must be a boolean.');
   }
   return {
     mirrors: [...mirrors],

@@ -120,7 +120,7 @@ export interface InlineDataUrlsOptions {
   readonly maxBytes?: number;
   /**
    * The longest HTML taken, in characters: a longer one is refused with a
-   * `RangeError` before it is read.
+   * `MailerRangeError` (`ALX_ERR_LIMIT_EXCEEDED`) before it is read.
    * @default 67108864
    */
   readonly maxLength?: number;
@@ -144,24 +144,48 @@ export interface InlineDataUrlsOptions {
  * const { fromPath } = require('@alexify/mailer/attachments');
  * const report = await fromPath('./reports/october.pdf');
  * ```
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the path is not that of a file;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_NOT_ALLOWED` If the file is outside `root`, or a reading
+ * finds another file in its place; `ALX_ERR_LIMIT_EXCEEDED` if it holds more than `maxBytes`.
  */
 export declare function fromPath(path: string, options?: FromPathOptions): Promise<Attachment>;
 
 /**
  * Makes an attachment of what an http or https URL answers, fetched now and
  * held in memory.
+ *
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the URL does not parse;
+ * `ALX_ERR_NOT_ALLOWED` if it is not http or https;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_NOT_ALLOWED` If the URL, or one it redirects to, is not
+ * allowed, or a redirect downgrades https to http; `ALX_ERR_LIMIT_EXCEEDED` if the body holds
+ * more than `maxBytes`.
  */
 export declare function fromUrl(url: string | URL, options?: FromUrlOptions): Promise<Attachment>;
 
 /**
  * Makes an attachment of a `data:` URI (RFC 2397), base64 or
  * percent-encoded.
+ *
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If it is no data URI;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If it holds more than `maxBytes`.
  */
 export declare function fromDataUri(uri: string, options?: FromDataUriOptions): Attachment;
 
 /**
  * Makes an attachment of what a stream gives, read now and held in memory,
  * since a message may be read more than once and a stream cannot be.
+ *
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the source is no async iterable of
+ * bytes;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If it gives more than `maxBytes`.
  */
 export declare function fromStream(
   source: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array>,
@@ -177,6 +201,10 @@ export declare function fromStream(
  * const { html, attachments } = inlineDataUrls('<img src="data:image/png;base64,iVBOR…">');
  * createMessage({ ...fields, content: { html }, attachments });
  * ```
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If `html` is not a string, or the data
+ * URI of an image does not parse; `ALX_ERR_INVALID_CONFIG` if an option is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the HTML is longer than `maxLength`, or
+ * an image holds more than `maxBytes`.
  */
 export declare function inlineDataUrls(
   html: string,

@@ -113,7 +113,7 @@ export interface MemoryReplayStoreOptions {
  * application of one process.  Several processes, or a function that makes
  * its verifier for each request, share a store of their own.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMemoryReplayStore(options?: MemoryReplayStoreOptions): ReplayStore;
 
@@ -201,7 +201,7 @@ export interface WebhookVerifier<TResult> {
    * Verifies a request and reads its events.
    *
    * @throws {WebhookVerificationError} If the request is refused.
-   * @throws {TypeError} If the body is not raw.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the body is not raw.
    */
   verify(request: WebhookRequest): Promise<TResult>;
 }

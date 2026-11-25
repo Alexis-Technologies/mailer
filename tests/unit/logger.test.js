@@ -19,16 +19,19 @@ const methods = (...levels) => Object.fromEntries(levels.map((level) => [level, 
 describe('Logger', () => {
   it('should refuse a missing logger, an unknown level or a missing method', () => {
     assert.throws(() => new LoggerTransport(), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'Expected a logger: an object with a method per level, such as a pino logger.',
     });
     assert.throws(() => new LoggerTransport({ logger: 'pino' }), TypeError);
     const logger = methods('debug', 'info', 'error');
     assert.throws(() => new LoggerTransport({ logger, levels: { sent: 'warning' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
       message:
         'Expected levels.sent to be one of trace, debug, info, warn, error, fatal: "warning"',
     });
     assert.throws(() => new LoggerTransport({ logger, levels: { failed: 'fatal' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'Expected the logger to have a fatal() method for levels.failed.',
     });
     assert.strictEqual(new LoggerTransport({ logger }).id, 'logger');

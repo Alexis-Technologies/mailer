@@ -10,6 +10,7 @@
 
 const { formatPhrase } = require('./address.js');
 const { isDotAtomText } = require('./text.js');
+const { MailerTypeError } = require('./errors.js');
 
 // The fields of RFC 2369 a list may carry URLs in, by the key that names them.
 const URL_FIELDS = new Map([
@@ -26,7 +27,7 @@ const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 const BARE_ADDRESS = /^[^@]+@[^@]+$/;
 
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
 };
 
 // Printable ASCII only: a value beyond it would make the MIME writer encode

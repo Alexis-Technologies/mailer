@@ -204,9 +204,19 @@ describe('Router', () => {
 
   it('should take only transports of channels as its routes', () => {
     for (const routes of [undefined, null, [], {}, { email: undefined }]) {
-      assert.throws(() => createRouter(routes), TypeError, JSON.stringify(routes));
+      assert.throws(
+        () => createRouter(routes),
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG' },
+        JSON.stringify(routes),
+      );
     }
-    assert.throws(() => createRouter({ fax: route('x') }), /no channel "fax"/);
-    assert.throws(() => createRouter({ sms: { send() {} } }), /route of sms/);
+    assert.throws(() => createRouter({ fax: route('x') }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /no channel "fax"/,
+    });
+    assert.throws(() => createRouter({ sms: { send() {} } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /route of sms/,
+    });
   });
 });

@@ -337,8 +337,14 @@ describe('Telegram', () => {
 
   it('should check a token, a markup and a server when the transport is made', () => {
     assert.throws(() => new TelegramTransport({}), /needs botToken/);
-    assert.throws(() => new TelegramTransport({ botToken: 'abc/../x' }), /no token of a bot/);
-    assert.throws(() => transport({ parseMode: 'Markdown' }), /'HTML' or 'MarkdownV2'/);
+    assert.throws(() => new TelegramTransport({ botToken: 'abc/../x' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /no token of a bot/,
+    });
+    assert.throws(() => transport({ parseMode: 'Markdown' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /'HTML' or 'MarkdownV2'/,
+    });
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), TypeError);
     assert.throws(() => transport({ concurrency: 0 }), RangeError);
     assert.strictEqual(transport({ baseUrl: 'http://localhost:8081' }).id, 'telegram');

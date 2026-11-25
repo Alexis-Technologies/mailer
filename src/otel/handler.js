@@ -8,6 +8,7 @@ const metadata = require('../version.js');
 const { channelOfJob: channelOf } = require('../internal/job-channel.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 const { codeAttribute } = require('./metrics.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // SpanKind.CONSUMER and the SpanStatusCode values of the OpenTelemetry API.
 const CONSUMER = 4;
@@ -37,17 +38,25 @@ const spanContextOf = (traceparent) => {
 };
 
 const checkOptions = (handler, options) => {
-  if (typeof handler !== 'function') throw new TypeError('instrumentHandler needs a handler.');
+  if (typeof handler !== 'function') {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'instrumentHandler needs a handler.');
+  }
   const tracing = options.tracing ?? true;
   const metrics = options.metrics ?? true;
   if (tracing && typeof options.tracerProvider?.getTracer !== 'function') {
-    throw new TypeError('instrumentHandler needs a tracerProvider while tracing is on.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'instrumentHandler needs a tracerProvider while tracing is on.',
+    );
   }
   if (metrics && typeof options.meterProvider?.getMeter !== 'function') {
-    throw new TypeError('instrumentHandler needs a meterProvider while metrics are on.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'instrumentHandler needs a meterProvider while metrics are on.',
+    );
   }
   if (options.withSpan !== undefined && typeof options.withSpan !== 'function') {
-    throw new TypeError('withSpan must be a function.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'withSpan must be a function.');
   }
   return { tracing, metrics };
 };
@@ -88,7 +97,8 @@ const instrumentsOf = (meterProvider) => {
  * (`(span, run) => context.with(trace.setSpan(context.active(), span), run)`);
  * `now`.
  * @returns The handler, instrumented.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the handler is not a
+ * function, `ALX_ERR_INVALID_CONFIG` if an option is invalid.
  */
 const instrumentHandler = (handler, options = {}) => {
   const { tracing, metrics } = checkOptions(handler, options);

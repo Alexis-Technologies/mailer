@@ -1,6 +1,8 @@
 // Not ported: several audit sinks as one, each told every event in turn,
 // whatever another threw.
 
+const { MailerTypeError } = require('../core/errors.js');
+
 /**
  * Makes one sink of several.
  *
@@ -12,7 +14,9 @@
  */
 const combineAuditSinks = (...sinks) => {
   for (const sink of sinks) {
-    if (typeof sink?.append !== 'function') throw new TypeError('An audit sink has append().');
+    if (typeof sink?.append !== 'function') {
+      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'An audit sink has append().');
+    }
   }
   // `has`, when a sink can tell: an event any of them holds was written.
   let readable = false;

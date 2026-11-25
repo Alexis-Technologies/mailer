@@ -1,6 +1,7 @@
 // Ported from upyo v0.7.0 (packages/smtp/src/oauth2.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
 const { isLoopbackHost } = require('../internal/loopback.js');
 const { readText } = require('../internal/body.js');
 
@@ -118,18 +119,23 @@ const selectOAuth2Mechanism = (capabilities) => {
  * to, requiring HTTPS except for loopback addresses (for local testing).
  *
  * @param endpoint The token endpoint URL to validate.
- * @throws {TypeError} If the URL is malformed or uses an insecure scheme.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the URL is malformed or
+ * uses an insecure scheme.
  */
 const assertSecureTokenEndpoint = (endpoint) => {
   let url = null;
   try {
     url = new URL(endpoint);
   } catch {
-    throw new TypeError(`Invalid OAuth 2.0 token endpoint URL: ${endpoint}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `Invalid OAuth 2.0 token endpoint URL: ${endpoint}`,
+    );
   }
   if (url.protocol === 'https:') return;
   if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) return;
-  throw new TypeError(
+  throw new MailerTypeError(
+    'ALX_ERR_INVALID_CONFIG',
     'OAuth 2.0 token endpoint must use HTTPS to protect client credentials: ' + endpoint,
   );
 };
@@ -232,8 +238,8 @@ class OAuth2TokenManager {
    * @param fetchFn The `fetch` implementation to use for the refresh-token
    *                exchange, the `fetch` of the transport configuration.
    *                Defaults to the global `fetch`, read at each refresh.
-   * @throws {TypeError} If a refresh-token configuration has an insecure
-   *                     (non-HTTPS) token endpoint.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if a refresh-token
+   *                     configuration has an insecure (non-HTTPS) token endpoint.
    */
   constructor(auth, fetchFn) {
     if ('refreshToken' in auth) {

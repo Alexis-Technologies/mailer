@@ -319,7 +319,8 @@ export declare class OpenTelemetryTransport<
    * @param transport The base transport to wrap with observability.
    * @param config OpenTelemetry configuration options.
    * @throws {Error} When an enabled feature has no provider.
-   * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+   *                     `serviceName`, `serviceVersion` or
    *                     `metrics.samplingRate` is set.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: OpenTelemetryConfig);
@@ -393,7 +394,8 @@ export declare class OpenTelemetryTransport<
  *                               types.
  * @returns An OpenTelemetry-enabled transport that instruments all email
  *          operations with traces and metrics.
- * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+ *                     `serviceName`, `serviceVersion` or
  *                     `metrics.samplingRate` is set.
  *
  * @example
@@ -585,7 +587,9 @@ export interface InstrumentHandlerOptions {
  * and `mailer.queue.redeliveries`, the span and each metric with the
  * `mailer.channel` of the job (`email` for an email job).
  *
- * @throws {TypeError} If a provider is missing or an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the handler is not a
+ * function, `ALX_ERR_INVALID_CONFIG` if a provider is missing or an option is
+ * invalid.
  */
 export declare function instrumentHandler(
   handler: QueueHandler,

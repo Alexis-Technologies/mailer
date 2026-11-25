@@ -2,11 +2,12 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { domainToASCII } = require('node:url');
+const { MailerTypeError } = require('../../core/errors.js');
 
 /**
  * Validates the runtime body-mode option without changing config identity.
  * @param config Optional signing configuration.
- * @throws {TypeError} If the body mode is unsupported.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the body mode is unsupported.
  */
 const validateDkimBodyMode = (config) => {
   if (
@@ -14,7 +15,10 @@ const validateDkimBodyMode = (config) => {
     config.bodyMode !== 'buffered' &&
     config.bodyMode !== 'streaming'
   ) {
-    throw new TypeError('Expected DKIM bodyMode to be buffered or streaming.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'Expected DKIM bodyMode to be buffered or streaming.',
+    );
   }
 };
 
@@ -60,7 +64,7 @@ const isDomainName = (value) => {
  * and the names of the signed fields, which all go into the signature field.
  *
  * @param config Optional signing configuration.
- * @throws {TypeError} If any of them is not valid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if any of them is not valid.
  */
 const checkDkimConfig = (config) => {
   validateDkimBodyMode(config);
@@ -81,7 +85,10 @@ const checkDkimConfig = (config) => {
 };
 
 const refuse = (what, value) => {
-  throw new TypeError(`Invalid DKIM ${what}: ${JSON.stringify(value)}.`);
+  throw new MailerTypeError(
+    'ALX_ERR_INVALID_CONFIG',
+    `Invalid DKIM ${what}: ${JSON.stringify(value)}.`,
+  );
 };
 
 /**

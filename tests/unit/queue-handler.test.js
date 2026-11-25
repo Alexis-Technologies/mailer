@@ -557,7 +557,10 @@ describe('Queue', () => {
     for (const [options, pattern] of cases) {
       assert.throws(() => createJobHandler(options), pattern);
     }
-    assert.throws(() => createJobHandler(), /needs a transport/);
+    assert.throws(() => createJobHandler(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs a transport/,
+    });
   });
 
   it('should give up a job whose runs keep ending unsettled, unsent', async () => {
@@ -610,7 +613,10 @@ describe('Queue', () => {
     const { handler: plain, transport: again } = handlerOf({ audit });
     assert.strictEqual((await run(plain, job)).type, 'ack');
     assert.strictEqual(again.calls.length, 1);
-    assert.throws(() => handlerOf({ redelivered: 'never' }), /redelivered must be/);
+    assert.throws(() => handlerOf({ redelivered: 'never' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /redelivered must be/,
+    });
   });
 
   it('should leave the text of a template that fails in the log, not the store or the audit', async () => {

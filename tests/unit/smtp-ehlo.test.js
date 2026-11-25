@@ -59,7 +59,11 @@ describe('EHLO', () => {
 
   it('should refuse a localName that would end the command', () => {
     for (const localName of ['a\r\nQUIT', 'two words', '', 42]) {
-      assert.throws(() => new SmtpTransport({ host: 'localhost', localName }), /Invalid localName/);
+      assert.throws(() => new SmtpTransport({ host: 'localhost', localName }), {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /Invalid localName/,
+      });
     }
   });
 });

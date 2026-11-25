@@ -251,7 +251,9 @@ describe('Infobip', () => {
       assert.throws(
         () => transport({ baseUrl }),
         (error) =>
-          error instanceof TypeError && (baseUrl === '' || !error.message.includes(baseUrl)),
+          error instanceof TypeError &&
+          error.code === 'ALX_ERR_INVALID_CONFIG' &&
+          (baseUrl === '' || !error.message.includes(baseUrl)),
         baseUrl,
       );
     }

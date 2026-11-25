@@ -221,18 +221,27 @@ describe('Twilio', () => {
     assert.strictEqual(hostOf('us1', 'ashburn'), 'api.ashburn.us1.twilio.com');
     assert.strictEqual(hostOf('ie1'), 'api.dublin.ie1.twilio.com');
     assert.strictEqual(hostOf('au1', 'sydney'), 'api.sydney.au1.twilio.com');
-    assert.throws(() => hostOf('us2'), /us1, ie1 or au1/);
-    assert.throws(() => hostOf('us1', 'evil.example/'), /Unknown edge/);
-    assert.throws(
-      () => new TwilioTransport({ accountSid: 'AC1', authToken: 't' }),
-      /AC and 32 hex/,
-    );
+    assert.throws(() => hostOf('us2'), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /us1, ie1 or au1/,
+    });
+    assert.throws(() => hostOf('us1', 'evil.example/'), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /Unknown edge/,
+    });
+    assert.throws(() => new TwilioTransport({ accountSid: 'AC1', authToken: 't' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /AC and 32 hex/,
+    });
     assert.throws(() => new TwilioTransport({ accountSid: SID }), /authToken or apiKey/);
     assert.throws(
       () => new TwilioTransport({ accountSid: SID, apiKey: { sid: 'x', secret: 's' } }),
-      /SK and 32/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /SK and 32/ },
     );
-    assert.throws(() => transport({ messagingServiceSid: 'MG1' }), /MG and 32/);
+    assert.throws(() => transport({ messagingServiceSid: 'MG1' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /MG and 32/,
+    });
     assert.throws(() => transport({ statusCallback: 'http://example.com/cb' }), TypeError);
     assert.ok(!JSON.stringify(transport()).includes('auth-token'));
   });

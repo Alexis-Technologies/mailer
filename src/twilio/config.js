@@ -5,6 +5,7 @@
 // Changed in the port: the options of a transport, its credentials (an auth
 // token or an API key), its senders and its status callback.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
@@ -32,15 +33,18 @@ const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/;
 /**
  * The host of the Messages API of a region and an edge.
  *
- * @throws {TypeError} If either is not one of Twilio.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If either is not one of Twilio.
  * @internal
  */
 const hostOf = (region = 'us1', edge) => {
   if (!REGIONS.has(region)) {
-    throw new TypeError(`region of TwilioTransport is us1, ie1 or au1, not ${region}.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `region of TwilioTransport is us1, ie1 or au1, not ${region}.`,
+    );
   }
   if (edge !== undefined && !EDGES.has(edge)) {
-    throw new TypeError(`Unknown edge of Twilio: ${edge}.`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Unknown edge of Twilio: ${edge}.`);
   }
   if (region === 'us1') return edge === undefined ? 'api.twilio.com' : `api.${edge}.us1.twilio.com`;
   return `api.${edge ?? DEFAULT_EDGES.get(region)}.${region}.twilio.com`;
@@ -56,7 +60,10 @@ const credentialsOf = (config, accountSid) => {
     };
   }
   if (typeof config.apiKey?.sid !== 'string' || !API_KEY_SID.test(config.apiKey.sid)) {
-    throw new TypeError('apiKey.sid of TwilioTransport is SK and 32 hex digits.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'apiKey.sid of TwilioTransport is SK and 32 hex digits.',
+    );
   }
   return {
     username: config.apiKey.sid,
@@ -69,18 +76,24 @@ const credentialsOf = (config, accountSid) => {
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createTwilioConfig = (config = {}) => {
   const accountSid = checkCredential(config.accountSid, 'accountSid', 'TwilioTransport');
   if (!ACCOUNT_SID.test(accountSid)) {
-    throw new TypeError('accountSid of TwilioTransport is AC and 32 hex digits.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'accountSid of TwilioTransport is AC and 32 hex digits.',
+    );
   }
   const { username, password } = credentialsOf(config, accountSid);
   const messagingServiceSid = config.messagingServiceSid;
   if (messagingServiceSid !== undefined && !MESSAGING_SERVICE_SID.test(messagingServiceSid)) {
-    throw new TypeError('messagingServiceSid of TwilioTransport is MG and 32 hex digits.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'messagingServiceSid of TwilioTransport is MG and 32 hex digits.',
+    );
   }
   const resolved = {
     accountSid,

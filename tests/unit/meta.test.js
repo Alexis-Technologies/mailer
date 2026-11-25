@@ -387,16 +387,22 @@ describe('Meta', () => {
     assert.strictEqual(receipt.errors[0].category, 'unsupported');
     assert.match(receipt.errorMessages[0], /has no messenger/);
     assert.strictEqual(requests.length, 0);
-    assert.throws(
-      () => new MetaTransport({ accessToken: 't' }),
-      /needs whatsapp, messenger or instagram/,
-    );
-    assert.throws(() => new MetaTransport({ whatsapp: { phoneNumberId: '1' } }), /accessToken/);
+    assert.throws(() => new MetaTransport({ accessToken: 't' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs whatsapp, messenger or instagram/,
+    });
+    assert.throws(() => new MetaTransport({ whatsapp: { phoneNumberId: '1' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /accessToken/,
+    });
     assert.throws(
       () => new MetaTransport({ accessToken: 't', whatsapp: { phoneNumberId: '../x' } }),
-      /numeric id/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /numeric id/ },
     );
-    assert.throws(() => transport({ graphVersion: 'latest' }), /version of Graph/);
+    assert.throws(() => transport({ graphVersion: 'latest' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /version of Graph/,
+    });
     assert.throws(() => transport({ baseUrl: 'http://graph.example.com' }), TypeError);
     const shown =
       JSON.stringify(transport()) + require('node:util').inspect(transport(), { depth: 6 });

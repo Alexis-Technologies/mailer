@@ -291,25 +291,37 @@ describe('Web Push', () => {
     // Before (V14): a bad key of web-push threw from send().
     const other = createECDH('prime256v1');
     other.generateKeys();
-    assert.throws(() => new WebPushTransport({}), /needs vapid/);
-    assert.throws(
-      () => transport({ vapid: { ...VAPID, subject: 'ops@example.com' } }),
-      /mailto: or an https: URL/,
-    );
-    assert.throws(() => transport({ vapid: { ...VAPID, publicKey: 'short' } }), /65 bytes/);
+    assert.throws(() => new WebPushTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs vapid/,
+    });
+    assert.throws(() => transport({ vapid: { ...VAPID, subject: 'ops@example.com' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /mailto: or an https: URL/,
+    });
+    assert.throws(() => transport({ vapid: { ...VAPID, publicKey: 'short' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /65 bytes/,
+    });
     // Changed after C68: a key shorter than 32 bytes is padded, a scalar of its
     // own, whose public key is another.
-    assert.throws(
-      () => transport({ vapid: { ...VAPID, privateKey: 'short' } }),
-      /not the public key of vapid.privateKey/,
-    );
-    assert.throws(() => transport({ vapid: { ...VAPID, privateKey: 'not base64!' } }), /32 bytes/);
+    assert.throws(() => transport({ vapid: { ...VAPID, privateKey: 'short' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /not the public key of vapid.privateKey/,
+    });
+    assert.throws(() => transport({ vapid: { ...VAPID, privateKey: 'not base64!' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /32 bytes/,
+    });
     assert.throws(
       () =>
         transport({ vapid: { ...VAPID, publicKey: other.getPublicKey().toString('base64url') } }),
-      /not the public key of vapid.privateKey/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /not the public key of vapid.privateKey/ },
     );
-    assert.throws(() => transport({ ttl: -1 }), /whole number of seconds/);
+    assert.throws(() => transport({ ttl: -1 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /whole number of seconds/,
+    });
     assert.ok(!JSON.stringify(transport()).includes(VAPID.privateKey));
   });
 
@@ -368,7 +380,7 @@ describe('Web Push', () => {
     assert.throws(
       () =>
         transport({ vapid: { ...vapid, privateKey: Buffer.alloc(33, 1).toString('base64url') } }),
-      /32 bytes/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /32 bytes/ },
     );
   });
 });

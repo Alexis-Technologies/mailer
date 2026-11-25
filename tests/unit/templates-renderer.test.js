@@ -147,10 +147,10 @@ describe('Templates', () => {
     // The twenty made-up tags were one lookup: the template without a locale.
     assert.ok(reads.length - before <= 4, String(reads.length - before));
     assert.ok(!reads.some((name) => name.includes('tag')));
-    assert.throws(
-      () => createTemplateRenderer({ engine: fakeEngine(), loader, locales: 'uk' }),
-      /locales must be an array/,
-    );
+    assert.throws(() => createTemplateRenderer({ engine: fakeEngine(), loader, locales: 'uk' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /locales must be an array/,
+    });
     assert.throws(
       () => createTemplateRenderer({ engine: fakeEngine(), loader, locales: ['not a tag'] }),
       RangeError,
@@ -201,11 +201,24 @@ describe('Templates', () => {
       'a/.git/config',
       42,
     ]) {
-      await assert.rejects(renderer.render({ template }), TypeError, String(template));
+      await assert.rejects(
+        renderer.render({ template }),
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_ARGUMENT' },
+        String(template),
+      );
     }
-    await assert.rejects(renderer.render(null), TypeError);
-    await assert.rejects(renderer.render({ template: 'a', context: [] }), TypeError);
-    await assert.rejects(renderer.render({ template: 'a', locale: 1 }), TypeError);
+    await assert.rejects(renderer.render(null), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+    await assert.rejects(renderer.render({ template: 'a', context: [] }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+    await assert.rejects(renderer.render({ template: 'a', locale: 1 }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   });
 
   it('should give a loader template names alone, whoever asks', async () => {
@@ -243,10 +256,10 @@ describe('Templates', () => {
       loader,
       variantName: (template) => `../${template}`,
     });
-    await assert.rejects(
-      variants.render({ template: 'a' }),
-      /variantName gives must be a template name/,
-    );
+    await assert.rejects(variants.render({ template: 'a' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /variantName gives must be a template name/,
+    });
     assert.deepStrictEqual(asked, [
       'a.tpl',
       'a.text.tpl',
@@ -333,7 +346,10 @@ describe('Templates', () => {
       'me S uk',
     );
     const { renderer: bad } = rendererOf({ 'a.tpl': 'x' }, { globals: () => 42 });
-    await assert.rejects(bad.render({ template: 'a' }), /globals must give an object/);
+    await assert.rejects(bad.render({ template: 'a' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /globals must give an object/,
+    });
     // A failure of globals, such as an i18n backend that is down, stays as it is.
     const down = new Error('i18n down');
     const { renderer: failing } = rendererOf(
@@ -878,10 +894,10 @@ describe('Templates', () => {
       await steps.render({ template: 's', signal: later.signal }).catch((e) => e),
       reason,
     );
-    await assert.rejects(
-      renderer.render({ template: 'a', signal: {} }),
-      /signal must be an AbortSignal/,
-    );
+    await assert.rejects(renderer.render({ template: 'a', signal: {} }), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /signal must be an AbortSignal/,
+    });
   });
 
   it('should let a logger hear each compile and each render at debug, a hit or a miss', async () => {
@@ -998,11 +1014,17 @@ describe('Templates', () => {
     for (const [options, pattern] of bad) {
       assert.throws(() => createTemplateRenderer(options), pattern, String(pattern));
     }
-    assert.throws(() => createTemplateRenderer(), /needs an engine/);
+    assert.throws(() => createTemplateRenderer(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs an engine/,
+    });
     createTemplateRenderer({ engine, loader, maxIncludes: Infinity, maxOutputBytes: Infinity });
     createTemplateRenderer({ engine, loader, renderTimeoutMilliseconds: 0 });
     createTemplateRenderer({ engine, loader, renderTimeoutMilliseconds: Infinity });
-    assert.throws(() => createCssInliner({}), /needs inline/);
+    assert.throws(() => createCssInliner({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs inline/,
+    });
     assert.throws(() => createCssInliner({ inline() {}, options: 1 }), /must be an object/);
   });
 

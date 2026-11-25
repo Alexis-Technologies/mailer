@@ -2,6 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { prepareRawSmtpMessage, Smtp8BitMimeUnsupportedError } = require('./raw-message.js');
+const { MailerRangeError } = require('../core/errors.js');
 const { classifyReceiptError, createFailedReceipt } = require('../core/receipt.js');
 const { createRawMessagePlan, RawMessageValidationError } = require('../core/raw-message.js');
 const {
@@ -127,10 +128,11 @@ class SmtpTransport {
    *
    * @param config SMTP configuration including server details, authentication,
    *               and options.
-   * @throws {RangeError} If `config.poolSize` is neither a positive integer nor
-   *                        `Infinity`.
-   * @throws {TypeError} If the DKIM configuration is invalid, or a PEM key of
-   *                     it cannot be read (unless it sends unsigned).
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if `config.poolSize` is
+   *                        neither a positive integer nor `Infinity`.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the DKIM configuration
+   *                     is invalid, or a PEM key of it cannot be read (unless it
+   *                     sends unsigned), or another option is invalid.
    */
   constructor(config) {
     checkDkimConfig(config.dkim);
@@ -149,7 +151,10 @@ class SmtpTransport {
       poolSize < 1 ||
       (Number.isFinite(poolSize) && !Number.isInteger(poolSize))
     ) {
-      throw new RangeError(`poolSize must be a positive integer or Infinity: ${poolSize}`);
+      throw new MailerRangeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `poolSize must be a positive integer or Infinity: ${poolSize}`,
+      );
     }
     this.poolSize = poolSize;
     const auth = config.auth;

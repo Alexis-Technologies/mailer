@@ -25,6 +25,7 @@ const {
   stringListOf,
   stringOf,
 } = require('../request.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const SIGNATURE = 'x-twilio-email-event-webhook-signature';
 const TIMESTAMP = 'x-twilio-email-event-webhook-timestamp';
@@ -84,14 +85,19 @@ const OWN_FIELDS = new Set([
 
 const publicKeyOf = (value) => {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new TypeError('publicKey is the verification key of the Signed Event Webhook.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'publicKey is the verification key of the Signed Event Webhook.',
+    );
   }
   try {
     return value.includes('-----BEGIN')
       ? createPublicKey(value)
       : createPublicKey({ key: Buffer.from(value, 'base64'), format: 'der', type: 'spki' });
   } catch (error) {
-    throw new TypeError('publicKey is not a public key.', { cause: error });
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'publicKey is not a public key.', {
+      cause: error,
+    });
   }
 };
 

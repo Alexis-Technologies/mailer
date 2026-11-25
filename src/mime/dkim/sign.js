@@ -11,6 +11,7 @@
 
 const { Buffer } = require('node:buffer');
 const { createPrivateKey } = require('node:crypto');
+const { MailerTypeError } = require('../../core/errors.js');
 const { canonicalizeHeaderRelaxed, canonicalizeHeaderSimple } = require('./canonicalize.js');
 const {
   DEFAULT_ALGORITHM,
@@ -151,7 +152,7 @@ const resolvePrivateKey = (signature) => {
  * failure is left to do so.
  *
  * @param config Optional signing configuration.
- * @throws {TypeError} If a PEM key cannot be read.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if a PEM key cannot be read.
  * @internal
  */
 const checkDkimKeys = (config) => {
@@ -163,7 +164,8 @@ const checkDkimKeys = (config) => {
     try {
       createPrivateKey(signature.privateKey);
     } catch (error) {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         `Invalid DKIM private key for ${signature.signingDomain}: ${error.message}`,
         { cause: error },
       );

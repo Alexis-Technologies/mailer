@@ -302,15 +302,18 @@ describe('FCM', () => {
   });
 
   it('should check the account and the project when made, never show them', () => {
-    assert.throws(() => new FcmTransport({}), /needs serviceAccount/);
+    assert.throws(() => new FcmTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs serviceAccount/,
+    });
     assert.throws(
       () => new FcmTransport({ serviceAccount: { ...ACCOUNT, project_id: undefined } }),
-      /needs projectId/,
+      { code: 'ALX_ERR_INVALID_CONFIG', message: /needs projectId/ },
     );
-    assert.throws(
-      () => new FcmTransport({ serviceAccount: ACCOUNT, projectId: 'Bad/Path' }),
-      /needs projectId/,
-    );
+    assert.throws(() => new FcmTransport({ serviceAccount: ACCOUNT, projectId: 'Bad/Path' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs projectId/,
+    });
     assert.throws(
       () => new FcmTransport({ serviceAccount: { ...ACCOUNT, private_key: 'nope' } }),
       TypeError,

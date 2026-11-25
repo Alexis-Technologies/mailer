@@ -11,6 +11,7 @@ const { callingCodeOf } = require('../internal/channel/calling-codes.js');
 const { createChannelMessage } = require('../internal/channel/message.js');
 const { QueueError, invalidJob: invalid } = require('./errors.js');
 const { isContent, isObject, isText, storeBytes } = require('./stored.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const CHANNEL_JOB_VERSION = 2;
 // The fields of a job of version 2, as V1_KEYS are those of an email job.
@@ -76,7 +77,10 @@ const EMPTY = new Uint8Array(0);
  */
 const checkDefaultCountry = (country) => {
   if (country !== undefined && callingCodeOf(country) === undefined) {
-    throw new TypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `defaultCountry is no country: ${JSON.stringify(country)}.`,
+    );
   }
 };
 
@@ -84,17 +88,25 @@ const checkDefaultCountry = (country) => {
 // `createChannelMessage` checks them by.
 const prepareMedia = (given, config) => {
   if (given === undefined) return { kept: undefined, probes: undefined };
-  if (!Array.isArray(given)) throw new TypeError('media must be an array.');
+  if (!Array.isArray(given)) {
+    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'media must be an array.');
+  }
   const kept = [];
   const probes = [];
   const counter = { bytes: 0 };
   for (const medium of given) {
     if (!isObject(medium)) {
-      throw new TypeError('A medium of a job is { url }, { id }, { content } or { ref }.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        'A medium of a job is { url }, { id }, { content } or { ref }.',
+      );
     }
     if (medium.ref !== undefined) {
       if (!isText(medium.ref, MAX_REF_LENGTH) || medium.content !== undefined) {
-        throw new TypeError('The ref of a medium of a job is a string, without content.');
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_MESSAGE',
+          'The ref of a medium of a job is a string, without content.',
+        );
       }
       const { ref, ...probe } = medium;
       probe.content = EMPTY;
@@ -102,7 +114,10 @@ const prepareMedia = (given, config) => {
       probes.push(probe);
     } else if (medium.content !== undefined) {
       if (!(medium.content instanceof Uint8Array)) {
-        throw new TypeError('A medium of a job holds bytes; give a Blob or a stream as { ref }.');
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_MESSAGE',
+          'A medium of a job holds bytes; give a Blob or a stream as { ref }.',
+        );
       }
       kept.push({ data: storeBytes(medium.content, counter, config, 'media') });
       probes.push({ ...medium, content: EMPTY });
@@ -197,7 +212,10 @@ const channelJob = {
   prepare(input, context) {
     const { config, correlationId } = context;
     if (input.providerTemplate !== undefined && input.channel !== 'whatsapp') {
-      throw new TypeError(`A job of ${input.channel} takes no providerTemplate.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        `A job of ${input.channel} takes no providerTemplate.`,
+      );
     }
     const probeInput = {};
     const keys = Object.keys(input);
@@ -207,7 +225,10 @@ const channelJob = {
     }
     if (input.kind === 'template') {
       if (input.text !== undefined) {
-        throw new TypeError('A template job renders its text: it takes none.');
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_MESSAGE',
+          'A template job renders its text: it takes none.',
+        );
       }
       // A text to come, for the check of the rest: an empty one says nothing.
       probeInput.text = ' ';

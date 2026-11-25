@@ -436,7 +436,7 @@ describe('SmtpTransport connection limit', () => {
             secure: false,
             poolSize,
           }),
-        RangeError,
+        { name: 'MailerRangeError', code: 'ALX_ERR_INVALID_CONFIG' },
         `Expected poolSize ${poolSize} to be rejected`,
       );
     }

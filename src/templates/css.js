@@ -4,6 +4,8 @@
 // strip the <link> a mail client would have read; and a failure there called
 // its callback twice.
 
+const { MailerTypeError } = require('../core/errors.js');
+
 const DEFAULTS = Object.freeze({ loadRemoteStylesheets: false, keepLinkTags: true });
 
 /**
@@ -19,18 +21,24 @@ const DEFAULTS = Object.freeze({ loadRemoteStylesheets: false, keepLinkTags: tru
 const createCssInliner = (options = {}) => {
   const { inline } = options;
   if (typeof inline !== 'function') {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'createCssInliner needs inline: juice, or the inline of @css-inline/css-inline.',
     );
   }
   const given = options.options;
   if (given !== undefined && (typeof given !== 'object' || given === null)) {
-    throw new TypeError('The options of the CSS inliner must be an object.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'The options of the CSS inliner must be an object.',
+    );
   }
   const settings = { ...DEFAULTS, ...given };
   return async (html) => {
     const inlined = await inline(html, settings);
-    if (typeof inlined !== 'string') throw new TypeError('The CSS inliner gave no string.');
+    if (typeof inlined !== 'string') {
+      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'The CSS inliner gave no string.');
+    }
     return inlined;
   };
 };

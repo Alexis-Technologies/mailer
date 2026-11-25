@@ -392,8 +392,11 @@ export interface PreparedJob<TData extends JobData = JobData> {
  * Makes the job of a message. Its fields are checked as `createMessage`
  * checks them, and its Message-ID, Content-IDs and id fixed.
  *
- * @throws {TypeError} If a field is invalid.
- * @throws {RangeError} If the job or its attachments are too large.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` If a field is invalid;
+ * `ALX_ERR_INVALID_ARGUMENT` if the template or its context is;
+ * `ALX_ERR_INVALID_CONFIG` if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the job or its attachments are too
+ * large.
  */
 export declare function prepareJob(
   input: EmailJobInput,
@@ -413,7 +416,7 @@ export declare function prepareJob(input: JobInput, options?: JobOptions): Prepa
  * for a later version, or a field this version does not know; or
  * `queue.hash_mismatch`; `queue.signature_invalid` if `signingKeys` are given
  * and the job is not signed by one of them.
- * @throws {TypeError} If a signing key is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a signing key is invalid.
  */
 export declare function parseJob(
   data: unknown,
@@ -553,7 +556,7 @@ export interface JobHandlerOptions {
  * Makes the handler of jobs, for any driver: render, attachments,
  * message, send, and what the queue does with the receipt.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createJobHandler(options: JobHandlerOptions): QueueHandler;
 
@@ -615,7 +618,10 @@ export interface QueueWorker extends AsyncDisposable {
 export interface MessageQueue<TDriver extends QueueDriver = QueueDriver> {
   readonly driver: TDriver;
   /**
-   * @throws {TypeError} If a field is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` If a field is invalid;
+   * `ALX_ERR_INVALID_ARGUMENT` if the template or its context is;
+   * `ALX_ERR_INVALID_CONFIG` if an option is.
+   * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the job is too large.
    * @throws {QueueError} `queue.key_reused` if its key was used for another message.
    */
   enqueue(input: EmailJobInput, options?: QueueEnqueueOptions): Promise<EmailEnqueueResult>;
@@ -643,7 +649,7 @@ export interface MessageQueue<TDriver extends QueueDriver = QueueDriver> {
  * });
  * const worker = queue.createWorker({ transport, renderer: templates });
  * ```
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createQueue<TDriver extends QueueDriver>(
   options: QueueOptions & { readonly driver: TDriver },
@@ -666,7 +672,7 @@ export interface PollingDriverOptions {
  * Makes a driver of a source that lends its jobs, such as a store's outbox:
  * lanes that reserve a job, keep its lease while it runs, and settle it.
  *
- * @throws {TypeError} If the source or an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the source or an option is invalid.
  */
 export declare function createPollingDriver(
   source: QueueSource,
@@ -754,7 +760,7 @@ export interface MemoryQueue extends QueueDriver {
   /**
    * A failed job back to ready, its attempts anew: false when it is not a
    * failed job.
-   * @throws {TypeError} If its data was dropped (`retainData`).
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If its data was dropped (`retainData`).
    */
   retryFailed(id: string): boolean;
 }
@@ -762,6 +768,6 @@ export interface MemoryQueue extends QueueDriver {
 /**
  * Makes a queue in memory, for tests and a single process.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMemoryQueue(options?: MemoryQueueOptions): MemoryQueue;

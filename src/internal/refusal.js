@@ -5,14 +5,20 @@
 
 const { createFailedReceipt, isCertificateFailure } = require('../core/receipt.js');
 const { deliveryUnknownReasonOf, isDeliveryUnknown } = require('./delivery-unknown.js');
+const { MailerRangeError } = require('../core/errors.js');
 
 /**
  * The refusal of a converter, a RangeError that only a converter throws, so
- * that another, such as a body over its limit, keeps its own receipt.
+ * that another, such as a body over its limit, keeps its own receipt; its
+ * code `ALX_ERR_UNSUPPORTED`.
  *
  * @internal
  */
-class RefusalError extends RangeError {}
+class RefusalError extends MailerRangeError {
+  constructor(message, options) {
+    super('ALX_ERR_UNSUPPORTED', message, options);
+  }
+}
 
 /**
  * The receipt of a refusal before any request, a non-retryable `unsupported`

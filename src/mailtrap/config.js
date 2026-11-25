@@ -1,6 +1,7 @@
 // Ported from upyo v0.7.0 (packages/mailtrap/src/config.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerRangeError } = require('../core/errors.js');
 const { checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
@@ -14,14 +15,18 @@ const DEFAULT_USER_AGENT = '@alexify/mailer/mailtrap';
  *
  * @param config The Mailtrap configuration with optional fields.
  * @returns A resolved configuration with all defaults applied.
- * @throws {RangeError} If `sandbox` is `true` and `inboxId` is missing.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` If `sandbox` is `true` and `inboxId`
+ *                            is missing.
  */
 const createMailtrapConfig = (config) => {
   checkValidateSsl(config.validateSsl);
   const sandbox = config.sandbox ?? false;
 
   if (sandbox && !isValidInboxId(config.inboxId)) {
-    throw new RangeError('`inboxId` is required when Mailtrap sandbox mode is enabled.');
+    throw new MailerRangeError(
+      'ALX_ERR_INVALID_CONFIG',
+      '`inboxId` is required when Mailtrap sandbox mode is enabled.',
+    );
   }
 
   const resolved = {

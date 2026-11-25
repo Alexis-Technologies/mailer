@@ -17,7 +17,7 @@ export interface ResendWebhookVerifierOptions extends WebhookVerifierOptions {
  * taken once.  `tag1`, `tag2`… of the email's tags are the tags of the
  * message, the others its metadata, as `./resend` sends them.
  *
- * @throws {TypeError} If the secret is not one.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the secret is not one.
  */
 export declare function createResendWebhookVerifier(
   options: ResendWebhookVerifierOptions,

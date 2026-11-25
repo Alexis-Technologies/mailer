@@ -3,6 +3,7 @@
 // templates are found by.
 
 const { TemplateNotFoundError } = require('./errors.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 /**
  * What an engine keeps for each renderer, such as its environment: made by
@@ -76,11 +77,17 @@ const hasExtension = (name, extensions) => {
  */
 const checkExtensions = (extensions, what) => {
   if (!Array.isArray(extensions)) {
-    throw new TypeError(`${what} must be an array of extensions, such as [".hbs"].`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `${what} must be an array of extensions, such as [".hbs"].`,
+    );
   }
   for (const extension of extensions) {
     if (typeof extension !== 'string' || extension.length < 2 || extension[0] !== '.') {
-      throw new TypeError(`An extension starts with its dot, such as ".hbs": ${String(extension)}`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `An extension starts with its dot, such as ".hbs": ${String(extension)}`,
+      );
     }
   }
   return Object.freeze([...extensions]);

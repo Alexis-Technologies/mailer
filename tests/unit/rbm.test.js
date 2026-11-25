@@ -265,9 +265,18 @@ describe('RBM', () => {
   });
 
   it('should check the options when made, the key never shown', () => {
-    assert.throws(() => new RbmTransport({ agentId: 'a' }), /needs serviceAccount/);
-    assert.throws(() => transport({ agentId: '' }), /needs agentId/);
-    assert.throws(() => transport({ region: 'us' }), /region must be global, europe or asia/);
+    assert.throws(() => new RbmTransport({ agentId: 'a' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs serviceAccount/,
+    });
+    assert.throws(() => transport({ agentId: '' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs agentId/,
+    });
+    assert.throws(() => transport({ region: 'us' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /region must be global, europe or asia/,
+    });
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), TypeError);
     assert.ok(!JSON.stringify(transport()).includes('PRIVATE KEY'));
   });

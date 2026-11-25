@@ -5,8 +5,10 @@
 // one rule each.
 // https://github.com/productdevbook/unemail — MIT, Copyright 2025 Wind
 
+const { MailerTypeError } = require('../core/errors.js');
+
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
 };
 
 /**
@@ -91,12 +93,14 @@ const MAX_KEY_LENGTH = 256;
  *
  * @param value The key, if any.
  * @param name How the error names it.
+ * @param code The code of the error: `ALX_ERR_INVALID_MESSAGE`, a key of a
+ * message, by default.
  * @returns The key.
- * @throws {TypeError} If it is not a string of 1 to 256 characters without
- * control characters.
+ * @throws {MailerTypeError} If it is not a string of 1 to 256 characters
+ * without control characters.
  * @internal
  */
-const checkKey = (value, name) => {
+const checkKey = (value, name, code = 'ALX_ERR_INVALID_MESSAGE') => {
   if (value === undefined) return undefined;
   if (
     typeof value !== 'string' ||
@@ -104,7 +108,10 @@ const checkKey = (value, name) => {
     value.length > MAX_KEY_LENGTH ||
     hasControl(value)
   ) {
-    throwTypeError(`${name} must be a string of 1 to ${MAX_KEY_LENGTH} characters.`);
+    throw new MailerTypeError(
+      code,
+      `${name} must be a string of 1 to ${MAX_KEY_LENGTH} characters.`,
+    );
   }
   return value;
 };

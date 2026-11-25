@@ -7,6 +7,7 @@
 
 const { messageOf } = require('../internal/decorator.js');
 const { QueueError, invalidJob: invalid } = require('./errors.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // The fields a sealed job keeps in clear, beside `enc`: an id of its message
 // among them, by which a driver that gives a job up tells the audit.
@@ -24,7 +25,10 @@ const ENVELOPE = new Set(['v', 'hash', 'enqueuedAt', 'correlationId', 'mac', 'ki
 const checkCodec = (codec) => {
   if (codec === undefined) return undefined;
   if (typeof codec?.encode !== 'function' || typeof codec?.decode !== 'function') {
-    throw new TypeError('codec must have encode(text) and decode(text).');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'codec must have encode(text) and decode(text).',
+    );
   }
   return codec;
 };
@@ -56,7 +60,7 @@ const sealJob = async (data, codec) => {
   }
   const enc = await codec.encode(JSON.stringify(fields));
   if (typeof enc !== 'string' || enc === '') {
-    throw new TypeError('codec.encode must give a string.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'codec.encode must give a string.');
   }
   envelope.enc = enc;
   return envelope;

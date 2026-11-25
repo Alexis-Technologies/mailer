@@ -132,12 +132,10 @@ describe('DKIM', () => {
     ];
     for (const extra of wrong) {
       const signatures = [config(extra)];
-      await assert.rejects(composeMessage(message, { dkim: { signatures } }), TypeError);
+      const invalid = { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG' };
+      await assert.rejects(composeMessage(message, { dkim: { signatures } }), invalid);
       // The SMTP transport refuses it when it is made, before any message.
-      assert.throws(
-        () => new SmtpTransport({ host: 'localhost', dkim: { signatures } }),
-        TypeError,
-      );
+      assert.throws(() => new SmtpTransport({ host: 'localhost', dkim: { signatures } }), invalid);
     }
     // An internationalized domain may stay in U-labels (RFC 8616).
     await composeMessage(message, {
@@ -198,7 +196,8 @@ describe('DKIM', () => {
 
     const broken = { signatures: [config({ privateKey: '-----BEGIN PRIVATE KEY-----\nnope\n' })] };
     assert.throws(() => new SmtpTransport({ host: 'localhost', dkim: broken }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: /^Invalid DKIM private key for /,
     });
     // One that sends unsigned on a signing failure is left to do so.

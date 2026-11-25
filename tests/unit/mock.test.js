@@ -25,7 +25,11 @@ describe('Mock', () => {
   it('should validate a random delay, which replaces the fixed one', async () => {
     const transport = new MockTransport({ delay: 1000 });
     assert.throws(() => transport.setRandomDelay(5, 1), RangeError);
-    assert.throws(() => transport.setRandomDelay(-1, 1), RangeError);
+    assert.throws(() => transport.setRandomDelay(-1, 1), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: 'Invalid delay range',
+    });
     transport.setRandomDelay(0, 1);
     const started = Date.now();
     await transport.send(message('a'));
@@ -35,11 +39,13 @@ describe('Mock', () => {
   it('should validate the failure rate and the delay', () => {
     const transport = new MockTransport();
     assert.throws(() => transport.setFailureRate(1.5), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'Failure rate must be between 0.0 and 1.0',
     });
     assert.throws(() => transport.setDelay(-1), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
       message: 'Delay must be non-negative',
     });
   });

@@ -5,6 +5,7 @@
 // it. The `token_uri` of the account's JSON is not followed: a file of
 // credentials is not trusted to name where its signed assertion goes.
 
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 const { readText } = require('./body.js');
 const { checkSecureUrl } = require('./config.js');
 const { privateKeyOf, signJwt } = require('./jwt.js');
@@ -26,10 +27,16 @@ const checkServiceAccount = (account) => {
     typeof account.client_email !== 'string' ||
     account.client_email === ''
   ) {
-    throw new TypeError('serviceAccount must be the JSON of a service account of Google.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'serviceAccount must be the JSON of a service account of Google.',
+    );
   }
   if (account.type !== undefined && account.type !== 'service_account') {
-    throw new TypeError(`serviceAccount is of type ${account.type}, not service_account.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `serviceAccount is of type ${account.type}, not service_account.`,
+    );
   }
   return privateKeyOf(account.private_key, 'RS256', 'The private_key of serviceAccount');
 };
@@ -50,7 +57,7 @@ const createGoogleAuth = (options) => {
   const email = options.serviceAccount.client_email;
   const keyId = options.serviceAccount.private_key_id;
   if (!Array.isArray(options.scopes) || options.scopes.length === 0) {
-    throw new TypeError('A token of Google needs its scopes.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A token of Google needs its scopes.');
   }
   const scope = options.scopes.join(' ');
   const tokenUrl = options.tokenUrl ?? TOKEN_URL;
@@ -58,7 +65,8 @@ const createGoogleAuth = (options) => {
   const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
   // 0 and Infinity mean none, as for the requests of the transport.
   if (typeof timeout !== 'number' || !(timeout >= 0)) {
-    throw new RangeError(
+    throw new MailerRangeError(
+      'ALX_ERR_INVALID_CONFIG',
       'The timeout of a token request must be a number of milliseconds, 0 for none.',
     );
   }

@@ -6,6 +6,7 @@
 const { untilAborted } = require('./until-aborted.js');
 const { isUnsentRequestError, markUnsent } = require('./unsent.js');
 const { warnLimited } = require('./warn.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // A failure of its own for each caller that waited for one token: the cache
 // gives every caller the one error, and a mark a request puts on it (of
@@ -54,7 +55,10 @@ const createTokenCache = (make, options = {}) => {
           typeof made.expiresAt !== 'number' ||
           Number.isNaN(made.expiresAt)
         ) {
-          throw new TypeError('A token was made without its expiry.');
+          throw new MailerTypeError(
+            'ALX_ERR_INVALID_CONFIG',
+            'A token was made without its expiry.',
+          );
         }
         // A token that lives no longer than the time before its end it is
         // made anew in is made anew from the middle of its life, not at every

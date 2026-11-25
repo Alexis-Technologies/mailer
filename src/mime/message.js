@@ -5,6 +5,7 @@
 // https://github.com/nodemailer/nodemailer — MIT-0, Copyright 2011-2023 Andris Reinman
 
 const { Buffer } = require('node:buffer');
+const { MailerRangeError, MailerTypeError } = require('../core/errors.js');
 const { formatPhrase, toAsciiAddress } = require('../core/address.js');
 const { readAttachmentContent } = require('../core/attachment.js');
 const { checkAttachment } = require('../core/message.js');
@@ -26,10 +27,12 @@ const { base64, hasLineLongerThan, utf8 } = require('./bytes.js');
  * @param message Message whose metadata will be frozen.
  * @param dkimConfig Optional signing configuration.
  * @returns A deterministic MIME plan for one send attempt.
- * @throws {RangeError} If a header cannot fit the RFC 5322 line limit.
- * @throws {TypeError} If the message carries an invalid message identifier or
- * date, an address or identity header containing a carriage return or line
- * feed, or an invalid custom header field name.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if a header cannot fit
+ * the RFC 5322 line limit.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an
+ * invalid message identifier or date, an address or identity header containing
+ * a carriage return or line feed, or an invalid custom header field name;
+ * `ALX_ERR_INVALID_CONFIG` if the DKIM configuration is invalid.
  */
 const prepareMimeMessage = (message, dkimConfig, options = {}) => {
   // Observe every promise before validation can throw or an earlier reader stalls.
@@ -46,7 +49,9 @@ const prepareMimeMessage = (message, dkimConfig, options = {}) => {
     : undefined;
   const parts = buildMimeParts(message, options.generateId);
   const first = parts[0];
-  if (typeof first !== 'string') throw new TypeError('Missing MIME headers.');
+  if (typeof first !== 'string') {
+    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'Missing MIME headers.');
+  }
   const separator = first.indexOf('\r\n\r\n') + 4;
   const headers = first.slice(0, separator);
   parts[0] = first.slice(separator);
@@ -90,7 +95,10 @@ const prepareMimeMessage = (message, dkimConfig, options = {}) => {
           }
         }
         if (!Number.isSafeInteger(size)) {
-          throw new RangeError('Message size exceeds the safe integer range.');
+          throw new MailerRangeError(
+            'ALX_ERR_LIMIT_EXCEEDED',
+            'Message size exceeds the safe integer range.',
+          );
         }
       }
       checkSize?.(size);
@@ -331,7 +339,8 @@ const joinLines = (lines) => {
  *
  * @param message The message being composed.
  * @returns At least one alternative, in the order they are written.
- * @throws {TypeError} If the calendar content is not valid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the calendar content
+ * is not valid.
  */
 const buildAlternatives = (message) => {
   const alternatives = [];
@@ -452,14 +461,18 @@ const encodeBase64Body = (text) => {
  * @param message The message whose headers are read.
  * @param name The header field name.
  * @returns The supplied value, or `undefined` when the message has none.
- * @throws {TypeError} If the value contains a carriage return or line feed,
- * which would inject additional header fields into the message.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value contains a
+ * carriage return or line feed, which would inject additional header fields
+ * into the message.
  */
 const overridden = (message, name) => {
   const value = message.headers.get(name);
   if (value === undefined || value === null) return undefined;
   if (/[\r\n]/.test(value)) {
-    throw new TypeError(`Header field ${name} must not contain a carriage return or line feed.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      `Header field ${name} must not contain a carriage return or line feed.`,
+    );
   }
   return value;
 };
@@ -516,8 +529,9 @@ const generateBoundary = () => {
  *
  * @param message The message being composed.
  * @returns The `Date` field value.
- * @throws {TypeError} If the message carries an invalid date, or a custom
- * `Date` header containing a carriage return or line feed.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an
+ * invalid date, or a custom `Date` header containing a carriage return or line
+ * feed.
  */
 const resolveDate = (message) => {
   return message.date === undefined
@@ -531,8 +545,9 @@ const resolveDate = (message) => {
  *
  * @param message The message being composed.
  * @returns The `Message-ID` field value, enclosed in angle brackets.
- * @throws {TypeError} If the message carries an invalid identifier, or a custom
- * `Message-ID` header containing a carriage return or line feed.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an
+ * invalid identifier, or a custom `Message-ID` header containing a carriage
+ * return or line feed.
  */
 const resolveMessageId = (message, generateId) => {
   if (message.messageId !== undefined) {
@@ -570,14 +585,14 @@ const pad = (value) => value.toString().padStart(2, '0');
  *
  * @param date The date to format.
  * @returns The formatted date.
- * @throws {TypeError} If the date is invalid, or earlier than the grammar can
- * express.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the date is invalid, or
+ * earlier than the grammar can express.
  */
 const formatDate = (date) => {
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   const year = Number.isNaN(time) ? Number.NaN : date.getUTCFullYear();
   if (Number.isNaN(time) || year < 1900) {
-    throw new TypeError(`Invalid date: ${JSON.stringify(date)}`);
+    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', `Invalid date: ${JSON.stringify(date)}`);
   }
   return (
     `${dayNames[date.getUTCDay()]}, ${pad(date.getUTCDate())} ` +
@@ -589,7 +604,10 @@ const formatDate = (date) => {
 
 const encodeAddress = (address) => {
   if (/[\r\n]/.test(address.address)) {
-    throw new TypeError('Address must not contain a carriage return or line feed.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      'Address must not contain a carriage return or line feed.',
+    );
   }
   const email = toAsciiAddress(address.address);
   if (address.name === undefined || address.name === null) {
@@ -700,7 +718,8 @@ const encodeMimeParameter = (name, value) => {
 
 const foldHeader = (name, value) => {
   if (!/^[\x21-\x39\x3b-\x7e]+$/.test(name)) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
       'Header field name must contain printable ASCII characters other than colon.',
     );
   }
@@ -757,7 +776,10 @@ const foldHeader = (name, value) => {
   lines.push(prefix + remaining);
   const folded = lines.join('\r\n');
   if (hasLineLongerThan(folded, 998)) {
-    throw new RangeError(`Header field ${name} contains a token too long to fold.`);
+    throw new MailerRangeError(
+      'ALX_ERR_LIMIT_EXCEEDED',
+      `Header field ${name} contains a token too long to fold.`,
+    );
   }
   return folded;
 };

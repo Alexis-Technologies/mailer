@@ -61,6 +61,7 @@ const guide = [
       { text: 'Compared with alternatives', link: '/guide/comparison' },
       { text: 'Compared for the channels', link: '/guide/comparison-channels' },
       { text: 'Known issues', link: '/guide/known-issues' },
+      { text: 'Errors', link: '/guide/errors' },
     ],
   },
   {

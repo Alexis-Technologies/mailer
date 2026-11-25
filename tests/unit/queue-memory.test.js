@@ -62,10 +62,17 @@ describe('Queue', () => {
     assert.strictEqual(queue.get('a'), undefined);
     assert.deepStrictEqual(queue.get('b').result, { ok: true });
     assert.strictEqual((await queue.enqueue(requestOf('a'))).duplicate, false);
-    await assert.rejects(queue.enqueue({ id: '' }), /takes a job request/);
+    await assert.rejects(queue.enqueue({ id: '' }), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /takes a job request/,
+    });
     const full = createMemoryQueue({ maxJobs: 1 });
     await full.enqueue(requestOf('x'));
-    await assert.rejects(full.enqueue(requestOf('y')), /holds 1 jobs/);
+    await assert.rejects(full.enqueue(requestOf('y')), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+      message: /holds 1 jobs/,
+    });
     // It gives back a copy of the data, never what was enqueued.
     const data = { nested: { value: 1 } };
     const own = createMemoryQueue();
@@ -748,7 +755,10 @@ describe('Queue', () => {
     const none = createMemoryQueue({ now: clock.now, retainData: 'none' });
     await none.enqueue(requestOf('x'));
     await none.source.fail((await none.source.reserve(1000)).lease, { code: 'x', reason: 'y' });
-    assert.throws(() => none.retryFailed('x'), /keeps no data/);
+    assert.throws(() => none.retryFailed('x'), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /keeps no data/,
+    });
     assert.throws(() => queue.failed({ limit: 0 }), /limit/);
   });
 });

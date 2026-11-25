@@ -105,25 +105,32 @@ describe('Queue channels', () => {
     const refused = [
       [otp({ to: '12' }), /phone number in E\.164/],
       [otp({ subject: 'Hi' }), /A message of sms takes no subject/],
-      [otp({ channel: 'pager' }), /Unknown channel: "pager"/],
+      [
+        otp({ channel: 'pager' }),
+        { code: 'ALX_ERR_INVALID_MESSAGE', message: /Unknown channel: "pager"/ },
+      ],
       [otp({ kind: 'template', template: 'otp' }), /A template job renders its text/],
       [otp({ providerTemplate: { name: 'otp', language: 'en' } }), /sms takes no providerTemplate/],
       [otp({ media: [{ content: new Blob(['x']), contentType: 'image/png' }] }), /holds bytes/],
       [otp({ media: [{ ref: '', contentType: 'image/png' }] }), /The ref of a medium/],
       [otp({ media: [{ ref: 's3://a' }] }), /contentType/],
-      [otp({ media: 'a.png' }), /media must be an array/],
+      [
+        otp({ media: 'a.png' }),
+        { code: 'ALX_ERR_INVALID_MESSAGE', message: /media must be an array/ },
+      ],
       [otp({ media: [null] }), /A medium of a job is/],
       [otp({ text: undefined }), /has nothing to send/],
     ];
     for (const [input, message] of refused) {
       assert.throws(() => prepareJob(input, { now, defaultCountry: 'UA' }), message);
     }
-    assert.throws(
-      () => prepareJob(otp(), { defaultCountry: 'XX' }),
-      /defaultCountry is no country/,
-    );
+    assert.throws(() => prepareJob(otp(), { defaultCountry: 'XX' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /defaultCountry is no country/,
+    });
     assert.throws(() => createQueue({ driver: createMemoryQueue(), defaultCountry: 'XX' }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
     });
     // An email may say it is one.
     const email = prepareJob(
@@ -170,7 +177,11 @@ describe('Queue channels', () => {
           defaultCountry: 'UA',
           maxInlineAttachmentBytes: 8,
         }),
-      { name: 'RangeError', message: /The media of a job hold more than 8 bytes/ },
+      {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+        message: /The media of a job hold more than 8 bytes/,
+      },
     );
   });
 

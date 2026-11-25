@@ -396,13 +396,16 @@ describe('Idempotency', () => {
       Symbol.asyncDispose
     ]();
     assert.strictEqual(disposed, 1);
-    assert.throws(
-      () => new IdempotencyTransport(inner, { store: {} }),
-      /store must have a reserve/,
-    );
+    assert.throws(() => new IdempotencyTransport(inner, { store: {} }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /store must have a reserve/,
+    });
     assert.throws(() => new IdempotencyTransport(inner, { ttlMs: 0 }), /ttlMs/);
     assert.throws(() => new IdempotencyTransport(inner, { leaseMs: Infinity }), /leaseMs/);
-    assert.throws(() => new IdempotencyTransport(inner, { namespace: 1 }), /namespace/);
+    assert.throws(() => new IdempotencyTransport(inner, { namespace: 1 }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /namespace/,
+    });
     const defaults = new IdempotencyTransport(inner).config;
     assert.strictEqual(defaults.namespace, 'fake');
     assert.strictEqual(defaults.leaseMs, 10 * 60 * 1000);

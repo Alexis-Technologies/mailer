@@ -3,6 +3,7 @@
 // it runs, and settle it by what the handler made of it, written once for
 // every such source.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { combineSignals } = require('../core/abort-signal.js');
 const { describeThrown, warnThrown } = require('./callback.js');
 const { createLog } = require('./log.js');
@@ -30,10 +31,15 @@ class QueueLeaseLostError extends Error {
 const checkSource = (source) => {
   for (const name of ['enqueue', 'reserve', 'extend', 'ack', 'retry', 'fail', 'release']) {
     if (typeof source?.[name] !== 'function') {
-      throw new TypeError(`A queue source has ${name}(): ${String(source?.id ?? source)}`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `A queue source has ${name}(): ${String(source?.id ?? source)}`,
+      );
     }
   }
-  if (typeof source.id !== 'string') throw new TypeError('A queue source has an id.');
+  if (typeof source.id !== 'string') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A queue source has an id.');
+  }
   return source;
 };
 
@@ -142,7 +148,9 @@ const createPollingDriver = (source, options = {}) => {
     id: source.id,
     enqueue: (request, enqueueOptions) => source.enqueue(request, enqueueOptions),
     consume(handler, consumeOptions = {}) {
-      if (typeof handler !== 'function') throw new TypeError('consume() needs a handler.');
+      if (typeof handler !== 'function') {
+        throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'consume() needs a handler.');
+      }
       const concurrency = checkPositiveInteger(consumeOptions.concurrency ?? 1, 'concurrency');
       return startConsumer(source, handler, concurrency, consumeOptions.signal, config, log);
     },

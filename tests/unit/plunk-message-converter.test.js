@@ -378,7 +378,11 @@ describe('convertMessage() calendar', () => {
     // carried by silently discarding one of them.
     await assert.rejects(
       () => convertMessage(invitation(Array(5).fill(AGENDA_ATTACHMENT)), calendarConfig),
-      { name: 'RangeError', message: /at most five attachments/ },
+      {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_UNSUPPORTED',
+        message: /at most five attachments/,
+      },
     );
   });
 
@@ -409,7 +413,8 @@ describe('convertMessage() calendar', () => {
     };
 
     await assert.rejects(() => convertMessage(message, calendarConfig), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 });

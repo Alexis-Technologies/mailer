@@ -125,7 +125,7 @@ package does not require it.  Pass `trace.getTracerProvider()` and
 `metrics.getMeterProvider()` for the global ones, or providers of your own as
 below.  Exporters and resource attributes such as `service.name` are set up with
 the SDK that builds those providers, so the `auto`, `serviceName` and
-`serviceVersion` options of upyo throw a `TypeError` here.
+`serviceVersion` options of upyo throw a `MailerTypeError` (`ALX_ERR_INVALID_CONFIG`) here.
 
 ## Using existing providers
 
@@ -408,7 +408,8 @@ const transport = createOpenTelemetryTransport(
 Metrics are recorded for every operation; `tracing.samplingRate` samples
 only the spans. A sampled counter would undercount by the sampling rate, and a
 sampled count of active sends would drift, so the metrics configuration has no
-sampling rate, and setting `metrics.samplingRate` throws a `TypeError`.
+sampling rate, and setting `metrics.samplingRate` throws a `MailerTypeError`
+(`ALX_ERR_INVALID_CONFIG`).
 `random`, a function like `Math.random`, decides which operations get a span,
 for a deterministic sampling in tests. `durationBuckets` reaches the SDK as the advice `explicitBucketBoundaries` of the
 duration histogram (OpenTelemetry API 1.7 or later); a View of the application

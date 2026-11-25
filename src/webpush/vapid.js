@@ -6,6 +6,7 @@
 
 const { Buffer } = require('node:buffer');
 const { createECDH, createPrivateKey } = require('node:crypto');
+const { MailerTypeError } = require('../core/errors.js');
 const { privateKeyOf, signJwt } = require('../internal/jwt.js');
 
 // What a push service allows a JWT, a day at most: twelve hours, renewed an
@@ -21,7 +22,10 @@ const bytesOf = (value, length, name) => {
       ? Buffer.from(value, 'base64url')
       : undefined;
   if (bytes === undefined || bytes.length !== length) {
-    throw new TypeError(`vapid.${name} must be ${length} bytes in base64url.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `vapid.${name} must be ${length} bytes in base64url.`,
+    );
   }
   return bytes;
 };
@@ -36,7 +40,10 @@ const scalarOf = (value) => {
       ? Buffer.from(value, 'base64url')
       : undefined;
   if (bytes === undefined || bytes.length === 0 || bytes.length > 32) {
-    throw new TypeError('vapid.privateKey must be 32 bytes in base64url.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'vapid.privateKey must be 32 bytes in base64url.',
+    );
   }
   if (bytes.length === 32) return bytes;
   const padded = Buffer.alloc(32);
@@ -49,17 +56,24 @@ const scalarOf = (value) => {
  *
  * @param vapid `{ subject, publicKey, privateKey }`, the keys in base64url.
  * @returns `{ subject, publicKey, key }`, the key an object of node:crypto.
- * @throws {TypeError} If a key is no key of P-256, the two are no pair, or
- * the subject is neither a `mailto:` nor an `https:` URL.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a key is no key of P-256,
+ * the two are no pair, or the subject is neither a `mailto:` nor an `https:`
+ * URL.
  * @internal
  */
 const checkVapid = (vapid) => {
   if (vapid === null || typeof vapid !== 'object') {
-    throw new TypeError('WebPushTransport needs vapid: { subject, publicKey, privateKey }.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'WebPushTransport needs vapid: { subject, publicKey, privateKey }.',
+    );
   }
   const subject = vapid.subject;
   if (typeof subject !== 'string' || !/^(?:mailto:\S+|https:\/\/\S+)$/.test(subject)) {
-    throw new TypeError('vapid.subject must be a mailto: or an https: URL.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'vapid.subject must be a mailto: or an https: URL.',
+    );
   }
   const publicKey = bytesOf(vapid.publicKey, 65, 'publicKey');
   const privateKey = scalarOf(vapid.privateKey);
@@ -67,10 +81,15 @@ const checkVapid = (vapid) => {
   try {
     ecdh.setPrivateKey(privateKey);
   } catch (error) {
-    throw new TypeError('vapid.privateKey is no key of P-256.', { cause: error });
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'vapid.privateKey is no key of P-256.', {
+      cause: error,
+    });
   }
   if (!ecdh.getPublicKey().equals(publicKey)) {
-    throw new TypeError('vapid.publicKey is not the public key of vapid.privateKey.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'vapid.publicKey is not the public key of vapid.privateKey.',
+    );
   }
   const key = privateKeyOf(
     createPrivateKey({

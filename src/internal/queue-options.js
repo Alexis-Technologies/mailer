@@ -3,6 +3,7 @@
 // an entry that has no queue carries none of them.
 
 const { checkPositiveInteger } = require('./options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 /**
  * Checks a whole number of zero or more.
@@ -11,7 +12,10 @@ const { checkPositiveInteger } = require('./options.js');
  */
 const checkNonNegativeInteger = (value, name) => {
   if (!Number.isInteger(value) || value < 0) {
-    throw new TypeError(`${name} must be a whole number of zero or more: ${String(value)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `${name} must be a whole number of zero or more: ${String(value)}`,
+    );
   }
   return value;
 };
@@ -27,7 +31,10 @@ const RETAIN_DATA = new Set(['all', 'failed', 'none']);
  */
 const checkRetainData = (value = 'failed') => {
   if (!RETAIN_DATA.has(value)) {
-    throw new TypeError(`retainData must be 'all', 'failed' or 'none': ${String(value)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `retainData must be 'all', 'failed' or 'none': ${String(value)}`,
+    );
   }
   return value;
 };

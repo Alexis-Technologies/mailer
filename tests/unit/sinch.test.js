@@ -186,8 +186,14 @@ describe('Sinch', () => {
 
   it('should check the options when made, the token never shown', () => {
     // From thinwrap: the region is a part of the host the token is sent to.
-    assert.throws(() => transport({ region: 'evil.example/' }), /region must be one of/);
-    assert.throws(() => transport({ deliveryReport: 'all' }), /deliveryReport must be/);
+    assert.throws(() => transport({ region: 'evil.example/' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /region must be one of/,
+    });
+    assert.throws(() => transport({ deliveryReport: 'all' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /deliveryReport must be/,
+    });
     assert.throws(() => transport({ callbackUrl: 'http://example.com/dlr' }), TypeError);
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), TypeError);
     assert.throws(() => new SinchTransport({ servicePlanId: 'p' }), /needs apiToken/);

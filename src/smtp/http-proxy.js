@@ -15,6 +15,7 @@
 const { Buffer } = require('node:buffer');
 const net = require('node:net');
 const tls = require('node:tls');
+const { MailerTypeError } = require('../core/errors.js');
 const { isLoopbackHost } = require('../internal/loopback.js');
 const { timerMs } = require('../internal/sleep.js');
 
@@ -25,8 +26,10 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 // RFC 9110 §5.6.2: a field name is a token; a value holds no line break.
 const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
+// Every error here is of an option of the connector, or of the host and port
+// of the transport it is given.
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
 };
 
 const decodeCredential = (text) => {
@@ -105,8 +108,8 @@ const proxyError = (status, target) => {
  * `allowPlaintextCredentials`, to send credentials to an `http:` proxy that is
  * not on this machine.
  * @returns The connector.
- * @throws {TypeError} If the URL is not http or https, a header is invalid, or
- * credentials would go in clear.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the URL is not http or
+ * https, a header is invalid, or credentials would go in clear.
  */
 const createHttpProxyConnector = (options) => {
   if (options === null || typeof options !== 'object') {

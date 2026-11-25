@@ -39,7 +39,7 @@ class RateLimitTransport {
    * @param transport The transport to throttle.
    * @param config `limit`, `intervalMs`, `burst`, `mode`, `maxWaitMs`, `key`,
    * `cost`, `maxKeys` and `now`.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(transport, config) {
     this.wrappedTransport = transport;

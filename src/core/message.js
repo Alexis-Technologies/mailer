@@ -12,6 +12,7 @@ const { resolveCalendarContent } = require('./calendar.js');
 const { parseMessageId } = require('./message-id.js');
 const { addListHeaders } = require('./list.js');
 const { checkKey, checkMetadata, checkScheduledAt } = require('../internal/message-checks.js');
+const { MailerTypeError } = require('./errors.js');
 
 /**
  * Creates a new email {@link Message} based on the provided constructor
@@ -83,7 +84,7 @@ const createMessage = (constructor, options) => {
 };
 
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
 };
 
 /**

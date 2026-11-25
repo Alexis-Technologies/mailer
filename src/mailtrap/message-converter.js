@@ -3,6 +3,7 @@
 
 const { toAsciiAddress } = require('../core/address.js');
 const { readAttachmentContent } = require('../core/attachment.js');
+const { MailerRangeError } = require('../core/errors.js');
 const { toBase64 } = require('../internal/base64.js');
 const { refuseScheduledAt } = require('../internal/schedule.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
@@ -38,7 +39,8 @@ const PRIORITIES = { high: '1', normal: '3', low: '5' };
  * @param signal Optional abort signal for cancellation.
  * @returns JSON object ready for Mailtrap API submission.
  * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If the message has no text or HTML content.
+ * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` If the message has no text or HTML
+ *                            content.
  * @throws {Error} If the caller aborts the operation.
  */
 const convertMessage = async (message, config, signal) => {
@@ -77,7 +79,10 @@ const convertMessage = async (message, config, signal) => {
   }
 
   if (!emailData.text && !emailData.html) {
-    throw new RangeError('Mailtrap requires at least one of text or HTML content.');
+    throw new MailerRangeError(
+      'ALX_ERR_UNSUPPORTED',
+      'Mailtrap requires at least one of text or HTML content.',
+    );
   }
 
   const customVariables = buildCustomVariables(message.tags, config.metadata, message.metadata);

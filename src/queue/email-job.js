@@ -12,6 +12,7 @@ const { generateSenderMessageId } = require('../core/message-id.js');
 const { parseAddress } = require('../core/address.js');
 const { invalidJob: invalid } = require('./errors.js');
 const { isContent, isObject, isText, storeBytes } = require('./stored.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const EMAIL_JOB_VERSION = 1;
 const EMAIL_JOB_NAME = 'mail';
@@ -72,16 +73,26 @@ const domainOf = (address) => address.slice(address.lastIndexOf('@') + 1) || 'lo
 // the worker resolves; and the stand-ins `createMessage` checks them by.
 const prepareAttachments = (given, sender, config, idOf) => {
   if (given === undefined) return { attachments: undefined, probes: [] };
-  if (!Array.isArray(given)) throw new TypeError('attachments must be an array.');
+  if (!Array.isArray(given)) {
+    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'attachments must be an array.');
+  }
   const attachments = [];
   const probes = [];
   const counter = { bytes: 0 };
   for (const attachment of given) {
     if (typeof attachment !== 'object' || attachment === null) {
-      throw new TypeError('An attachment of a job is { filename, content } or { filename, ref }.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        'An attachment of a job is { filename, content } or { filename, ref }.',
+      );
     }
     const { filename, content, ref } = attachment;
-    if (!isText(filename, 1024)) throw new TypeError('An attachment of a job needs its filename.');
+    if (!isText(filename, 1024)) {
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        'An attachment of a job needs its filename.',
+      );
+    }
     const contentType = attachment.contentType ?? 'application/octet-stream';
     const inline = attachment.inline ?? false;
     const contentId =
@@ -92,7 +103,8 @@ const prepareAttachments = (given, sender, config, idOf) => {
       typeof inline !== 'boolean' ||
       typeof contentId !== 'string'
     ) {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
         `The attachment ${filename} has an invalid contentType, inline or contentId.`,
       );
     }
@@ -102,7 +114,10 @@ const prepareAttachments = (given, sender, config, idOf) => {
     } else if (typeof ref === 'string' && ref !== '' && content === undefined) {
       stored.ref = ref;
     } else {
-      throw new TypeError(`The attachment ${filename} needs content as bytes, or a ref.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        `The attachment ${filename} needs content as bytes, or a ref.`,
+      );
     }
     attachments.push(stored);
     probes.push({ filename, contentType, inline, contentId, content: new Uint8Array(0) });
@@ -118,7 +133,10 @@ const checkContent = (content) => {
     (text !== undefined && typeof text !== 'string') ||
     (html === undefined && text === undefined)
   ) {
-    throw new TypeError('The content of a job is { html, text }, one of them at least.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      'The content of a job is { html, text }, one of them at least.',
+    );
   }
   if (html === undefined) return { text };
   return text === undefined ? { html } : { html, text };
@@ -202,7 +220,7 @@ const emailJob = {
   /** The fields a job of content adds to its kind, checked. */
   contentBodyOf(input) {
     if (typeof input.subject !== 'string') {
-      throw new TypeError('A job of content needs its subject.');
+      throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'A job of content needs its subject.');
     }
     return { kind: 'content', content: checkContent(input.content) };
   },
@@ -233,7 +251,10 @@ const emailJob = {
       metadata: { ...input.metadata, correlationId },
     });
     if (probe.headers.has('message-id')) {
-      throw new TypeError('A job takes its Message-ID as messageId, not as a header field.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        'A job takes its Message-ID as messageId, not as a header field.',
+      );
     }
     const messageId =
       probe.messageId ??

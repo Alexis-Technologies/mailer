@@ -154,7 +154,7 @@ export interface MemoryIdempotencyStoreOptions {
  * from `crypto.randomUUID()`.  Over `maxEntries` it drops `done` keys before
  * their time, after which a message sent again under one goes again.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMemoryIdempotencyStore(
   options?: MemoryIdempotencyStoreOptions,
@@ -197,7 +197,7 @@ export declare class IdempotencyTransport<
   /**
    * @param transport The transport to guard.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: IdempotencyConfig<TMessage>);
   /** Sends one message, unless its key was used before. */

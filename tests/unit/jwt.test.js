@@ -75,9 +75,18 @@ describe('JWT', () => {
     assert.throws(() => privateKeyOf(p384.privateKey, 'ES256', 'The key'), /P-256/);
     assert.throws(() => privateKeyOf(ec.privateKey, 'RS256', 'The key'), /RSA/);
     assert.throws(() => privateKeyOf(rsa.publicKey, 'RS256', 'The key'), /RSA/);
-    assert.throws(() => privateKeyOf('not a key', 'RS256', 'The key'), /no private key in PEM/);
-    assert.throws(() => privateKeyOf(rsa.privateKey, 'HS256', 'The key'), /No JWT algorithm/);
-    assert.throws(() => signJwt({ alg: 'none' }, {}, rsa.privateKey), /No JWT algorithm/);
+    assert.throws(() => privateKeyOf('not a key', 'RS256', 'The key'), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /no private key in PEM/,
+    });
+    assert.throws(() => privateKeyOf(rsa.privateKey, 'HS256', 'The key'), {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+      message: /No JWT algorithm/,
+    });
+    assert.throws(() => signJwt({ alg: 'none' }, {}, rsa.privateKey), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
     // PKCS#1, as older key files hold it.
     const pkcs1 = rsa.privateKey.export({ type: 'pkcs1', format: 'pem' });
     assert.strictEqual(privateKeyOf(pkcs1, 'RS256', 'The key').asymmetricKeyType, 'rsa');
@@ -176,7 +185,10 @@ describe('Token cache', () => {
       return { token: 't', expiresAt: Infinity };
     });
     await assert.rejects(Promise.all([cache.get(), cache.get()]), /down/);
-    await assert.rejects(cache.get(), /without its expiry/);
+    await assert.rejects(cache.get(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /without its expiry/,
+    });
     assert.strictEqual(await cache.get(), 't');
     assert.strictEqual(calls, 3);
   });

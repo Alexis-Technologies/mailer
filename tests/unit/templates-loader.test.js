@@ -74,8 +74,14 @@ describe('Templates', () => {
     assert.strictEqual(await loader.load('welcome.ejs/x.ejs'), undefined);
     assert.strictEqual(loader.loadSync('welcome.ejs/x.ejs'), undefined);
     // Over maxBytes.
-    await assert.rejects(loader.load('big.ejs'), /more than 1024 bytes/);
-    assert.throws(() => loader.loadSync('big.ejs'), /more than 1024 bytes/);
+    await assert.rejects(loader.load('big.ejs'), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
+    assert.throws(() => loader.loadSync('big.ejs'), {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+      message: /more than 1024 bytes/,
+    });
     // Any extension by default.
     assert.strictEqual(
       (await createFileLoader({ dir: root }).load('notes.txt')).source,
@@ -211,8 +217,14 @@ describe('Templates', () => {
     fs.symlinkSync(path.join(base, 'secret.ejs'), path.join(root, 'link.ejs'));
     fs.symlinkSync(path.join(root, 'welcome.ejs'), path.join(root, 'inside.ejs'));
     const loader = createFileLoader({ dir: root });
-    await assert.rejects(loader.load('link.ejs'), /leads out of/);
-    assert.throws(() => loader.loadSync('link.ejs'), /leads out of/);
+    await assert.rejects(loader.load('link.ejs'), {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
+    assert.throws(() => loader.loadSync('link.ejs'), {
+      code: 'ALX_ERR_NOT_ALLOWED',
+      message: /leads out of/,
+    });
     assert.strictEqual((await loader.load('inside.ejs')).source, '<p>Hi <%= name %></p>');
     // A directory reached through a link is its real path.
     const linked = path.join(base, 'linked');
@@ -244,14 +256,20 @@ describe('Templates', () => {
   });
 
   it('should check the options of the loaders', () => {
-    assert.throws(() => createFileLoader(), /needs dir/);
+    assert.throws(() => createFileLoader(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs dir/,
+    });
     assert.throws(() => createFileLoader({ dir: '' }), /needs dir/);
     assert.throws(() => createFileLoader({ dir: 'x', extensions: '.ejs' }), /must be an array/);
     assert.throws(() => createFileLoader({ dir: 'x', extensions: ['ejs'] }), /starts with its dot/);
     assert.throws(() => createFileLoader({ dir: 'x', maxBytes: 0 }), /maxBytes/);
     assert.throws(() => createMemoryLoader(), /needs the templates/);
     assert.throws(() => createMemoryLoader([]), /needs the templates/);
-    assert.throws(() => createMemoryLoader({ '../x': 'a' }), /template name/);
+    assert.throws(() => createMemoryLoader({ '../x': 'a' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /template name/,
+    });
     const memory = createMemoryLoader({ a: '<p/>', 'b/c': { component: true } });
     assert.deepStrictEqual(memory.load('a'), { name: 'a', source: '<p/>' });
     assert.deepStrictEqual(memory.loadSync('b/c'), { name: 'b/c', source: { component: true } });

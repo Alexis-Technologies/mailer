@@ -5,6 +5,7 @@
 const { joinChunks } = require('../internal/body.js');
 const { checkMaxBytes, createAttachment } = require('./attachment.js');
 const { DEFAULT_TYPE, extensionOfType, typeOfFilename } = require('./mime-types.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 /**
  * Makes an attachment of what a stream gives, read now.
@@ -25,7 +26,10 @@ const fromStream = async (source, options = {}) => {
     source === null ||
     typeof source[Symbol.asyncIterator] !== 'function'
   ) {
-    throw new TypeError('fromStream() needs an async iterable of bytes.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_ARGUMENT',
+      'fromStream() needs an async iterable of bytes.',
+    );
   }
   options.signal?.throwIfAborted();
   const chunks = [];
@@ -33,10 +37,18 @@ const fromStream = async (source, options = {}) => {
   for await (const chunk of source) {
     options.signal?.throwIfAborted();
     if (!(chunk instanceof Uint8Array)) {
-      throw new TypeError('fromStream() reads bytes; a stream of text needs no encoding set.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_ARGUMENT',
+        'fromStream() reads bytes; a stream of text needs no encoding set.',
+      );
     }
     sizeBytes += chunk.byteLength;
-    if (sizeBytes > maxBytes) throw new RangeError(`The stream gives more than ${maxBytes} bytes.`);
+    if (sizeBytes > maxBytes) {
+      throw new MailerRangeError(
+        'ALX_ERR_LIMIT_EXCEEDED',
+        `The stream gives more than ${maxBytes} bytes.`,
+      );
+    }
     chunks.push(chunk);
   }
   const filename = `attachment.${extensionOfType(DEFAULT_TYPE)}`;

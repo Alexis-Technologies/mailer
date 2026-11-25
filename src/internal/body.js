@@ -1,6 +1,8 @@
 // Not ported: reads the body of a response within a bound, so that
 // a broken or hostile server cannot fill the memory of a sender.
 
+const { MailerRangeError } = require('../core/errors.js');
+
 // Far above any answer of a provider (a batch of receipts, a JMAP session or
 // mailbox list), far below what would hurt a process.
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
@@ -16,7 +18,8 @@ const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
  * @internal
  */
 const readText = async (response, maxBytes = MAX_RESPONSE_BYTES) => {
-  const tooLong = () => new RangeError(`The response body exceeds ${maxBytes} bytes.`);
+  const tooLong = () =>
+    new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', `The response body exceeds ${maxBytes} bytes.`);
   if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
     throw tooLong();
@@ -61,7 +64,8 @@ const readJson = async (response) => JSON.parse(await readText(response));
  * @internal
  */
 const readBytes = async (response, maxBytes) => {
-  const tooLong = () => new RangeError(`The response body exceeds ${maxBytes} bytes.`);
+  const tooLong = () =>
+    new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', `The response body exceeds ${maxBytes} bytes.`);
   if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
     throw tooLong();

@@ -2,6 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { combineSignals } = require('./abort-signal.js');
+const { MailerTypeError, MailerRangeError } = require('./errors.js');
 
 /**
  * Checks if the provided value is an {@link Attachment} object.
@@ -103,7 +104,10 @@ const iterateAttachmentContent = async function* (content, signal) {
       const bytes = await waitForContent(Promise.resolve(content), ownedSignal);
       ownedSignal.throwIfAborted();
       if (!(bytes instanceof Uint8Array)) {
-        throw new TypeError('Expected attachment bytes to be a Uint8Array.');
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_MESSAGE',
+          'Expected attachment bytes to be a Uint8Array.',
+        );
       }
       yield bytes;
       done = true;
@@ -119,7 +123,10 @@ const iterateAttachmentContent = async function* (content, signal) {
       });
       iterator = await waitForContent(opening, ownedSignal);
     } else {
-      throw new TypeError('Expected replayable attachment content.');
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        'Expected replayable attachment content.',
+      );
     }
     let iterations = 0;
     let bytesRead = 0;
@@ -132,7 +139,10 @@ const iterateAttachmentContent = async function* (content, signal) {
         break;
       }
       if (!(result.value instanceof Uint8Array)) {
-        throw new TypeError('Expected an attachment chunk to be a Uint8Array.');
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_MESSAGE',
+          'Expected an attachment chunk to be a Uint8Array.',
+        );
       }
       yield result.value;
       bytesRead += result.value.length;
@@ -172,7 +182,10 @@ const readAttachmentContent = async (content, signal) => {
     chunks.push(new Uint8Array(chunk));
     length += chunk.length;
     if (!Number.isSafeInteger(length)) {
-      throw new RangeError('Attachment size exceeds the safe integer range.');
+      throw new MailerRangeError(
+        'ALX_ERR_LIMIT_EXCEEDED',
+        'Attachment size exceeds the safe integer range.',
+      );
     }
   }
   const bytes = new Uint8Array(length);

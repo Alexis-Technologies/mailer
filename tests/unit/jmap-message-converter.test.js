@@ -225,7 +225,8 @@ describe('convertMessage', () => {
     };
 
     assert.throws(() => convertMessage(message, 'drafts-123', new Map()), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 
@@ -578,27 +579,32 @@ describe('convertMessage() identity and threading', () => {
 
   it('should reject an invalid identifier', () => {
     assert.throws(() => convert({ messageId: 'not an identifier' }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid message ID/,
     });
     assert.throws(() => convert({ references: ['a@b>'] }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid message ID/,
     });
   });
 
   it('should reject a date it cannot express', () => {
     assert.throws(() => convert({ date: new Date('nonsense') }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid date/,
     });
 
     const farFuture = new Date(0);
     farFuture.setUTCFullYear(10000, 0, 1);
     assert.throws(() => convert({ date: farFuture }), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_UNSUPPORTED',
       message: /Year out of range/,
     });
+    assert.throws(() => convert({ date: farFuture }), RangeError);
   });
 
   it('should reject a header value that would forge further fields', () => {
@@ -608,8 +614,10 @@ describe('convertMessage() identity and threading', () => {
     };
 
     assert.throws(() => convert({ headers }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /carriage return or line feed/,
     });
+    assert.throws(() => convert({ headers }), TypeError);
   });
 });

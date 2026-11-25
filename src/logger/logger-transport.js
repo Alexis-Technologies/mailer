@@ -50,8 +50,8 @@ class LoggerTransport {
    *
    * @param options The logger, and optional wrapped transport and logging
    *                configuration.
-   * @throws {TypeError} If the logger is missing, or has no method for a
-   *                     configured level.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the logger is
+   *                     missing, or has no method for a configured level.
    */
   constructor(options) {
     this.config = resolveLoggerTransportOptions(options ?? {});

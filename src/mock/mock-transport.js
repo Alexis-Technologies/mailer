@@ -5,6 +5,7 @@ const { sleep } = require('../internal/sleep.js');
 const { createFailedReceipt } = require('../core/receipt.js');
 const { recipientOf } = require('../internal/channel/recipient.js');
 const { createMockConfig } = require('./config.js');
+const { MailerRangeError } = require('../core/errors.js');
 
 const hasAddress = (addresses, email) => {
   if (addresses === undefined || addresses === null) return false;
@@ -193,11 +194,15 @@ class MockTransport {
    * at the specified rate instead of using the configured responses.
    *
    * @param rate The failure rate as a decimal between 0.0 and 1.0.
-   * @throws {RangeError} When rate is not between 0.0 and 1.0.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` when rate is not between
+   *         0.0 and 1.0.
    */
   setFailureRate(rate) {
     if (rate < 0 || rate > 1) {
-      throw new RangeError('Failure rate must be between 0.0 and 1.0');
+      throw new MailerRangeError(
+        'ALX_ERR_INVALID_CONFIG',
+        'Failure rate must be between 0.0 and 1.0',
+      );
     }
     this.config = {
       ...this.config,
@@ -211,11 +216,12 @@ class MockTransport {
    * This overrides any random delay range that was previously configured.
    *
    * @param milliseconds The delay in milliseconds (must be non-negative).
-   * @throws {RangeError} When milliseconds is negative.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` when milliseconds is
+   *         negative.
    */
   setDelay(milliseconds) {
     if (milliseconds < 0) {
-      throw new RangeError('Delay must be non-negative');
+      throw new MailerRangeError('ALX_ERR_INVALID_CONFIG', 'Delay must be non-negative');
     }
     this.config = {
       ...this.config,
@@ -231,11 +237,12 @@ class MockTransport {
    *
    * @param min The minimum delay in milliseconds.
    * @param max The maximum delay in milliseconds.
-   * @throws {RangeError} When min or max is negative, or min > max.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` when min or max is
+   *         negative, or min > max.
    */
   setRandomDelay(min, max) {
     if (min < 0 || max < 0 || min > max) {
-      throw new RangeError('Invalid delay range');
+      throw new MailerRangeError('ALX_ERR_INVALID_CONFIG', 'Invalid delay range');
     }
     this.config = {
       ...this.config,

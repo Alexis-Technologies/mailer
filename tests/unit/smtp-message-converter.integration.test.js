@@ -496,7 +496,10 @@ describe('Message Converter Integration Tests', () => {
     it('should reject custom header tokens beyond the hard limit', async () => {
       const headers = new Headers({ 'X-Token': 'a'.repeat(1_000) });
 
-      await assert.rejects(() => convertMessage(createTestMessage({ headers })), RangeError);
+      await assert.rejects(() => convertMessage(createTestMessage({ headers })), {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+      });
     });
 
     it('should encode only display name in German umlaut addresses', async () => {
@@ -839,7 +842,11 @@ describe('Message Converter Integration Tests', () => {
       it(`should reject CR or LF in an overriding ${name}`, async () => {
         const headers = headersWith(name, '<x@example.com>\r\nBcc: victim@example.com');
 
-        await assert.rejects(() => convertMessage(createTestMessage({ headers })), TypeError);
+        await assert.rejects(() => convertMessage(createTestMessage({ headers })), {
+          name: 'MailerTypeError',
+          code: 'ALX_ERR_INVALID_MESSAGE',
+          message: `Header field ${name} must not contain a carriage return or line feed.`,
+        });
       });
     }
 
@@ -1053,10 +1060,11 @@ describe('Message Converter Integration Tests', () => {
     it('should reject a message identifier a hand-built message carries', async () => {
       await assert.rejects(
         () => convertMessage(createTestMessage({ messageId: 'not an identifier' })),
-        { name: 'TypeError', message: /Invalid message ID/ },
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /Invalid message ID/ },
       );
       await assert.rejects(() => convertMessage(createTestMessage({ references: ['a@b>'] })), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid message ID/,
       });
     });
@@ -1064,7 +1072,7 @@ describe('Message Converter Integration Tests', () => {
     it('should reject a date a hand-built message carries', async () => {
       await assert.rejects(
         () => convertMessage(createTestMessage({ date: new Date('nonsense') })),
-        { name: 'TypeError', message: /Invalid date/ },
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /Invalid date/ },
       );
     });
 
@@ -1473,7 +1481,8 @@ describe('Message Converter Integration Tests', () => {
       });
 
       await assert.rejects(() => convertMessage(message), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
       });
     });
 

@@ -329,7 +329,7 @@ or a bare address for a `mailto:` one.  An entry may be `{ url, comment }`, with
 a comment of printable ASCII.  `id` is a dot-atom with a namespace, with an
 optional `name`.  A URL with whitespace, a control character or an angle bracket,
 a URL of another scheme or without one, and an unknown key are refused with a
-`TypeError`, never stripped or guessed.
+`MailerTypeError` (`ALX_ERR_INVALID_MESSAGE`), never stripped or guessed.
 
 Set `oneClick: true` only when a POST to the https URL of `unsubscribe`
 unsubscribes at once, without a page to confirm; it needs such a URL.  RFC 8058
@@ -414,7 +414,7 @@ try {
     messageId: 'not an identifier',
   });
 } catch (error) {
-  console.error(error); // TypeError: Invalid message ID: "not an identifier"
+  console.error(error.code, error.message); // ALX_ERR_INVALID_MESSAGE Invalid message ID: "not an identifier"
 }
 ```
 

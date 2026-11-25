@@ -2,6 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { combineSignals } = require('../core/abort-signal.js');
+const { MailerRangeError } = require('../core/errors.js');
 const { Buffer } = require('node:buffer');
 const { timerMs } = require('../internal/sleep.js');
 
@@ -212,7 +213,9 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
   return (chunk) => {
     replyBytes += chunk.length;
     if (replyBytes > MAX_DATA_REPLY_BYTES) {
-      return void fail(new RangeError('SMTP DATA reply exceeds 64 KiB.'));
+      return void fail(
+        new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', 'SMTP DATA reply exceeds 64 KiB.'),
+      );
     }
     buffer += Buffer.from(chunk).toString('utf8');
     let end = -1;

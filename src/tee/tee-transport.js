@@ -59,7 +59,7 @@ class TeeTransport {
    * @param primary The transport whose receipt is returned.
    * @param config `mirrors`, `timeout`, `awaitMirrors`, `maxPending` and
    * `onMirror`.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(primary, config) {
     this.primary = primary;

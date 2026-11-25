@@ -30,7 +30,7 @@ export interface BrevoWebhookVerifierOptions {
  * they are configured with, as Brevo signs nothing; compared in constant
  * time.  The metadata is read from `X-Mailin-custom`, as `./brevo` sends it.
  *
- * @throws {TypeError} If the token is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the token is missing.
  */
 export declare function createBrevoWebhookVerifier(
   options: BrevoWebhookVerifierOptions,

@@ -280,7 +280,10 @@ describe('TurboSMS', () => {
       /needs a sender/,
     );
     assert.strictEqual(requests.length, 0);
-    assert.throws(() => new TurboSmsTransport({}), /needs token/);
+    assert.throws(() => new TurboSmsTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs token/,
+    });
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), TypeError);
     assert.ok(!JSON.stringify(transport()).includes(TOKEN));
   });

@@ -156,7 +156,7 @@ export declare class RateLimitTransport<
   /**
    * @param transport The transport to throttle.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config: RateLimitConfig<TMessage>);
   /** Sends one message once its bucket has its tokens. */

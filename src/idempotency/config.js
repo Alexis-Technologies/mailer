@@ -4,6 +4,7 @@
 
 const { checkOptionalFunction, checkPositiveNumber } = require('../internal/options.js');
 const { createMemoryIdempotencyStore } = require('./memory-store.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const STORE_METHODS = ['reserve', 'complete', 'release'];
 // Longer than a send with all its attempts takes, so that a second send does
@@ -25,12 +26,15 @@ const createIdempotencyConfig = (config = {}, transportId) => {
   const store = config.store ?? createMemoryIdempotencyStore();
   for (const method of STORE_METHODS) {
     if (typeof store?.[method] !== 'function') {
-      throw new TypeError(`store must have a ${method} method.`);
+      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `store must have a ${method} method.`);
     }
   }
   const namespace = config.namespace ?? transportId;
   if (typeof namespace !== 'string') {
-    throw new TypeError(`namespace must be a string: ${String(namespace)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `namespace must be a string: ${String(namespace)}`,
+    );
   }
   return {
     store,

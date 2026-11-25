@@ -231,7 +231,11 @@ describe('SMTP2GO', () => {
 
   it('should check the options and never show the key', async () => {
     assert.throws(() => new Smtp2goTransport({}), /needs apiKey/);
-    assert.throws(() => transport({ region: 'asia' }), /region must be 'us', 'eu' or 'au'/);
+    assert.throws(() => transport({ region: 'asia' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /region must be 'us', 'eu' or 'au'/,
+    });
     assert.throws(() => transport({ fastAccept: 1 }), /fastAccept must be a boolean/);
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), /baseUrl/);
     const made = transport();

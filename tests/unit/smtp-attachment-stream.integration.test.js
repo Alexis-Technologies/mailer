@@ -70,10 +70,11 @@ describe('SmtpTransport attachment streams', () => {
       host: 'localhost',
       dkim: { signatures: [], bodyMode: 'invalid' },
     };
+    const invalid = { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG' };
     // @ts-expect-error Exercise an invalid JavaScript configuration.
-    assert.throws(() => new SmtpTransport(config), TypeError);
+    assert.throws(() => new SmtpTransport(config), invalid);
     // @ts-expect-error Exercise an invalid JavaScript configuration.
-    assert.throws(() => createSmtpConfig(config), TypeError);
+    assert.throws(() => createSmtpConfig(config), invalid);
   });
 
   for (const asynchronous of [false, true]) {

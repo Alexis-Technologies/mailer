@@ -15,7 +15,7 @@ const MAX_ID = 2 ** 48;
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createAlphaSmsConfig = (config = {}) => {

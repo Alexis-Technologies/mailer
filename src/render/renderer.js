@@ -7,6 +7,7 @@
 // gives is checked.
 
 const { htmlToText } = require('./html-to-text.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 /**
  * Renders the content of a message: `{ html, text }` for `createMessage`, the
@@ -42,7 +43,10 @@ const renderFields = async (renderer, input, options = {}) => {
   const output = await renderer.render(input);
   const subject = output?.subject;
   if (subject !== undefined && typeof subject !== 'string') {
-    throw new TypeError('A renderer gives the subject as a string.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A renderer gives the subject as a string.',
+    );
   }
   const content = toContent(output, autoText);
   return subject === undefined ? { content } : { subject, content };
@@ -51,10 +55,12 @@ const renderFields = async (renderer, input, options = {}) => {
 // Checks the renderer and the options of a render, and gives `autoText`.
 const checkRender = (renderer, options) => {
   if (typeof renderer?.render !== 'function') {
-    throw new TypeError('renderer must have a render method.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'renderer must have a render method.');
   }
   const autoText = options.autoText ?? true;
-  if (typeof autoText !== 'boolean') throw new TypeError('autoText must be a boolean.');
+  if (typeof autoText !== 'boolean') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'autoText must be a boolean.');
+  }
   return autoText;
 };
 
@@ -75,10 +81,18 @@ const toContent = (output, autoText) => {
     (html !== undefined && typeof html !== 'string') ||
     (text !== undefined && typeof text !== 'string')
   ) {
-    throw new TypeError('A renderer gives html and text as strings.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A renderer gives html and text as strings.',
+    );
   }
   if (html === undefined) {
-    if (text === undefined) throw new TypeError('The renderer gave neither html nor text.');
+    if (text === undefined) {
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        'The renderer gave neither html nor text.',
+      );
+    }
     return { text };
   }
   const plain = text ?? (autoText ? htmlToText(html) : undefined);

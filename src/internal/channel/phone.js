@@ -8,6 +8,7 @@
 // length of a national number against its plan: a provider refuses a number
 // that is no number, as `invalid-recipient`.
 
+const { MailerTypeError } = require('../../core/errors.js');
 const {
   callingCodeIn,
   callingCodeOf,
@@ -107,7 +108,10 @@ const normalizePhone = (input, options = {}) => {
   const country = options.defaultCountry;
   const countryCode = country === undefined ? undefined : callingCodeOf(country);
   if (country !== undefined && countryCode === undefined) {
-    throw new TypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `defaultCountry is no country: ${JSON.stringify(country)}.`,
+    );
   }
   if (typeof input !== 'string') return undefined;
   const text = input.trim();

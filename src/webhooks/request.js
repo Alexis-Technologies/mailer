@@ -14,6 +14,7 @@ const {
   checkPositiveInteger,
   checkPositiveNumber,
 } = require('../internal/options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
 // Longer than an application takes to handle a request. A delivery that
@@ -145,7 +146,8 @@ const createMemoryReplayStore = (options = {}) => {
 
 const checkReplayStore = (store) => {
   if (store === undefined) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'replayStore is required: createMemoryReplayStore() for one process, a store the ' +
         'processes share for several, or null for an application that deduplicates the ' +
         'events by their id itself.',
@@ -154,7 +156,10 @@ const checkReplayStore = (store) => {
   if (store === null) return null;
   for (const method of REPLAY_METHODS) {
     if (typeof store?.[method] !== 'function') {
-      throw new TypeError(`replayStore must have a ${method} method, or be null.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `replayStore must have a ${method} method, or be null.`,
+      );
     }
   }
   return store;
@@ -238,7 +243,10 @@ const UNTIMED = ['toleranceMs', 'now'];
 const resolveUntimedOptions = (options) => {
   for (const name of UNTIMED) {
     if (options[name] !== undefined) {
-      throw new TypeError(`${name} is not read: the provider signs no time.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `${name} is not read: the provider signs no time.`,
+      );
     }
   }
   return resolveCommonOptions(options, DAY_REPLAY_TTL_MS);
@@ -251,7 +259,10 @@ const STORELESS = ['replayStore', 'leaseMs'];
 const resolveCredentialOptions = (options) => {
   for (const name of STORELESS) {
     if (options[name] !== undefined) {
-      throw new TypeError(`${name} is not read: the provider signs no id to keep.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `${name} is not read: the provider signs no id to keep.`,
+      );
     }
   }
   return resolveUntimedOptions({ ...options, replayStore: null });
@@ -422,7 +433,13 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
   }
   if (failure !== null || invalid !== null) {
     await delivery.release();
-    throw failure?.error ?? new TypeError(`replayStore.reserve answered ${String(invalid.state)}.`);
+    throw (
+      failure?.error ??
+      new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `replayStore.reserve answered ${String(invalid.state)}.`,
+      )
+    );
   }
   if (delivery.reserved > 0 || done + pending === 0) return delivery;
   const single = entries.length === 1;
@@ -463,7 +480,10 @@ const deliveryOf = (events, fields = {}) => {
 const bodyBytesOf = (request, common) => {
   const body = request?.body;
   if (typeof body !== 'string' && !(body instanceof Uint8Array)) {
-    throw new TypeError('body must be the raw body of the request, a string or bytes.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_ARGUMENT',
+      'body must be the raw body of the request, a string or bytes.',
+    );
   }
   const bytes = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
   if (bytes.length > common.maxBodyBytes) {
@@ -587,7 +607,9 @@ const checkHexSignature = (expected, given, label) => {
  * @internal
  */
 const requireSecret = (value, message) => {
-  if (typeof value !== 'string' || value === '') throw new TypeError(message);
+  if (typeof value !== 'string' || value === '') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
+  }
   return value;
 };
 
@@ -680,7 +702,8 @@ const checkBodyHmac = (request, bytes, header, secret, label) =>
 const basicCredentialsOf = (options, label) => {
   for (const name of ['username', 'password']) {
     if (typeof options[name] !== 'string' || options[name] === '') {
-      throw new TypeError(
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
         `${name} is required: ${label} signs nothing, so its webhook URL carries credentials.`,
       );
     }
@@ -825,12 +848,15 @@ const metadataFromHeaders = (headers) => {
  */
 const tokenCheckOf = (options, label) => {
   if (typeof options.token !== 'string' || options.token === '') {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `token is required: ${label} signs nothing, so its webhook carries a token.`,
     );
   }
   const header = options.header ?? 'authorization';
-  if (typeof header !== 'string' || header === '') throw new TypeError('header is a field name.');
+  if (typeof header !== 'string' || header === '') {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'header is a field name.');
+  }
   const expected = Buffer.from(
     header.toLowerCase() === 'authorization' ? `Bearer ${options.token}` : options.token,
     'utf8',

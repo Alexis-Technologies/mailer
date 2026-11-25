@@ -48,7 +48,8 @@ export interface RenderContentOptions {
  *   content: await renderContent(reactEmail, Welcome({ name: 'Ada' })),
  * });
  * ```
- * @throws {TypeError} If the renderer is not one, or gives no string.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the renderer is not one, or gives no
+ * string.
  */
 export declare function renderContent<TInput>(
   renderer: Renderer<TInput>,
@@ -76,7 +77,8 @@ export interface RenderedFields {
  * });
  * const message = createMessage({ from, to, subject, content });
  * ```
- * @throws {TypeError} As renderContent does, or if the subject is not a string.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` As renderContent does, or if the subject
+ * is not a string.
  */
 export declare function renderFields<TInput>(
   renderer: Renderer<TInput>,
@@ -122,7 +124,7 @@ export interface ReactEmailRendererOptions<TElement = unknown> {
  * const { render } = require('@react-email/render');
  * const reactEmail = createReactEmailRenderer({ render });
  * ```
- * @throws {TypeError} If `render` is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `render` is not a function.
  */
 export declare function createReactEmailRenderer<TElement = unknown>(
   options: ReactEmailRendererOptions<TElement>,
@@ -135,6 +137,6 @@ export declare function createReactEmailRenderer<TElement = unknown>(
  * and what is marked `data-skip-in-text` are left out.  It handles what a
  * mail body holds, in one pass, in time linear in its length.
  *
- * @throws {TypeError} If `html` is not a string.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If `html` is not a string.
  */
 export declare function htmlToText(html: string): string;

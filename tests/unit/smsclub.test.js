@@ -143,7 +143,10 @@ describe('SMS Club', () => {
       /needs a sender/,
     );
     assert.strictEqual(requests.length, 0);
-    assert.throws(() => new SmsClubTransport({}), /needs token/);
+    assert.throws(() => new SmsClubTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs token/,
+    });
     assert.throws(() => transport({ baseUrl: 'http://api.example.com' }), TypeError);
     assert.ok(!JSON.stringify(transport()).includes(TOKEN));
   });

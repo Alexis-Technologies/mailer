@@ -38,7 +38,8 @@ const { defaultErrorClassifier } = require('./config.js');
  *                               types.
  * @returns An OpenTelemetry-enabled transport that instruments all email
  *          operations with traces and metrics.
- * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+ *                     `serviceName`, `serviceVersion` or
  *                     `metrics.samplingRate` is set.
  *
  * @example

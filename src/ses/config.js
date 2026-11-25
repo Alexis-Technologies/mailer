@@ -1,6 +1,7 @@
 // Ported from upyo v0.7.0 (packages/ses/src/config.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkRequestOptions } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
@@ -51,7 +52,10 @@ const createSesConfig = (config) => {
   checkRequestOptions(resolved.timeout, resolved.retries);
   // The region goes into the host name of every request, with the signature.
   if (!AWS_REGION.test(resolved.region)) {
-    throw new TypeError(`Invalid AWS region: ${String(resolved.region)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `Invalid AWS region: ${String(resolved.region)}`,
+    );
   }
   return resolved;
 };

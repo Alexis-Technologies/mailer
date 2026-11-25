@@ -4,6 +4,7 @@
 
 const { checkPositiveInteger } = require('../internal/options.js');
 const { stateOf } = require('./states.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 /**
  * Makes an audit sink that holds its events in memory.
@@ -24,7 +25,9 @@ const createMemoryAuditSink = (options = {}) => {
     return found;
   };
   const append = (event) => {
-    if (typeof event?.id !== 'string') throw new TypeError('An audit event has an id.');
+    if (typeof event?.id !== 'string') {
+      throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'An audit event has an id.');
+    }
     // An event told again is written once, where it was first.
     if (events.has(event.id)) return;
     events.set(event.id, Object.freeze({ ...event }));

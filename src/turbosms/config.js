@@ -9,7 +9,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createTurboSmsConfig = (config = {}) => {

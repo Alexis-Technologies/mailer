@@ -6,6 +6,7 @@
 // it.
 
 const { createFailedReceipt } = require('../../core/receipt.js');
+const { MailerTypeError } = require('../../core/errors.js');
 const { ProviderApiError, providerFailure } = require('../api-client.js');
 const { deliveryUnknownReasonOf, isDeliveryUnknown } = require('../delivery-unknown.js');
 
@@ -30,11 +31,16 @@ const withoutDetails = (errors) => {
 
 /**
  * The refusal of a converter of a message the provider's API would refuse
- * whatever transport sent it: a TypeError that only a converter throws.
+ * whatever transport sent it: a TypeError that only a converter throws, its
+ * code `ALX_ERR_INVALID_MESSAGE`.
  *
  * @internal
  */
-class InvalidMessageError extends TypeError {}
+class InvalidMessageError extends MailerTypeError {
+  constructor(message, options) {
+    super('ALX_ERR_INVALID_MESSAGE', message, options);
+  }
+}
 
 /**
  * The receipt of a failure of a transport of a channel.

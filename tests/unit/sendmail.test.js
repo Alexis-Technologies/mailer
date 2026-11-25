@@ -390,7 +390,11 @@ process.stdin.on('end', () => {
       ],
     ];
     for (const [config, error] of invalid) {
-      assert.throws(() => new SendmailTransport(config), error, JSON.stringify(config));
+      assert.throws(
+        () => new SendmailTransport(config),
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG', message: error },
+        JSON.stringify(config),
+      );
     }
     assert.strictEqual(new SendmailTransport().id, 'sendmail');
   });

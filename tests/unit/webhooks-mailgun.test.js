@@ -157,7 +157,10 @@ describe('Webhooks Mailgun', () => {
     await rejects(verifier.verify(good), 'replay');
     await rejects(verifier.verify(signedMailgun('nothing', 'no-data')), 'payload');
     await rejects(verifier.verify({ body: '"text"' }), 'signature');
-    assert.throws(() => createMailgunWebhookVerifier({}), /signingKey/);
+    assert.throws(() => createMailgunWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /signingKey/,
+    });
   });
 });
 
@@ -209,7 +212,10 @@ describe('Webhooks Postmark', () => {
       () => createPostmarkWebhookVerifier({ username: 'hook' }),
       /password is required/,
     );
-    assert.throws(() => createPostmarkWebhookVerifier({}), /username is required/);
+    assert.throws(() => createPostmarkWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /username is required/,
+    });
   });
 
   it('should read a bounce by its type', async () => {

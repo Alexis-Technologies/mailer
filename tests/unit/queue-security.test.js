@@ -358,7 +358,10 @@ describe('Queue', () => {
   });
 
   it('should check a codec, which must give a string', async () => {
-    assert.throws(() => createQueue({ driver: createMemoryQueue(), codec: {} }), /codec must/);
+    assert.throws(() => createQueue({ driver: createMemoryQueue(), codec: {} }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /codec must/,
+    });
     assert.throws(
       () => createJobHandler({ transport: fakeTransport(), codec: { encode() {} } }),
       /codec must/,
@@ -367,7 +370,10 @@ describe('Queue', () => {
       driver: createMemoryQueue(),
       codec: { encode: () => 42, decode: (text) => text },
     });
-    await assert.rejects(queue.enqueue(input), /codec.encode must give a string/);
+    await assert.rejects(queue.enqueue(input), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /codec.encode must give a string/,
+    });
     assert.strictEqual(queue.driver.list().length, 0);
   });
 
@@ -393,7 +399,10 @@ describe('Queue', () => {
       first.request.id,
     );
     for (const idSecret of ['short', 42, new Uint8Array(8)]) {
-      assert.throws(() => prepareJob(keyed, { idSecret }), /idSecret must hold 32 bytes/);
+      assert.throws(() => prepareJob(keyed, { idSecret }), {
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /idSecret must hold 32 bytes/,
+      });
       assert.throws(
         () => createQueue({ driver: createMemoryQueue(), idSecret }),
         /idSecret must hold 32 bytes/,

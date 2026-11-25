@@ -2,6 +2,8 @@
 // the MongoDB driver the application passes in, typed by the members they
 // call, so the package depends on no version of it.
 
+const { MailerTypeError } = require('../core/errors.js');
+
 const METHODS = [
   'updateOne',
   'updateMany',
@@ -25,7 +27,10 @@ const METHODS = [
 const checkCollection = (collection, what, methods = METHODS) => {
   for (const method of methods) {
     if (typeof collection?.[method] !== 'function') {
-      throw new TypeError(`${what} needs a collection of the MongoDB driver, with ${method}().`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `${what} needs a collection of the MongoDB driver, with ${method}().`,
+      );
     }
   }
   return collection;

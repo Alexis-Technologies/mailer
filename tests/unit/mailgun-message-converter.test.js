@@ -429,7 +429,8 @@ describe('convertMessage() calendar', () => {
     };
 
     await assert.rejects(() => convertMessage(message, config), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 
@@ -450,7 +451,8 @@ describe('convertMessage() calendar', () => {
     };
 
     await assert.rejects(() => convertMessage(message, config), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 });

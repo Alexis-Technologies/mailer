@@ -3,6 +3,7 @@
 // its own records, checked before they reach a header field or a request.
 
 const { isDotAtomText } = require('./text.js');
+const { MailerTypeError } = require('./errors.js');
 
 const MAX_ID_LENGTH = 256;
 
@@ -43,7 +44,8 @@ const generateId = (kind, generator = defaultIdGenerator) => {
     !isPrintableAscii(value) ||
     ((kind === 'message-id' || kind === 'content-id') && !isDotAtomText(value))
   ) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `Invalid ${kind} from generateId: ${JSON.stringify(String(value).slice(0, 100))}.`,
     );
   }

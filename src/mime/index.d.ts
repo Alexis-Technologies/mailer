@@ -43,9 +43,12 @@ export interface ComposedMessage extends RawMessage {
  * @param options Signing and cancellation options.
  * @returns Replayable bytes accepted by raw-message transports.
  * @throws {RawMessageValidationError} If the derived envelope is invalid.
- * @throws {TypeError} If message metadata or signing configuration is invalid,
- *                     or `generateId` returns no dot-atom-text.
- * @throws {RangeError} If a MIME header exceeds the hard line-length limit.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if message metadata is
+ *                     invalid; `ALX_ERR_INVALID_CONFIG` if the signing
+ *                     configuration is invalid or `generateId` returns no
+ *                     dot-atom-text.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if a MIME header exceeds
+ *                     the hard line-length limit.
  * @throws {Error} If signing, attachment reading, or cancellation fails.
  * Attachment errors can also occur during later content reads, after partial
  * output. Streaming DKIM changes throw {@link MimeAttachmentReplayError}.

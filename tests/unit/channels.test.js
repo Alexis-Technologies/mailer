@@ -49,7 +49,10 @@ describe('Channels', () => {
       /createMessage/,
     );
     assert.throws(() => createChannelMessage({ ...sms(), channel: 'fax' }), /Unknown channel/);
-    assert.throws(() => createChannelMessage(null), TypeError);
+    assert.throws(() => createChannelMessage(null), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
     assert.throws(
       () => createChannelMessage(sms({ template: { name: 'otp', language: 'uk' } })),
       /sms takes no template/,
@@ -254,7 +257,10 @@ describe('Channels', () => {
     assert.throws(() => checkChannelMessage({ ...message, to: '067 123 45 67' }), /E\.164/);
     assert.throws(() => checkChannelMessage({ ...message, tags: undefined }), /tags/);
     assert.throws(() => checkChannelMessage({ ...message, priority: undefined }), /priority/);
-    assert.throws(() => checkChannelMessage({ ...message, buttons: [{ type: 'x' }] }), TypeError);
+    assert.throws(() => checkChannelMessage({ ...message, buttons: [{ type: 'x' }] }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
     assert.ok(isChannelMessage(message));
     assert.ok(
       !isChannelMessage(
@@ -345,7 +351,10 @@ describe('Channels', () => {
       assert.strictEqual(normalizePhone(input, { defaultCountry }), expected, input);
     }
     assert.strictEqual(normalizePhone(380671234567), undefined);
-    assert.throws(() => normalizePhone('067', { defaultCountry: 'XX' }), TypeError);
+    assert.throws(() => normalizePhone('067', { defaultCountry: 'XX' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
     assert.ok(isE164('+380671234567'));
     for (const value of ['380671234567', '+0671234567', '+3801', '+999123456', 42, null]) {
       assert.ok(!isE164(value), String(value));
@@ -360,7 +369,10 @@ describe('Channels', () => {
       characters: 12,
     });
     assert.strictEqual(countSegments('Код'.repeat(24)).segments, 2);
-    assert.throws(() => countSegments(42), TypeError);
+    assert.throws(() => countSegments(42), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   });
 
   it('should put text into the markup of a chat as text, its mass mentions muted', () => {

@@ -299,10 +299,16 @@ describe('Teams', () => {
   });
 
   it('should check the options when made, the secrets never shown', async (t) => {
-    assert.throws(() => new TeamsTransport({}), /needs webhookUrl, bot or both/);
+    assert.throws(() => new TeamsTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs webhookUrl, bot or both/,
+    });
     assert.throws(() => transport({ webhookUrl: 'http://example.com/hook' }), TypeError);
     assert.throws(() => transport({ bot: { appId: 'a' } }), /needs bot.clientSecret/);
-    assert.throws(() => transport({ bot: { ...BOT, tenantId: 'a/b' } }), /bot.tenantId/);
+    assert.throws(() => transport({ bot: { ...BOT, tenantId: 'a/b' } }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /bot.tenantId/,
+    });
     assert.throws(() => transport({ serviceUrls: ['http://example.com/'] }), TypeError);
     const shown = JSON.stringify(transport({ bot: BOT }));
     assert.ok(!shown.includes('TeamsWebhookSecret') && !shown.includes('BotAppSecret'));

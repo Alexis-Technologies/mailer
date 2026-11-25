@@ -1,6 +1,7 @@
 // Not ported: the options of the Viber transport: the token of the bot and
 // the sender its messages carry.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
@@ -11,7 +12,7 @@ const MAX_SENDER_NAME = 28;
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createViberConfig = (config = {}) => {
@@ -21,7 +22,8 @@ const createViberConfig = (config = {}) => {
     sender.name === '' ||
     sender.name.length > MAX_SENDER_NAME
   ) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `ViberTransport needs sender.name, the name a message shows, of ${MAX_SENDER_NAME} ` +
         'characters at most.',
     );

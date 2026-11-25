@@ -204,7 +204,11 @@ describe('OTel', () => {
           meterProvider,
           metrics: { samplingRate: 0.5 },
         }),
-      { name: 'TypeError', message: /metrics\.samplingRate is not supported/ },
+      {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+        message: /metrics\.samplingRate is not supported/,
+      },
     );
   });
 

@@ -436,7 +436,7 @@ describe('convertMessage() calendar', () => {
           }),
           baseConfig,
         ),
-      { name: 'TypeError' },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   });
 });

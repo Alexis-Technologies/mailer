@@ -157,9 +157,15 @@ describe('Webhooks Resend', () => {
 
   it('should refuse a secret that is not one when the verifier is made', () => {
     // Changed in the port: sently's atob threw at each request.
-    assert.throws(() => createResendWebhookVerifier({}), /signing secret/);
+    assert.throws(() => createResendWebhookVerifier({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /signing secret/,
+    });
     assert.throws(() => createResendWebhookVerifier({ secret: 'whsec_not base64!' }), /base64/);
-    assert.throws(() => createResendWebhookVerifier({ secret: 'whsec_' }), /base64/);
+    assert.throws(() => createResendWebhookVerifier({ secret: 'whsec_' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /base64/,
+    });
     assert.ok(createResendWebhookVerifier({ secret: SECRET.slice(6), replayStore: null }));
   });
 });

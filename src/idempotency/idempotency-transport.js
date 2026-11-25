@@ -26,6 +26,7 @@ const { redactRecipients } = require('../internal/redact-addresses.js');
 const { gatedSendMany } = require('../internal/gate.js');
 const { createIdempotencyConfig } = require('./config.js');
 const { fingerprintOf } = require('../internal/fingerprint.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const STORE_FAILED = 'MAILER_IDEMPOTENCY_STORE_FAILED';
 
@@ -167,7 +168,10 @@ class IdempotencyTransport {
     // Neither or both is a store that does not keep the contract; sending
     // could send twice, so the message fails as when the store is down.
     if (isToken(token) === isRecord(record)) {
-      const error = new TypeError('reserve must resolve to { token } or { record }.');
+      const error = new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        'reserve must resolve to { token } or { record }.',
+      );
       return { receipt: this.#storeFailure(error) };
     }
     if (isToken(token)) return { key: storeKey, fingerprint, token };

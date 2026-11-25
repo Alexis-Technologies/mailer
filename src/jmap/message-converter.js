@@ -4,6 +4,7 @@
 const { resolveCalendarContent } = require('../core/calendar.js');
 const { toAsciiAddress } = require('../core/address.js');
 const { parseMessageId } = require('../core/message-id.js');
+const { MailerRangeError, MailerTypeError } = require('../core/errors.js');
 
 /**
  * Formats an Upyo Address to JMAP email address format.
@@ -69,8 +70,9 @@ const structuredHeaders = new Set([
  *
  * @param message The message to extract headers from.
  * @returns Array of JMAP headers.
- * @throws {TypeError} If a header value contains a carriage return or line
- * feed, which would forge further header fields.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a header value
+ * contains a carriage return or line feed, which would forge further header
+ * fields.
  */
 const extractCustomHeaders = (message) => {
   const headers = [];
@@ -83,7 +85,10 @@ const extractCustomHeaders = (message) => {
       continue;
     }
     if (/[\r\n]/.test(value)) {
-      throw new TypeError(`Header field ${name} must not contain a carriage return or line feed.`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_MESSAGE',
+        `Header field ${name} must not contain a carriage return or line feed.`,
+      );
     }
     headers.push({ name, value });
   }
@@ -240,10 +245,11 @@ const buildAttachmentParts = (attachments, uploadedBlobs) => {
  * @param draftMailboxId The mailbox ID to store the draft in.
  * @param uploadedBlobs Map of each attachment to its blobId.
  * @returns The JMAP Email/set create object.
- * @throws {TypeError} If the message carries an invalid message identifier or
- * date, or a header value containing a carriage return or line feed.
- * @throws {RangeError} If the year of the date is outside what an RFC 3339
- * date-time can express.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries
+ * an invalid message identifier or date, or a header value containing a
+ * carriage return or line feed.
+ * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` if the year of the date is
+ * outside what an RFC 3339 date-time can express.
  */
 const convertMessage = (message, draftMailboxId, uploadedBlobs) => {
   const { bodyStructure, bodyValues } = buildBodyStructure(message, uploadedBlobs);
@@ -311,10 +317,10 @@ const checkMessageIds = (ids) => {
  *
  * @param message The message being converted.
  * @returns The properties to set, and the field names the message owns.
- * @throws {TypeError} If a message identifier is invalid, or the date is not a
- * valid one.
- * @throws {RangeError} If the year of the date is outside what an RFC 3339
- * date-time can express.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a message identifier
+ * is invalid, or the date is not a valid one.
+ * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` if the year of the date is
+ * outside what an RFC 3339 date-time can express.
  */
 const resolveIdentity = (message) => {
   const owned = new Set();
@@ -356,12 +362,16 @@ const resolveIdentity = (message) => {
  *
  * @param id The identifier to check.
  * @returns The identifier, unchanged.
- * @throws {TypeError} If the value is not a valid message identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value is not a
+ * valid message identifier.
  */
 const checkMessageId = (id) => {
   const parsed = parseMessageId(id);
   if (parsed === undefined) {
-    throw new TypeError(`Invalid message ID: ${JSON.stringify(id)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_MESSAGE',
+      `Invalid message ID: ${JSON.stringify(id)}`,
+    );
   }
   return parsed;
 };
@@ -374,17 +384,22 @@ const checkMessageId = (id) => {
  *
  * @param date The date to format.
  * @returns The formatted date.
- * @throws {TypeError} If the date is not a valid one.
- * @throws {RangeError} If its year cannot be written as four digits.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the date is not a
+ * valid one.
+ * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` if its year cannot be
+ * written as four digits.
  */
 const formatSentAt = (date) => {
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   if (Number.isNaN(time)) {
-    throw new TypeError(`Invalid date: ${JSON.stringify(date)}`);
+    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', `Invalid date: ${JSON.stringify(date)}`);
   }
   const year = date.getUTCFullYear();
   if (year < 1 || year > 9999) {
-    throw new RangeError(`Year out of range for an RFC 3339 date: ${year}`);
+    throw new MailerRangeError(
+      'ALX_ERR_UNSUPPORTED',
+      `Year out of range for an RFC 3339 date: ${year}`,
+    );
   }
   return date.toISOString().replace('.000Z', 'Z');
 };

@@ -190,7 +190,8 @@ export interface MailerooEmail {
  * @param config The resolved Maileroo configuration.
  * @param signal Optional abort signal for cancellation.
  * @returns JSON object ready for Maileroo API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an invalid message
+ *   identifier.
  * @throws {Error} If the caller aborts the operation.
  */
 

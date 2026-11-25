@@ -12,6 +12,7 @@ const {
   stringOf,
 } = require('../request.js');
 const { certificateError, createSnsVerifier, isHttpsUrlOf } = require('../sns.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const DEFAULT_TOLERANCE_MS = 60 * 60 * 1000;
 const SCALEWAY_HOST = /(^|\.)(scw\.cloud|scaleway\.com)$/;
@@ -31,7 +32,10 @@ const TYPES = new Map([
 // asks a certificate to be checked against it rather than trusted.
 const trustChainOf = (pem) => {
   if (typeof pem !== 'string') {
-    throw new TypeError("trustChain is the PEM of Scaleway's SNS trust chain.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "trustChain is the PEM of Scaleway's SNS trust chain.",
+    );
   }
   const authorities = [];
   for (const match of pem.matchAll(PEM_CERTIFICATE)) {
@@ -39,11 +43,16 @@ const trustChainOf = (pem) => {
     // A certificate that is no authority issues none: pinned, it would let
     // any certificate it signed, one served from any Scaleway host, through.
     if (!authority.ca) {
-      throw new TypeError(`trustChain holds a certificate that is no CA: ${authority.subject}`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `trustChain holds a certificate that is no CA: ${authority.subject}`,
+      );
     }
     authorities.push(authority);
   }
-  if (authorities.length === 0) throw new TypeError('trustChain holds no certificate.');
+  if (authorities.length === 0) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'trustChain holds no certificate.');
+  }
   return authorities;
 };
 

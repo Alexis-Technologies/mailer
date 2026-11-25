@@ -2,6 +2,7 @@
 // the credentials (or a function that gives them, for those of a role), the
 // region, the sender and the configuration set.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
 // An AWS region, such as us-east-1, eu-central-1 or us-gov-west-1: it goes
@@ -17,7 +18,8 @@ const checkCredentials = (credentials) => {
     typeof credentials.secretAccessKey !== 'string' ||
     credentials.secretAccessKey === ''
   ) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       'AwsSmsTransport needs credentials: { accessKeyId, secretAccessKey, sessionToken }, or a function that gives them.',
     );
   }
@@ -29,17 +31,20 @@ const checkCredentials = (credentials) => {
  *
  * @param config The options.
  * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  * @internal
  */
 const createAwsSmsConfig = (config = {}) => {
   const region = config.region ?? 'us-east-1';
   if (typeof region !== 'string' || !AWS_REGION.test(region)) {
-    throw new TypeError(`Invalid AWS region: ${String(region)}`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Invalid AWS region: ${String(region)}`);
   }
   const messageType = config.messageType ?? 'TRANSACTIONAL';
   if (!MESSAGE_TYPES.has(messageType)) {
-    throw new TypeError("messageType of AwsSmsTransport is 'TRANSACTIONAL' or 'PROMOTIONAL'.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "messageType of AwsSmsTransport is 'TRANSACTIONAL' or 'PROMOTIONAL'.",
+    );
   }
   const resolved = {
     credentials: checkCredentials(config.credentials),

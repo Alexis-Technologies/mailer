@@ -7,6 +7,9 @@ const { createMessage } = require('../../src/core/message.js');
 const { composeMessage } = require('../../src/mime/index.js');
 const { prepareMimeMessage } = require('../../src/mime/message.js');
 
+// Each refusal here is of a field of the message.
+const INVALID_MESSAGE = { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' };
+
 const message = createMessage({
   from: 'from@example.com',
   to: 'to@example.com',
@@ -25,8 +28,8 @@ describe('reject address line endings', () => {
         ...message,
         replyRecipients: [{ address }],
       };
-      assert.throws(() => prepareMimeMessage(direct), TypeError);
-      await assert.rejects(composeMessage(direct), TypeError);
+      assert.throws(() => prepareMimeMessage(direct), INVALID_MESSAGE);
+      await assert.rejects(composeMessage(direct), INVALID_MESSAGE);
     });
   }
 });
@@ -47,8 +50,8 @@ describe('reject invalid custom field name', () => {
   for (const field of ['X-Test\r\nBcc', 'X-Test: Bcc', 'X Test', '', 'X-한글', 'X-Test\n']) {
     it(`should reject ${JSON.stringify(field)}`, async () => {
       const direct = { ...message, headers: new DirectHeaders(field) };
-      assert.throws(() => prepareMimeMessage(direct), TypeError);
-      await assert.rejects(composeMessage(direct), TypeError);
+      assert.throws(() => prepareMimeMessage(direct), INVALID_MESSAGE);
+      await assert.rejects(composeMessage(direct), INVALID_MESSAGE);
     });
   }
 });

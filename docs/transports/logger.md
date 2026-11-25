@@ -152,7 +152,7 @@ const transport = new LoggerTransport({
 
 The transport checks when it is made that the logger has a method for each of these
 levels, that of `retrying` only when it wraps a transport, and throws a
-`TypeError` otherwise.
+`MailerTypeError` (`ALX_ERR_INVALID_CONFIG`) otherwise.
 
 Every event includes the `channel` of its message (`email` for an email and for
 raw MIME), the operation, transport id, recipient counts, attachment count, and

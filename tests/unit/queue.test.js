@@ -258,10 +258,16 @@ describe('Queue', () => {
       ['queue.enqueued', true],
       ['queue.duplicate', true],
     ]);
-    assert.throws(() => createQueue(), /needs a driver/);
+    assert.throws(() => createQueue(), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs a driver/,
+    });
     assert.throws(() => createQueue({ driver: {} }), /needs a driver/);
     const driver = createMemoryQueue();
-    assert.throws(() => createQueue({ driver, audit: {} }), /must have append/);
+    assert.throws(() => createQueue({ driver, audit: {} }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /must have append/,
+    });
     assert.throws(() => createQueue({ driver, auditStrict: 1 }), /auditStrict/);
     // The options of its jobs reach them.
     const scoped = createQueue({ driver, namespace: 'tenant-mail', maxAttempts: 2 });
@@ -301,7 +307,8 @@ describe('Queue', () => {
     assert.strictEqual(driver.list().length, 0);
     // A driver that writes no transaction refuses one rather than ignore it.
     await assert.rejects(queue.enqueue(resetJob(), { transaction: {} }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_ARGUMENT',
       message: /memory driver writes no transaction/,
     });
     await assert.rejects(queue.enqueueMany([resetJob()], { transaction: {} }), TypeError);

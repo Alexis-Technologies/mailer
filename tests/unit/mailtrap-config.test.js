@@ -99,7 +99,9 @@ describe('createMailtrapConfig', () => {
           sandbox: true,
         }),
       {
-        name: 'RangeError',
+        // Changed after the port: a MailerRangeError with its code.
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
         message: '`inboxId` is required when Mailtrap sandbox mode is enabled.',
       },
     );
@@ -115,7 +117,8 @@ describe('createMailtrapConfig', () => {
             inboxId,
           }),
         {
-          name: 'RangeError',
+          name: 'MailerRangeError',
+          code: 'ALX_ERR_INVALID_CONFIG',
           message: '`inboxId` is required when Mailtrap sandbox mode is enabled.',
         },
       );

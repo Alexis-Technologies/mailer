@@ -10,6 +10,7 @@
 // by code point, not by grapheme, as carriers split it, so no Intl.Segmenter
 // is needed; for the texts of upstream's tests both count the same segments.
 
+const { MailerTypeError } = require('../../core/errors.js');
 const { septetsOf } = require('./gsm7.js');
 
 const LIMITS = {
@@ -32,7 +33,9 @@ const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
  * @internal
  */
 const countSegments = (text) => {
-  if (typeof text !== 'string') throw new TypeError('countSegments needs a string.');
+  if (typeof text !== 'string') {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'countSegments needs a string.');
+  }
   // Both counts in one pass, GSM-7 until a character it has not: a text is
   // GSM-7 only when every character is. The parts of a concatenated message
   // are filled as they go: a character that does not fit in what is left of

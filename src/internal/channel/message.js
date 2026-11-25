@@ -10,9 +10,10 @@ const { toJson } = require('../json.js');
 const { checkKey, checkMetadata, checkScheduledAt, hasControl } = require('../message-checks.js');
 const { CHANNELS } = require('./channels.js');
 const { isE164, normalizePhone } = require('./phone.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
 };
 
 const PHONE = new Set(['sms', 'rcs', 'whatsapp']);
@@ -292,7 +293,7 @@ const templateOf = (template) => {
   if (template.components !== undefined) {
     copy.components = listOf(template.components, 'template.components', (component) =>
       isObject(component)
-        ? toJson(component, 'a component of template')
+        ? toJson(component, 'a component of template', 'ALX_ERR_INVALID_MESSAGE')
         : throwTypeError('A component of a template is an object.'),
     );
   }
@@ -372,7 +373,7 @@ const buildChannelMessage = (input, options, strict) => {
   assign(message, 'buttons', listOf(input.buttons, 'buttons', buttonOf));
   if (input.payload !== undefined) {
     if (!isObject(input.payload)) throwTypeError('payload must be an object of JSON.');
-    message.payload = toJson(input.payload, 'payload');
+    message.payload = toJson(input.payload, 'payload', 'ALX_ERR_INVALID_MESSAGE');
   }
   assign(message, 'mentions', mentionsOf(input.mentions));
   assign(message, 'template', templateOf(input.template));

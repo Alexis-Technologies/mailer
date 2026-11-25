@@ -18,6 +18,7 @@ const {
   resolveCommonOptions,
 } = require('./request.js');
 const { timerMs } = require('../internal/sleep.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const MAX_CERTIFICATE_BYTES = 64 * 1024;
 const MAX_CERTIFICATES = 32;
@@ -204,13 +205,19 @@ const checkSignature = async (message, certificates, service, algorithms, common
 const algorithmsOf = (versions) => {
   if (versions === undefined) return ALGORITHMS;
   if (!Array.isArray(versions) || versions.length === 0) {
-    throw new TypeError("signatureVersions lists the versions taken, '1' or '2'.");
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      "signatureVersions lists the versions taken, '1' or '2'.",
+    );
   }
   const algorithms = new Map();
   for (const version of versions) {
     const algorithm = ALGORITHMS.get(version);
     if (algorithm === undefined) {
-      throw new TypeError(`signatureVersions takes '1' or '2': ${String(version)}`);
+      throw new MailerTypeError(
+        'ALX_ERR_INVALID_CONFIG',
+        `signatureVersions takes '1' or '2': ${String(version)}`,
+      );
     }
     algorithms.set(version, algorithm);
   }
@@ -219,11 +226,16 @@ const algorithmsOf = (versions) => {
 
 const topicsOf = (topicArns) => {
   if (!Array.isArray(topicArns) || topicArns.length === 0) {
-    throw new TypeError('topicArns must list the topics the verifier takes.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'topicArns must list the topics the verifier takes.',
+    );
   }
   const topics = new Set();
   for (const arn of topicArns) {
-    if (typeof arn !== 'string' || arn === '') throw new TypeError('A topic ARN is a string.');
+    if (typeof arn !== 'string' || arn === '') {
+      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A topic ARN is a string.');
+    }
     topics.add(arn);
   }
   return topics;

@@ -47,9 +47,19 @@ worker of 1.2 holds reads the same.
   `unsupported_version`, and it waits there until a worker of 2.0 takes it.
 - **A message built by hand without `channel` is still email** at run time; its type now asks
   for `channel: 'email'`, which `createMessage` sets.
+- **Tell refused input by `error.code`:** what threw a plain `TypeError` or `RangeError` for an
+  invalid option, argument or message throws a `MailerTypeError` or a `MailerRangeError` with an
+  `ALX_ERR_*` code. `instanceof TypeError` and `instanceof RangeError` hold as before; a check
+  of `error.name === 'TypeError'` does not, as `name` is that of the class.
 
 ### Changed (breaking)
 
+- **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
+  that an invalid option, argument or message threw is a `MailerTypeError` or a
+  `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:
+  `ALX_ERR_INVALID_CONFIG`, `ALX_ERR_INVALID_ARGUMENT`, `ALX_ERR_INVALID_MESSAGE`,
+  `ALX_ERR_UNSUPPORTED`, `ALX_ERR_LIMIT_EXCEEDED` or `ALX_ERR_NOT_ALLOWED` (`ErrorCode`). The
+  messages are the same; `name` is the class's.
 - **One model of messages for every channel.** `Message` has `channel: 'email'`,
   which `createMessage` sets; a message without one, built by hand for 1.x, is still read as
   email. The root gains the types of the twelve other channels (`SmsMessage` to
@@ -343,6 +353,12 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 - **Under `signingKeys` an unsigned job is failed at once:** one that claimed a later version
   or held a field the worker does not know was given back as `queue.unsupported_version` for
   a week; the signature is now checked first, and fails it as `queue.signature_invalid`.
+
+### Documentation
+
+- **An errors guide** (`/guide/errors`): the classes and codes of refused input, which the
+  union `ErrorCode` and a test hold to the code, and the codes that are not thrown (of a
+  receipt, of the queue, of the templates).
 
 ### Tooling
 

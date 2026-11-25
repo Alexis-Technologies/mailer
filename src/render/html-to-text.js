@@ -11,6 +11,7 @@
 // browser shows it, but in `pre`; and a list item gets its bullet or number.
 
 const { decodeEntities } = require('./entities.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // Their content is not text.
 const SKIPPED = new Set(['script', 'style', 'head', 'title', 'template']);
@@ -247,7 +248,9 @@ class TextWriter {
  * @returns The text.
  */
 const htmlToText = (html) => {
-  if (typeof html !== 'string') throw new TypeError('htmlToText takes a string.');
+  if (typeof html !== 'string') {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'htmlToText takes a string.');
+  }
   const lower = html.toLowerCase();
   const writer = new TextWriter();
   // The element skipped as `data-skip-in-text`, and its depth.

@@ -30,7 +30,8 @@ class RetryTransport {
    *
    * @param transport The transport to wrap.
    * @param config Retry configuration.
-   * @throws {RangeError} If retry configuration is invalid.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if retry configuration is
+   *         invalid.
    */
   constructor(transport, config = {}) {
     this.wrappedTransport = transport;
@@ -336,7 +337,8 @@ class RetryTransport {
  * @param baseTransport The transport to wrap.
  * @param config Retry configuration.
  * @returns A retrying transport decorator.
- * @throws {RangeError} If retry configuration is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if retry configuration is
+ *         invalid.
  */
 const createRetryTransport = (baseTransport, config = {}) => {
   return new RetryTransport(baseTransport, config);

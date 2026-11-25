@@ -666,7 +666,18 @@ does otherwise, and it wins.
     than throwing (see "Architecture"): this is the one place mailer returns an error value, which
     `error-handling` otherwise leaves to hot system code, because a send's outcome is data the
     caller routes (a retry, a failover, the audit, the queue's outcome) and a store persists. A
-    transport throws only for input it refuses (see "Errors").
+    transport throws only for input it refuses;
+  - **errors of refused input** are `MailerTypeError` and `MailerRangeError` of
+    `src/core/errors.js` (the root exports them), with a code of the six `ALX_ERR_*` of
+    `ErrorCode` (`index.d.ts`): `INVALID_CONFIG` for an option, `INVALID_ARGUMENT` for another
+    argument, `INVALID_MESSAGE` for a message or a field of one, `UNSUPPORTED` for what a
+    transport cannot express, `LIMIT_EXCEEDED` and `NOT_ALLOWED`. A class keeps the built-in of
+    the plain error it replaced (`TypeError` → `MailerTypeError`, `RangeError` →
+    `MailerRangeError`), so that `instanceof` holds; the text of the message is not part of
+    the contract, the code is. A new code goes into the union, the table of
+    `docs/guide/errors.md` and the source together (`tests/unit/error-codes.test.js`), and a
+    test asserts every code a subpath throws. `InvalidMessageError` and `RefusalError` of
+    `src/internal/` are subclasses that tell a converter's refusal from another throw;
 - Where mailer keeps a way of its own, on purpose:
   - `String(value)` stays where the value may be a symbol: an invalid option or field the caller
     passed, printed in the message of its error, and a value that was thrown, printed in a
@@ -679,7 +690,16 @@ does otherwise, and it wins.
     `null` (a field `createEvent` drops when it is `undefined`);
   - the waiting lists of `src/internal/gate.js`, `./ratelimit` and `./sendmail` are arrays read
     with `shift()`: the application's own calls grow them, bounded by its concurrency, never a
-    peer.
+    peer;
+  - the SMTP client keeps upstream's plain `TypeError` for a connection that closed, a timeout
+    and a reply out of turn (`smtp-connection.js`, `data-stream.js`): they are failures of a
+    send, which become its receipt, not input refused;
+  - **the codes that came before `ALX_ERR_`, a temporary exception:** the `code` of a
+    `QueueError` (`queue.*`) and of the errors of `./templates` (`MAILER_TEMPLATE_*`), and the
+    codes of the process warnings (`MAILER_*`), keep their format in 2.0; a code that is data
+    rather than a thrown error keeps it for good: the `category` and `code` of a receipt's
+    errors (a classification, and the provider's own codes), the codes of a job's outcome and
+    of its audit (persisted), and the messages of log records.
 - Conventional Commits (`feat(scope):`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor!:`).
   A commit per subpath and per fix: a feature that spans subpaths lands as a commit for each, so
   that a review reads one at a time (the 1.2 commit of four subpaths, 88 files, was not).

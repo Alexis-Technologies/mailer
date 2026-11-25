@@ -23,6 +23,7 @@ const {
 const { parseFrontMatter } = require('./front-matter.js');
 const { createIncludes, withBounds } = require('./includes.js');
 const { checkTemplateName } = require('./loader.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const DEFAULT_MAX_ENTRIES = 1000;
 // The bounds of a render: the includes it reads, how deep they go, and the
@@ -48,12 +49,17 @@ const defaultVariantName = (template, variant) => {
 
 const checkEngine = (engine, what) => {
   if (typeof engine !== 'object' || engine === null || typeof engine.compile !== 'function') {
-    throw new TypeError(`${what} must be a template engine, with compile().`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `${what} must be a template engine, with compile().`,
+    );
   }
   if (typeof engine.name !== 'string' || engine.name === '') {
-    throw new TypeError(`${what} must have a name.`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must have a name.`);
   }
-  if (!Array.isArray(engine.extensions)) throw new TypeError(`${what} must list its extensions.`);
+  if (!Array.isArray(engine.extensions)) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must list its extensions.`);
+  }
   return engine;
 };
 
@@ -61,11 +67,14 @@ const checkEngine = (engine, what) => {
 // longest first, so that `.mjml.hbs` wins over `.hbs`.
 const enginesOf = (options) => {
   if (options.engine !== undefined && options.engines !== undefined) {
-    throw new TypeError('A template renderer takes engine or engines, not both.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A template renderer takes engine or engines, not both.',
+    );
   }
   const given = options.engines ?? (options.engine === undefined ? [] : [options.engine]);
   if (!Array.isArray(given) || given.length === 0) {
-    throw new TypeError('A template renderer needs an engine.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A template renderer needs an engine.');
   }
   const engines = [];
   const suffixes = [];
@@ -75,14 +84,19 @@ const enginesOf = (options) => {
     checkEngine(engine, `The engine ${engines.length + 1}`);
     if (engine.extensions.length === 0) bare++;
     for (const extension of engine.extensions) {
-      if (seen.has(extension)) throw new TypeError(`Two engines take ${extension}.`);
+      if (seen.has(extension)) {
+        throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Two engines take ${extension}.`);
+      }
       seen.add(extension);
       suffixes.push({ extension, engine });
     }
     engines.push(engine);
   }
   if (bare > 0 && engines.length > 1) {
-    throw new TypeError('An engine without extensions must be the only one of its renderer.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'An engine without extensions must be the only one of its renderer.',
+    );
   }
   suffixes.sort((a, b) => b.extension.length - a.extension.length);
   return { engines, suffixes };
@@ -92,7 +106,10 @@ const enginesOf = (options) => {
 const checkBound = (value, name, fallback) => {
   if (value === undefined) return fallback;
   if (value !== Number.POSITIVE_INFINITY && (!Number.isSafeInteger(value) || value < 1)) {
-    throw new TypeError(`${name} must be a positive whole number or Infinity: ${String(value)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `${name} must be a positive whole number or Infinity: ${String(value)}`,
+    );
   }
   return value;
 };
@@ -101,14 +118,17 @@ const checkBound = (value, name, fallback) => {
 const checkTimeout = (value) => {
   if (value === undefined) return DEFAULT_RENDER_TIMEOUT_MS;
   if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
-    throw new TypeError(`renderTimeoutMilliseconds must be a non-negative number: ${value}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `renderTimeoutMilliseconds must be a non-negative number: ${value}`,
+    );
   }
   return value;
 };
 
-const checkLocale = (locale, what) => {
+const checkLocale = (locale, what, code) => {
   if (locale === undefined) return undefined;
-  if (typeof locale !== 'string') throw new TypeError(`${what} must be a string.`);
+  if (typeof locale !== 'string') throw new MailerTypeError(code, `${what} must be a string.`);
   return Intl.getCanonicalLocales(locale)[0];
 };
 
@@ -117,9 +137,13 @@ const checkLocale = (locale, what) => {
 // that a locale a user chose keeps no entry of its own in the cache.
 const checkLocales = (locales) => {
   if (locales === undefined) return undefined;
-  if (!Array.isArray(locales)) throw new TypeError('locales must be an array of BCP 47 tags.');
+  if (!Array.isArray(locales)) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'locales must be an array of BCP 47 tags.');
+  }
   const set = new Set();
-  for (const locale of locales) set.add(checkLocale(locale, 'A locale of locales'));
+  for (const locale of locales) {
+    set.add(checkLocale(locale, 'A locale of locales', 'ALX_ERR_INVALID_CONFIG'));
+  }
   return set;
 };
 
@@ -138,18 +162,26 @@ const createRendererConfig = (options) => {
   const { engines, suffixes } = enginesOf(options);
   const loader = options.loader ?? (engines.length === 1 ? engines[0].loader : undefined);
   if (typeof loader?.load !== 'function') {
-    throw new TypeError('A template renderer needs a loader, such as createFileLoader().');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'A template renderer needs a loader, such as createFileLoader().',
+    );
   }
   const partials = options.partials ?? [];
-  if (!Array.isArray(partials)) throw new TypeError('partials must be an array of names.');
-  for (const directory of partials) checkTemplateName(directory, 'A directory of partials');
+  if (!Array.isArray(partials)) {
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'partials must be an array of names.');
+  }
+  for (const directory of partials) {
+    checkTemplateName(directory, 'A directory of partials', 'ALX_ERR_INVALID_CONFIG');
+  }
   if (options.layout !== undefined) {
-    checkTemplateName(options.layout, 'layout');
+    checkTemplateName(options.layout, 'layout', 'ALX_ERR_INVALID_CONFIG');
     // A layout wraps the HTML a template gives as text: one whose engine
     // gives its parts at once would go without it.
     for (const engine of engines) {
       if (engine.parts === true) {
-        throw new TypeError(
+        throw new MailerTypeError(
+          'ALX_ERR_INVALID_CONFIG',
           `The ${engine.name} engine gives its parts at once, which no layout wraps: ` +
             'give it a renderer without one.',
         );
@@ -158,16 +190,19 @@ const createRendererConfig = (options) => {
   }
   const globals = options.globals;
   if (globals !== undefined && typeof globals !== 'function' && typeof globals !== 'object') {
-    throw new TypeError('globals must be an object or a function.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'globals must be an object or a function.');
   }
   for (const name of BOOLEANS) {
     if (options[name] !== undefined && typeof options[name] !== 'boolean') {
-      throw new TypeError(`${name} must be a boolean.`);
+      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} must be a boolean.`);
     }
   }
   const cache = options.cache ?? true;
   if (typeof cache !== 'boolean' && (typeof cache !== 'object' || cache === null)) {
-    throw new TypeError('cache must be a boolean or { maxEntries }.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'cache must be a boolean or { maxEntries }.',
+    );
   }
   const maxEntries = checkPositiveInteger(
     (typeof cache === 'object' ? cache.maxEntries : undefined) ?? DEFAULT_MAX_ENTRIES,
@@ -180,7 +215,7 @@ const createRendererConfig = (options) => {
     partials: Object.freeze([...partials]),
     layout: options.layout,
     globals,
-    defaultLocale: checkLocale(options.defaultLocale, 'defaultLocale'),
+    defaultLocale: checkLocale(options.defaultLocale, 'defaultLocale', 'ALX_ERR_INVALID_CONFIG'),
     locales: checkLocales(options.locales),
     variantName: checkOptionalFunction(options.variantName, 'variantName') ?? defaultVariantName,
     frontMatter: options.frontMatter ?? true,
@@ -225,18 +260,26 @@ const localeChain = (locale, defaultLocale) => {
 
 const checkInput = (input) => {
   if (typeof input !== 'object' || input === null) {
-    throw new TypeError('A template renderer renders { template, context, locale }.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_ARGUMENT',
+      'A template renderer renders { template, context, locale }.',
+    );
   }
-  const template = checkTemplateName(input.template, 'template');
+  const template = checkTemplateName(input.template, 'template', 'ALX_ERR_INVALID_ARGUMENT');
   const context = input.context ?? {};
   if (typeof context !== 'object' || context === null || Array.isArray(context)) {
-    throw new TypeError('context must be an object.');
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'context must be an object.');
   }
   const { signal } = input;
   if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
-    throw new TypeError('signal must be an AbortSignal.');
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'signal must be an AbortSignal.');
   }
-  return { template, context, locale: checkLocale(input.locale, 'locale'), signal };
+  return {
+    template,
+    context,
+    locale: checkLocale(input.locale, 'locale', 'ALX_ERR_INVALID_ARGUMENT'),
+    signal,
+  };
 };
 
 const wrapError = (error, template, phase, engine) => {
@@ -408,6 +451,7 @@ const findPart = async (state, base, locale, part, choices, tried) => {
   const stem = checkTemplateName(
     state.config.variantName(base, { locale, part }),
     'The name variantName gives',
+    'ALX_ERR_INVALID_CONFIG',
   );
   for (const choice of choices) {
     for (const extension of choice.extensions) {
@@ -527,7 +571,7 @@ const globalsOf = async (config, input) => {
   if (globals === undefined) return undefined;
   const values = typeof globals === 'function' ? await globals(input) : globals;
   if (values !== undefined && (typeof values !== 'object' || values === null)) {
-    throw new TypeError('globals must give an object.');
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'globals must give an object.');
   }
   return values;
 };
@@ -537,7 +581,7 @@ const layoutNameOf = (config, entry) => {
   if (asked !== undefined && NO_LAYOUT.has(asked)) return undefined;
   const name = asked ?? config.layout;
   if (name === undefined) return undefined;
-  return checkTemplateName(name, `The layout of ${entry.name}`);
+  return checkTemplateName(name, `The layout of ${entry.name}`, 'ALX_ERR_INVALID_ARGUMENT');
 };
 
 // Renders the HTML of a template into its layout, when it has one.

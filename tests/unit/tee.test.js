@@ -212,14 +212,23 @@ describe('Tee', () => {
 
   it('should check the options', () => {
     const primary = fakeTransport();
-    assert.throws(() => new TeeTransport(primary, {}), /mirrors must be a non-empty array/);
+    assert.throws(() => new TeeTransport(primary, {}), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /mirrors must be a non-empty array/,
+    });
     assert.throws(() => new TeeTransport(primary, { mirrors: [] }), /non-empty/);
-    assert.throws(() => new TeeTransport(primary, { mirrors: [{}] }), /with a send method/);
+    assert.throws(() => new TeeTransport(primary, { mirrors: [{}] }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /with a send method/,
+    });
     assert.throws(() => new TeeTransport(primary, { mirrors: [primary], timeout: 0 }), /timeout/);
-    assert.throws(
-      () => new TeeTransport(primary, { mirrors: [primary], awaitMirrors: 'yes' }),
-      /awaitMirrors/,
-    );
+    assert.throws(() => new TeeTransport(primary, { mirrors: [primary], awaitMirrors: 'yes' }), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /awaitMirrors/,
+    });
     assert.throws(
       () => new TeeTransport(primary, { mirrors: [primary], maxPending: 0 }),
       /maxPending/,

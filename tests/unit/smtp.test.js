@@ -218,7 +218,8 @@ describe('SMTP', () => {
       { user: 'alex', accessToken: 'token', method: 'plain' },
     ]) {
       assert.throws(() => new SmtpTransport({ host: 'localhost', auth }), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
         message: `Unsupported authentication method: ${auth.method}`,
       });
     }
@@ -311,7 +312,8 @@ describe('SMTP', () => {
       writeMessageData(socket, source, 1000, () => {}),
       (error) => {
         assert.strictEqual(error.name, 'SmtpDeliveryUnknownError');
-        assert.strictEqual(error.cause.name, 'RangeError');
+        assert.strictEqual(error.cause.name, 'MailerRangeError');
+        assert.strictEqual(error.cause.code, 'ALX_ERR_LIMIT_EXCEEDED');
         assert.strictEqual(error.cause.message, 'SMTP DATA reply exceeds 64 KiB.');
         return true;
       },

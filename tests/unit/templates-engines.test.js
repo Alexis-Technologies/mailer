@@ -249,10 +249,10 @@ describe('Templates', () => {
     for (const make of refused) {
       assert.throws(make, /turns off the escaping .* allowUnescaped: true/);
     }
-    assert.throws(
-      () => createHandlebarsEngine({ handlebars, allowUnescaped: 'yes' }),
-      /allowUnescaped must be a boolean/,
-    );
+    assert.throws(() => createHandlebarsEngine({ handlebars, allowUnescaped: 'yes' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /allowUnescaped must be a boolean/,
+    });
     // What keeps escaping on, or keeps the default, passes.
     createHandlebarsEngine({ handlebars, options: { noEscape: false } });
     createNunjucksEngine({ nunjucks, options: { autoescape: true } });
@@ -345,6 +345,7 @@ describe('Templates', () => {
     );
     assert.ok(deep instanceof TemplateRenderError);
     assert.match(deep.message, /"d" of c.hbs is more than 2 includes deep/);
+    assert.strictEqual(deep.cause.code, 'ALX_ERR_LIMIT_EXCEEDED');
     // A partial that names itself is no deeper for it.
     const tree = { 'a.hbs': '{{> node}}', 'node.hbs': '{{#if next}}{{> node next=false}}{{/if}}n' };
     const recursive = await renderWith(
@@ -541,7 +542,10 @@ describe('Templates', () => {
     await renderer.render({ template: 'a' });
     renderer.clear();
     assert.throws(() => createMustacheEngine({}), /needs mustache/);
-    assert.throws(() => createMustacheEngine({ mustache, tags: ['<%'] }), /two strings/);
+    assert.throws(() => createMustacheEngine({ mustache, tags: ['<%'] }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /two strings/,
+    });
     // Without a cache, its writer keeps nothing.
     const uncached = createTemplateRenderer({
       engine,
@@ -713,7 +717,10 @@ describe('Templates', () => {
       /no html/,
     );
     assert.throws(() => createMjmlEngine({}), /needs mjml2html/);
-    assert.throws(() => createMjmlEngine({ mjml2html, engine: {} }), /must be a template engine/);
+    assert.throws(() => createMjmlEngine({ mjml2html, engine: {} }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /must be a template engine/,
+    });
     assert.throws(
       () => createMjmlEngine({ mjml2html, includes: 'yes' }),
       /includes must be a boolean/,
@@ -972,7 +979,10 @@ describe('Templates', () => {
     );
     assert.strictEqual(awaited.html, 'v[b]');
     assert.throws(() => createEtaEngine({}), /needs Eta/);
-    assert.throws(() => createEtaEngine({ Eta, async: 'yes' }), /async must be a boolean/);
+    assert.throws(() => createEtaEngine({ Eta, async: 'yes' }), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /async must be a boolean/,
+    });
     assert.throws(() => createEtaEngine({ Eta, options: { views: '/' } }), /views/);
   });
 

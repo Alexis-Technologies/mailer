@@ -62,11 +62,22 @@ describe('SES', () => {
       undefined,
     ];
     for (const candidate of wrong) {
-      assert.throws(() => new SesTransport({ authentication: candidate }), TypeError);
+      assert.throws(() => new SesTransport({ authentication: candidate }), {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     assert.throws(() => new SesTransport({ authentication: { type: 'role' } }), {
       message: 'Unsupported authentication type: role',
     });
+    assert.throws(
+      () =>
+        new SesTransport({
+          authentication: { type: 'credentials', accessKeyId: 'AKID', secretAccessKey: 'secret' },
+          region: 'evil.example/',
+        }),
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG', message: /Invalid AWS region/ },
+    );
   });
 
   it('should turn HTTP and network failures into failed receipts', async (t) => {

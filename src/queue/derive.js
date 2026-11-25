@@ -11,6 +11,7 @@ const { Buffer } = require('node:buffer');
 const { createHash, createHmac } = require('node:crypto');
 const { isDotAtomText } = require('../core/text.js');
 const { toKeyedUuid, toUuid } = require('../internal/uuid.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const MAX_JOB_ID_LENGTH = 128;
 const MAX_ID_LENGTH = 256;
@@ -61,13 +62,15 @@ const deriveJobId = (kind, text, config) => {
   const seed = seedOf(text, secret);
   const value = config.deriveId(kind, seed);
   if (!isValid(kind, value)) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `Invalid ${kind} from deriveId: ${JSON.stringify(String(value).slice(0, 100))}.`,
     );
   }
   // A generator of new identifiers given by mistake breaks every duplicate.
   if (config.deriveId(kind, seed) !== value) {
-    throw new TypeError(
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
       `deriveId gave another ${kind} for the same seed: it must derive, not generate.`,
     );
   }

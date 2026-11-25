@@ -14,15 +14,20 @@ const { generateId } = require('../core/id.js');
 const { isDotAtomText } = require('../core/text.js');
 const { checkMaxBytes, createAttachment, mediaTypeOf } = require('./attachment.js');
 const { extensionOfType } = require('./mime-types.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const ASCII_WHITESPACE = /[\t\n\f\r ]+/g;
 const HEX = /^[0-9A-Fa-f]{2}$/;
 
 const invalid = (uri) =>
-  new TypeError(`Invalid data URI: ${JSON.stringify(String(uri).slice(0, 64))}`);
+  new MailerTypeError(
+    'ALX_ERR_INVALID_ARGUMENT',
+    `Invalid data URI: ${JSON.stringify(String(uri).slice(0, 64))}`,
+  );
 
-const tooLong = (maxBytes) => new RangeError(`The data URI holds more than ${maxBytes} bytes.`);
+const tooLong = (maxBytes) =>
+  new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', `The data URI holds more than ${maxBytes} bytes.`);
 
 const decodeBase64 = (uri, data, maxBytes) => {
   const text = data.replace(ASCII_WHITESPACE, '');
@@ -121,19 +126,28 @@ const DATA_IMAGE =
  * longer than `maxLength`, refused before it is read.
  */
 const inlineDataUrls = (html, options = {}) => {
-  if (typeof html !== 'string') throw new TypeError('inlineDataUrls() needs HTML.');
+  if (typeof html !== 'string') {
+    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'inlineDataUrls() needs HTML.');
+  }
   const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH;
   if (typeof maxLength !== 'number' || !(maxLength >= 0)) {
-    throw new TypeError(`maxLength must be a non-negative number: ${String(maxLength)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `maxLength must be a non-negative number: ${String(maxLength)}`,
+    );
   }
   if (html.length > maxLength) {
-    throw new RangeError(
+    throw new MailerRangeError(
+      'ALX_ERR_LIMIT_EXCEEDED',
       `inlineDataUrls() takes HTML of at most ${maxLength} characters: ${html.length}`,
     );
   }
   const domain = options.domain ?? 'localhost';
   if (typeof domain !== 'string' || !isDotAtomText(domain)) {
-    throw new TypeError(`Invalid Content-ID domain: ${JSON.stringify(domain)}`);
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      `Invalid Content-ID domain: ${JSON.stringify(domain)}`,
+    );
   }
   const attachments = [];
   const replaced = html.replace(DATA_IMAGE, (match, prefix, uri, declared) => {

@@ -205,7 +205,10 @@ describe('AlphaSMS', () => {
       /needs a signature/,
     );
     assert.strictEqual(requests.length, 0);
-    assert.throws(() => new AlphaSmsTransport({}), /needs apiKey/);
+    assert.throws(() => new AlphaSmsTransport({}), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: /needs apiKey/,
+    });
     assert.throws(() => transport({ hook: 'http://example.com/hook' }), TypeError);
     assert.ok(!JSON.stringify(transport()).includes(KEY));
   });

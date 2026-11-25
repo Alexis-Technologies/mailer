@@ -200,7 +200,9 @@ describe('convertMessage', () => {
     await assert.rejects(
       () => convertMessage(createBaseMessage({ content: { text: '' } }), baseConfig),
       {
-        name: 'RangeError',
+        // Changed after the port: a MailerRangeError with its code.
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_UNSUPPORTED',
         message: 'Mailtrap requires at least one of text or HTML content.',
       },
     );
@@ -334,7 +336,7 @@ describe('convertMessage() calendar', () => {
           }),
           baseConfig,
         ),
-      { name: 'TypeError' },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   });
 });

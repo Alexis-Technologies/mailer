@@ -52,7 +52,7 @@ describe('convertMessage()', () => {
           },
         }),
       ),
-      RangeError,
+      { name: 'MailerRangeError', code: 'ALX_ERR_LIMIT_EXCEEDED' },
     );
   });
 });

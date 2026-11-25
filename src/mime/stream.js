@@ -2,6 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { createHash } = require('node:crypto');
+const { MailerRangeError } = require('../core/errors.js');
 const { RawMessageValidationError } = require('../core/raw-message.js');
 const { Buffer } = require('node:buffer');
 const { base64, hasLineLongerThan, utf8 } = require('./bytes.js');
@@ -27,7 +28,10 @@ const prepareMimeStream = async (plan, options = {}) => {
   const progress = options.progress ?? (() => {});
   const checkSize = (size) => {
     if (!Number.isSafeInteger(size)) {
-      throw new RangeError('Message size exceeds the safe integer range.');
+      throw new MailerRangeError(
+        'ALX_ERR_LIMIT_EXCEEDED',
+        'Message size exceeds the safe integer range.',
+      );
     }
     options.checkSize?.(size);
   };
@@ -50,7 +54,10 @@ const prepareMimeStream = async (plan, options = {}) => {
   const headers = await signHeaders(plan, signatures, body.hashes, signal);
   signal?.throwIfAborted();
   if (hasLineLongerThan(headers, 998)) {
-    throw new RangeError('Signed MIME header exceeds the RFC 5322 line limit.');
+    throw new MailerRangeError(
+      'ALX_ERR_LIMIT_EXCEEDED',
+      'Signed MIME header exceeds the RFC 5322 line limit.',
+    );
   }
   const size = Buffer.byteLength(headers) + body.length;
   checkSize(size);

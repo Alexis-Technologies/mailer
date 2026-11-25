@@ -178,7 +178,7 @@ export declare function isAttachment(attachment: unknown): attachment is Attachm
  * @param content Replayable content to read.
  * @param signal Optional cancellation signal.
  * @returns An iterable of byte chunks, valid until the next read.
- * @throws {TypeError} If a source or yielded chunk is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a source or yielded chunk is invalid.
  * @throws {Error} If reading fails or cancellation is requested.
  */
 export declare function iterateAttachmentContent(
@@ -191,8 +191,9 @@ export declare function iterateAttachmentContent(
  * @param content Replayable content to collect.
  * @param signal Optional cancellation signal.
  * @returns The complete attachment bytes.
- * @throws {TypeError} If a source or yielded chunk is invalid.
- * @throws {RangeError} If the attachment cannot fit in a byte array.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a source or yielded chunk is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if the attachment cannot fit in a byte
+ *   array.
  * @throws {Error} If reading fails or cancellation is requested.
  */
 export declare function readAttachmentContent(
@@ -308,8 +309,8 @@ export declare function parseCalendarMethod(content: string): CalendarMethod | u
  *
  * @param calendar The payload to check.
  * @returns The payload with CRLF line endings and a resolved method.
- * @throws {TypeError} If the content is not a single well-formed calendar
- * object with valid content line syntax, if it does not declare exactly one
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the content is not a single
+ * well-formed calendar object with valid content line syntax, if it does not declare exactly one
  * supported method, or if it declares a method other than the one asserted.
  */
 export declare function resolveCalendarContent(calendar: CalendarConstructor): CalendarContent;
@@ -327,7 +328,7 @@ export declare function resolveCalendarContent(calendar: CalendarConstructor): C
  *
  * @param calendar The payload to carry.
  * @returns An attachment holding the calendar object.
- * @throws {TypeError} If the payload is not valid; see
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the payload is not valid; see
  * {@link resolveCalendarContent}.
  */
 export declare function createCalendarAttachment(calendar: CalendarConstructor): Attachment;
@@ -792,8 +793,8 @@ export interface ListFields {
  *                a `File` attachment instead of a UUID.
  * @returns A new {@link Message} object with all properties normalized and
  *          validated.
- * @throws {TypeError} When any email address string cannot be parsed, when an
- *                     address or attachment carries a carriage return or line
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` when any email address string cannot
+ *                     be parsed, when an address or attachment carries a carriage return or line
  *                     feed that could forge header fields, when an attachment
  *                     object is invalid, when a message identifier is not
  *                     valid, when the date is not one RFC 5322 can express, or
@@ -1054,8 +1055,8 @@ export type MessageOf<C extends Channel> = Extract<AnyMessage, { readonly channe
  * @param domain The domain the identifier is rooted in.
  * @param options `generateId`, which makes the left half instead of a UUID.
  * @returns A bare message identifier, without angle brackets.
- * @throws {TypeError} If the domain is not a valid identifier right-hand side,
- *                     or `generateId` returns no dot-atom-text.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the domain is not a valid identifier
+ *                     right-hand side, or `generateId` returns no dot-atom-text.
  */
 export declare function generateMessageId(domain: string, options?: IdOptions): string;
 
@@ -1178,7 +1179,7 @@ export declare function parseMessageId(value: string): string | undefined;
  *
  * @param id The bare identifier to format.
  * @returns The identifier enclosed in angle brackets.
- * @throws {TypeError} If the value is not a valid bare identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value is not a valid bare identifier.
  */
 export declare function formatMessageId(id: string): string;
 /**
@@ -1208,7 +1209,8 @@ export declare function formatMessageId(id: string): string;
  *
  * @param message The message being converted.
  * @returns The header fields the message owns, keyed by canonical name.
- * @throws {TypeError} If the message carries an invalid identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an invalid
+ *   identifier.
  */
 export declare function resolveThreadingHeaders(
   message: Message,
@@ -2068,6 +2070,62 @@ export interface RawMessage {
    * selects `utf8`, even in a body that could be sent using `8bit`.
    */
   readonly encoding?: RawMessageEncoding;
+}
+/**
+ * The code of an error mailer throws for input it refuses, before it sends
+ * anything (a send that fails has a receipt instead):
+ *
+ * - `ALX_ERR_INVALID_CONFIG`: an option of a transport, a decorator, a queue,
+ *   a store, a driver, a renderer or a verifier is missing, of the wrong type
+ *   or out of its range, or a function given as an option returned what it
+ *   may not;
+ * - `ALX_ERR_INVALID_ARGUMENT`: an argument of a call that is neither an
+ *   option nor a message, such as a template name or the data of a job;
+ * - `ALX_ERR_INVALID_MESSAGE`: a message, or a field of one (an address, a
+ *   header, an attachment, a calendar part, a Message-ID);
+ * - `ALX_ERR_UNSUPPORTED`: a transport cannot send the message as it is, as
+ *   its provider cannot express a field;
+ * - `ALX_ERR_LIMIT_EXCEEDED`: a size, a count or a depth over its limit;
+ * - `ALX_ERR_NOT_ALLOWED`: a URL, a path or a name the options do not allow.
+ *
+ * The table of the docs (`/guide/errors`) lists the same codes.
+ */
+export type ErrorCode =
+  | 'ALX_ERR_INVALID_CONFIG'
+  | 'ALX_ERR_INVALID_ARGUMENT'
+  | 'ALX_ERR_INVALID_MESSAGE'
+  | 'ALX_ERR_UNSUPPORTED'
+  | 'ALX_ERR_LIMIT_EXCEEDED'
+  | 'ALX_ERR_NOT_ALLOWED';
+/**
+ * An option, an argument or a message of the wrong type or shape. It
+ * replaces the plain `TypeError` of 1.x, so `instanceof TypeError` holds.
+ */
+export declare class MailerTypeError extends TypeError {
+  /** What failed. */
+  readonly code: ErrorCode;
+  /**
+   * @param code What failed.
+   * @param message What is wrong.
+   * @param options The cause.
+   */
+  constructor(code: ErrorCode, message: string, options?: ErrorOptions);
+}
+/**
+ * A value out of its range: an option, a size over its limit, a message a
+ * transport cannot send as it is, a URL or a path the options do not allow.
+ * It replaces the plain `RangeError` of 1.x, so `instanceof RangeError`
+ * holds.
+ */
+export declare class MailerRangeError extends RangeError {
+  /** What failed. */
+  readonly code: ErrorCode;
+  /**
+   * @param code What failed.
+   * @param message What is wrong.
+   * @param options The cause.
+   */
+  constructor(code: ErrorCode, message: string, options?: ErrorOptions);
 }
 /** Invalid raw-message metadata or wire structure. @since 0.6.0 */
 export declare class RawMessageValidationError extends TypeError {

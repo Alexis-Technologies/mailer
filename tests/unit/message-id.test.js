@@ -81,14 +81,18 @@ describe('formatMessageId()', () => {
 
   it('should reject an already bracketed identifier', () => {
     assert.throws(() => formatMessageId('<a@b>'), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid message ID/,
     });
   });
 
   it('should reject an invalid identifier', () => {
     for (const invalid of ['', 'a', 'a@', '@b', 'a@b c@d']) {
-      assert.throws(() => formatMessageId(invalid), { name: 'TypeError' });
+      assert.throws(() => formatMessageId(invalid), {
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
   });
 });
@@ -156,7 +160,7 @@ describe('generateMessageId()', () => {
     ]) {
       assert.throws(
         () => generateMessageId(domain),
-        { name: 'TypeError' },
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_ARGUMENT' },
         `expected ${JSON.stringify(domain)} to be rejected`,
       );
     }
@@ -206,7 +210,7 @@ describe('resolveThreadingHeaders()', () => {
           ...createMessage(base),
           references: ['not an identifier'],
         }),
-      { name: 'TypeError', message: /Invalid message ID/ },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /Invalid message ID/ },
     );
   });
 });

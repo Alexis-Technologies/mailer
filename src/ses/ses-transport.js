@@ -3,6 +3,7 @@
 
 const { generateId } = require('../core/id.js');
 const { classifyReceiptError, createFailedReceipt } = require('../core/receipt.js');
+const { MailerTypeError } = require('../core/errors.js');
 const { createSesConfig } = require('./config.js');
 const { SesApiError, SesHttpClient } = require('./http-client.js');
 const { convertMessage, convertRawMessage } = require('./message-converter.js');
@@ -272,13 +273,19 @@ const isFilled = (value) => typeof value === 'string' && value !== '';
 const checkAuthentication = (authentication) => {
   const type = authentication?.type;
   if (type !== 'credentials' && type !== 'session') {
-    throw new TypeError(`Unsupported authentication type: ${type}`);
+    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Unsupported authentication type: ${type}`);
   }
   if (!isFilled(authentication.accessKeyId) || !isFilled(authentication.secretAccessKey)) {
-    throw new TypeError('SES authentication needs an accessKeyId and a secretAccessKey.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'SES authentication needs an accessKeyId and a secretAccessKey.',
+    );
   }
   if (type === 'session' && !isFilled(authentication.sessionToken)) {
-    throw new TypeError('SES session authentication needs its sessionToken.');
+    throw new MailerTypeError(
+      'ALX_ERR_INVALID_CONFIG',
+      'SES session authentication needs its sessionToken.',
+    );
   }
 };
 
