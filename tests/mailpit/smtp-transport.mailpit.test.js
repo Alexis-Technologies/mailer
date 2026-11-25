@@ -4,7 +4,7 @@
 const { SmtpTransport } = require('../../src/smtp/index.js');
 const assert = require('node:assert/strict');
 const { Buffer } = require('node:buffer');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { MailpitClient } = require('../helpers/smtp/mailpit-client.js');
 const {
   validateMailpitAttachments,
@@ -38,7 +38,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     await transport.closeAllConnections();
   };
 
-  test('should deliver original raw MIME through Mailpit', async () => {
+  it('should deliver original raw MIME through Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     const subject = 'Raw MIME Mailpit delivery';
     const raw = `From: sender@example.com\r\nTo: recipient@example.com\r\nSubject: ${subject}\r\nMessage-ID: <raw-mailpit@example.com>\r\nX-Preserved: first\r\n second\r\n\r\n.leading dot\r\n`;
@@ -62,7 +62,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should deliver the identity and threading fields', async () => {
+  it('should deliver the identity and threading fields', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const subject = 'Test Email Mailpit - Identity';
@@ -94,7 +94,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should deliver a calendar invitation Mailpit can parse', async () => {
+  it('should deliver a calendar invitation Mailpit can parse', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const subject = 'Test Email Mailpit - Calendar';
@@ -143,7 +143,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should send a basic email to Mailpit', async () => {
+  it('should send a basic email to Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const message = createTestMessage({
@@ -178,7 +178,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should send email with HTML content to Mailpit', async () => {
+  it('should send email with HTML content to Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const message = createTestMessage({
@@ -214,7 +214,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should send email with attachments to Mailpit', async () => {
+  it('should send email with attachments to Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const textContent = 'Hello from attachment test!';
@@ -261,7 +261,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should send email with multiple recipients to Mailpit', async () => {
+  it('should send email with multiple recipients to Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const message = createTestMessage({
@@ -293,7 +293,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should handle non-ASCII characters in Mailpit', async () => {
+  it('should handle non-ASCII characters in Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const message = createTestMessage({
@@ -323,7 +323,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should send multiple emails with sendMany to Mailpit', async () => {
+  it('should send multiple emails with sendMany to Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       const messages = [
@@ -365,7 +365,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should send email with required STARTTLS', async () => {
+  it('should send email with required STARTTLS', async () => {
     const { transport, mailpitClient, config } = await setupTest({
       requireTls: true,
     });
@@ -415,7 +415,7 @@ describe('SMTP Transport Mailpit Tests', { skip: !isMailpitTestingEnabled() }, (
     }
   });
 
-  test('should handle long CJK text with quoted-printable encoding in Mailpit', async () => {
+  it('should handle long CJK text with quoted-printable encoding in Mailpit', async () => {
     const { transport, mailpitClient } = await setupTest();
     try {
       // Create long Korean text that will trigger quoted-printable line breaks

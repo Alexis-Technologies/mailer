@@ -1,7 +1,7 @@
 // Ported from upyo v0.7.0 (packages/sendgrid/src/config.test.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 const { createSendGridConfig } = require('../../src/sendgrid/config.js');
 

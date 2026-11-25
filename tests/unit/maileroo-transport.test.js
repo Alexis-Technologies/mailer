@@ -43,7 +43,7 @@ const withMockedFetch = async (fetchMock, callback) => {
 };
 
 describe('MailerooTransport - config', { concurrency: false }, () => {
-  it('creates a transport with minimal config', () => {
+  it('should create a transport with minimal config', () => {
     const transport = new MailerooTransport({
       apiKey: 'test-key',
     });
@@ -54,7 +54,7 @@ describe('MailerooTransport - config', { concurrency: false }, () => {
     assert.equal(transport.config.retries, 3);
   });
 
-  it('creates a transport with custom config', () => {
+  it('should create a transport with custom config', () => {
     const transport = new MailerooTransport({
       apiKey: 'test-key',
       baseUrl: 'https://maileroo.example.com/api',
@@ -73,7 +73,7 @@ describe('MailerooTransport - config', { concurrency: false }, () => {
 });
 
 describe('MailerooTransport - send', { concurrency: false }, () => {
-  it('sends a message successfully', async () => {
+  it('should send a message successfully', async () => {
     let capturedUrl = '';
     let capturedBody;
     let capturedHeaders = new Headers();
@@ -124,7 +124,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('adds configured request headers after auth defaults', async () => {
+  it('should add configured request headers after auth defaults', async () => {
     let capturedHeaders = new Headers();
 
     await withMockedFetch(
@@ -154,7 +154,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('returns failure receipts for API errors', async () => {
+  it('should return failure receipts for API errors', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -182,7 +182,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('truncates non-JSON API response bodies in failure receipts', async () => {
+  it('should truncate non-JSON API response bodies in failure receipts', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -206,7 +206,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('returns failed receipts for unsuccessful JSON responses', async () => {
+  it('should return failed receipts for unsuccessful JSON responses', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -234,7 +234,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('returns failed receipts for non-object success responses', async () => {
+  it('should return failed receipts for non-object success responses', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -262,7 +262,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('does not retry malformed successful responses', async () => {
+  it('should not retry malformed successful responses', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -293,7 +293,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('falls back for non-object JSON API error bodies', async () => {
+  it('should fall back for non-object JSON API error bodies', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -319,7 +319,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('returns failed receipts when the reference ID is missing', async () => {
+  it('should return failed receipts when the reference ID is missing', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -341,7 +341,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('propagates AbortError for aborted sends', async () => {
+  it('should propagate AbortError for aborted sends', async () => {
     const controller = new AbortController();
     controller.abort();
 
@@ -352,7 +352,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     });
   });
 
-  it('propagates custom caller abort reasons during sends', async () => {
+  it('should propagate custom caller abort reasons during sends', async () => {
     const controller = new AbortController();
     const reason = new Error('Stop Maileroo send.');
 
@@ -382,7 +382,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('keeps request timeouts active while reading response bodies', async () => {
+  it('should keep request timeouts active while reading response bodies', async () => {
     await withMockedFetch(
       (_url, init) => {
         // Changed after the port: the body is read from its stream rather
@@ -426,7 +426,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('retries request timeouts from the transport config', async () => {
+  it('should retry request timeouts from the transport config', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -470,7 +470,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('preserves custom caller abort reasons during retry delays', async () => {
+  it('should preserve custom caller abort reasons during retry delays', async () => {
     const controller = new AbortController();
     const reason = new Error('Stop retrying Maileroo send.');
 
@@ -497,7 +497,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('retries 429 rate limit responses', async () => {
+  it('should retry 429 rate limit responses', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -534,7 +534,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('reuses Maileroo reference IDs across retries', async () => {
+  it('should reuse Maileroo reference IDs across retries', async () => {
     let calls = 0;
     const referenceIds = [];
 
@@ -581,7 +581,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('respects Retry-After delays before retrying rate limits', async () => {
+  it('should respect Retry-After delays before retrying rate limits', async () => {
     let calls = 0;
     const originalRandom = Math.random;
 
@@ -629,7 +629,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('exposes Retry-After metadata when retries are exhausted', async () => {
+  it('should expose Retry-After metadata when retries are exhausted', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -656,7 +656,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('does not retry redirection responses', async () => {
+  it('should not retry redirection responses', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -690,7 +690,7 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
 });
 
 describe('MailerooTransport - sendMany', { concurrency: false }, () => {
-  it('sends messages sequentially', async () => {
+  it('should send messages sequentially', async () => {
     const capturedBodies = [];
 
     await withMockedFetch(
@@ -742,7 +742,7 @@ describe('MailerooTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('streams async input one message at a time', async () => {
+  it('should stream async input one message at a time', async () => {
     const capturedBodies = [];
     let generated = 0;
 
@@ -786,7 +786,7 @@ describe('MailerooTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('returns no receipts for empty input', async () => {
+  it('should return no receipts for empty input', async () => {
     const transport = new MailerooTransport({ apiKey: 'test-key' });
     const receipts = [];
 
@@ -797,7 +797,7 @@ describe('MailerooTransport - sendMany', { concurrency: false }, () => {
     assert.equal(receipts.length, 0);
   });
 
-  it('returns per-message failures', async () => {
+  it('should return per-message failures', async () => {
     let calls = 0;
 
     await withMockedFetch(

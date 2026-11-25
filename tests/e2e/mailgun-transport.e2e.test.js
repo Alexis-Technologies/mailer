@@ -4,7 +4,7 @@
 const { MailgunTransport } = require('../../src/mailgun/index.js');
 const { isEmailAddress } = require('../../src/core/address.js');
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const {
   createTestMessage,
   getTestConfig,
@@ -27,7 +27,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     return { transport, config };
   };
 
-  test('should send a basic email via Mailgun API', async () => {
+  it('should send a basic email via Mailgun API', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({
@@ -48,7 +48,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with HTML content', async () => {
+  it('should send email with HTML content', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({
@@ -69,7 +69,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with multiple recipients', async () => {
+  it('should send email with multiple recipients', async () => {
     const { transport, config } = setupTest();
 
     if (!isEmailAddress(config.testEmails.to)) {
@@ -93,7 +93,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with attachments', async () => {
+  it('should send email with attachments', async () => {
     const { transport } = setupTest();
 
     const textContent = 'Hello from attachment test!';
@@ -130,7 +130,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with custom headers', async () => {
+  it('should send email with custom headers', async () => {
     const { transport } = setupTest();
 
     const headers = new Headers();
@@ -153,7 +153,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with priority settings', async () => {
+  it('should send email with priority settings', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({
@@ -172,7 +172,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with tags', async () => {
+  it('should send email with tags', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({
@@ -191,7 +191,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with reply-to address', async () => {
+  it('should send email with reply-to address', async () => {
     const { transport, config } = setupTest();
 
     if (!isEmailAddress(config.testEmails.from)) {
@@ -214,7 +214,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send email with Unicode characters', async () => {
+  it('should send email with Unicode characters', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({
@@ -234,7 +234,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should send multiple emails with sendMany', async () => {
+  it('should send multiple emails with sendMany', async () => {
     const { transport } = setupTest();
 
     const messages = [
@@ -269,7 +269,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     await waitForEmailProcessing();
   });
 
-  test('should handle invalid API key gracefully', async () => {
+  it('should handle invalid API key gracefully', async () => {
     const { config } = setupTest();
 
     const transport = new MailgunTransport({
@@ -290,7 +290,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     }
   });
 
-  test('should handle invalid domain gracefully', async () => {
+  it('should handle invalid domain gracefully', async () => {
     const { config } = setupTest();
 
     const transport = new MailgunTransport({
@@ -311,7 +311,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     }
   });
 
-  test('should handle network timeout gracefully', async () => {
+  it('should handle network timeout gracefully', async () => {
     const { config } = setupTest();
 
     const transport = new MailgunTransport({
@@ -334,7 +334,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     }
   });
 
-  test('should handle abort signal during send', async () => {
+  it('should handle abort signal during send', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({
@@ -357,7 +357,7 @@ describe('Mailgun Transport E2E Tests', { skip: !isE2eTestingEnabled() }, () => 
     }
   });
 
-  test('should extract message ID correctly', async () => {
+  it('should extract message ID correctly', async () => {
     const { transport } = setupTest();
 
     const message = createTestMessage({

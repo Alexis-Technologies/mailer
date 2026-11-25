@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { SmtpTransport } = require('../../src/smtp/smtp-transport.js');
 const {
   createTestMessage,
@@ -17,7 +17,7 @@ const {
 describe('SmtpTransport OAuth 2.0 E2E', { skip: !isOAuth2TestingEnabled() }, () => {
   if (!isOAuth2TestingEnabled()) return;
 
-  test('sends a real message authenticated via OAuth 2.0', async () => {
+  it('should send a real message authenticated via OAuth 2.0', async () => {
     const { smtp, from, to } = getOAuth2TestConfig();
     const transport = new SmtpTransport(smtp);
     try {
@@ -33,7 +33,7 @@ describe('SmtpTransport OAuth 2.0 E2E', { skip: !isOAuth2TestingEnabled() }, () 
     }
   });
 
-  test('reuses a cached token across multiple sends', async (t) => {
+  it('should reuse a cached token across multiple sends', async (t) => {
     const { smtp, from, to, usesRefreshFlow } = getOAuth2TestConfig();
     if (!usesRefreshFlow) {
       t.skip('requires refresh-token auth to exercise token caching');

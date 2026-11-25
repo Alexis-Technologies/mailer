@@ -124,7 +124,7 @@ describe('MailtrapTransport - Send Message', () => {
     }
   });
 
-  it('exposes the mailtrap provider id', () => {
+  it('should expose the mailtrap provider id', () => {
     const transport = new MailtrapTransport({ apiToken: 'test-token' });
     assert.equal(transport.id, 'mailtrap');
   });

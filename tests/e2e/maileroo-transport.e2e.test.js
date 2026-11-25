@@ -10,10 +10,9 @@ const {
   isE2eTestingEnabled,
 } = require('../helpers/maileroo/test-config.js');
 
-const describeE2E = isE2eTestingEnabled() ? describe : describe.skip;
 let e2eChain = Promise.resolve();
 
-describeE2E('MailerooTransport E2E', { concurrency: false }, () => {
+describe('MailerooTransport E2E', { skip: !isE2eTestingEnabled(), concurrency: false }, () => {
   const waitForRateLimit = async () => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
   };
@@ -41,7 +40,7 @@ describeE2E('MailerooTransport E2E', { concurrency: false }, () => {
     assert.ok(receipt.messageId);
   };
 
-  it('sends a simple text email', async () => {
+  it('should send a simple text email', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 
@@ -58,7 +57,7 @@ describeE2E('MailerooTransport E2E', { concurrency: false }, () => {
     });
   });
 
-  it('sends an HTML email', async () => {
+  it('should send an HTML email', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 
@@ -78,7 +77,7 @@ describeE2E('MailerooTransport E2E', { concurrency: false }, () => {
     });
   });
 
-  it('sends an email with an attachment', async () => {
+  it('should send an email with an attachment', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 
@@ -106,7 +105,7 @@ describeE2E('MailerooTransport E2E', { concurrency: false }, () => {
     });
   });
 
-  it('sends an email with custom headers, tags, and tracking', async () => {
+  it('should send an email with custom headers, tags, and tracking', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 
@@ -132,7 +131,7 @@ describeE2E('MailerooTransport E2E', { concurrency: false }, () => {
     });
   });
 
-  it('sends multiple emails with sendMany', async () => {
+  it('should send multiple emails with sendMany', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 

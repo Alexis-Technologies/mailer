@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { SelectorStrategy } = require('../../src/pool/strategies/selector-strategy.js');
 const { createTestMessage } = require('../helpers/pool/test-config.js');
 const { MockTransport } = require('../../src/mock/index.js');
@@ -41,7 +41,7 @@ describe('SelectorStrategy', () => {
     ];
   };
 
-  test('should select transport with matching selector', () => {
+  it('should select transport with matching selector', () => {
     const strategy = new SelectorStrategy();
     const transports = createTestEntries();
     const message = createTestMessage({ tags: ['newsletter', 'marketing'] });
@@ -52,7 +52,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection.index, 0);
   });
 
-  test('should select transport without selector as fallback', () => {
+  it('should select transport without selector as fallback', () => {
     const strategy = new SelectorStrategy();
     const transports = createTestEntries();
     const message = createTestMessage({ tags: ['transactional'] });
@@ -64,7 +64,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection.index, 2);
   });
 
-  test('should randomly select among multiple matching transports', () => {
+  it('should randomly select among multiple matching transports', () => {
     const strategy = new SelectorStrategy();
     const transports = [
       {
@@ -101,7 +101,7 @@ describe('SelectorStrategy', () => {
     assert.ok((selectionCounts.get(1) || 0) > 0);
   });
 
-  test('should skip disabled transports even if selector matches', () => {
+  it('should skip disabled transports even if selector matches', () => {
     const strategy = new SelectorStrategy();
     const transports = createTestEntries();
     const message = createTestMessage({ tags: ['promo'] });
@@ -114,7 +114,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection.index, 2);
   });
 
-  test('should skip already attempted transports', () => {
+  it('should skip already attempted transports', () => {
     const strategy = new SelectorStrategy();
     const transports = createTestEntries();
     const message = createTestMessage({ tags: ['newsletter'] });
@@ -126,7 +126,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection.index, 2);
   });
 
-  test('should handle selector that throws error', () => {
+  it('should handle selector that throws error', () => {
     const strategy = new SelectorStrategy();
     const transports = [
       {
@@ -155,7 +155,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection.index, 1);
   });
 
-  test('should return undefined when no transport matches or available', () => {
+  it('should return undefined when no transport matches or available', () => {
     const strategy = new SelectorStrategy();
     const transports = [
       {
@@ -181,7 +181,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection, undefined);
   });
 
-  test('should prioritize selector matches over fallbacks', () => {
+  it('should prioritize selector matches over fallbacks', () => {
     const strategy = new SelectorStrategy();
     const transports = [
       {
@@ -208,7 +208,7 @@ describe('SelectorStrategy', () => {
     assert.equal(selection.index, 1);
   });
 
-  test('reset() should be a no-op', () => {
+  it('should be a no-op on reset()', () => {
     const strategy = new SelectorStrategy();
     const transports = createTestEntries();
     const message = createTestMessage({ tags: ['newsletter'] });

@@ -407,7 +407,7 @@ describe(
 );
 
 describe('ResendTransport E2E quota helpers', () => {
-  it('only accepts daily sending quota failures', () => {
+  it('should only accept daily sending quota failures', () => {
     const dailyQuota = createFailedReceipt('You have reached your daily email sending quota.', {
       provider: 'resend',
       statusCode: 429,

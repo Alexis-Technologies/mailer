@@ -29,7 +29,7 @@ const createBaseMessage = (overrides = {}) => {
 describe('convertMessage', () => {
   // Left out: upstream's tests of base64 without Buffer or with Uint8Array#toBase64,
   // fallbacks for other runtimes; on Node, Buffer is always there (CLAUDE.md, Platform).
-  it('converts a basic text message', async () => {
+  it('should convert a basic text message', async () => {
     const result = await convertMessage(createBaseMessage(), baseConfig);
 
     assert.deepEqual(result.from, { email: 'sender@example.com' });
@@ -40,7 +40,7 @@ describe('convertMessage', () => {
     assert.equal(result.category, 'transactional');
   });
 
-  it('formats addresses with names', async () => {
+  it('should format addresses with names', async () => {
     const result = await convertMessage(
       createBaseMessage({
         sender: { address: 'sender@example.com', name: 'Sender Name' },
@@ -66,7 +66,7 @@ describe('convertMessage', () => {
     ]);
   });
 
-  it('converts HTML content with text alternative', async () => {
+  it('should convert HTML content with text alternative', async () => {
     const result = await convertMessage(
       createBaseMessage({
         content: { html: '<h1>Hello</h1>', text: 'Hello' },
@@ -78,7 +78,7 @@ describe('convertMessage', () => {
     assert.equal(result.text, 'Hello');
   });
 
-  it('handles CC, BCC, and reply-to recipients', async () => {
+  it('should handle CC, BCC, and reply-to recipients', async () => {
     const result = await convertMessage(
       createBaseMessage({
         ccRecipients: [{ address: 'cc@example.com' }],
@@ -93,7 +93,7 @@ describe('convertMessage', () => {
     assert.deepEqual(result.reply_to, { email: 'reply@example.com' });
   });
 
-  it('maps tags and metadata to category and custom variables', async () => {
+  it('should map tags and metadata to category and custom variables', async () => {
     const config = createMailtrapConfig({
       apiToken: 'test-token',
       metadata: { user_id: '123' },
@@ -111,7 +111,7 @@ describe('convertMessage', () => {
     });
   });
 
-  it('uses defaultCategory when message has no tags', async () => {
+  it('should use defaultCategory when message has no tags', async () => {
     const config = createMailtrapConfig({
       apiToken: 'test-token',
       defaultCategory: 'integration-test',
@@ -122,7 +122,7 @@ describe('convertMessage', () => {
     assert.equal(result.category, 'integration-test');
   });
 
-  it('maps priority and custom headers', async () => {
+  it('should map priority and custom headers', async () => {
     const result = await convertMessage(
       createBaseMessage({
         priority: 'high',
@@ -140,7 +140,7 @@ describe('convertMessage', () => {
     });
   });
 
-  it('converts attachments', async () => {
+  it('should convert attachments', async () => {
     const result = await convertMessage(
       createBaseMessage({
         attachments: [
@@ -163,7 +163,7 @@ describe('convertMessage', () => {
     assert.equal(result.attachments?.[0]?.content, btoa('hello'));
   });
 
-  it('propagates aborts while converting attachments', async () => {
+  it('should propagate aborts while converting attachments', async () => {
     const controller = new AbortController();
     const reason = new Error('Stop converting Mailtrap message.');
     const content = new Promise(() => {});
@@ -196,7 +196,7 @@ describe('convertMessage', () => {
     );
   });
 
-  it('rejects messages without text or HTML content', async () => {
+  it('should reject messages without text or HTML content', async () => {
     await assert.rejects(
       () => convertMessage(createBaseMessage({ content: { text: '' } }), baseConfig),
       {
@@ -222,7 +222,7 @@ describe('convertMessage() reply threading', () => {
     content: { text: 'Thanks for getting in touch.' },
   };
 
-  it('writes the typed threading fields', async () => {
+  it('should write the typed threading fields', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: '122@example.com',
@@ -234,7 +234,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), ['<120@example.com> <121@example.com>']);
   });
 
-  it('prefers a typed field over a custom header', async () => {
+  it('should prefer a typed field over a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: ['typed@example.com'],
@@ -245,7 +245,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'In-Reply-To'), ['<typed@example.com>']);
   });
 
-  it('lets an empty list suppress a custom header', async () => {
+  it('should let an empty list suppress a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: [],
@@ -261,7 +261,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), []);
   });
 
-  it('lets a custom header through when the field is unset', async () => {
+  it('should let a custom header through when the field is unset', async () => {
     const message = createMessage({
       ...base,
       headers: { 'In-Reply-To': '<custom@example.com>' },

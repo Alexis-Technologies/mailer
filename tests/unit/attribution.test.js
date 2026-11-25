@@ -4,8 +4,8 @@
 // for 2.0; the notices are in LICENSE), or that it is not ported (CLAUDE.md,
 // "Code ported from upyo", "Code ported from nodemailer, unemail and sently"
 // and "Code ported for the channels").
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -177,138 +177,142 @@ const problemOf = (file, text) => {
   return undefined;
 };
 
-test('Attribution: every shipped file has a ported header or says it is not ported', () => {
-  // The root index.js is a one-line shim over src/index.js.
-  const problems = [];
-  for (const file of shippedFiles()) {
-    const problem = problemOf(file, fs.readFileSync(path.join(ROOT, file), 'utf8'));
-    if (problem !== undefined) problems.push(problem);
-  }
-  assert.deepStrictEqual(problems, []);
-});
+describe('Attribution', () => {
+  it('should find in every shipped file a ported header or a line that says it is not ported', () => {
+    // The root index.js is a one-line shim over src/index.js.
+    const problems = [];
+    for (const file of shippedFiles()) {
+      const problem = problemOf(file, fs.readFileSync(path.join(ROOT, file), 'utf8'));
+      if (problem !== undefined) problems.push(problem);
+    }
+    assert.deepStrictEqual(problems, []);
+  });
 
-test('Attribution: the check refuses a file without a header or without the notice', () => {
-  const upyo = SOURCES[0];
-  const notice = `${upyo.notice}\n`;
-  const ported = '// Ported from upyo v0.7.0 (packages/smtp/src/smtp-connection.ts)\n';
-  assert.strictEqual(problemOf('src/a.js', `${ported}${notice}code`), undefined);
-  assert.strictEqual(problemOf('src/a.js', `${NOT_PORTED}a helper.\ncode`), undefined);
-  assert.strictEqual(
-    problemOf('src/a.d.ts', `// Types ported from upyo v0.7.0 (packages/smtp/src)\n${notice}`),
-    undefined,
-  );
-  assert.strictEqual(problemOf('src/a.js', 'const a = 1;'), 'src/a.js has no header');
-  assert.strictEqual(
-    problemOf('src/a.js', `${ported}code`),
-    'src/a.js has the upyo header without its notice',
-  );
-  assert.match(problemOf('src/a.js', '// Some code.\ncode'), /starts with neither/);
-  assert.match(problemOf('src/a.d.ts', `${ported}${notice}`), /starts with neither/);
-  // The marker of upyo's port alone is no longer enough.
-  assert.match(
-    problemOf('src/a.js', '// Not ported from upyo: a helper.\n'),
-    /starts with neither/,
-  );
-});
+  it('should refuse a file without a header or without the notice', () => {
+    const upyo = SOURCES[0];
+    const notice = `${upyo.notice}\n`;
+    const ported = '// Ported from upyo v0.7.0 (packages/smtp/src/smtp-connection.ts)\n';
+    assert.strictEqual(problemOf('src/a.js', `${ported}${notice}code`), undefined);
+    assert.strictEqual(problemOf('src/a.js', `${NOT_PORTED}a helper.\ncode`), undefined);
+    assert.strictEqual(
+      problemOf('src/a.d.ts', `// Types ported from upyo v0.7.0 (packages/smtp/src)\n${notice}`),
+      undefined,
+    );
+    assert.strictEqual(problemOf('src/a.js', 'const a = 1;'), 'src/a.js has no header');
+    assert.strictEqual(
+      problemOf('src/a.js', `${ported}code`),
+      'src/a.js has the upyo header without its notice',
+    );
+    assert.match(problemOf('src/a.js', '// Some code.\ncode'), /starts with neither/);
+    assert.match(problemOf('src/a.d.ts', `${ported}${notice}`), /starts with neither/);
+    // The marker of upyo's port alone is no longer enough.
+    assert.match(
+      problemOf('src/a.js', '// Not ported from upyo: a helper.\n'),
+      /starts with neither/,
+    );
+  });
 
-test('Attribution: every source has its own header, version and notice', () => {
-  const nodemailer = '// Ported from nodemailer v10.0.16 (src/sendmail-transport/index.ts)\n';
-  const unemail = '// Ported from unemail v0.7.0 (src/middleware/rate-limit.ts)\n';
-  const sently = '// Ported from sently v1.2.2 (src/webhooks/resend.ts)\n';
-  const [, nodemailerSource, unemailSource, sentlySource] = SOURCES;
-  assert.strictEqual(
-    problemOf('src/a.js', `${nodemailer}${nodemailerSource.notice}\ncode`),
-    undefined,
-  );
-  assert.strictEqual(problemOf('src/a.js', `${unemail}${unemailSource.notice}\n`), undefined);
-  assert.strictEqual(problemOf('src/a.js', `${sently}${sentlySource.notice}\n`), undefined);
-  assert.strictEqual(
-    problemOf(
-      'src/a.d.ts',
-      `// Types ported from unemail v0.7.0 (src/drivers)\n${unemailSource.notice}\n`,
-    ),
-    undefined,
-  );
-  // Another version, or another source's notice, is refused.
-  assert.match(
-    problemOf('src/a.js', `// Ported from unemail v0.6.0 (src/a.ts)\n${unemailSource.notice}\n`),
-    /starts with neither/,
-  );
-  assert.strictEqual(
-    problemOf('src/a.js', `${unemail}${sentlySource.notice}\n`),
-    'src/a.js has the unemail header without its notice',
-  );
-});
+  it('should give every source its own header, version and notice', () => {
+    const nodemailer = '// Ported from nodemailer v10.0.16 (src/sendmail-transport/index.ts)\n';
+    const unemail = '// Ported from unemail v0.7.0 (src/middleware/rate-limit.ts)\n';
+    const sently = '// Ported from sently v1.2.2 (src/webhooks/resend.ts)\n';
+    const [, nodemailerSource, unemailSource, sentlySource] = SOURCES;
+    assert.strictEqual(
+      problemOf('src/a.js', `${nodemailer}${nodemailerSource.notice}\ncode`),
+      undefined,
+    );
+    assert.strictEqual(problemOf('src/a.js', `${unemail}${unemailSource.notice}\n`), undefined);
+    assert.strictEqual(problemOf('src/a.js', `${sently}${sentlySource.notice}\n`), undefined);
+    assert.strictEqual(
+      problemOf(
+        'src/a.d.ts',
+        `// Types ported from unemail v0.7.0 (src/drivers)\n${unemailSource.notice}\n`,
+      ),
+      undefined,
+    );
+    // Another version, or another source's notice, is refused.
+    assert.match(
+      problemOf('src/a.js', `// Ported from unemail v0.6.0 (src/a.ts)\n${unemailSource.notice}\n`),
+      /starts with neither/,
+    );
+    assert.strictEqual(
+      problemOf('src/a.js', `${unemail}${sentlySource.notice}\n`),
+      'src/a.js has the unemail header without its notice',
+    );
+  });
 
-test('Attribution: a second source needs its own notice', () => {
-  const [, , unemail, sently] = SOURCES;
-  const header = [
-    '// Ported from unemail v0.7.0 (src/drivers/postmark.ts)',
-    unemail.notice,
-    '// Also ported from sently v1.2.2 (src/transports/postmark.ts)',
-  ];
-  assert.strictEqual(
-    problemOf('src/a.js', `${header.join('\n')}\n${sently.notice}\ncode`),
-    undefined,
-  );
-  assert.strictEqual(
-    problemOf('src/a.js', `${header.join('\n')}\ncode`),
-    'src/a.js has the sently header without its notice',
-  );
-});
+  it('should need a notice of its own for a second source', () => {
+    const [, , unemail, sently] = SOURCES;
+    const header = [
+      '// Ported from unemail v0.7.0 (src/drivers/postmark.ts)',
+      unemail.notice,
+      '// Also ported from sently v1.2.2 (src/transports/postmark.ts)',
+    ];
+    assert.strictEqual(
+      problemOf('src/a.js', `${header.join('\n')}\n${sently.notice}\ncode`),
+      undefined,
+    );
+    assert.strictEqual(
+      problemOf('src/a.js', `${header.join('\n')}\ncode`),
+      'src/a.js has the sently header without its notice',
+    );
+  });
 
-test('Attribution: the libraries of the channels have their headers', () => {
-  const sourceNamed = (name) => SOURCES.find((source) => source.name === name);
-  const thinwrap = sourceNamed('@thinwrap/notifications');
-  const ece = sourceNamed('http_ece');
-  const connector = 'src/providers/twilio/twilio.connector.ts';
-  assert.strictEqual(
-    problemOf(
-      'src/a.js',
-      `// Ported from @thinwrap/notifications v1.2.0 (${connector})\n${thinwrap.notice}\n`,
-    ),
-    undefined,
-  );
-  assert.strictEqual(
-    problemOf(
-      'src/a.d.ts',
-      `// Types ported from @thinwrap/notifications v1.2.0 (src/providers)\n${thinwrap.notice}\n`,
-    ),
-    undefined,
-  );
-  // A source in JavaScript names a file of its own layout.
-  assert.strictEqual(
-    problemOf('src/a.js', `// Ported from http_ece v1.2.1 (ece.js)\n${ece.notice}\n`),
-    undefined,
-  );
-  // The name of a scope is matched as written, not as a pattern.
-  assert.match(
-    problemOf('src/a.js', `// Ported from @thinwrapXnotifications v1.2.0 (${connector})\n`),
-    /starts with neither/,
-  );
-  assert.strictEqual(
-    problemOf('src/a.js', `// Ported from http_ece v1.2.1 (ece.js)\n${thinwrap.notice}\n`),
-    'src/a.js has the http_ece header without its notice',
-  );
-});
+  it('should find the headers of the libraries of the channels', () => {
+    const sourceNamed = (name) => SOURCES.find((source) => source.name === name);
+    const thinwrap = sourceNamed('@thinwrap/notifications');
+    const ece = sourceNamed('http_ece');
+    const connector = 'src/providers/twilio/twilio.connector.ts';
+    assert.strictEqual(
+      problemOf(
+        'src/a.js',
+        `// Ported from @thinwrap/notifications v1.2.0 (${connector})\n${thinwrap.notice}\n`,
+      ),
+      undefined,
+    );
+    assert.strictEqual(
+      problemOf(
+        'src/a.d.ts',
+        `// Types ported from @thinwrap/notifications v1.2.0 (src/providers)\n${thinwrap.notice}\n`,
+      ),
+      undefined,
+    );
+    // A source in JavaScript names a file of its own layout.
+    assert.strictEqual(
+      problemOf('src/a.js', `// Ported from http_ece v1.2.1 (ece.js)\n${ece.notice}\n`),
+      undefined,
+    );
+    // The name of a scope is matched as written, not as a pattern.
+    assert.match(
+      problemOf('src/a.js', `// Ported from @thinwrapXnotifications v1.2.0 (${connector})\n`),
+      /starts with neither/,
+    );
+    assert.strictEqual(
+      problemOf('src/a.js', `// Ported from http_ece v1.2.1 (ece.js)\n${thinwrap.notice}\n`),
+      'src/a.js has the http_ece header without its notice',
+    );
+  });
 
-test('Attribution: LICENSE carries the notice of every source', () => {
-  const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
-  for (const source of SOURCES) assert.match(license, source.license, source.name);
-});
+  it('should find the notice of every source in LICENSE', () => {
+    const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
+    for (const source of SOURCES) assert.match(license, source.license, source.name);
+  });
 
-test('Attribution: every source of LICENSE is named by a shipped file', () => {
-  // Before: a source no shipped file named any more stayed in LICENSE and in
-  // SOURCES, against the rule that it leaves them when 2.0 is released.
-  const named = new Set();
-  for (const file of shippedFiles()) {
-    const header = headerOf(fs.readFileSync(path.join(ROOT, file), 'utf8'));
-    for (const { source, ported, types, also } of PATTERNS) {
-      if (header.some((line) => ported.test(line) || types.test(line) || also.test(line))) {
-        named.add(source.name);
+  it('should find every source of LICENSE named by a shipped file', () => {
+    // Before: a source no shipped file named any more stayed in LICENSE and in
+    // SOURCES, against the rule that it leaves them when 2.0 is released.
+    const named = new Set();
+    for (const file of shippedFiles()) {
+      const header = headerOf(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+      for (const { source, ported, types, also } of PATTERNS) {
+        if (header.some((line) => ported.test(line) || types.test(line) || also.test(line))) {
+          named.add(source.name);
+        }
       }
     }
-  }
-  const unnamed = SOURCES.filter((source) => !named.has(source.name)).map((source) => source.name);
-  assert.deepStrictEqual(unnamed, []);
+    const unnamed = SOURCES.filter((source) => !named.has(source.name)).map(
+      (source) => source.name,
+    );
+    assert.deepStrictEqual(unnamed, []);
+  });
 });

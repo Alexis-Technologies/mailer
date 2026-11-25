@@ -2,7 +2,7 @@
 // its variables are set: <PROVIDER>_FROM and <PROVIDER>_TO, a verified sender
 // and a recipient, and the credentials named in its row below.
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { describe, it } = require('node:test');
 const { createMessage } = require('../../src/index.js');
 
 const env = process.env;
@@ -145,56 +145,58 @@ for (const provider of PROVIDERS) {
       ...fields,
     });
 
-  test(`E2E ${provider.name}: a text email`, { skip }, async () => {
-    await pause();
-    const receipt = await new provider.Transport(provider.config()).send(message({}));
-    assertSent(receipt);
-    console.log(`${provider.name} text email: ${receipt.messageId}`);
-  });
+  describe(`E2E ${provider.name}`, () => {
+    it('should send a text email', { skip }, async () => {
+      await pause();
+      const receipt = await new provider.Transport(provider.config()).send(message({}));
+      assertSent(receipt);
+      console.log(`${provider.name} text email: ${receipt.messageId}`);
+    });
 
-  test(`E2E ${provider.name}: an HTML email with an attachment`, { skip }, async () => {
-    await pause();
-    const receipt = await new provider.Transport(provider.config()).send(
-      message({
-        subject: `[E2E] ${provider.name} HTML and attachment`,
-        content: {
-          html: `<h1>${provider.name}</h1><p>An E2E test with a file.</p>`,
-          text: `${provider.name}\n\nAn E2E test with a file.`,
-        },
-        attachments: [
-          {
-            filename: 'mailer-e2e.txt',
-            contentType: 'text/plain',
-            content: new TextEncoder().encode('Attached by the mailer E2E test.'),
+    it('should send an HTML email with an attachment', { skip }, async () => {
+      await pause();
+      const receipt = await new provider.Transport(provider.config()).send(
+        message({
+          subject: `[E2E] ${provider.name} HTML and attachment`,
+          content: {
+            html: `<h1>${provider.name}</h1><p>An E2E test with a file.</p>`,
+            text: `${provider.name}\n\nAn E2E test with a file.`,
           },
-        ],
-      }),
-    );
-    assertSent(receipt);
-    console.log(`${provider.name} HTML email: ${receipt.messageId}`);
-  });
+          attachments: [
+            {
+              filename: 'mailer-e2e.txt',
+              contentType: 'text/plain',
+              content: new TextEncoder().encode('Attached by the mailer E2E test.'),
+            },
+          ],
+        }),
+      );
+      assertSent(receipt);
+      console.log(`${provider.name} HTML email: ${receipt.messageId}`);
+    });
 
-  test(`E2E ${provider.name}: two emails with sendMany`, { skip }, async () => {
-    await pause();
-    const transport = new provider.Transport(provider.config());
-    const receipts = [];
-    const batch = [message({ subject: '[E2E] batch 1' }), message({ subject: '[E2E] batch 2' })];
-    for await (const receipt of transport.sendMany(batch)) receipts.push(receipt);
-    assert.equal(receipts.length, 2);
-    for (const receipt of receipts) assertSent(receipt);
-  });
+    it('should send two emails with sendMany', { skip }, async () => {
+      await pause();
+      const transport = new provider.Transport(provider.config());
+      const receipts = [];
+      const batch = [message({ subject: '[E2E] batch 1' }), message({ subject: '[E2E] batch 2' })];
+      for await (const receipt of transport.sendMany(batch)) receipts.push(receipt);
+      assert.equal(receipts.length, 2);
+      for (const receipt of receipts) assertSent(receipt);
+    });
 
-  test(`E2E ${provider.name}: verify() accepts the credentials`, { skip }, async () => {
-    const transport = new provider.Transport(provider.config());
-    if (typeof transport.verify !== 'function') return;
-    await transport.verify();
-  });
+    it('should accept the credentials in verify()', { skip }, async () => {
+      const transport = new provider.Transport(provider.config());
+      if (typeof transport.verify !== 'function') return;
+      await transport.verify();
+    });
 
-  test(`E2E ${provider.name}: refused credentials are an auth failure`, { skip }, async () => {
-    await pause();
-    const receipt = await new provider.Transport(provider.refused()).send(message({}));
-    assert.equal(receipt.successful, false);
-    assert.equal(receipt.retryable, false, receipt.errorMessages.join(', '));
-    assert.equal(receipt.errors[0].category, 'auth', receipt.errorMessages.join(', '));
+    it('should report refused credentials as an auth failure', { skip }, async () => {
+      await pause();
+      const receipt = await new provider.Transport(provider.refused()).send(message({}));
+      assert.equal(receipt.successful, false);
+      assert.equal(receipt.retryable, false, receipt.errorMessages.join(', '));
+      assert.equal(receipt.errors[0].category, 'auth', receipt.errorMessages.join(', '));
+    });
   });
 }

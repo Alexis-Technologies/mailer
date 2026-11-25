@@ -12,7 +12,7 @@ const {
 } = require('../../src/core/receipt.js');
 
 describe('Receipt errors', () => {
-  it('classifies HTTP statuses into retryable receipt categories', () => {
+  it('should classify HTTP statuses into retryable receipt categories', () => {
     assert.deepEqual(classifyHttpStatus(401), {
       category: 'auth',
       retryable: false,
@@ -39,7 +39,7 @@ describe('Receipt errors', () => {
     });
   });
 
-  it('parses Retry-After seconds and HTTP dates', () => {
+  it('should parse Retry-After seconds and HTTP dates', () => {
     assert.equal(parseRetryAfter('120'), 120_000);
     assert.equal(parseRetryAfter('0'), 0);
 
@@ -48,7 +48,7 @@ describe('Receipt errors', () => {
     assert.equal(parseRetryAfter(retryAt, now), 120_000);
   });
 
-  it('ignores missing, invalid, and past Retry-After values', () => {
+  it('should ignore missing, invalid, and past Retry-After values', () => {
     const now = new Date('2026-06-30T00:00:00.000Z');
 
     assert.equal(parseRetryAfter(null, now), undefined);
@@ -57,7 +57,7 @@ describe('Receipt errors', () => {
     assert.equal(parseRetryAfter('Mon, 29 Jun 2026 00:00:00 GMT', now), undefined);
   });
 
-  it('creates structured receipt errors from HTTP status metadata', () => {
+  it('should create structured receipt errors from HTTP status metadata', () => {
     const error = createReceiptError('Too Many Requests', {
       provider: 'sendgrid',
       statusCode: 429,
@@ -77,7 +77,7 @@ describe('Receipt errors', () => {
     });
   });
 
-  it('creates failed receipts with summary metadata', () => {
+  it('should create failed receipts with summary metadata', () => {
     const receipt = createFailedReceipt('Network error', {
       provider: 'mailgun',
       category: 'network',
@@ -105,7 +105,7 @@ describe('Receipt errors', () => {
     });
   });
 
-  it('keeps legacy failed receipts assignable', () => {
+  it('should keep legacy failed receipts assignable', () => {
     const receipt = {
       successful: false,
       errorMessages: ['Legacy failure'],
@@ -115,7 +115,7 @@ describe('Receipt errors', () => {
     assert.deepEqual(receipt.errorMessages, ['Legacy failure']);
   });
 
-  it('classifies generic errors without HTTP metadata', () => {
+  it('should classify generic errors without HTTP metadata', () => {
     assert.deepEqual(classifyReceiptError(new Error('Connection timed out')), {
       category: 'timeout',
       retryable: true,
@@ -158,7 +158,7 @@ describe('Receipt errors', () => {
     });
   });
 
-  it('classifies error-like objects with message and name properties', () => {
+  it('should classify error-like objects with message and name properties', () => {
     assert.deepEqual(
       classifyReceiptError({
         name: 'NetworkError',
@@ -172,7 +172,7 @@ describe('Receipt errors', () => {
     );
   });
 
-  it('honors explicit category overrides when deriving error codes', () => {
+  it('should honor explicit category overrides when deriving error codes', () => {
     const error = createReceiptError('Provider rejected the message', {
       category: 'rejected',
     });
@@ -181,7 +181,7 @@ describe('Receipt errors', () => {
     assert.equal(error.code, 'rejected');
   });
 
-  it('keeps HTTP status codes when explicit categories are provided', () => {
+  it('should keep HTTP status codes when explicit categories are provided', () => {
     const error = createReceiptError('Too many requests', {
       category: 'rate-limit',
       statusCode: 429,
@@ -191,7 +191,7 @@ describe('Receipt errors', () => {
     assert.equal(error.code, 'http.429');
   });
 
-  it('normalizes mixed failed receipt error arrays', () => {
+  it('should normalize mixed failed receipt error arrays', () => {
     const receipt = createFailedReceipt(
       ['Rate-limit exceeded', createReceiptError('Unauthorized', { provider: 'sendgrid' })],
       {

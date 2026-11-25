@@ -267,7 +267,7 @@ describe('convertMessage() reply threading', () => {
     content: { text: 'Thanks for getting in touch.' },
   };
 
-  it('writes the typed threading fields', async () => {
+  it('should write the typed threading fields', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: '122@example.com',
@@ -279,7 +279,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), ['<120@example.com> <121@example.com>']);
   });
 
-  it('prefers a typed field over a custom header', async () => {
+  it('should prefer a typed field over a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: ['typed@example.com'],
@@ -290,7 +290,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'In-Reply-To'), ['<typed@example.com>']);
   });
 
-  it('lets an empty list suppress a custom header', async () => {
+  it('should let an empty list suppress a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: [],
@@ -306,7 +306,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), []);
   });
 
-  it('lets a custom header through when the field is unset', async () => {
+  it('should let a custom header through when the field is unset', async () => {
     const message = createMessage({
       ...base,
       headers: { 'In-Reply-To': '<custom@example.com>' },

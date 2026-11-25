@@ -3,7 +3,7 @@
 
 const assert = require('node:assert/strict');
 const { Socket } = require('node:net');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const {
   SmtpConnection,
   SmtpMessageSizeError,
@@ -87,7 +87,7 @@ describe('SMTP Connection Integration Tests', () => {
   };
 
   describe('Test setup', () => {
-    test('should not start the server when already aborted', async () => {
+    it('should not start the server when already aborted', async () => {
       const controller = new AbortController();
       const reason = new Error('Test setup aborted.');
       controller.abort(reason);
@@ -111,7 +111,7 @@ describe('SMTP Connection Integration Tests', () => {
       assert.ok(!startCalled);
     });
 
-    test('should stop the server when aborted during startup', async () => {
+    it('should stop the server when aborted during startup', async () => {
       const controller = new AbortController();
       const reason = new Error('Test setup aborted.');
       const originalStart = MockSmtpServer.prototype.start;
@@ -146,7 +146,7 @@ describe('SMTP Connection Integration Tests', () => {
       assert.equal(stopCalls, 1);
     });
 
-    test('should reject an already-aborted command wait', async () => {
+    it('should reject an already-aborted command wait', async () => {
       const { server, connection } = await setupTest();
       const controller = new AbortController();
       const reason = new Error('Command wait aborted.');
@@ -164,7 +164,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('Connection Lifecycle', () => {
-    test('should establish connection successfully', async () => {
+    it('should establish connection successfully', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -177,7 +177,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should receive server greeting', async () => {
+    it('should receive server greeting', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -190,7 +190,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should perform EHLO handshake', async () => {
+    it('should perform EHLO handshake', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -206,7 +206,7 @@ describe('SMTP Connection Integration Tests', () => {
     });
 
     for (const responseCode of [500, 502]) {
-      test(`should fall back to HELO after EHLO ${responseCode}`, async () => {
+      it(`should fall back to HELO after EHLO ${responseCode}`, async () => {
         const { server, connection } = await setupTest();
         try {
           server.setResponse('EHLO', {
@@ -228,7 +228,7 @@ describe('SMTP Connection Integration Tests', () => {
       });
     }
 
-    test('should fail when the HELO fallback is rejected', async () => {
+    it('should fail when the HELO fallback is rejected', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('EHLO', {
@@ -261,7 +261,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should not fall back to HELO after a transient EHLO failure', async () => {
+    it('should not fall back to HELO after a transient EHLO failure', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('EHLO', {
@@ -287,7 +287,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should gracefully quit connection', async () => {
+    it('should gracefully quit connection', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -334,7 +334,7 @@ describe('SMTP Connection Integration Tests', () => {
       return { connection, socket };
     };
 
-    test('should skip authentication when no credentials provided', async () => {
+    it('should skip authentication when no credentials provided', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -349,7 +349,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should authenticate with PLAIN method', async () => {
+    it('should authenticate with PLAIN method', async () => {
       const { server, connection } = await setupTest();
       try {
         const authConfig = {
@@ -380,7 +380,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should authenticate with LOGIN method', async () => {
+    it('should authenticate with LOGIN method', async () => {
       const { server, connection } = await setupTest();
       try {
         const authConfig = {
@@ -412,7 +412,7 @@ describe('SMTP Connection Integration Tests', () => {
     });
 
     for (const method of ['plain', 'login']) {
-      test(`should refuse ${method.toUpperCase()} over a cleartext non-loopback connection`, async () => {
+      it(`should refuse ${method.toUpperCase()} over a cleartext non-loopback connection`, async () => {
         const connection = new SmtpConnection({
           host: 'smtp.example.com',
           port: 25,
@@ -453,7 +453,7 @@ describe('SMTP Connection Integration Tests', () => {
       '[::1]',
       '[::0001]',
     ]) {
-      test(`should recognize configured loopback host ${host}`, async () => {
+      it(`should recognize configured loopback host ${host}`, async () => {
         const { connection, socket } = setupSimulatedAuthentication(host);
         try {
           await connection.authenticate();
@@ -473,7 +473,7 @@ describe('SMTP Connection Integration Tests', () => {
       '::ffff:7f00:2',
       '0:0::ffff:127.0.0.2',
     ]) {
-      test(`should recognize connected loopback address ${remoteAddress}`, async () => {
+      it(`should recognize connected loopback address ${remoteAddress}`, async () => {
         const { connection, socket } = setupSimulatedAuthentication(
           'smtp.example.com',
           remoteAddress,
@@ -487,7 +487,7 @@ describe('SMTP Connection Integration Tests', () => {
       });
     }
 
-    test('should prefer the connected address over the configured host', async () => {
+    it('should prefer the connected address over the configured host', async () => {
       const { connection, socket } = setupSimulatedAuthentication('localhost', '192.0.2.1');
       try {
         await assert.rejects(
@@ -500,7 +500,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should reject authentication with invalid credentials', async () => {
+    it('should reject authentication with invalid credentials', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('AUTH', {
@@ -538,7 +538,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('STARTTLS', () => {
-    test('should send STARTTLS command successfully', async () => {
+    it('should send STARTTLS command successfully', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -558,7 +558,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should reject STARTTLS on already TLS socket', async () => {
+    it('should reject STARTTLS on already TLS socket', async () => {
       const { server, connection } = await setupTest();
       try {
         // This test verifies the logic check in starttls() method
@@ -579,7 +579,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should handle STARTTLS rejection', async () => {
+    it('should handle STARTTLS rejection', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('STARTTLS', {
@@ -605,7 +605,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('Message Sending', () => {
-    test('should negotiate SMTPUTF8 for an internationalized envelope', async () => {
+    it('should negotiate SMTPUTF8 for an internationalized envelope', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['sMtPuTf8 ignored-parameter', '8bItMiMe']);
@@ -634,7 +634,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should reject SMTPUTF8 before MAIL FROM when unsupported', async () => {
+    it('should reject SMTPUTF8 before MAIL FROM when unsupported', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['8BITMIME']);
@@ -663,7 +663,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should require 8BITMIME with SMTPUTF8', async () => {
+    it('should require 8BITMIME with SMTPUTF8', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['SMTPUTF8']);
@@ -692,7 +692,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should declare the RFC 1870 message size', async () => {
+    it('should declare the RFC 1870 message size', async () => {
       const { server, connection } = await setupTest();
       const raw = 'Subject: SIZE test\r\n\r\n.안녕하세요';
       const messageSize = new TextEncoder().encode(`${raw}\r\n`).byteLength;
@@ -724,7 +724,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should reject a message above the advertised SIZE limit', async () => {
+    it('should reject a message above the advertised SIZE limit', async () => {
       const { server, connection } = await setupTest();
       const raw = 'Oversized message';
       const messageSize = new TextEncoder().encode(`${raw}\r\n`).byteLength;
@@ -754,7 +754,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should declare size when SIZE has no maximum', async () => {
+    it('should declare size when SIZE has no maximum', async () => {
       const { server, connection } = await setupTest();
       const raw = 'Message without a fixed maximum';
       const messageSize = new TextEncoder().encode(`${raw}\r\n`).byteLength;
@@ -784,7 +784,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should treat a SIZE limit of zero as unlimited', async () => {
+    it('should treat a SIZE limit of zero as unlimited', async () => {
       const { server, connection } = await setupTest();
       const raw = 'Message with no fixed maximum';
       const messageSize = new TextEncoder().encode(`${raw}\r\n`).byteLength;
@@ -814,7 +814,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should omit size when SIZE is not advertised', async () => {
+    it('should omit size when SIZE is not advertised', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['HELP']);
@@ -838,7 +838,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should pipeline envelope commands when advertised', async () => {
+    it('should pipeline envelope commands when advertised', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['AUTH PLAIN', 'pIpElInInG', 'HELP']);
@@ -873,7 +873,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should wait for each envelope reply without PIPELINING', async () => {
+    it('should wait for each envelope reply without PIPELINING', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('EHLO', {
@@ -907,7 +907,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should correlate multiline pipelined recipient replies', async () => {
+    it('should correlate multiline pipelined recipient replies', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['PIPELINING']);
@@ -957,7 +957,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should treat a pipelined 421 reply as fatal', async () => {
+    it('should treat a pipelined 421 reply as fatal', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['PIPELINING']);
@@ -992,7 +992,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should preserve MAIL FROM 421 when the server closes', async () => {
+    it('should preserve MAIL FROM 421 when the server closes', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['PIPELINING']);
@@ -1028,7 +1028,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should preserve MAIL FROM 550 when the server closes', async () => {
+    it('should preserve MAIL FROM 550 when the server closes', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['PIPELINING']);
@@ -1064,7 +1064,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should preserve a non-final RCPT TO 421 on close', async () => {
+    it('should preserve a non-final RCPT TO 421 on close', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setCapabilities(['PIPELINING']);
@@ -1105,7 +1105,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should reset the pipeline timeout after each reply', async () => {
+    it('should reset the pipeline timeout after each reply', async () => {
       const { server, connection } = await setupTest({ socketTimeout: 1000 });
       try {
         server.setCapabilities(['PIPELINING']);
@@ -1139,7 +1139,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should send message successfully', async () => {
+    it('should send message successfully', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -1169,7 +1169,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should accept a recipient that will be forwarded', async () => {
+    it('should accept a recipient that will be forwarded', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('RCPT', {
@@ -1198,7 +1198,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should send message to multiple recipients', async () => {
+    it('should send message to multiple recipients', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -1224,7 +1224,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should handle MAIL FROM rejection', async () => {
+    it('should handle MAIL FROM rejection', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('MAIL', {
@@ -1253,7 +1253,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should handle RCPT TO rejection', async () => {
+    it('should handle RCPT TO rejection', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('RCPT', {
@@ -1282,7 +1282,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should handle DATA rejection', async () => {
+    it('should handle DATA rejection', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('DATA', { code: 554, message: 'Message rejected' });
@@ -1307,7 +1307,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('Message ID Extraction', () => {
-    test('should extract message ID from server response', async () => {
+    it('should extract message ID from server response', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('DATA_END', {
@@ -1334,7 +1334,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should generate fallback message ID when none provided', async () => {
+    it('should generate fallback message ID when none provided', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('DATA_END', {
@@ -1365,7 +1365,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('Connection Reset', () => {
-    test('should reset connection state', async () => {
+    it('should reset connection state', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();
@@ -1396,7 +1396,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should handle reset failure', async () => {
+    it('should handle reset failure', async () => {
       const { server, connection } = await setupTest();
       try {
         server.setResponse('RSET', {
@@ -1416,7 +1416,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('Error Handling', () => {
-    test('should not allow commands before connection', async () => {
+    it('should not allow commands before connection', async () => {
       const { server, connection } = await setupTest();
       try {
         // Create a fresh connection object for this test to ensure clean state
@@ -1446,7 +1446,7 @@ describe('SMTP Connection Integration Tests', () => {
       }
     });
 
-    test('should prevent double connection', async () => {
+    it('should prevent double connection', async () => {
       const { server, connection } = await setupTest();
       try {
         // Test with a new connection object
@@ -1475,7 +1475,7 @@ describe('SMTP Connection Integration Tests', () => {
   });
 
   describe('Dot Stuffing', () => {
-    test('should properly escape dots in message content', async () => {
+    it('should properly escape dots in message content', async () => {
       const { server, connection } = await setupTest();
       try {
         await connection.connect();

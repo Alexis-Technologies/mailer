@@ -177,12 +177,13 @@ Copyright 2025 Hong Minhee; the notice is in `LICENSE`): one subpath per upyo pa
   refactor, like TS `private` fields, which stay plain properties (the tests reach into them).
   Style-only rules (`curly`, `object-shorthand`) are fixed instead, and a property access split
   over lines in a test goes through a variable (`no-unexpected-multiline`).
-- **Coverage keeps the gates of the package.** Paths that upstream reached only end to end get flat
-  suites against fakes (`tests/unit/<subpath>.test.js`); `/* c8 ignore */` marks only code that is
+- **Coverage keeps the gates of the package.** Paths that upstream reached only end to end get
+  suites of their own against fakes (`tests/unit/<subpath>.test.js`); `/* c8 ignore */` marks only code that is
   unreachable on Node, each with its reason; code that is dead upstream is removed. Upstream tests of a runtime without `AbortSignal.any` are left out with a comment.
-- Ported test suites keep upstream's `describe`/`it`, so they can be compared with upyo's; new
-  suites use the flat style of "Testing notes". Tests for paths that upstream's suites leave out go
-  into a new flat suite (`tests/unit/core.test.js` for `src/core/`).
+- Ported test suites keep upstream's `describe` and the wording of its `it` titles, `should` put
+  in front (`'sends a message'` is `'should send a message'`), so they can be compared with
+  upyo's. Tests for paths that upstream's suites leave out go into a suite of their own
+  (`tests/unit/core.test.js` for `src/core/`), in the style of "Testing notes".
 
 The known bugs of upstream (1–14) and those found and fixed after the port (15–89) are in
 [`BUGS.md`](BUGS.md), "Code ported from upyo"; a new one adds its entry there.
@@ -211,8 +212,9 @@ sendx contributors). Their notices are in `LICENSE`.
   The notice of unemail is `// https://github.com/productdevbook/unemail — MIT, Copyright 2025
   Wind`, that of sently `// https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx
   contributors`. A file with a second source names it further down, `// Also ported from <name>
-  v<version> (<path>)` followed by its notice. Ported test suites keep their `describe`/`it`, as
-  upyo's do; the `expect` of vitest and bun:test becomes `node:assert`.
+  v<version> (<path>)` followed by its notice. Ported test suites keep their `describe` and the
+  wording of their `it` titles after `should`, as upyo's do; the `expect` of vitest and bun:test
+  becomes `node:assert/strict`.
 - **Not ported, on purpose:** the DKIM, SES over the AWS SDK, `addressparser`, `fetch`, `punycode`
   and plugin pipeline of nodemailer (this package does each better or has it); the SMTP client,
   MIME builder, DKIM, fallback, round-robin and retry of unemail (`./smtp`, `./mime`, `./pool` and
@@ -260,7 +262,8 @@ whose bugs were read but whose code no shipped file takes, left them before 2.0,
   each, so that the package stays MIT; their test vectors live in `tests/`, which is not
   published, with a line of attribution in the test file. `web-push` (MPL-2.0) and the WhatsApp
   Node SDK (Facebook Platform License) are not copied at all.
-- Ported suites keep their `describe`/`it`; `expect` becomes `node:assert`,
+- Ported suites keep their `describe` and their wording after `should`; `expect` becomes
+  `node:assert/strict`,
   `vi.stubGlobal('fetch')` becomes `t.mock.method(globalThis, 'fetch')`, `vi.useFakeTimers`
   becomes `t.mock.timers`, and `vi.mock('node:http2')` a local h2c server.
 - A source that no shipped file names when 2.0 is released leaves `LICENSE` and `SOURCES`.
@@ -710,9 +713,14 @@ the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` a
 
 ## Testing notes
 
-- Runner: Node's built-in `node:test` + `node:assert`. Suites use flat
-  `test('Area: description', …)`; keep that style. The suites ported from upyo are the exception:
-  they keep upstream's `describe`/`it` (see "Code ported from upyo").
+- Runner: Node's built-in `node:test` + `node:assert/strict`, in every tier. Suites are
+  `describe('Area', () => { it('should …', …) })`: the area a noun (`'Queue'`, `'SesTransport'`,
+  `'parseAddress()'`), every `it` title starting with `should` and reading as a sentence with the
+  area as its subject. A table of cases is a loop around `it` (or around a `describe` per case,
+  as the e2e suites do per provider). Until 2026-11-25 the suites of this repository were flat
+  `test('Area: description', …)` calls, and the ported ones `describe`/`it` without `should`;
+  both moved to this form with alexiskills 1.1, the ported ones keeping upstream's wording (see
+  "Code ported from upyo").
 - `pnpm test` passes the glob unquoted (`tests/unit/*.test.js`): the shell expands it on Linux and
   macOS, and Node ≥ 22 expands it itself where cmd.exe does not, so Windows runs every version.
 - `tests/unit/bundle.test.js` builds every entry of the exports map with esbuild in memory
@@ -780,7 +788,7 @@ the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` a
   proxy, with DKIM checked by `tests/helpers/mime/verify-dkim.js`; an HTTP provider and
   `fromUrl` on the runtime's own `fetch` (a redirect, a body over 4 MiB, a lost answer); and
   `./sendmail` spawning a shell script (POSIX only). The same files run on Node, Bun and Deno, so
-  they use `node:test` and `node:assert` alone, never `t.mock`.
+  they use `node:test` and `node:assert/strict` alone, never `t.mock`.
 - **Bun and Deno** (`pnpm test:bun`, `pnpm test:deno`) run each file in a fresh global
   (`--parallel`), as `node --test` runs each in a process of its own; in one global, the mocks of
   one file reach the next. Deno keeps mocked timers enabled and mocked methods in place after a

@@ -1,8 +1,10 @@
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
 const pkg = require('../../package.json');
 const version = require('../../src/version.js');
 
-test('Version: src/version.js matches package.json', () => {
-  assert.deepStrictEqual(version, { name: pkg.name, version: pkg.version });
+describe('Version', () => {
+  it('should have src/version.js match package.json', () => {
+    assert.deepStrictEqual(version, { name: pkg.name, version: pkg.version });
+  });
 });

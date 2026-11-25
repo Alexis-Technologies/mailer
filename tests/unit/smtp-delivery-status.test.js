@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { resolveSmtpDsn, SmtpDsnValidationError } = require('../../src/smtp/delivery-status.js');
 const { resolveSmtpEnvelope } = require('../../src/smtp/envelope.js');
 
@@ -26,7 +26,7 @@ const resolveMessageDsn = (message, dsn) => {
 };
 
 describe('resolveSmtpDsn', () => {
-  test('should omit DSN parameters when no setting is requested', () => {
+  it('should omit DSN parameters when no setting is requested', () => {
     assert.equal(resolveMessageDsn(message, undefined), undefined);
     assert.equal(resolveMessageDsn(message, {}), undefined);
     assert.equal(
@@ -37,26 +37,26 @@ describe('resolveSmtpDsn', () => {
     );
   });
 
-  test('should accept the RFC 3461 ENVID length limit', () => {
+  it('should accept the RFC 3461 ENVID length limit', () => {
     const dsn = resolveMessageDsn(message, { envelopeId: 'a'.repeat(94) });
     assert.equal(dsn?.mailParameters[0].length, 100);
   });
 
-  test('should reject an empty ENVID', () => {
+  it('should reject an empty ENVID', () => {
     assert.throws(
       () => resolveMessageDsn(message, { envelopeId: '' }),
       new SmtpDsnValidationError('DSN envelope ID must not be empty.'),
     );
   });
 
-  test('should reject ENVID above the RFC 3461 length limit', () => {
+  it('should reject ENVID above the RFC 3461 length limit', () => {
     assert.throws(
       () => resolveMessageDsn(message, { envelopeId: 'a'.repeat(95) }),
       new SmtpDsnValidationError('ENVID parameter exceeds the RFC 3461 limit of 100 characters.'),
     );
   });
 
-  test('should accept the RFC 3461 ORCPT length limit', () => {
+  it('should accept the RFC 3461 ORCPT length limit', () => {
     const address = `${'a'.repeat(485)}@b`;
     const dsn = resolveSmtpDsn(
       {
@@ -72,7 +72,7 @@ describe('resolveSmtpDsn', () => {
     assert.equal(dsn?.recipientParameters[0][0].length, 500);
   });
 
-  test('should reject ORCPT above the RFC 3461 length limit', () => {
+  it('should reject ORCPT above the RFC 3461 length limit', () => {
     const address = `${'a'.repeat(486)}@b`;
     assert.throws(
       () =>
@@ -91,7 +91,7 @@ describe('resolveSmtpDsn', () => {
     );
   });
 
-  test('should reject an ORCPT that differs from its envelope recipient', () => {
+  it('should reject an ORCPT that differs from its envelope recipient', () => {
     assert.throws(
       () =>
         resolveMessageDsn(message, {
@@ -108,7 +108,7 @@ describe('resolveSmtpDsn', () => {
     );
   });
 
-  test('should reject an empty notification condition list', () => {
+  it('should reject an empty notification condition list', () => {
     assert.throws(
       () =>
         resolveMessageDsn(message, {

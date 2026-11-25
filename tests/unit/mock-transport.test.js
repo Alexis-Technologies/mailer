@@ -4,7 +4,7 @@
 const { createMessage } = require('../../src/core/message.js');
 const { MockTransport } = require('../../src/mock/index.js');
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { createTestMessage, createTestMockTransport } = require('../helpers/mock/test-config.js');
 const {
   validateAllSuccessful,
@@ -13,7 +13,7 @@ const {
 } = require('../helpers/mock/mock-validation-utils.js');
 
 describe('MockTransport', () => {
-  test('should send a single message successfully', async () => {
+  it('should send a single message successfully', async () => {
     const transport = createTestMockTransport();
     const message = createTestMessage();
 
@@ -24,7 +24,7 @@ describe('MockTransport', () => {
     assert.equal(transport.getLastSentMessage(), message);
   });
 
-  test('should generate unique message IDs', async () => {
+  it('should generate unique message IDs', async () => {
     const transport = createTestMockTransport();
     const message1 = createTestMessage({ subject: 'First' });
     const message2 = createTestMessage({ subject: 'Second' });
@@ -37,7 +37,7 @@ describe('MockTransport', () => {
     assert.notEqual(receipt1.messageId, receipt2.messageId);
   });
 
-  test('should not copy failure fields into unique success receipts', async () => {
+  it('should not copy failure fields into unique success receipts', async () => {
     const defaultResponse = {
       successful: true,
       messageId: 'base-id',
@@ -52,7 +52,7 @@ describe('MockTransport', () => {
     assert.ok(!('errorMessages' in receipt));
   });
 
-  test('should store messages in order', async () => {
+  it('should store messages in order', async () => {
     const transport = createTestMockTransport();
     const messages = [
       createTestMessage({ subject: 'First' }),
@@ -71,7 +71,7 @@ describe('MockTransport', () => {
     assert.equal(sentMessages[2].subject, 'Third');
   });
 
-  test('should handle sendMany with iterable', async () => {
+  it('should handle sendMany with iterable', async () => {
     const transport = createTestMockTransport();
     const messages = [
       createTestMessage({ subject: 'Batch 1' }),
@@ -88,7 +88,7 @@ describe('MockTransport', () => {
     assert.equal(transport.getSentMessagesCount(), 2);
   });
 
-  test('should handle sendMany with async iterable', async () => {
+  it('should handle sendMany with async iterable', async () => {
     const transport = createTestMockTransport();
 
     const generateMessages = async function* () {
@@ -105,7 +105,7 @@ describe('MockTransport', () => {
     validateAllSuccessful(receipts);
   });
 
-  test('should support custom default response', async () => {
+  it('should support custom default response', async () => {
     const customResponse = {
       successful: true,
       messageId: 'custom-id',
@@ -122,7 +122,7 @@ describe('MockTransport', () => {
     assert.equal(receipt.messageId, 'custom-id');
   });
 
-  test('should support next response override', async () => {
+  it('should support next response override', async () => {
     const transport = createTestMockTransport();
     const customResponse = {
       successful: false,
@@ -140,7 +140,7 @@ describe('MockTransport', () => {
     validateSuccessfulReceipt(receipt2);
   });
 
-  test('should simulate failure rate', async () => {
+  it('should simulate failure rate', async () => {
     const transport = new MockTransport({
       failureRate: 1.0, // 100% failure rate
     });
@@ -150,7 +150,7 @@ describe('MockTransport', () => {
     assert.ok(receipt.errorMessages.includes('Simulated random failure'));
   });
 
-  test('should apply fixed delay', async () => {
+  it('should apply fixed delay', async () => {
     const transport = new MockTransport({
       delay: 100,
     });
@@ -162,7 +162,7 @@ describe('MockTransport', () => {
     assert.ok(elapsed >= 90); // Allow some tolerance
   });
 
-  test('should apply random delay', async () => {
+  it('should apply random delay', async () => {
     const transport = new MockTransport({
       randomDelayRange: { min: 50, max: 100 },
     });
@@ -174,7 +174,7 @@ describe('MockTransport', () => {
     assert.ok(elapsed >= 40); // Allow some tolerance
   });
 
-  test('should support AbortSignal', async () => {
+  it('should support AbortSignal', async () => {
     const transport = createTestMockTransport();
     const controller = new AbortController();
 
@@ -189,7 +189,7 @@ describe('MockTransport', () => {
     }
   });
 
-  test('should support message filtering', async () => {
+  it('should support message filtering', async () => {
     const transport = createTestMockTransport();
 
     await transport.send(
@@ -222,7 +222,7 @@ describe('MockTransport', () => {
     assert.equal(foundMessage.subject, 'Another for User 1');
   });
 
-  test('should support waiting for messages', async () => {
+  it('should support waiting for messages', async () => {
     const transport = createTestMockTransport();
 
     // Start waiting for messages
@@ -236,7 +236,7 @@ describe('MockTransport', () => {
     assert.equal(transport.getSentMessagesCount(), 2);
   });
 
-  test('should support waiting for specific message', async () => {
+  it('should support waiting for specific message', async () => {
     const transport = createTestMockTransport();
 
     // Start waiting for a specific message
@@ -250,7 +250,7 @@ describe('MockTransport', () => {
     assert.equal(foundMessage.subject, 'Target Message');
   });
 
-  test('should reset to initial state', async () => {
+  it('should reset to initial state', async () => {
     const transport = createTestMockTransport();
 
     // Send some messages and configure behavior
@@ -272,7 +272,7 @@ describe('MockTransport', () => {
     validateSuccessfulReceipt(receipt);
   });
 
-  test('should clear sent messages', async () => {
+  it('should clear sent messages', async () => {
     const transport = createTestMockTransport();
 
     await transport.send(createTestMessage());
@@ -288,7 +288,7 @@ describe('MockTransport', () => {
 });
 
 describe('MockTransport identity inspection', () => {
-  test('should expose the identity and threading fields of a sent message', async () => {
+  it('should expose the identity and threading fields of a sent message', async () => {
     const transport = new MockTransport();
     const message = createMessage({
       from: 'support@example.com',

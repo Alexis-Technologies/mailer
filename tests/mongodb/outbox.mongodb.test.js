@@ -1,7 +1,7 @@
 // Not ported: the stores of ./mongodb and the queue of ./queue on
 // MongoDB itself (tests/mongodb/docker-compose.yml), skipped unless
 // MONGODB_URL is set. Each test has a database of its own, dropped after.
-const { test } = require('node:test');
+const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { MongoClient } = require('mongodb');
@@ -67,10 +67,8 @@ const setup = async (t, options = {}) => {
   return { client, db, outbox, audit, store, queue, worker };
 };
 
-test(
-  'MongoDB (replica set): a job is written in the transaction of its cause, or not at all',
-  { skip },
-  async (t) => {
+describe('MongoDB (replica set)', () => {
+  it('should write a job in the transaction of its cause, or not at all', { skip }, async (t) => {
     const { client, db, outbox, audit, queue, worker } = await setup(t);
     const users = db.collection('users');
     // Aborted: neither the user's write nor the job, nor its audit event.
@@ -111,13 +109,9 @@ test(
     await assert.rejects(queue.enqueue({ ...input, to: 'other@example.com' }), {
       code: 'queue.key_reused',
     });
-  },
-);
+  });
 
-test(
-  'MongoDB (replica set): workers of several processes run each job once',
-  { skip },
-  async (t) => {
+  it('should run each job once with workers of several processes', { skip }, async (t) => {
     const { outbox, queue, worker } = await setup(t);
     const transport = fakeTransport();
     const ids = [];
@@ -132,39 +126,35 @@ test(
     assert.equal(subjects.length, 30);
     assert.equal(new Set(subjects).size, 30);
     for (const id of ids) assert.equal((await outbox.get(id)).state, 'completed');
-  },
-);
+  });
 
-test(
-  'MongoDB (replica set): a job whose lease ran out goes to another worker, redelivered',
-  { skip },
-  async (t) => {
-    // One process, one clock: no skew to wait out.
-    const { outbox, queue } = await setup(t, {
-      leaseMilliseconds: 100,
-      clockSkewToleranceMilliseconds: 0,
-    });
-    const { id } = await queue.enqueue(job());
-    const { lease } = await outbox.source.reserve(100);
-    assert.equal(lease.job.id, id);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const again = await outbox.source.reserve(1000);
-    assert.deepEqual(
-      [again.lease.job.id, again.lease.job.attempt, again.lease.job.redelivered],
-      [id, 1, true],
-    );
-    assert.equal(await outbox.source.extend(lease, 1000), false);
-    await outbox.source.ack(lease);
-    assert.equal((await outbox.get(id)).state, 'active');
-    await outbox.source.ack(again.lease, { ok: 1 });
-    assert.equal((await outbox.get(id)).state, 'completed');
-  },
-);
+  it(
+    'should give a job whose lease ran out to another worker, redelivered',
+    { skip },
+    async (t) => {
+      // One process, one clock: no skew to wait out.
+      const { outbox, queue } = await setup(t, {
+        leaseMilliseconds: 100,
+        clockSkewToleranceMilliseconds: 0,
+      });
+      const { id } = await queue.enqueue(job());
+      const { lease } = await outbox.source.reserve(100);
+      assert.equal(lease.job.id, id);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const again = await outbox.source.reserve(1000);
+      assert.deepEqual(
+        [again.lease.job.id, again.lease.job.attempt, again.lease.job.redelivered],
+        [id, 1, true],
+      );
+      assert.equal(await outbox.source.extend(lease, 1000), false);
+      await outbox.source.ack(lease);
+      assert.equal((await outbox.get(id)).state, 'active');
+      await outbox.source.ack(again.lease, { ok: 1 });
+      assert.equal((await outbox.get(id)).state, 'completed');
+    },
+  );
 
-test(
-  'MongoDB (replica set): of concurrent reserves of a key, one holds it',
-  { skip },
-  async (t) => {
+  it('should let one of concurrent reserves of a key hold it', { skip }, async (t) => {
     const { store } = await setup(t);
     const reservations = await Promise.all(
       Array.from({ length: 10 }, () => store.reserve('k', 'f', 10_000)),
@@ -182,22 +172,22 @@ test(
     const message = createMessage({ ...job(), idempotencyKey: 'once' });
     await Promise.all([transport.send(message), transport.send(message), transport.send(message)]);
     assert.equal(inner.calls.length, 1);
-  },
-);
-
-test('MongoDB (replica set): a change stream wakes the workers at once', { skip }, async (t) => {
-  const { outbox, queue, worker } = await setup(t, {
-    changeStream: true,
-    pollIntervalMilliseconds: 10_000,
   });
-  const transport = fakeTransport();
-  worker({ transport });
-  // The first reserve finds nothing; the next poll is ten seconds away.
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const started = Date.now();
-  const { id } = await queue.enqueue(job());
-  await until(async () => (await outbox.get(id))?.state === 'completed', 5000);
-  assert.ok(Date.now() - started < 3000, 'woken by the change stream');
+
+  it('should wake the workers at once by a change stream', { skip }, async (t) => {
+    const { outbox, queue, worker } = await setup(t, {
+      changeStream: true,
+      pollIntervalMilliseconds: 10_000,
+    });
+    const transport = fakeTransport();
+    worker({ transport });
+    // The first reserve finds nothing; the next poll is ten seconds away.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const started = Date.now();
+    const { id } = await queue.enqueue(job());
+    await until(async () => (await outbox.get(id))?.state === 'completed', 5000);
+    assert.ok(Date.now() - started < 3000, 'woken by the change stream');
+  });
 });
 
 const { sourceContract } = require('../helpers/queue/source-contract.js');
@@ -221,10 +211,8 @@ sourceContract(
   { skip },
 );
 
-test(
-  'MongoDB (replica set): when the next job is due is read from an index, not a sort',
-  { skip },
-  async (t) => {
+describe('MongoDB (replica set)', () => {
+  it('should read when the next job is due from an index, not a sort', { skip }, async (t) => {
     const { outbox, queue, db } = await setup(t);
     for (let index = 0; index < 50; index++) {
       await queue.enqueue(job({ scheduledAt: new Date(Date.now() + 60_000 + index) }));
@@ -240,8 +228,8 @@ test(
     const text = JSON.stringify(plan.queryPlanner.winningPlan);
     assert.match(text, /IXSCAN/);
     assert.doesNotMatch(text, /"stage":"SORT"/);
-  },
-);
+  });
+});
 
 sourceContract(
   'mongodb, a replica set, tenants in turn',
@@ -262,10 +250,8 @@ sourceContract(
   { skip, fairness: 'tenant' },
 );
 
-test(
-  'MongoDB (replica set): a context with keys of $ and dots is stored, read back and sent',
-  { skip },
-  async (t) => {
+describe('MongoDB (replica set)', () => {
+  it('should store, read back and send a context with keys of $ and dots', { skip }, async (t) => {
     const { client, outbox, queue, worker } = await setup(t);
     const { createMemoryLoader, createTemplateRenderer } = require('../../src/templates/index.js');
     const { fakeEngine } = require('../helpers/templates/fake-engine.js');
@@ -294,13 +280,9 @@ test(
     await until(async () => (await outbox.get(enqueued.id))?.state === 'completed');
     // Its hash held after the round trip: the keys came back as they went.
     assert.equal(transport.calls.length, 1);
-  },
-);
+  });
 
-test(
-  'MongoDB (replica set): the outbox tells what it holds, and retries a failed job',
-  { skip },
-  async (t) => {
+  it('should tell what the outbox holds, and retry a failed job', { skip }, async (t) => {
     const { outbox, queue } = await setup(t);
     const { id } = await queue.enqueue(job());
     await queue.enqueue(job({ scheduledAt: new Date(Date.now() + 60_000) }));
@@ -314,57 +296,57 @@ test(
     );
     assert.equal(await outbox.retryFailed(id), true);
     assert.equal((await outbox.stats()).ready, 1);
-  },
-);
+  });
 
-test(
-  'MongoDB (replica set): the jobs of a channel run from an outbox of their own, in the transaction of the enqueue',
-  { skip },
-  async (t) => {
-    const { client, db, queue: emailQueue, audit, worker } = await setup(t);
-    const outbox = createMongoOutbox({
-      collection: db.collection('message_outbox'),
-      pollIntervalMilliseconds: 20,
-    });
-    await outbox.ensureIndexes();
-    const smsQueue = createQueue({ driver: outbox, audit });
-    const key = randomUUID();
-    const session = client.startSession();
-    t.after(() => session.endSession());
-    let otp;
-    await session.withTransaction(async () => {
-      await db.collection('logins').insertOne({ key }, { session });
-      otp = await smsQueue.enqueue(
-        {
-          channel: 'sms',
-          kind: 'content',
-          to: '+380671234567',
-          text: 'Your code is 1234',
-          idempotencyKey: key,
-        },
-        { transaction: session },
+  it(
+    'should run the jobs of a channel from an outbox of their own, in the transaction of the enqueue',
+    { skip },
+    async (t) => {
+      const { client, db, queue: emailQueue, audit, worker } = await setup(t);
+      const outbox = createMongoOutbox({
+        collection: db.collection('message_outbox'),
+        pollIntervalMilliseconds: 20,
+      });
+      await outbox.ensureIndexes();
+      const smsQueue = createQueue({ driver: outbox, audit });
+      const key = randomUUID();
+      const session = client.startSession();
+      t.after(() => session.endSession());
+      let otp;
+      await session.withTransaction(async () => {
+        await db.collection('logins').insertOne({ key }, { session });
+        otp = await smsQueue.enqueue(
+          {
+            channel: 'sms',
+            kind: 'content',
+            to: '+380671234567',
+            text: 'Your code is 1234',
+            idempotencyKey: key,
+          },
+          { transaction: session },
+        );
+      });
+      const mail = await emailQueue.enqueue(job({ idempotencyKey: key }));
+      assert.notEqual(otp.id, mail.id);
+      const stored = await db.collection('message_outbox').findOne({ _id: otp.id });
+      assert.equal(stored.name, 'sms');
+      assert.equal(await db.collection('mail_outbox').findOne({ _id: otp.id }), null);
+      const smsTransport = fakeTransport();
+      const consumer = smsQueue.createWorker({ transport: smsTransport });
+      t.after(() => consumer.close({ timeoutMilliseconds: 1000 }));
+      worker({ transport: fakeTransport() });
+      await until(async () => (await audit.stateOf(otp.correlationId)) === 'accepted');
+      assert.equal(smsTransport.calls[0].message.to, '+380671234567');
+      const events = await audit.eventsOf(otp.correlationId);
+      assert.deepEqual(
+        events.map((event) => [event.state, event.channel]),
+        [
+          ['queued', 'sms'],
+          ['rendered', 'sms'],
+          ['submitted', 'sms'],
+          ['accepted', 'sms'],
+        ],
       );
-    });
-    const mail = await emailQueue.enqueue(job({ idempotencyKey: key }));
-    assert.notEqual(otp.id, mail.id);
-    const stored = await db.collection('message_outbox').findOne({ _id: otp.id });
-    assert.equal(stored.name, 'sms');
-    assert.equal(await db.collection('mail_outbox').findOne({ _id: otp.id }), null);
-    const smsTransport = fakeTransport();
-    const consumer = smsQueue.createWorker({ transport: smsTransport });
-    t.after(() => consumer.close({ timeoutMilliseconds: 1000 }));
-    worker({ transport: fakeTransport() });
-    await until(async () => (await audit.stateOf(otp.correlationId)) === 'accepted');
-    assert.equal(smsTransport.calls[0].message.to, '+380671234567');
-    const events = await audit.eventsOf(otp.correlationId);
-    assert.deepEqual(
-      events.map((event) => [event.state, event.channel]),
-      [
-        ['queued', 'sms'],
-        ['rendered', 'sms'],
-        ['submitted', 'sms'],
-        ['accepted', 'sms'],
-      ],
-    );
-  },
-);
+    },
+  );
+});

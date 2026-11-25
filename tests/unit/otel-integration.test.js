@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { describe, it } = require('node:test');
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { BasicTracerProvider } = require('@opentelemetry/sdk-trace-base');
 const { MeterProvider } = require('@opentelemetry/sdk-metrics');
 const { InMemorySpanExporter, SimpleSpanProcessor } = require('@opentelemetry/sdk-trace-base');

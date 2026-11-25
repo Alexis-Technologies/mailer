@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { describe, it } = require('node:test');
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { createOpenTelemetryConfig, defaultErrorClassifier } = require('../../src/otel/config.js');
 const { MockMeterProvider, MockTracerProvider } = require('../helpers/otel/mock-otel-providers.js');
 

@@ -358,6 +358,10 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   options a driver reads. The budgets of `./webhooks`, `./webhooks/ses`,
   `./webhooks/sendgrid`, `./mailjet` and `./fcm` are half a kilobyte higher (34 to 87 bytes
   more each, for the index loops).
+- **The tests in `describe` and `it('should …')`, asserting with `node:assert/strict`,** in
+  every tier: the 1832 flat `test('Area: …')` calls of the suites of this repository are
+  `describe('Area')` blocks, and the titles of the suites ported from upyo keep their
+  wording after `should`. The count of tests is the same.
 
 ## [1.2.1] - 2026-11-07
 

@@ -9,7 +9,7 @@ const { getTestConfig, isE2eTestingEnabled } = require('../helpers/mailtrap/test
 const environmentKeys = ['MAILTRAP_API_TOKEN', 'MAILTRAP_INBOX_ID', 'MAILTRAP_FROM', 'MAILTRAP_TO'];
 
 describe('Mailtrap E2E test config', () => {
-  it('rejects invalid email addresses', () => {
+  it('should reject invalid email addresses', () => {
     const originalEnvironment = Object.fromEntries(
       environmentKeys.map((key) => [key, process.env[key]]),
     );

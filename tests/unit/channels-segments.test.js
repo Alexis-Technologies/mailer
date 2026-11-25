@@ -12,7 +12,7 @@
 // UCS-2, each character a space, as countSegments takes the encoding a text
 // needs.
 const { describe, it } = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert/strict');
 const { countSegments } = require('../../src/channels/index.js');
 
 const TestData = [

@@ -2,8 +2,8 @@
 // the requires of what it requires, a module still being loaded would get a
 // partial module object. And a program that imports one subpath carries no
 // other, except along the edges allowed below.
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const pkg = require('../../package.json');
@@ -60,94 +60,99 @@ const cyclesOf = (graph) => {
   return cycles;
 };
 
-test('Graph: the modules of src/ require each other without a cycle', () => {
-  const graph = new Map();
-  for (const file of modulesOf(SRC)) graph.set(file, edgesOf(file));
-  assert.ok(graph.size > 0);
-  assert.deepStrictEqual(cyclesOf(graph), []);
-  // The check sees a cycle when there is one.
-  const a = path.join(SRC, 'a.js');
-  const b = path.join(SRC, 'b.js');
-  const looped = new Map([
-    [a, [b]],
-    [b, [a]],
-  ]);
-  assert.deepStrictEqual(cyclesOf(looped), ['a.js -> b.js -> a.js']);
-});
+describe('Graph', () => {
+  it('should let the modules of src/ require each other without a cycle', () => {
+    const graph = new Map();
+    for (const file of modulesOf(SRC)) graph.set(file, edgesOf(file));
+    assert.ok(graph.size > 0);
+    assert.deepStrictEqual(cyclesOf(graph), []);
+    // The check sees a cycle when there is one.
+    const a = path.join(SRC, 'a.js');
+    const b = path.join(SRC, 'b.js');
+    const looped = new Map([
+      [a, [b]],
+      [b, [a]],
+    ]);
+    assert.deepStrictEqual(cyclesOf(looped), ['a.js -> b.js -> a.js']);
+  });
 
-// The directories of the subpaths, from the exports map: `./smtp` lives in
-// src/smtp/, `./webhooks/ses` in src/webhooks/ses/. Everything else
-// (src/*.js, src/core/) is the root entry, which requires no subpath, and
-// src/internal/ holds private modules any subpath may require, which require
-// no subpath either.
-const SUBPATHS = Object.keys(pkg.exports)
-  .filter((subpath) => subpath !== '.')
-  .map((subpath) => path.posix.dirname(pkg.exports[subpath].default).slice('./src/'.length));
-// ./smtp renders and signs through the internal modules of ./mime, which
-// upstream exported as @upyo/mime/internal.
-const SUBPATH_EDGES = [
-  'smtp/config.js -> mime/dkim/types.js',
-  'smtp/message-converter.js -> mime/message.js',
-  'smtp/message-stream.js -> mime/stream.js',
-  // The transport checks the DKIM keys when it is made.
-  'smtp/smtp-transport.js -> mime/dkim/sign.js',
-  'smtp/smtp-transport.js -> mime/dkim/types.js',
-  // ./sendmail composes and signs as ./mime does, and checks its DKIM
-  // configuration when it is made.
-  'sendmail/config.js -> mime/dkim/types.js',
-  'sendmail/sendmail-transport.js -> mime/index.js',
-  // ./templates derives the text and decodes the text and subject as ./render
-  // does, and its React Email engine is the renderer of ./render.
-  'templates/renderer.js -> render/html-to-text.js',
-  'templates/renderer.js -> render/entities.js',
-  'templates/react-email.js -> render/react-email.js',
-  // The worker of ./queue renders the subject and content of a template job
-  // as ./render does, the text derived from the HTML.
-  'queue/handler.js -> render/renderer.js',
-  // The audit sink of ./mongodb reads the state of a message as ./audit does.
-  'mongodb/audit-sink.js -> audit/states.js',
-];
+  // The directories of the subpaths, from the exports map: `./smtp` lives in
+  // src/smtp/, `./webhooks/ses` in src/webhooks/ses/. Everything else
+  // (src/*.js, src/core/) is the root entry, which requires no subpath, and
+  // src/internal/ holds private modules any subpath may require, which require
+  // no subpath either.
+  const SUBPATHS = Object.keys(pkg.exports)
+    .filter((subpath) => subpath !== '.')
+    .map((subpath) => path.posix.dirname(pkg.exports[subpath].default).slice('./src/'.length));
+  // ./smtp renders and signs through the internal modules of ./mime, which
+  // upstream exported as @upyo/mime/internal.
+  const SUBPATH_EDGES = [
+    'smtp/config.js -> mime/dkim/types.js',
+    'smtp/message-converter.js -> mime/message.js',
+    'smtp/message-stream.js -> mime/stream.js',
+    // The transport checks the DKIM keys when it is made.
+    'smtp/smtp-transport.js -> mime/dkim/sign.js',
+    'smtp/smtp-transport.js -> mime/dkim/types.js',
+    // ./sendmail composes and signs as ./mime does, and checks its DKIM
+    // configuration when it is made.
+    'sendmail/config.js -> mime/dkim/types.js',
+    'sendmail/sendmail-transport.js -> mime/index.js',
+    // ./templates derives the text and decodes the text and subject as ./render
+    // does, and its React Email engine is the renderer of ./render.
+    'templates/renderer.js -> render/html-to-text.js',
+    'templates/renderer.js -> render/entities.js',
+    'templates/react-email.js -> render/react-email.js',
+    // The worker of ./queue renders the subject and content of a template job
+    // as ./render does, the text derived from the HTML.
+    'queue/handler.js -> render/renderer.js',
+    // The audit sink of ./mongodb reads the state of a message as ./audit does.
+    'mongodb/audit-sink.js -> audit/states.js',
+  ];
 
-// The subpath of a module: the deepest whose directory holds it.
-const subpathOf = (name, subpaths = SUBPATHS) => {
-  let found = null;
-  for (const subpath of subpaths) {
-    if (name.startsWith(`${subpath}/`) && (found === null || subpath.length > found.length)) {
-      found = subpath;
+  // The subpath of a module: the deepest whose directory holds it.
+  const subpathOf = (name, subpaths = SUBPATHS) => {
+    let found = null;
+    for (const subpath of subpaths) {
+      if (name.startsWith(`${subpath}/`) && (found === null || subpath.length > found.length)) {
+        found = subpath;
+      }
     }
-  }
-  return found;
-};
+    return found;
+  };
 
-// Whether a require goes from one subpath into another. A subpath nested in
-// another (./webhooks/ses in ./webhooks) shares the modules of its parent, as
-// the verifier of a provider shares the request layer of the webhooks; the
-// parent requires none of its children, and a child none of its siblings.
-const crosses = (from, to, subpaths = SUBPATHS) => {
-  const source = subpathOf(from, subpaths);
-  const destination = subpathOf(to, subpaths);
-  if (destination === null || destination === source) return false;
-  return source === null || !source.startsWith(`${destination}/`);
-};
+  // Whether a require goes from one subpath into another. A subpath nested in
+  // another (./webhooks/ses in ./webhooks) shares the modules of its parent, as
+  // the verifier of a provider shares the request layer of the webhooks; the
+  // parent requires none of its children, and a child none of its siblings.
+  const crosses = (from, to, subpaths = SUBPATHS) => {
+    const source = subpathOf(from, subpaths);
+    const destination = subpathOf(to, subpaths);
+    if (destination === null || destination === source) return false;
+    return source === null || !source.startsWith(`${destination}/`);
+  };
 
-test('Graph: the root requires no subpath, a subpath another only where allowed', () => {
-  const crossings = [];
-  for (const file of modulesOf(SRC)) {
-    const from = relative(file);
-    for (const target of edgesOf(file)) {
-      const to = relative(target);
-      if (crosses(from, to)) crossings.push(`${from} -> ${to}`);
+  it('should let the root require no subpath, and a subpath another only where allowed', () => {
+    const crossings = [];
+    for (const file of modulesOf(SRC)) {
+      const from = relative(file);
+      for (const target of edgesOf(file)) {
+        const to = relative(target);
+        if (crosses(from, to)) crossings.push(`${from} -> ${to}`);
+      }
     }
-  }
-  assert.deepStrictEqual(crossings.sort(), [...SUBPATH_EDGES].sort());
-});
+    assert.deepStrictEqual(crossings.sort(), [...SUBPATH_EDGES].sort());
+  });
 
-test('Graph: a nested subpath may require its parent; neither the parent nor a sibling it', () => {
-  const subpaths = ['webhooks', 'webhooks/ses', 'webhooks/scaleway', 'ses'];
-  assert.strictEqual(crosses('webhooks/ses/verifier.js', 'webhooks/request.js', subpaths), false);
-  assert.strictEqual(crosses('webhooks/ses/verifier.js', 'internal/http.js', subpaths), false);
-  assert.strictEqual(crosses('webhooks/index.js', 'webhooks/ses/index.js', subpaths), true);
-  assert.strictEqual(crosses('webhooks/scaleway/a.js', 'webhooks/ses/verifier.js', subpaths), true);
-  assert.strictEqual(crosses('webhooks/ses/verifier.js', 'ses/config.js', subpaths), true);
-  assert.strictEqual(crosses('core/message.js', 'webhooks/request.js', subpaths), true);
+  it('should let a nested subpath require its parent, and neither the parent nor a sibling require it', () => {
+    const subpaths = ['webhooks', 'webhooks/ses', 'webhooks/scaleway', 'ses'];
+    assert.strictEqual(crosses('webhooks/ses/verifier.js', 'webhooks/request.js', subpaths), false);
+    assert.strictEqual(crosses('webhooks/ses/verifier.js', 'internal/http.js', subpaths), false);
+    assert.strictEqual(crosses('webhooks/index.js', 'webhooks/ses/index.js', subpaths), true);
+    assert.strictEqual(
+      crosses('webhooks/scaleway/a.js', 'webhooks/ses/verifier.js', subpaths),
+      true,
+    );
+    assert.strictEqual(crosses('webhooks/ses/verifier.js', 'ses/config.js', subpaths), true);
+    assert.strictEqual(crosses('core/message.js', 'webhooks/request.js', subpaths), true);
+  });
 });

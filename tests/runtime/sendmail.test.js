@@ -1,8 +1,8 @@
 // Not ported: the sendmail transport on the runtime that runs the test (Node,
 // Bun or Deno), spawning a command of its own with no mock: a shell script
 // that keeps its arguments and the message it reads, so POSIX only.
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -31,36 +31,38 @@ const message = () =>
     content: { text: 'Hello\n.\nStill here' },
   });
 
-test('Runtime sendmail: the message goes to stdin, the recipients after --', posix, async (t) => {
-  const file = command(t);
-  const receipt = await new SendmailTransport({ path: file }).send(message());
-  assert.strictEqual(receipt.successful, true, receipt.errorMessages?.join());
-  const args = fs.readFileSync(`${file}.args`, 'utf8').split('\n');
-  assert.deepStrictEqual(args, [
-    '-i',
-    '-f',
-    'shop@example.com',
-    '--',
-    'bob@example.com',
-    'audit@example.com',
-    '',
-  ]);
-  const sent = fs.readFileSync(`${file}.message`, 'utf8');
-  assert.match(sent, /^Subject: Hi$/m);
-  assert.match(sent, /^Still here$/m);
-  assert.doesNotMatch(sent, /^Bcc:/im);
-  assert.doesNotMatch(sent, /\r/);
-});
+describe('Runtime sendmail', () => {
+  it('should write the message to stdin, the recipients after --', posix, async (t) => {
+    const file = command(t);
+    const receipt = await new SendmailTransport({ path: file }).send(message());
+    assert.strictEqual(receipt.successful, true, receipt.errorMessages?.join());
+    const args = fs.readFileSync(`${file}.args`, 'utf8').split('\n');
+    assert.deepStrictEqual(args, [
+      '-i',
+      '-f',
+      'shop@example.com',
+      '--',
+      'bob@example.com',
+      'audit@example.com',
+      '',
+    ]);
+    const sent = fs.readFileSync(`${file}.message`, 'utf8');
+    assert.match(sent, /^Subject: Hi$/m);
+    assert.match(sent, /^Still here$/m);
+    assert.doesNotMatch(sent, /^Bcc:/im);
+    assert.doesNotMatch(sent, /\r/);
+  });
 
-test('Runtime sendmail: an exit code or a signal fails the send', posix, async (t) => {
-  const refused = command(t, 'echo "bob: user unknown" >&2\nexit 67');
-  const receipt = await new SendmailTransport({ path: refused }).send(message());
-  assert.strictEqual(receipt.successful, false);
-  assert.strictEqual(receipt.errors[0].category, 'rejected');
-  assert.match(receipt.errorMessages[0], /user unknown/);
-  // Killed after it read the whole message: it may have queued it.
-  const killed = command(t, 'kill -9 $$');
-  const lost = await new SendmailTransport({ path: killed }).send(message());
-  assert.strictEqual(lost.successful, false);
-  assert.strictEqual(lost.deliveryUnknown, true, lost.errorMessages.join());
+  it('should fail the send on an exit code or a signal', posix, async (t) => {
+    const refused = command(t, 'echo "bob: user unknown" >&2\nexit 67');
+    const receipt = await new SendmailTransport({ path: refused }).send(message());
+    assert.strictEqual(receipt.successful, false);
+    assert.strictEqual(receipt.errors[0].category, 'rejected');
+    assert.match(receipt.errorMessages[0], /user unknown/);
+    // Killed after it read the whole message: it may have queued it.
+    const killed = command(t, 'kill -9 $$');
+    const lost = await new SendmailTransport({ path: killed }).send(message());
+    assert.strictEqual(lost.successful, false);
+    assert.strictEqual(lost.deliveryUnknown, true, lost.errorMessages.join());
+  });
 });

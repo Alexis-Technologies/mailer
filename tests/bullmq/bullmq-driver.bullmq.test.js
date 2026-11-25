@@ -1,7 +1,7 @@
 // Not ported: the BullMQ driver of ./bullmq and the queue of ./queue on
 // BullMQ and a real Valkey (tests/bullmq/docker-compose.yml), skipped unless
 // BULLMQ_REDIS_URL is set. Each test has a prefix of its own, removed after.
-const { test } = require('node:test');
+const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { Queue, Worker } = require('bullmq');
@@ -59,10 +59,8 @@ const setup = (t, options = {}) => {
   return { driver, queue, audit, worker, prefix };
 };
 
-test(
-  'BullMQ (Valkey): a job is sent once, and an enqueue again is a duplicate',
-  { skip },
-  async (t) => {
+describe('BullMQ (Valkey)', () => {
+  it('should send a job once, and take an enqueue again as a duplicate', { skip }, async (t) => {
     const { driver, queue, worker, audit } = setup(t);
     const transport = fakeTransport();
     const input = job();
@@ -80,73 +78,69 @@ test(
     assert.deepEqual(held.returnvalue, { provider: 'fake', providerMessageId: 'm0' });
     assert.equal(transport.calls.length, 1);
     assert.equal(audit.stateOf(first.correlationId), 'accepted');
-  },
-);
+  });
 
-test(
-  'BullMQ (Valkey): a retry waits its delay and spends an attempt; a failure is final',
-  { skip },
-  async (t) => {
-    const { driver, queue, worker } = setup(t);
-    let calls = 0;
-    const transport = fakeTransport(() => {
-      calls++;
-      if (calls === 1) {
-        return {
-          successful: false,
-          errorMessages: ['busy'],
-          errors: [
-            {
-              message: 'busy',
-              code: 'http.503',
-              category: 'service-unavailable',
-              retryable: true,
-              retryAfterMilliseconds: 400,
-            },
-          ],
-          retryable: true,
-        };
-      }
-      return sent('p2');
-    });
-    const started = Date.now();
-    const { id } = await queue.enqueue(job());
-    worker({ transport, random: () => 0 });
-    await until(async () => (await driver.queue.getJob(id))?.finishedOn);
-    const held = await driver.queue.getJob(id);
-    assert.equal(await held.getState(), 'completed');
-    assert.equal(held.attemptsMade, 2);
-    assert.ok(held.finishedOn - started >= 400, 'not before Retry-After');
-    // A refused message fails at once, its reason redacted.
-    const refusing = fakeTransport(() => ({
-      successful: false,
-      errorMessages: ['550 no such user ada@example.com'],
-      errors: [
-        {
-          message: '550 no such user ada@example.com',
-          code: 'smtp.550',
-          category: 'rejected',
-          retryable: false,
-        },
-      ],
-      retryable: false,
-    }));
-    const second = setup(t);
-    const refused = await second.queue.enqueue(job());
-    second.worker({ transport: refusing });
-    await until(async () => (await second.driver.queue.getJob(refused.id))?.finishedOn);
-    const failed = await second.driver.queue.getJob(refused.id);
-    assert.equal(await failed.getState(), 'failed');
-    assert.equal(failed.attemptsMade, 1);
-    assert.doesNotMatch(failed.failedReason, /ada@example\.com/);
-    assert.match(failed.failedReason, /^smtp\.550/);
-  },
-);
+  it(
+    'should make a retry wait its delay and spend an attempt, and a failure final',
+    { skip },
+    async (t) => {
+      const { driver, queue, worker } = setup(t);
+      let calls = 0;
+      const transport = fakeTransport(() => {
+        calls++;
+        if (calls === 1) {
+          return {
+            successful: false,
+            errorMessages: ['busy'],
+            errors: [
+              {
+                message: 'busy',
+                code: 'http.503',
+                category: 'service-unavailable',
+                retryable: true,
+                retryAfterMilliseconds: 400,
+              },
+            ],
+            retryable: true,
+          };
+        }
+        return sent('p2');
+      });
+      const started = Date.now();
+      const { id } = await queue.enqueue(job());
+      worker({ transport, random: () => 0 });
+      await until(async () => (await driver.queue.getJob(id))?.finishedOn);
+      const held = await driver.queue.getJob(id);
+      assert.equal(await held.getState(), 'completed');
+      assert.equal(held.attemptsMade, 2);
+      assert.ok(held.finishedOn - started >= 400, 'not before Retry-After');
+      // A refused message fails at once, its reason redacted.
+      const refusing = fakeTransport(() => ({
+        successful: false,
+        errorMessages: ['550 no such user ada@example.com'],
+        errors: [
+          {
+            message: '550 no such user ada@example.com',
+            code: 'smtp.550',
+            category: 'rejected',
+            retryable: false,
+          },
+        ],
+        retryable: false,
+      }));
+      const second = setup(t);
+      const refused = await second.queue.enqueue(job());
+      second.worker({ transport: refusing });
+      await until(async () => (await second.driver.queue.getJob(refused.id))?.finishedOn);
+      const failed = await second.driver.queue.getJob(refused.id);
+      assert.equal(await failed.getState(), 'failed');
+      assert.equal(failed.attemptsMade, 1);
+      assert.doesNotMatch(failed.failedReason, /ada@example\.com/);
+      assert.match(failed.failedReason, /^smtp\.550/);
+    },
+  );
 
-test(
-  'BullMQ (Valkey): high priority runs before low, and a schedule is a delay',
-  { skip },
-  async (t) => {
+  it('should run high priority before low, and make a schedule a delay', { skip }, async (t) => {
     const { queue, worker } = setup(t);
     const order = [];
     const transport = fakeTransport((message) => {
@@ -163,41 +157,37 @@ test(
     assert.deepEqual(order.slice(0, 3), ['high', 'low-1', 'low-2']);
     assert.equal(order[3], 'later');
     assert.ok(Date.now() - started >= 500);
-  },
-);
+  });
 
-test(
-  'BullMQ (Valkey): a worker closed mid-job gives it back without spending an attempt',
-  { skip },
-  async (t) => {
-    const { driver, queue, worker } = setup(t);
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    // The renderer waits until the worker closes: the job is not yet sent.
-    const renderer = { render: () => gate.then(() => Promise.reject(new Error('aborted'))) };
-    const { id } = await queue.enqueue({
-      ...job(),
-      kind: 'template',
-      template: 'x',
-      content: undefined,
-    });
-    const consumer = worker({ transport: fakeTransport(), renderer });
-    await until(async () => (await (await driver.queue.getJob(id))?.getState()) === 'active');
-    const closing = consumer.close({ timeoutMilliseconds: 200 });
-    setTimeout(release, 300);
-    await closing;
-    const held = await driver.queue.getJob(id);
-    assert.equal(held.attemptsMade, 0);
-    assert.ok(['waiting', 'prioritized', 'wait'].includes(await held.getState()));
-  },
-);
+  it(
+    'should give back the job of a worker closed mid-job without spending an attempt',
+    { skip },
+    async (t) => {
+      const { driver, queue, worker } = setup(t);
+      let release;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      // The renderer waits until the worker closes: the job is not yet sent.
+      const renderer = { render: () => gate.then(() => Promise.reject(new Error('aborted'))) };
+      const { id } = await queue.enqueue({
+        ...job(),
+        kind: 'template',
+        template: 'x',
+        content: undefined,
+      });
+      const consumer = worker({ transport: fakeTransport(), renderer });
+      await until(async () => (await (await driver.queue.getJob(id))?.getState()) === 'active');
+      const closing = consumer.close({ timeoutMilliseconds: 200 });
+      setTimeout(release, 300);
+      await closing;
+      const held = await driver.queue.getJob(id);
+      assert.equal(held.attemptsMade, 0);
+      assert.ok(['waiting', 'prioritized', 'wait'].includes(await held.getState()));
+    },
+  );
 
-test(
-  'BullMQ (Valkey): a Worker without the strategy of the driver fails loudly',
-  { skip },
-  async (t) => {
+  it('should fail loudly on a Worker without the strategy of the driver', { skip }, async (t) => {
     const prefix = `mailer-test-${randomUUID()}`;
     const connection = connectionOf();
     const driver = createBullMQDriver({ bullmq: { Queue }, connection, prefix });
@@ -221,54 +211,54 @@ test(
     await until(() => errors.length > 0);
     assert.match(errors[0], /Unknown backoff strategy alexify-mailer/);
     assert.ok(await driver.queue.getJob(id));
-  },
-);
+  });
 
-test(
-  'BullMQ (Valkey): the jobs of a channel run on a queue of their own, sealed, named by it',
-  { skip },
-  async (t) => {
-    const codec = {
-      encode: (text) => Buffer.from(text).toString('base64'),
-      decode: (text) => Buffer.from(text, 'base64').toString(),
-    };
-    const email = setup(t, { queueName: 'email' });
-    const sms = setup(t, { queueName: 'sms' });
-    const channelQueue = createQueue({ driver: sms.driver, audit: sms.audit, codec });
-    const key = randomUUID();
-    const mail = await email.queue.enqueue(job({ idempotencyKey: key }));
-    const otp = await channelQueue.enqueue({
-      channel: 'sms',
-      kind: 'content',
-      to: '+380671234567',
-      text: 'Your code is 1234',
-      idempotencyKey: key,
-      priority: 'high',
-    });
-    assert.notEqual(otp.id, mail.id);
-    const held = await sms.driver.queue.getJob(otp.id);
-    assert.equal(held.name, 'sms');
-    assert.equal(typeof held.data.enc, 'string');
-    assert.equal('channel' in held.data, false);
-    assert.equal(await email.driver.queue.getJob(otp.id), undefined);
-    const mailTransport = fakeTransport();
-    const smsTransport = fakeTransport(() => ({ ...sent('SM1'), state: 'accepted' }));
-    email.worker({ transport: mailTransport });
-    const consumer = channelQueue.createWorker({ transport: smsTransport });
-    t.after(() => consumer.close({ timeoutMilliseconds: 1000 }));
-    await until(async () => (await sms.driver.queue.getJob(otp.id))?.finishedOn);
-    await until(async () => (await email.driver.queue.getJob(mail.id))?.finishedOn);
-    assert.equal(smsTransport.calls.length, 1);
-    assert.equal(smsTransport.calls[0].message.to, '+380671234567');
-    assert.equal(mailTransport.calls.length, 1);
-    assert.deepEqual(
-      sms.audit.eventsOf(otp.correlationId).map((event) => [event.state, event.channel]),
-      [
-        ['queued', 'sms'],
-        ['rendered', 'sms'],
-        ['submitted', 'sms'],
-        ['accepted', 'sms'],
-      ],
-    );
-  },
-);
+  it(
+    'should run the jobs of a channel on a queue of their own, sealed, named by it',
+    { skip },
+    async (t) => {
+      const codec = {
+        encode: (text) => Buffer.from(text).toString('base64'),
+        decode: (text) => Buffer.from(text, 'base64').toString(),
+      };
+      const email = setup(t, { queueName: 'email' });
+      const sms = setup(t, { queueName: 'sms' });
+      const channelQueue = createQueue({ driver: sms.driver, audit: sms.audit, codec });
+      const key = randomUUID();
+      const mail = await email.queue.enqueue(job({ idempotencyKey: key }));
+      const otp = await channelQueue.enqueue({
+        channel: 'sms',
+        kind: 'content',
+        to: '+380671234567',
+        text: 'Your code is 1234',
+        idempotencyKey: key,
+        priority: 'high',
+      });
+      assert.notEqual(otp.id, mail.id);
+      const held = await sms.driver.queue.getJob(otp.id);
+      assert.equal(held.name, 'sms');
+      assert.equal(typeof held.data.enc, 'string');
+      assert.equal('channel' in held.data, false);
+      assert.equal(await email.driver.queue.getJob(otp.id), undefined);
+      const mailTransport = fakeTransport();
+      const smsTransport = fakeTransport(() => ({ ...sent('SM1'), state: 'accepted' }));
+      email.worker({ transport: mailTransport });
+      const consumer = channelQueue.createWorker({ transport: smsTransport });
+      t.after(() => consumer.close({ timeoutMilliseconds: 1000 }));
+      await until(async () => (await sms.driver.queue.getJob(otp.id))?.finishedOn);
+      await until(async () => (await email.driver.queue.getJob(mail.id))?.finishedOn);
+      assert.equal(smsTransport.calls.length, 1);
+      assert.equal(smsTransport.calls[0].message.to, '+380671234567');
+      assert.equal(mailTransport.calls.length, 1);
+      assert.deepEqual(
+        sms.audit.eventsOf(otp.correlationId).map((event) => [event.state, event.channel]),
+        [
+          ['queued', 'sms'],
+          ['rendered', 'sms'],
+          ['submitted', 'sms'],
+          ['accepted', 'sms'],
+        ],
+      );
+    },
+  );
+});

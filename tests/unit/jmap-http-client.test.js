@@ -1,7 +1,7 @@
 // Ported from upyo v0.7.0 (packages/jmap/src/http-client.test.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-const { describe, it, test } = require('node:test');
+const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { JmapHttpClient } = require('../../src/jmap/http-client.js');
 const { createJmapConfig } = require('../../src/jmap/config.js');
@@ -235,47 +235,49 @@ describe('JmapHttpClient', () => {
   });
 });
 
-test('caller cancellation clears the retry backoff', async () => {
-  const originalFetch = globalThis.fetch;
-  const controller = new AbortController();
-  let calls = 0;
-  let abortedAt = 0;
-  // Changed after the port: the body is read from its stream rather than
-  // through response.text(), so the abort is scheduled from fetch, to land
-  // in the backoff that follows the 503.
-  globalThis.fetch = () => {
-    calls++;
-    setTimeout(() => {
-      abortedAt = Date.now();
-      controller.abort('stop retry');
-    }, 20);
-    return Promise.resolve(new Response('Unavailable.', { status: 503 }));
-  };
-  try {
-    const client = new JmapHttpClient(
-      createJmapConfig({
-        sessionUrl: 'https://example.com/session',
-        bearerToken: 'token',
-        retries: 3,
-      }),
-    );
-    await assert.rejects(
-      client.executeRequest(
-        'https://example.com/api',
-        {
-          using: [],
-          methodCalls: [],
-        },
-        controller.signal,
-      ),
-      (e) => e === 'stop retry',
-    );
-    assert.ok(
-      Date.now() - abortedAt < 800,
-      'Cancellation must not wait for the one-second retry backoff.',
-    );
-    assert.equal(calls, 1);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+describe('JmapHttpClient retries', () => {
+  it('should clear the retry backoff on caller cancellation', async () => {
+    const originalFetch = globalThis.fetch;
+    const controller = new AbortController();
+    let calls = 0;
+    let abortedAt = 0;
+    // Changed after the port: the body is read from its stream rather than
+    // through response.text(), so the abort is scheduled from fetch, to land
+    // in the backoff that follows the 503.
+    globalThis.fetch = () => {
+      calls++;
+      setTimeout(() => {
+        abortedAt = Date.now();
+        controller.abort('stop retry');
+      }, 20);
+      return Promise.resolve(new Response('Unavailable.', { status: 503 }));
+    };
+    try {
+      const client = new JmapHttpClient(
+        createJmapConfig({
+          sessionUrl: 'https://example.com/session',
+          bearerToken: 'token',
+          retries: 3,
+        }),
+      );
+      await assert.rejects(
+        client.executeRequest(
+          'https://example.com/api',
+          {
+            using: [],
+            methodCalls: [],
+          },
+          controller.signal,
+        ),
+        (e) => e === 'stop retry',
+      );
+      assert.ok(
+        Date.now() - abortedAt < 800,
+        'Cancellation must not wait for the one-second retry backoff.',
+      );
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

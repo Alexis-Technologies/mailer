@@ -12,9 +12,7 @@ const {
 } = require('../helpers/plunk/test-config.js');
 
 // Only run E2E tests if environment is configured
-const describeE2E = isE2eTestingEnabled() ? describe : describe.skip;
-
-describeE2E('PlunkTransport E2E', () => {
+describe('PlunkTransport E2E', { skip: !isE2eTestingEnabled() }, () => {
   let transport;
 
   it('should initialize transport with test config', () => {
@@ -220,7 +218,7 @@ describeE2E('PlunkTransport E2E', () => {
 });
 
 describe('PlunkTransport E2E quota helpers', () => {
-  it('only skips batches when all failures are quota limits', () => {
+  it('should only skip batches when all failures are quota limits', () => {
     const success = { successful: true, messageId: 'sent' };
     const quotaLimit = createFailedReceipt('Plunk transactional limit.', {
       provider: 'plunk',

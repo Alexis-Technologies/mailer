@@ -6,7 +6,7 @@
 // Changed after the port: the events are `message.*` (were `email.*`), and
 // their texts name a message, as a message of a channel is logged too.
 
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 const { createFailedReceipt } = require('../../src/core/receipt.js');
 const { createMessage } = require('../../src/core/message.js');
@@ -34,7 +34,7 @@ const message = createMessage({
 // recordMessage is not a boolean) are in tests/types/logger.test-d.ts.
 
 describe('LoggerTransport', () => {
-  it('logs standalone sends and returns a synthetic receipt', async () => {
+  it('should log standalone sends and return a synthetic receipt', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({ logger: recorder.logger });
       const typedTransport = transport;
@@ -78,7 +78,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('supports custom categories, levels, and full message recording', async () => {
+  it('should support custom categories, levels, and full message recording', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({
         logger: recorder.logger,
@@ -105,7 +105,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('renders message subjects and text content inline', async () => {
+  it('should render message subjects and text content inline', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({
         logger: recorder.logger,
@@ -125,7 +125,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('renders failed receipts inline', async () => {
+  it('should render failed receipts inline', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       base.nextReceipt = createFailedReceipt('Provider rejected the message.', {
@@ -149,7 +149,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('uses HTML inline only when plain text is undefined', async () => {
+  it('should use HTML inline only when plain text is undefined', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({
         logger: recorder.logger,
@@ -182,7 +182,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('decorates a transport without changing successful receipts', async () => {
+  it('should decorate a transport without changing successful receipts', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       const transport = new LoggerTransport({
@@ -216,7 +216,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('logs and preserves failed receipts', async () => {
+  it('should log and preserve failed receipts', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       base.nextReceipt = createFailedReceipt('Provider rejected the message.', {
@@ -250,7 +250,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('logs thrown errors and rethrows the original value', async () => {
+  it('should log thrown errors and rethrow the original value', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       const error = new TypeError('Transport failed.');
@@ -281,7 +281,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('delegates sendMany while logging each message and receipt', async () => {
+  it('should delegate sendMany while logging each message and receipt', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       const transport = new LoggerTransport({
@@ -338,7 +338,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('closes buffered receipts when the sendMany consumer stops early', async () => {
+  it('should close buffered receipts when the sendMany consumer stops early', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -363,7 +363,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('does not send more messages when a sequential consumer stops early', async () => {
+  it('should not send more messages when a sequential consumer stops early', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -387,7 +387,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('does not advance a prefetched batch after its consumer stops', async () => {
+  it('should not advance a prefetched batch after its consumer stops', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -417,7 +417,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('logs every pending message when sendMany throws', async () => {
+  it('should log every pending message when sendMany throws', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -471,7 +471,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('keeps batch errors without a message on one line', async () => {
+  it('should keep batch errors without a message on one line', async () => {
     await withRecorder(async (recorder) => {
       const error = new TypeError('Batch transport failed before consuming.');
       const base = new RecordingTransport();
@@ -503,7 +503,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('handles synchronous sendMany input in log-only mode', async () => {
+  it('should handle synchronous sendMany input in log-only mode', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({ logger: recorder.logger });
       const secondMessage = createMessage({
@@ -528,7 +528,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('rejects an already aborted standalone send without logging', async () => {
+  it('should reject an already aborted standalone send without logging', async () => {
     await withRecorder(async (recorder) => {
       const controller = new AbortController();
       controller.abort();
@@ -541,7 +541,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('disposes an asynchronous wrapped transport', async () => {
+  it('should dispose an asynchronous wrapped transport', async () => {
     const base = new AsyncDisposableTransport();
     const transport = new LoggerTransport({
       logger: createRecorder().logger,
@@ -553,7 +553,7 @@ describe('LoggerTransport', () => {
     assert.ok(base.disposed);
   });
 
-  it('falls back to disposing a synchronous wrapped transport', async () => {
+  it('should fall back to disposing a synchronous wrapped transport', async () => {
     const base = new DisposableTransport();
     const transport = new LoggerTransport({
       logger: createRecorder().logger,

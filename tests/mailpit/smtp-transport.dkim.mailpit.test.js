@@ -3,7 +3,7 @@
 
 const { SmtpTransport } = require('../../src/smtp/index.js');
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { MailpitClient } = require('../helpers/smtp/mailpit-client.js');
 const { waitForMailpitDelivery } = require('../helpers/smtp/mailpit-delivery-utils.js');
 const {
@@ -51,7 +51,7 @@ describe(
       await transport.closeAllConnections();
     };
 
-    test('should send DKIM-signed email to Mailpit', async () => {
+    it('should send DKIM-signed email to Mailpit', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const message = createTestMessage({
@@ -96,7 +96,7 @@ describe(
       }
     });
 
-    test('should include signed headers in DKIM-Signature', async () => {
+    it('should include signed headers in DKIM-Signature', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const message = createTestMessage({
@@ -129,7 +129,7 @@ describe(
       }
     });
 
-    test('should send DKIM-signed HTML email to Mailpit', async () => {
+    it('should send DKIM-signed HTML email to Mailpit', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const message = createTestMessage({
@@ -163,7 +163,7 @@ describe(
       }
     });
 
-    test('should send DKIM-signed email with attachments to Mailpit', async () => {
+    it('should send DKIM-signed email with attachments to Mailpit', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const textContent = 'DKIM test attachment content';
@@ -208,7 +208,7 @@ describe(
       }
     });
 
-    test('should send DKIM-signed email with non-ASCII content to Mailpit', async () => {
+    it('should send DKIM-signed email with non-ASCII content to Mailpit', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const message = createTestMessage({
@@ -243,7 +243,7 @@ describe(
       }
     });
 
-    test('should send multiple DKIM-signed emails with sendMany to Mailpit', async () => {
+    it('should send multiple DKIM-signed emails with sendMany to Mailpit', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const messages = [
@@ -295,7 +295,7 @@ describe(
       }
     });
 
-    test('should verify DKIM-Signature header structure in Mailpit', async () => {
+    it('should verify DKIM-Signature header structure in Mailpit', async () => {
       const { transport, mailpitClient } = await setupTest();
       try {
         const message = createTestMessage({
@@ -330,7 +330,7 @@ describe(
       }
     });
 
-    test('should use custom canonicalization in DKIM signature', async () => {
+    it('should use custom canonicalization in DKIM signature', async () => {
       const config = getTestConfig();
       const customDkimConfig = {
         signatures: [

@@ -1,5 +1,5 @@
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -11,208 +11,210 @@ const ROOT = path.join(__dirname, '../..');
 const run = (script, args) =>
   spawnSync(process.execPath, [path.join(ROOT, script), ...args], { cwd: ROOT, encoding: 'utf8' });
 
-test('Scripts: a subpath is measured on top of the root entry', async () => {
-  const { subpathsOf, extrasOf } = require('../../scripts/size.js');
-  const subpaths = subpathsOf({
-    '.': { types: './index.d.ts', default: './index.js' },
-    './smtp': { types: './src/smtp/index.d.ts', default: './src/smtp/index.js' },
-    './mime': { types: './src/mime/index.d.ts', default: './src/mime/index.js' },
-  });
-  assert.deepStrictEqual(
-    subpaths.map(({ label, subpath, key }) => [label, subpath, key]),
-    [
-      ['Smtp (./smtp) on top of the Node entry', './src/smtp/index.js', './smtp'],
-      ['Mime (./mime) on top of the Node entry', './src/mime/index.js', './mime'],
-    ],
-  );
-  // A fake measure: a size per subpath in the bundle, over a core of 1000.
-  const sizes = { './src/smtp/index.js': 400, './src/mime/index.js': 70 };
-  const size = (entry, list) => {
-    let total = 1000;
-    for (const subpath of list) total += sizes[subpath];
-    return { label: entry.label, raw: total * 3, min: total * 2, gzip: total };
-  };
-  const core = { label: 'core', raw: 3000, min: 2000, gzip: 1000 };
-  const extras = await extrasOf(core, size, subpaths);
-  assert.deepStrictEqual(
-    extras.map(({ gzip, min, raw, key }) => [gzip, min, raw, key]),
-    [
-      [400, 800, 1200, './smtp'],
-      [70, 140, 210, './mime'],
-    ],
-  );
-});
-
-test('Scripts: every entry of the exports map has a size budget, and only those', () => {
-  const { budgetProblems } = require('../../scripts/size.js');
-  assert.deepStrictEqual(
-    budgetProblems(require('../../scripts/size-budgets.json'), pkg.exports),
-    [],
-  );
-  const exportsMap = { '.': {}, './smtp': {}, './mime': {} };
-  assert.deepStrictEqual(budgetProblems({ '.': 8, './smtp': 0, './jmap': 1 }, exportsMap), [
-    './mime has no budget',
-    './smtp needs a budget of a positive number of kilobytes',
-    './jmap has a budget but is not in the exports map',
-  ]);
-  assert.deepStrictEqual(
-    budgetProblems({ '.': '8', './smtp': 1, './mime': Infinity }, exportsMap),
-    [
-      '. needs a budget of a positive number of kilobytes',
-      './mime needs a budget of a positive number of kilobytes',
-    ],
-  );
-});
-
-test('Scripts: size reports the entries and, with --check, enforces their budgets', (t) => {
-  const { SUBPATHS } = require('../../scripts/size.js');
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-size-'));
-  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const write = (name, budgets) => {
-    const file = path.join(directory, name);
-    fs.writeFileSync(file, JSON.stringify(budgets));
-    return file;
-  };
-  const everyEntry = (limit) => {
-    const budgets = {};
-    for (const key of Object.keys(pkg.exports)) budgets[key] = limit;
-    return budgets;
-  };
-
-  const ok = run('scripts/size.js', ['--check', '--budgets', write('ok.json', everyEntry(100))]);
-  assert.strictEqual(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /\| Node entry \(index\.js\) \|/);
-  for (const { label } of SUBPATHS) assert.ok(ok.stdout.includes(`| ${label} |`), label);
-
-  // Without --check the budgets are not read.
-  const report = run('scripts/size.js', ['--budgets', path.join(directory, 'none.json')]);
-  assert.strictEqual(report.status, 0, report.stderr);
-
-  const over = run('scripts/size.js', [
-    '--check',
-    '--budgets',
-    write('over.json', everyEntry(0.001)),
-  ]);
-  assert.strictEqual(over.status, 1);
-  assert.match(over.stderr, /Bundle budget exceeded: Node entry/);
-  for (const { label } of SUBPATHS) {
-    assert.ok(over.stderr.includes(`Bundle budget exceeded: ${label}`), label);
-  }
-
-  const { './smtp': smtp, ...missing } = everyEntry(100);
-  const unbudgeted = run('scripts/size.js', [
-    '--check',
-    '--budgets',
-    write('missing.json', missing),
-  ]);
-  assert.strictEqual(unbudgeted.status, 1);
-  assert.match(unbudgeted.stderr, /missing\.json: \.\/smtp has no budget/);
-  assert.strictEqual(unbudgeted.stdout, '');
-});
-
-test('Scripts: check-pack wants every file of the exports map and nothing else', () => {
-  const { packProblems } = require('../../scripts/check-pack.js');
-  const manifest = {
-    main: 'index.js',
-    types: 'index.d.ts',
-    exports: {
+describe('Scripts', () => {
+  it('should measure a subpath on top of the root entry', async () => {
+    const { subpathsOf, extrasOf } = require('../../scripts/size.js');
+    const subpaths = subpathsOf({
       '.': { types: './index.d.ts', default: './index.js' },
       './smtp': { types: './src/smtp/index.d.ts', default: './src/smtp/index.js' },
-    },
-  };
-  const complete = [
-    'package.json',
-    'README.md',
-    'CHANGELOG.md',
-    'LICENSE',
-    'SECURITY.md',
-    'index.js',
-    'index.d.ts',
-    'src/smtp/index.js',
-    'src/smtp/index.d.ts',
-    'src/smtp/smtp-connection.js',
-  ];
-  assert.deepStrictEqual(packProblems(complete, manifest), []);
-  const broken = complete.filter((file) => file !== 'src/smtp/index.d.ts' && file !== 'LICENSE');
-  broken.push('tests/unit/smtp.test.js', 'docs/index.md', 'scripts/size.js', 'src/smtp/notes.md');
-  assert.deepStrictEqual(packProblems(broken, manifest), [
-    'LICENSE is missing from the tarball',
-    'src/smtp/index.d.ts is missing from the tarball',
-    'tests/unit/smtp.test.js should not be in the tarball',
-    'docs/index.md should not be in the tarball',
-    'scripts/size.js should not be in the tarball',
-    'src/smtp/notes.md should not be in the tarball',
-  ]);
-});
-
-test('Scripts: CONTRIBUTING lists the gates of prepublishOnly, in its order', () => {
-  // Before: CONTRIBUTING said prepublishOnly ran no size gate, which it had
-  // run since 1.0, with test:runtime and check:pack it did not name.
-  const text = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
-  const section = text.slice(text.indexOf('## Before opening a PR'));
-  const start = section.indexOf('```bash\n') + '```bash\n'.length;
-  const block = section.slice(start, section.indexOf('\n```', start));
-  assert.deepStrictEqual(block.split('\n'), pkg.scripts.prepublishOnly.split(' && '));
-});
-
-test('Scripts: check-dts compiles the types of every entry of the exports map', () => {
-  const { typesOf } = require('../../scripts/check-dts.js');
-  assert.deepStrictEqual(
-    typesOf(pkg.exports),
-    Object.values(pkg.exports).map((entry) => entry.types),
-  );
-  assert.strictEqual(typesOf(pkg.exports)[0], './index.d.ts');
-});
-
-test('Scripts: test:stores fails rather than skip when a store is not given', () => {
-  const env = { ...process.env, MONGODB_URL: '', BULLMQ_REDIS_URL: '' };
-  const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts/test-stores.js')], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    env,
+      './mime': { types: './src/mime/index.d.ts', default: './src/mime/index.js' },
+    });
+    assert.deepStrictEqual(
+      subpaths.map(({ label, subpath, key }) => [label, subpath, key]),
+      [
+        ['Smtp (./smtp) on top of the Node entry', './src/smtp/index.js', './smtp'],
+        ['Mime (./mime) on top of the Node entry', './src/mime/index.js', './mime'],
+      ],
+    );
+    // A fake measure: a size per subpath in the bundle, over a core of 1000.
+    const sizes = { './src/smtp/index.js': 400, './src/mime/index.js': 70 };
+    const size = (entry, list) => {
+      let total = 1000;
+      for (const subpath of list) total += sizes[subpath];
+      return { label: entry.label, raw: total * 3, min: total * 2, gzip: total };
+    };
+    const core = { label: 'core', raw: 3000, min: 2000, gzip: 1000 };
+    const extras = await extrasOf(core, size, subpaths);
+    assert.deepStrictEqual(
+      extras.map(({ gzip, min, raw, key }) => [gzip, min, raw, key]),
+      [
+        [400, 800, 1200, './smtp'],
+        [70, 140, 210, './mime'],
+      ],
+    );
   });
-  assert.strictEqual(result.status, 1);
-  assert.match(result.stderr, /needs MONGODB_URL and BULLMQ_REDIS_URL/);
-  const half = spawnSync(process.execPath, [path.join(ROOT, 'scripts/test-stores.js')], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    env: { ...env, MONGODB_URL: 'mongodb://localhost:1' },
+
+  it('should give every entry of the exports map a size budget, and only those', () => {
+    const { budgetProblems } = require('../../scripts/size.js');
+    assert.deepStrictEqual(
+      budgetProblems(require('../../scripts/size-budgets.json'), pkg.exports),
+      [],
+    );
+    const exportsMap = { '.': {}, './smtp': {}, './mime': {} };
+    assert.deepStrictEqual(budgetProblems({ '.': 8, './smtp': 0, './jmap': 1 }, exportsMap), [
+      './mime has no budget',
+      './smtp needs a budget of a positive number of kilobytes',
+      './jmap has a budget but is not in the exports map',
+    ]);
+    assert.deepStrictEqual(
+      budgetProblems({ '.': '8', './smtp': 1, './mime': Infinity }, exportsMap),
+      [
+        '. needs a budget of a positive number of kilobytes',
+        './mime needs a budget of a positive number of kilobytes',
+      ],
+    );
   });
-  assert.strictEqual(half.status, 1);
-  assert.match(half.stderr, /needs BULLMQ_REDIS_URL:/);
-});
 
-test('Scripts: check-live-runs holds every provider of a channel to a live run', () => {
-  // Before: the rule that a provider is released only after a live run was
-  // kept in memory, and nothing told which had run.
-  const { channelProvidersOf, missingRuns } = require('../../scripts/check-live-runs.js');
-  const providers = channelProvidersOf(pkg, ROOT);
-  assert.ok(providers.includes('telegram'));
-  assert.ok(providers.includes('apns'));
-  assert.ok(!providers.includes('ses'));
-  assert.ok(!providers.includes('queue'));
-  assert.deepStrictEqual(missingRuns(['a', 'b', 'c'], { a: { result: 'pass' }, b: {} }), [
-    'b',
-    'c',
-  ]);
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
-  const file = path.join(directory, 'live-runs.json');
-  fs.writeFileSync(file, '{}');
-  const missing = run('scripts/check-live-runs.js', ['--file', file]);
-  assert.strictEqual(missing.status, 1);
-  assert.match(missing.stderr, /telegram/);
-  const all = {};
-  for (const provider of providers) all[provider] = { result: 'pass' };
-  fs.writeFileSync(file, JSON.stringify(all));
-  assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
-  fs.rmSync(directory, { recursive: true });
-});
+  it('should report the entries in size and, with --check, enforce their budgets', (t) => {
+    const { SUBPATHS } = require('../../scripts/size.js');
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-size-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const write = (name, budgets) => {
+      const file = path.join(directory, name);
+      fs.writeFileSync(file, JSON.stringify(budgets));
+      return file;
+    };
+    const everyEntry = (limit) => {
+      const budgets = {};
+      for (const key of Object.keys(pkg.exports)) budgets[key] = limit;
+      return budgets;
+    };
 
-test('Scripts: provider-places lists where a provider is, changing nothing', () => {
-  const { placesOf } = require('../../scripts/provider-places.js');
-  const { places, files } = placesOf('smsclub', ROOT);
-  assert.ok(files.includes('src/smsclub'));
-  assert.ok(places.some((place) => place.file === 'package.json'));
-  assert.ok(places.some((place) => place.file === 'scripts/size-budgets.json'));
-  assert.ok(places.some((place) => place.file === 'tests/helpers/delivery/channels.js'));
+    const ok = run('scripts/size.js', ['--check', '--budgets', write('ok.json', everyEntry(100))]);
+    assert.strictEqual(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /\| Node entry \(index\.js\) \|/);
+    for (const { label } of SUBPATHS) assert.ok(ok.stdout.includes(`| ${label} |`), label);
+
+    // Without --check the budgets are not read.
+    const report = run('scripts/size.js', ['--budgets', path.join(directory, 'none.json')]);
+    assert.strictEqual(report.status, 0, report.stderr);
+
+    const over = run('scripts/size.js', [
+      '--check',
+      '--budgets',
+      write('over.json', everyEntry(0.001)),
+    ]);
+    assert.strictEqual(over.status, 1);
+    assert.match(over.stderr, /Bundle budget exceeded: Node entry/);
+    for (const { label } of SUBPATHS) {
+      assert.ok(over.stderr.includes(`Bundle budget exceeded: ${label}`), label);
+    }
+
+    const { './smtp': smtp, ...missing } = everyEntry(100);
+    const unbudgeted = run('scripts/size.js', [
+      '--check',
+      '--budgets',
+      write('missing.json', missing),
+    ]);
+    assert.strictEqual(unbudgeted.status, 1);
+    assert.match(unbudgeted.stderr, /missing\.json: \.\/smtp has no budget/);
+    assert.strictEqual(unbudgeted.stdout, '');
+  });
+
+  it('should make check-pack want every file of the exports map and nothing else', () => {
+    const { packProblems } = require('../../scripts/check-pack.js');
+    const manifest = {
+      main: 'index.js',
+      types: 'index.d.ts',
+      exports: {
+        '.': { types: './index.d.ts', default: './index.js' },
+        './smtp': { types: './src/smtp/index.d.ts', default: './src/smtp/index.js' },
+      },
+    };
+    const complete = [
+      'package.json',
+      'README.md',
+      'CHANGELOG.md',
+      'LICENSE',
+      'SECURITY.md',
+      'index.js',
+      'index.d.ts',
+      'src/smtp/index.js',
+      'src/smtp/index.d.ts',
+      'src/smtp/smtp-connection.js',
+    ];
+    assert.deepStrictEqual(packProblems(complete, manifest), []);
+    const broken = complete.filter((file) => file !== 'src/smtp/index.d.ts' && file !== 'LICENSE');
+    broken.push('tests/unit/smtp.test.js', 'docs/index.md', 'scripts/size.js', 'src/smtp/notes.md');
+    assert.deepStrictEqual(packProblems(broken, manifest), [
+      'LICENSE is missing from the tarball',
+      'src/smtp/index.d.ts is missing from the tarball',
+      'tests/unit/smtp.test.js should not be in the tarball',
+      'docs/index.md should not be in the tarball',
+      'scripts/size.js should not be in the tarball',
+      'src/smtp/notes.md should not be in the tarball',
+    ]);
+  });
+
+  it('should list the gates of prepublishOnly in CONTRIBUTING, in its order', () => {
+    // Before: CONTRIBUTING said prepublishOnly ran no size gate, which it had
+    // run since 1.0, with test:runtime and check:pack it did not name.
+    const text = fs.readFileSync(path.join(ROOT, 'CONTRIBUTING.md'), 'utf8');
+    const section = text.slice(text.indexOf('## Before opening a PR'));
+    const start = section.indexOf('```bash\n') + '```bash\n'.length;
+    const block = section.slice(start, section.indexOf('\n```', start));
+    assert.deepStrictEqual(block.split('\n'), pkg.scripts.prepublishOnly.split(' && '));
+  });
+
+  it('should compile the types of every entry of the exports map in check-dts', () => {
+    const { typesOf } = require('../../scripts/check-dts.js');
+    assert.deepStrictEqual(
+      typesOf(pkg.exports),
+      Object.values(pkg.exports).map((entry) => entry.types),
+    );
+    assert.strictEqual(typesOf(pkg.exports)[0], './index.d.ts');
+  });
+
+  it('should fail test:stores rather than skip when a store is not given', () => {
+    const env = { ...process.env, MONGODB_URL: '', BULLMQ_REDIS_URL: '' };
+    const result = spawnSync(process.execPath, [path.join(ROOT, 'scripts/test-stores.js')], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env,
+    });
+    assert.strictEqual(result.status, 1);
+    assert.match(result.stderr, /needs MONGODB_URL and BULLMQ_REDIS_URL/);
+    const half = spawnSync(process.execPath, [path.join(ROOT, 'scripts/test-stores.js')], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: { ...env, MONGODB_URL: 'mongodb://localhost:1' },
+    });
+    assert.strictEqual(half.status, 1);
+    assert.match(half.stderr, /needs BULLMQ_REDIS_URL:/);
+  });
+
+  it('should hold every provider of a channel to a live run in check-live-runs', () => {
+    // Before: the rule that a provider is released only after a live run was
+    // kept in memory, and nothing told which had run.
+    const { channelProvidersOf, missingRuns } = require('../../scripts/check-live-runs.js');
+    const providers = channelProvidersOf(pkg, ROOT);
+    assert.ok(providers.includes('telegram'));
+    assert.ok(providers.includes('apns'));
+    assert.ok(!providers.includes('ses'));
+    assert.ok(!providers.includes('queue'));
+    assert.deepStrictEqual(missingRuns(['a', 'b', 'c'], { a: { result: 'pass' }, b: {} }), [
+      'b',
+      'c',
+    ]);
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
+    const file = path.join(directory, 'live-runs.json');
+    fs.writeFileSync(file, '{}');
+    const missing = run('scripts/check-live-runs.js', ['--file', file]);
+    assert.strictEqual(missing.status, 1);
+    assert.match(missing.stderr, /telegram/);
+    const all = {};
+    for (const provider of providers) all[provider] = { result: 'pass' };
+    fs.writeFileSync(file, JSON.stringify(all));
+    assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
+    fs.rmSync(directory, { recursive: true });
+  });
+
+  it('should list where a provider is in provider-places, changing nothing', () => {
+    const { placesOf } = require('../../scripts/provider-places.js');
+    const { places, files } = placesOf('smsclub', ROOT);
+    assert.ok(files.includes('src/smsclub'));
+    assert.ok(places.some((place) => place.file === 'package.json'));
+    assert.ok(places.some((place) => place.file === 'scripts/size-budgets.json'));
+    assert.ok(places.some((place) => place.file === 'tests/helpers/delivery/channels.js'));
+  });
 });

@@ -31,7 +31,7 @@ describe('DKIM Signing', () => {
   describe('signMessage', () => {
     for (const algorithm of ['rsa-sha256', 'ed25519-sha256']) {
       for (const headerMode of ['simple', 'relaxed']) {
-        it(`verifies ${algorithm} with ${headerMode} wire headers`, async () => {
+        it(`should verify ${algorithm} with ${headerMode} wire headers`, async () => {
           const from = 'FrOm: sender@example.com';
           const subject = 'SuBjEcT: A folded\r\n\tsubject';
           const body = 'Hello\r\n';

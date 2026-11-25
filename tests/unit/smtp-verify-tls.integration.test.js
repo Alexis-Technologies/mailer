@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { describe, it } = require('node:test');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const { createServer } = require('node:net');
@@ -107,52 +107,54 @@ const setup = async (implicit, stall = '') => {
   };
 };
 
-for (const implicit of [false, true]) {
-  test(`verify negotiates real ${implicit ? 'implicit TLS' : 'STARTTLS'} and rejects untrusted certificates`, async () => {
-    const f = await setup(implicit);
-    try {
-      await f.transport.verify();
-      assert.equal(f.commands.filter((c) => c.startsWith('EHLO')).length, implicit ? 1 : 2);
-      assert.ok(f.commands.some((c) => c.startsWith('AUTH PLAIN')));
-      assert.ok(f.commands.every((c) => /^(EHLO|STARTTLS|AUTH|QUIT)\b/.test(c)));
-      f.transport.config = {
-        ...f.transport.config,
-        tls: { rejectUnauthorized: true },
-      };
-      await assert.rejects(f.transport.verify());
-    } finally {
-      await f.close();
-    }
-  });
-}
-
-for (const stage of ['greeting', 'implicit', 'STARTTLS', 'AUTH']) {
-  for (const cancel of [false, true]) {
-    test(`verify ${stage} ${cancel ? 'cancellation' : 'timeout'} releases its connection`, async () => {
-      const f = await setup(stage === 'implicit', stage);
-      const controller = new AbortController();
-      const reason = new TypeError('Canceled.');
+describe('SmtpTransport verify() over TLS', () => {
+  for (const implicit of [false, true]) {
+    it(`should negotiate real ${implicit ? 'implicit TLS' : 'STARTTLS'} and reject untrusted certificates`, async () => {
+      const f = await setup(implicit);
       try {
-        if (cancel) {
-          f.transport.config = {
-            ...f.transport.config,
-            connectionTimeout: 5000,
-            socketTimeout: 5000,
-          };
-        }
-        const pending = f.transport.verify({ signal: controller.signal });
-        const checked = assert.rejects(pending, (e) =>
-          cancel ? e === reason : e instanceof Error,
-        );
-        await f.reached.promise;
-        if (cancel) controller.abort(reason);
-        await checked;
-        await f.transport.closeAllConnections();
-        assert.ok(f.commands.every((c) => !/^(MAIL|RCPT|DATA|BDAT)\b/.test(c)));
+        await f.transport.verify();
+        assert.equal(f.commands.filter((c) => c.startsWith('EHLO')).length, implicit ? 1 : 2);
+        assert.ok(f.commands.some((c) => c.startsWith('AUTH PLAIN')));
+        assert.ok(f.commands.every((c) => /^(EHLO|STARTTLS|AUTH|QUIT)\b/.test(c)));
+        f.transport.config = {
+          ...f.transport.config,
+          tls: { rejectUnauthorized: true },
+        };
+        await assert.rejects(f.transport.verify());
       } finally {
-        controller.abort(reason);
         await f.close();
       }
     });
   }
-}
+
+  for (const stage of ['greeting', 'implicit', 'STARTTLS', 'AUTH']) {
+    for (const cancel of [false, true]) {
+      it(`should release its connection on ${stage} ${cancel ? 'cancellation' : 'timeout'}`, async () => {
+        const f = await setup(stage === 'implicit', stage);
+        const controller = new AbortController();
+        const reason = new TypeError('Canceled.');
+        try {
+          if (cancel) {
+            f.transport.config = {
+              ...f.transport.config,
+              connectionTimeout: 5000,
+              socketTimeout: 5000,
+            };
+          }
+          const pending = f.transport.verify({ signal: controller.signal });
+          const checked = assert.rejects(pending, (e) =>
+            cancel ? e === reason : e instanceof Error,
+          );
+          await f.reached.promise;
+          if (cancel) controller.abort(reason);
+          await checked;
+          await f.transport.closeAllConnections();
+          assert.ok(f.commands.every((c) => !/^(MAIL|RCPT|DATA|BDAT)\b/.test(c)));
+        } finally {
+          controller.abort(reason);
+          await f.close();
+        }
+      });
+    }
+  }
+});

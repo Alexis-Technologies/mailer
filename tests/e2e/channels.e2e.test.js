@@ -3,7 +3,7 @@
 // named in its row below. A provider is released only after this suite ran
 // on a real account (CLAUDE.md, Release process).
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { describe, it } = require('node:test');
 const { createChannelMessage } = require('../../src/channels/index.js');
 
 const env = process.env;
@@ -506,86 +506,88 @@ for (const provider of PROVIDERS) {
   const skip = missing.length > 0 ? `set ${missing.join(', ')}` : false;
   const text = `[E2E] ${provider.name}: a message of @alexify/mailer.`;
 
-  test(`E2E ${provider.name}: a text`, { skip }, async () => {
-    await pause();
-    const message = provider.message({ text });
-    const receipt = await new provider.Transport(provider.config()).send(message);
-    assertSent(receipt, message);
-    console.log(`${provider.name} text: ${receipt.messageId}`);
-  });
-
-  test(`E2E ${provider.name}: a text with a button, and a medium by URL`, { skip }, async () => {
-    await pause();
-    const transport = new provider.Transport(provider.config());
-    assertSent(
-      await transport.send(
-        provider.message({
-          text: `${text} With a button.`,
-          buttons: [
-            { type: 'url', text: 'mailerat.vercel.app', url: 'https://mailerat.vercel.app/' },
-          ],
-        }),
-      ),
-    );
-    await pause();
-    assertSent(
-      await transport.send(
-        provider.message({
-          text: `${text} With a picture.`,
-          media: [{ url: 'https://mailerat.vercel.app/logo.png', contentType: 'image/png' }],
-        }),
-      ),
-    );
-  });
-
-  test(`E2E ${provider.name}: two messages with sendMany`, { skip }, async () => {
-    await pause();
-    const transport = new provider.Transport(provider.config());
-    const receipts = [];
-    const batch = [
-      provider.message({ text: `${text} 1` }),
-      provider.message({ text: `${text} 2` }),
-    ];
-    for await (const receipt of transport.sendMany(batch)) receipts.push(receipt);
-    assert.equal(receipts.length, 2);
-    for (const receipt of receipts) assertSent(receipt);
-  });
-
-  test(`E2E ${provider.name}: verify() accepts the credentials`, { skip }, async (t) => {
-    const transport = new provider.Transport(provider.config());
-    if (typeof transport.verify !== 'function') {
-      t.skip('no verify(): its credentials are checked by a send alone');
-      return;
-    }
-    await transport.verify();
-  });
-
-  test(
-    `E2E ${provider.name}: a recipient that is none is refused, not retried`,
-    {
-      skip: skip || (provider.invalid === undefined && 'no recipient known to be none'),
-    },
-    async () => {
+  describe(`E2E ${provider.name}`, () => {
+    it('should send a text', { skip }, async () => {
       await pause();
-      const receipt = await new provider.Transport(provider.config()).send(
-        provider.invalid({ text }),
+      const message = provider.message({ text });
+      const receipt = await new provider.Transport(provider.config()).send(message);
+      assertSent(receipt, message);
+      console.log(`${provider.name} text: ${receipt.messageId}`);
+    });
+
+    it('should send a text with a button, and a medium by URL', { skip }, async () => {
+      await pause();
+      const transport = new provider.Transport(provider.config());
+      assertSent(
+        await transport.send(
+          provider.message({
+            text: `${text} With a button.`,
+            buttons: [
+              { type: 'url', text: 'mailerat.vercel.app', url: 'https://mailerat.vercel.app/' },
+            ],
+          }),
+        ),
+      );
+      await pause();
+      assertSent(
+        await transport.send(
+          provider.message({
+            text: `${text} With a picture.`,
+            media: [{ url: 'https://mailerat.vercel.app/logo.png', contentType: 'image/png' }],
+          }),
+        ),
+      );
+    });
+
+    it('should send two messages with sendMany', { skip }, async () => {
+      await pause();
+      const transport = new provider.Transport(provider.config());
+      const receipts = [];
+      const batch = [
+        provider.message({ text: `${text} 1` }),
+        provider.message({ text: `${text} 2` }),
+      ];
+      for await (const receipt of transport.sendMany(batch)) receipts.push(receipt);
+      assert.equal(receipts.length, 2);
+      for (const receipt of receipts) assertSent(receipt);
+    });
+
+    it('should accept the credentials in verify()', { skip }, async (t) => {
+      const transport = new provider.Transport(provider.config());
+      if (typeof transport.verify !== 'function') {
+        t.skip('no verify(): its credentials are checked by a send alone');
+        return;
+      }
+      await transport.verify();
+    });
+
+    it(
+      'should refuse a recipient that is none, not retry it',
+      {
+        skip: skip || (provider.invalid === undefined && 'no recipient known to be none'),
+      },
+      async () => {
+        await pause();
+        const receipt = await new provider.Transport(provider.config()).send(
+          provider.invalid({ text }),
+        );
+        assert.equal(receipt.successful, false);
+        assert.equal(receipt.retryable, false, receipt.errorMessages.join(', '));
+        assert.ok(
+          ['invalid-recipient', 'not-on-channel', 'blocked'].includes(receipt.errors[0].category),
+          receipt.errors[0].category,
+        );
+      },
+    );
+
+    it('should report refused credentials as an auth failure', { skip }, async () => {
+      await pause();
+      const receipt = await new provider.Transport(provider.refused()).send(
+        provider.message({ text }),
       );
       assert.equal(receipt.successful, false);
       assert.equal(receipt.retryable, false, receipt.errorMessages.join(', '));
-      assert.ok(
-        ['invalid-recipient', 'not-on-channel', 'blocked'].includes(receipt.errors[0].category),
-        receipt.errors[0].category,
-      );
-    },
-  );
-
-  test(`E2E ${provider.name}: refused credentials are an auth failure`, { skip }, async () => {
-    await pause();
-    const receipt = await new provider.Transport(provider.refused()).send(
-      provider.message({ text }),
-    );
-    assert.equal(receipt.successful, false);
-    assert.equal(receipt.retryable, false, receipt.errorMessages.join(', '));
-    assert.equal(receipt.errors[0].category, 'auth', receipt.errorMessages.join(', '));
+      assert.equal(receipt.errors[0].category, 'auth', receipt.errorMessages.join(', '));
+    });
   });
 }

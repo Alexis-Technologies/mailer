@@ -10,10 +10,9 @@ const {
   isE2eTestingEnabled,
 } = require('../helpers/mailtrap/test-config.js');
 
-const describeE2E = isE2eTestingEnabled() ? describe : describe.skip;
 let e2eChain = Promise.resolve();
 
-describeE2E('MailtrapTransport E2E', { concurrency: false }, () => {
+describe('MailtrapTransport E2E', { skip: !isE2eTestingEnabled(), concurrency: false }, () => {
   const waitForRateLimit = async () => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
   };
@@ -41,7 +40,7 @@ describeE2E('MailtrapTransport E2E', { concurrency: false }, () => {
     assert.ok(receipt.messageId);
   };
 
-  it('sends a simple text email to sandbox', async () => {
+  it('should send a simple text email to sandbox', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 
@@ -58,7 +57,7 @@ describeE2E('MailtrapTransport E2E', { concurrency: false }, () => {
     });
   });
 
-  it('sends an HTML email to sandbox', async () => {
+  it('should send an HTML email to sandbox', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 
@@ -78,7 +77,7 @@ describeE2E('MailtrapTransport E2E', { concurrency: false }, () => {
     });
   });
 
-  it('sends multiple emails via batch API', async () => {
+  it('should send multiple emails via batch API', async () => {
     await runE2e(async () => {
       await waitForRateLimit();
 

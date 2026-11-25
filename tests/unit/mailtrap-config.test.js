@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 const { createMailtrapConfig } = require('../../src/mailtrap/config.js');
 
 describe('createMailtrapConfig', () => {
-  it('applies default values to optional fields', () => {
+  it('should apply default values to optional fields', () => {
     const config = {
       apiToken: 'test-token',
     };
@@ -27,7 +27,7 @@ describe('createMailtrapConfig', () => {
     assert.equal(resolved.metadata, undefined);
   });
 
-  it('preserves provided optional values', () => {
+  it('should preserve provided optional values', () => {
     const config = {
       apiToken: 'test-token',
       sandbox: true,
@@ -57,7 +57,7 @@ describe('createMailtrapConfig', () => {
     assert.deepEqual(resolved.headers, { 'X-Custom': 'value' });
   });
 
-  it('copies custom headers', () => {
+  it('should copy custom headers', () => {
     const headers = { 'X-Custom': 'value' };
     const resolved = createMailtrapConfig({
       apiToken: 'test-token',
@@ -69,7 +69,7 @@ describe('createMailtrapConfig', () => {
     assert.deepEqual(resolved.headers, { 'X-Custom': 'value' });
   });
 
-  it('preserves zero timeout and retry values', () => {
+  it('should preserve zero timeout and retry values', () => {
     const resolved = createMailtrapConfig({
       apiToken: 'test-token',
       timeout: 0,
@@ -80,7 +80,7 @@ describe('createMailtrapConfig', () => {
     assert.equal(resolved.retries, 0);
   });
 
-  it('normalizes trailing slashes from base URLs', () => {
+  it('should normalize trailing slashes from base URLs', () => {
     const resolved = createMailtrapConfig({
       apiToken: 'test-token',
       sendBaseUrl: 'https://send.example.com///',
@@ -91,7 +91,7 @@ describe('createMailtrapConfig', () => {
     assert.equal(resolved.sandboxBaseUrl, 'https://sandbox.example.com');
   });
 
-  it('requires inboxId when sandbox mode is enabled', () => {
+  it('should require inboxId when sandbox mode is enabled', () => {
     assert.throws(
       () =>
         createMailtrapConfig({
@@ -105,7 +105,7 @@ describe('createMailtrapConfig', () => {
     );
   });
 
-  it('rejects non-finite numeric inbox IDs', () => {
+  it('should reject non-finite numeric inbox IDs', () => {
     for (const inboxId of [Number.NaN, Number.POSITIVE_INFINITY]) {
       assert.throws(
         () =>

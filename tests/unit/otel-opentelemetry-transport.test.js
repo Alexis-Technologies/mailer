@@ -4,7 +4,7 @@
 // Changed after the port: metric attributes follow the semantic conventions.
 
 const { describe, it } = require('node:test');
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { createFailedReceipt } = require('../../src/core/receipt.js');
 const { OpenTelemetryTransport } = require('../../src/otel/opentelemetry-transport.js');
 const {

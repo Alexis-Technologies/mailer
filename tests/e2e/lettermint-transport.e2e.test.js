@@ -10,9 +10,7 @@ const {
   isE2eTestingEnabled,
 } = require('../helpers/lettermint/test-config.js');
 
-const describeE2E = isE2eTestingEnabled() ? describe : describe.skip;
-
-describeE2E('LettermintTransport E2E', { concurrency: false }, () => {
+describe('LettermintTransport E2E', { skip: !isE2eTestingEnabled(), concurrency: false }, () => {
   const waitForRateLimit = async () => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
   };
@@ -26,7 +24,7 @@ describeE2E('LettermintTransport E2E', { concurrency: false }, () => {
     assert.ok(receipt.messageId);
   };
 
-  it('sends a simple text email', async () => {
+  it('should send a simple text email', async () => {
     await waitForRateLimit();
 
     const transport = new LettermintTransport(getTestConfig().lettermint);
@@ -41,7 +39,7 @@ describeE2E('LettermintTransport E2E', { concurrency: false }, () => {
     console.log(`Sent Lettermint text email with ID: ${receipt.messageId}`);
   });
 
-  it('sends an HTML email', async () => {
+  it('should send an HTML email', async () => {
     await waitForRateLimit();
 
     const transport = new LettermintTransport(getTestConfig().lettermint);
@@ -59,7 +57,7 @@ describeE2E('LettermintTransport E2E', { concurrency: false }, () => {
     console.log(`Sent Lettermint HTML email with ID: ${receipt.messageId}`);
   });
 
-  it('sends an email with an attachment', async () => {
+  it('should send an email with an attachment', async () => {
     await waitForRateLimit();
 
     const transport = new LettermintTransport(getTestConfig().lettermint);
@@ -85,7 +83,7 @@ describeE2E('LettermintTransport E2E', { concurrency: false }, () => {
     console.log(`Sent Lettermint attachment email with ID: ${receipt.messageId}`);
   });
 
-  it('sends multiple emails with sendMany', async () => {
+  it('should send multiple emails with sendMany', async () => {
     await waitForRateLimit();
 
     const transport = new LettermintTransport(getTestConfig().lettermint);

@@ -26,7 +26,7 @@ describe('parseMessageId()', () => {
   ];
 
   for (const [input, expected] of accepted) {
-    it(`accepts ${JSON.stringify(input)}`, () => {
+    it(`should accept ${JSON.stringify(input)}`, () => {
       assert.equal(parseMessageId(input), expected);
     });
   }
@@ -59,12 +59,12 @@ describe('parseMessageId()', () => {
   ];
 
   for (const input of rejected) {
-    it(`rejects ${JSON.stringify(input)}`, () => {
+    it(`should reject ${JSON.stringify(input)}`, () => {
       assert.equal(parseMessageId(input), undefined);
     });
   }
 
-  it('obeys the round-trip law', () => {
+  it('should obey the round-trip law', () => {
     for (const [input] of accepted) {
       const parsed = parseMessageId(input);
       assert.ok(parsed !== undefined && parsed !== null);
@@ -74,19 +74,19 @@ describe('parseMessageId()', () => {
 });
 
 describe('formatMessageId()', () => {
-  it('wraps a bare identifier in angle brackets', () => {
+  it('should wrap a bare identifier in angle brackets', () => {
     assert.equal(formatMessageId('a@b'), '<a@b>');
     assert.equal(formatMessageId('a@[x@y]'), '<a@[x@y]>');
   });
 
-  it('rejects an already bracketed identifier', () => {
+  it('should reject an already bracketed identifier', () => {
     assert.throws(() => formatMessageId('<a@b>'), {
       name: 'TypeError',
       message: /Invalid message ID/,
     });
   });
 
-  it('rejects an invalid identifier', () => {
+  it('should reject an invalid identifier', () => {
     for (const invalid of ['', 'a', 'a@', '@b', 'a@b c@d']) {
       assert.throws(() => formatMessageId(invalid), { name: 'TypeError' });
     }
@@ -94,13 +94,13 @@ describe('formatMessageId()', () => {
 });
 
 describe('generateMessageId()', () => {
-  it('roots the identifier in the given domain', () => {
+  it('should root the identifier in the given domain', () => {
     const id = generateMessageId('example.com');
     assert.ok(id.endsWith('@example.com'));
     assert.equal(parseMessageId(id), id);
   });
 
-  it('generates a distinct identifier every time', () => {
+  it('should generate a distinct identifier every time', () => {
     const ids = new Set();
     for (let index = 0; index < 100; index++) {
       ids.add(generateMessageId('example.com'));
@@ -108,13 +108,13 @@ describe('generateMessageId()', () => {
     assert.equal(ids.size, 100);
   });
 
-  it('passes an ASCII domain through unchanged', () => {
+  it('should pass an ASCII domain through unchanged', () => {
     for (const domain of ['example.com', '[192.0.2.1]', 'foo/bar', 'a!b']) {
       assert.ok(generateMessageId(domain).endsWith(`@${domain}`));
     }
   });
 
-  it('converts a Unicode DNS name to its ASCII form', () => {
+  it('should convert a Unicode DNS name to its ASCII form', () => {
     const id = generateMessageId('exämple.com');
     assert.ok(
       id.endsWith('@xn--exmple-cua.com'),
@@ -122,7 +122,7 @@ describe('generateMessageId()', () => {
     );
   });
 
-  it('converts a decomposed DNS name the same as a precomposed one', () => {
+  it('should convert a decomposed DNS name the same as a precomposed one', () => {
     // "éxample.com" spelled with a combining acute accent.
     const decomposed = generateMessageId('e\u0301xample.com');
     const precomposed = generateMessageId('\u00e9xample.com');
@@ -137,12 +137,12 @@ describe('generateMessageId()', () => {
     );
   });
 
-  it('keeps a Unicode domain that is not a DNS name verbatim', () => {
+  it('should keep a Unicode domain that is not a DNS name verbatim', () => {
     const id = generateMessageId('föö/bar');
     assert.ok(id.endsWith('@föö/bar'));
   });
 
-  it('rejects a domain that is not a valid identifier right-hand side', () => {
+  it('should reject a domain that is not a valid identifier right-hand side', () => {
     for (const domain of [
       '',
       ' ',
@@ -171,14 +171,14 @@ describe('resolveThreadingHeaders()', () => {
     content: { text: 'Test' },
   };
 
-  it('omits a field the message leaves unset', () => {
+  it('should omit a field the message leaves unset', () => {
     const resolved = resolveThreadingHeaders(createMessage(base));
 
     assert.equal(resolved.size, 0);
     assert.ok(!resolved.has('In-Reply-To'));
   });
 
-  it('maps an empty list to null', () => {
+  it('should map an empty list to null', () => {
     const resolved = resolveThreadingHeaders(createMessage({ ...base, inReplyTo: [] }));
 
     assert.ok(resolved.has('In-Reply-To'));
@@ -186,7 +186,7 @@ describe('resolveThreadingHeaders()', () => {
     assert.ok(!resolved.has('References'));
   });
 
-  it('formats the identifiers of a populated list', () => {
+  it('should format the identifiers of a populated list', () => {
     const resolved = resolveThreadingHeaders(
       createMessage({
         ...base,
@@ -199,7 +199,7 @@ describe('resolveThreadingHeaders()', () => {
     assert.equal(resolved.get('References'), '<120@example.com> <121@example.com>');
   });
 
-  it('rejects an invalid identifier a hand-built message carries', () => {
+  it('should reject an invalid identifier a hand-built message carries', () => {
     assert.throws(
       () =>
         resolveThreadingHeaders({

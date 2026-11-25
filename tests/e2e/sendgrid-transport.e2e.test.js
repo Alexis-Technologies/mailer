@@ -11,9 +11,7 @@ const {
 } = require('../helpers/sendgrid/test-config.js');
 
 // Only run E2E tests if environment is configured
-const describeE2E = isE2eTestingEnabled() ? describe : describe.skip;
-
-describeE2E('SendGridTransport E2E', () => {
+describe('SendGridTransport E2E', { skip: !isE2eTestingEnabled() }, () => {
   let transport;
 
   it('should initialize transport with test config', () => {

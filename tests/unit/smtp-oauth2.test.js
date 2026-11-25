@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const {
   formatOauthbearer,
   formatXoauth2,
@@ -19,7 +19,7 @@ const decodeBase64 = (value) => {
 };
 
 describe('formatXoauth2()', () => {
-  test('matches the published Google XOAUTH2 vector', () => {
+  it('should match the published Google XOAUTH2 vector', () => {
     // From https://developers.google.com/workspace/gmail/imap/xoauth2-protocol
     const result = formatXoauth2(
       'someuser@example.com',
@@ -32,12 +32,12 @@ describe('formatXoauth2()', () => {
     );
   });
 
-  test('produces the documented control-character layout', () => {
+  it('should produce the documented control-character layout', () => {
     const decoded = decodeBase64(formatXoauth2('u@e.com', 'tok'));
     assert.equal(decoded, 'user=u@e.com\x01auth=Bearer tok\x01\x01');
   });
 
-  test('encodes non-ASCII users without throwing', () => {
+  it('should encode non-ASCII users without throwing', () => {
     const decoded = decodeBase64(formatXoauth2('관리자@example.com', 'tok'));
     // UTF-8 bytes of the Hangul characters must be preserved.
     const expected = new TextEncoder().encode('user=관리자@example.com\x01auth=Bearer tok\x01\x01');
@@ -47,7 +47,7 @@ describe('formatXoauth2()', () => {
 });
 
 describe('formatOauthbearer()', () => {
-  test('matches the RFC 7628 OAUTHBEARER vector', () => {
+  it('should match the RFC 7628 OAUTHBEARER vector', () => {
     // From RFC 7628 §4.1.
     const result = formatOauthbearer(
       'user@example.com',
@@ -63,35 +63,35 @@ describe('formatOauthbearer()', () => {
     );
   });
 
-  test('omits host and port when not provided', () => {
+  it('should omit host and port when not provided', () => {
     const decoded = decodeBase64(formatOauthbearer('u@e.com', 'tok'));
     assert.equal(decoded, 'n,a=u@e.com,\x01auth=Bearer tok\x01\x01');
   });
 
-  test('escapes commas and equals signs in the authzid', () => {
+  it('should escape commas and equals signs in the authzid', () => {
     const decoded = decodeBase64(formatOauthbearer('a,b=c@example.com', 'tok'));
     assert.equal(decoded, 'n,a=a=2Cb=3Dc@example.com,\x01auth=Bearer tok\x01\x01');
   });
 });
 
 describe('selectOAuth2Mechanism()', () => {
-  test('prefers XOAUTH2 when both are advertised', () => {
+  it('should prefer XOAUTH2 when both are advertised', () => {
     assert.equal(
       selectOAuth2Mechanism(['AUTH PLAIN LOGIN XOAUTH2 OAUTHBEARER', 'HELP']),
       'xoauth2',
     );
   });
 
-  test('falls back to OAUTHBEARER when XOAUTH2 is absent', () => {
+  it('should fall back to OAUTHBEARER when XOAUTH2 is absent', () => {
     assert.equal(selectOAuth2Mechanism(['AUTH PLAIN OAUTHBEARER']), 'oauthbearer');
   });
 
-  test('defaults to xoauth2 when neither is advertised', () => {
+  it('should default to xoauth2 when neither is advertised', () => {
     assert.equal(selectOAuth2Mechanism(['AUTH PLAIN LOGIN']), 'xoauth2');
     assert.equal(selectOAuth2Mechanism([]), 'xoauth2');
   });
 
-  test('handles the AUTH= capability form', () => {
+  it('should handle the AUTH= capability form', () => {
     // The first mechanism is glued to the keyword, e.g. `AUTH=XOAUTH2 ...`.
     assert.equal(selectOAuth2Mechanism(['AUTH=XOAUTH2 OAUTHBEARER']), 'xoauth2');
     assert.equal(selectOAuth2Mechanism(['AUTH=OAUTHBEARER']), 'oauthbearer');
@@ -99,7 +99,7 @@ describe('selectOAuth2Mechanism()', () => {
 });
 
 describe('OAuth2TokenManager', () => {
-  test('returns a static access token verbatim', async () => {
+  it('should return a static access token verbatim', async () => {
     const auth = {
       user: 'u@e.com',
       accessToken: 'static-token',
@@ -108,7 +108,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(await manager.getAccessToken(), 'static-token');
   });
 
-  test('invokes a synchronous token provider', async () => {
+  it('should invoke a synchronous token provider', async () => {
     let calls = 0;
     const auth = {
       user: 'u@e.com',
@@ -123,7 +123,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(calls, 2, 'provider is called for every authentication');
   });
 
-  test('invokes an asynchronous token provider', async () => {
+  it('should invoke an asynchronous token provider', async () => {
     const auth = {
       user: 'u@e.com',
       accessToken: () => Promise.resolve('async-token'),
@@ -132,7 +132,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(await manager.getAccessToken(), 'async-token');
   });
 
-  test('exchanges a refresh token and caches the result', async () => {
+  it('should exchange a refresh token and cache the result', async () => {
     let calls = 0;
     let lastBody;
     const fetchFn = (_input, init) => {
@@ -168,7 +168,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(calls, 1, 'cached token is reused; no second fetch');
   });
 
-  test('calls fetchFn without binding it to the manager', async () => {
+  it('should call fetchFn without binding it to the manager', async () => {
     const receivers = [];
     const recordingFetch = function () {
       receivers.push(this);
@@ -195,7 +195,7 @@ describe('OAuth2TokenManager', () => {
     assert.notStrictEqual(receivers[0], manager);
   });
 
-  test('refetches when the cached token is (near) expiry', async () => {
+  it('should refetch when the cached token is (near) expiry', async () => {
     let calls = 0;
     const fetchFn = () => {
       calls++;
@@ -219,7 +219,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(calls, 2);
   });
 
-  test('coalesces concurrent refreshes into a single request', async () => {
+  it('should coalesce concurrent refreshes into a single request', async () => {
     let calls = 0;
     const fetchFn = () => {
       calls++;
@@ -259,7 +259,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(calls, 1, 'concurrent refreshes are coalesced into one request');
   });
 
-  test('throws SmtpAuthError on a non-OK token response', async () => {
+  it('should throw SmtpAuthError on a non-OK token response', async () => {
     const fetchFn = () =>
       Promise.resolve(
         new Response(JSON.stringify({ error: 'invalid_grant' }), {
@@ -280,7 +280,7 @@ describe('OAuth2TokenManager', () => {
     );
   });
 
-  test('parses a string expires_in', async () => {
+  it('should parse a string expires_in', async () => {
     let calls = 0;
     const fetchFn = () => {
       calls++;
@@ -305,7 +305,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(calls, 2);
   });
 
-  test('falls back to the default lifetime for invalid expires_in', async () => {
+  it('should fall back to the default lifetime for invalid expires_in', async () => {
     for (const expiresIn of [-100, '100abc', '-5', 'Infinity', '1e309', null]) {
       let calls = 0;
       const fetchFn = () => {
@@ -337,7 +337,7 @@ describe('OAuth2TokenManager', () => {
     }
   });
 
-  test('reuses short-lived tokens within their lifetime', async () => {
+  it('should reuse short-lived tokens within their lifetime', async () => {
     let calls = 0;
     const fetchFn = () => {
       calls++;
@@ -363,7 +363,7 @@ describe('OAuth2TokenManager', () => {
     assert.equal(calls, 1);
   });
 
-  test('truncates an oversized error response body', async () => {
+  it('should truncate an oversized error response body', async () => {
     const fetchFn = () => Promise.resolve(new Response('E'.repeat(5000), { status: 502 }));
     const auth = {
       user: 'u@e.com',
@@ -379,7 +379,7 @@ describe('OAuth2TokenManager', () => {
     );
   });
 
-  test('rejects when the abort signal is already aborted', async () => {
+  it('should reject when the abort signal is already aborted', async () => {
     const auth = {
       user: 'u@e.com',
       accessToken: 'static-token',
@@ -391,7 +391,7 @@ describe('OAuth2TokenManager', () => {
     );
   });
 
-  test('preserves abort errors during the refresh request', async () => {
+  it('should preserve abort errors during the refresh request', async () => {
     const controller = new AbortController();
     const fetchFn = () => {
       // Simulate the request being aborted mid-flight.
@@ -411,7 +411,7 @@ describe('OAuth2TokenManager', () => {
     );
   });
 
-  test('rejects an insecure (non-HTTPS) token endpoint', () => {
+  it('should reject an insecure (non-HTTPS) token endpoint', () => {
     assert.throws(
       () =>
         new OAuth2TokenManager({
@@ -424,7 +424,7 @@ describe('OAuth2TokenManager', () => {
     );
   });
 
-  test('allows HTTPS and loopback HTTP token endpoints', () => {
+  it('should allow HTTPS and loopback HTTP token endpoints', () => {
     for (const tokenEndpoint of [
       'https://oauth2.example.com/token',
       'http://localhost:8080/token',
