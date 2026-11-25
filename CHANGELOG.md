@@ -13,7 +13,7 @@ audit of email, under one model of messages. A major, so that there is one name 
 thing rather than one for email and one for the channels; what a store, a log of audit or a
 worker of 1.2 holds reads the same.
 
-### Upgrading from 1.x
+### Upgrading from 1.2
 
 - **Import each webhook verifier from its own entry:** `require('@alexify/mailer/webhooks')`
   of `createSesWebhookVerifier` becomes `require('@alexify/mailer/webhooks/ses')`, and so on
@@ -48,25 +48,25 @@ worker of 1.2 holds reads the same.
 - **A message built by hand without `channel` is still email** at run time; its type now asks
   for `channel: 'email'`, which `createMessage` sets.
 
-### Changed
+### Changed (breaking)
 
-- **Breaking: one model of messages for every channel.** `Message` has `channel: 'email'`,
+- **One model of messages for every channel.** `Message` has `channel: 'email'`,
   which `createMessage` sets; a message without one, built by hand for 1.x, is still read as
   email. The root gains the types of the twelve other channels (`SmsMessage` to
   `PushMessage`, `ChannelMessage`, `AnyMessage`, `MessageOf<C>`, `Channel`), and `Transport`
   and `VerifiableTransport` take the type of their messages as a second parameter,
   `Message` by default, so that a transport of SMS takes no email and an email transport no
   SMS.
-- **Breaking: the unions of the root are wider,** so a `switch` over one that was exhaustive is
+- **The unions of the root are wider,** so a `switch` over one that was exhaustive is
   not: `ReceiptErrorCategory` has `invalid-recipient`, `opted-out`, `outside-window`,
   `blocked`, `not-on-channel`, `unregistered` and `unreachable`, which only the providers of
   the channels give, by their codes (no words of an error lead to them, so no failure of
   email is classified anew), each retryable by its category (`unreachable` alone);
   `DeliveryEventType` has `sent`, `read`, `failed`, `expired` and `subscribed`, and
   `MessageState` `sent`, `read` and `expired`.
-- **Breaking: a delivery event names its channel,** `channel` required in `DeliveryEvent`:
+- **A delivery event names its channel,** `channel` required in `DeliveryEvent`:
   `email` for the fifteen verifiers of `./webhooks`.
-- **Breaking: the events of `./logger` are `message.sending`, `message.sent`,
+- **The events of `./logger` are `message.sending`, `message.sent`,
   `message.failed` and `message.retrying`** (were `email.*`), each with the `channel` of its
   message (`email` for an email and raw MIME), and their texts name a message (`Sending
   message.`). A message of a channel is logged with `recipientCount`, `mediaCount`,
@@ -75,9 +75,9 @@ worker of 1.2 holds reads the same.
   `recordMessage`, the text of a failure or a retry is redacted of the recipient as the message
   names it (a chat id, a push token, an endpoint). `LoggerTransport<P, TMessage>` takes the
   messages of the transport wrapped.
-- **Breaking: the logger sink of `./audit` writes `message.<state>`** (was `mail.<state>`),
+- **The logger sink of `./audit` writes `message.<state>`** (was `mail.<state>`),
   with the `channel` of the message, `email` for an event of 1.x, which names none.
-- **Breaking: the metrics of `./otel` are `mailer.message.*`** (were `mailer.email.*`):
+- **The metrics of `./otel` are `mailer.message.*`** (were `mailer.email.*`):
   `attempts`, `duration`, `messages`, `retries`, `size` (was `mailer.email.message.size`),
   `attachments`, `active_sends` and the new `segments` (of an SMS, as its receipt counts them),
   each with `mailer.channel`, and the priority is `mailer.priority` (was `email.priority`). A
@@ -90,7 +90,7 @@ worker of 1.2 holds reads the same.
   redacted of its recipient as it names it. A span of email adds `mailer.channel` and
   `mailer.tenant.id`; its other attributes are those of 1.x. `OpenTelemetryTransport<P,
   TMessage>` takes the messages of the transport wrapped.
-- **Breaking: the API of `./queue` names no mail.** `createMailQueue` is `createQueue`,
+- **The API of `./queue` names no mail.** `createMailQueue` is `createQueue`,
   `createMailJobHandler` `createJobHandler`, `prepareMailJob` and `parseMailJob` are
   `prepareJob` and `parseJob`, and `MailQueueError` is `QueueError`, with the same `queue.*`
   codes; `MAIL_JOB_NAME` and `MAIL_JOB_VERSION` are `EMAIL_JOB_NAME` and `EMAIL_JOB_VERSION`.
@@ -98,9 +98,9 @@ worker of 1.2 holds reads the same.
   `MailWorkerOptions` is `JobHandlerOptions`, `MailEnqueueResult` is `EnqueueResult`,
   `MailQueueStats` is `QueueStats`), and the texts of its errors and warnings name a queue and
   a worker. An email job keeps its name, `mail`, and its bytes.
-- **Breaking: the option types of `./bullmq` name no mail:** `BullMQMailJobOptions` is
+- **The option types of `./bullmq` name no mail:** `BullMQMailJobOptions` is
   `BullMQJobOptions` and `BullMQMailWorkerOptions` `BullMQWorkerOptions`.
-- **Breaking: each verifier of `./webhooks` is an entry of its own,** `./webhooks/<provider>`
+- **Each verifier of `./webhooks` is an entry of its own,** `./webhooks/<provider>`
   named as its transport (`./webhooks/ses`, `./webhooks/resend` … `./webhooks/scaleway`), with
   the name, options and behavior of 1.x, so that a function that verifies one provider loads the
   request layer and that provider (5 to 7.5 KB min+gzip) rather than all fifteen (15 KB):
@@ -109,7 +109,7 @@ worker of 1.2 holds reads the same.
   `createMemoryReplayStore`, `WebhookVerificationError` and the types the verifiers share
   (`WebhookRequest`, `WebhookResult`, `WebhookVerifier`, `ReplayStore`…); each entry declares
   the options and results of its own.
-- **Breaking: the types of a worker of `./queue` take every channel:** `transport` is any
+- **The types of a worker of `./queue` take every channel:** `transport` is any
   transport (of email, of a channel, a router), the context of `resolveAttachment` is that of
   an `attachment` of an email or of a `medium` of a channel (so an `attachment` is checked
   before it is read), and `enqueue` of an email gives an `EmailEnqueueResult`, of a channel a
