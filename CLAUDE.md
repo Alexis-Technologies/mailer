@@ -59,6 +59,7 @@ Package manager is **pnpm** (pinned in `packageManager`).
 ## Commands
 
 ```bash
+pnpm install                       # also links the alexiskills skills into .claude/skills (prepare)
 pnpm test                          # node --test tests/unit/*.test.js
 pnpm test:runtime                  # tests/runtime: the package by its name, no mock (sockets, TLS, fetch, spawn)
 pnpm test:bun                      # tests/unit and tests/runtime on Bun (bun test --parallel)
@@ -319,7 +320,7 @@ docs/               VitePress site (mailerat.vercel.app), not published
   comparison-channels.json  the matrix of 11 libraries of SMS, chat apps and push
 PLAN-channels.md    the plan of 2.0 to 2.2 (the channels), in stages
 BUGS.md             the ledgers of the bugs fixed, of the sources and of the reviews
-.claude/skills/     metaskills v1.0.5 skills (js-conventions, npm-publish adapted)
+.claude/skills      a symlink to the alexiskills of node_modules (made by prepare, git-ignored)
 ```
 
 ## Architecture
@@ -653,23 +654,30 @@ separate entry with no `node:*`, and a platform test would enforce it as in prot
 
 ## Skills
 
-`.claude/skills/` holds the seven [metaskills](https://github.com/metarhia/metaskills) v1.0.5
-skills: `js-conventions`, `js-data-structures`, `data-structures`, `metautil-data-structures`,
-`js-gof`, `error-handling` and `npm-publish`.
+The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.1.0, a
+devDependency: the skills of the Alexis libraries, forked from
+[metarhia/metaskills](https://github.com/metarhia/metaskills). All 37 of them are linked, from
+the seven packs (`core`, `design`, `library`, `runtime`, `backend`, `security`, `realtime`).
+`.claude/skills` is one symlink to `node_modules/@alexify/metaskills/skills`, made by the
+`prepare` script (`alexiskills claude`) on every `pnpm install`, a worktree's included, and left
+out by `.gitignore`; a skill a `pnpm update` brings appears without a relink. Until 2026-11-25
+the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` and
+`npm-publish` adapted to this repository; what they said of mailer alone is in this file now.
 
-- **`js-conventions` is adapted to this toolchain** (the same copy as protoarray, plus the rule of
-  loops, one pass and keyed collections from "Conventions", which replaces upstream's "use array
-  methods when they improve readability"): oxlint/oxfmt instead of ESLint/Prettier, pnpm, 100
-  columns, plus a Modules section (CommonJS, no `'use strict'`, `node:` prefix, `.js` in relative
-  requires). Its other naming, best-practice and optimization rules are upstream's.
-- **`npm-publish` is adapted to the release process below:** pnpm commands, the `prepublishOnly`
-  gates (the size gate and the tarball check among them) plus the CI ones (comparison drift, docs
-  build), this CHANGELOG's format, docs and
-  `pnpm pack` checks, and `pnpm run release`.
-- **The other five are verbatim copies.**
+- **The skills are not edited here.** A change to one goes to `Alexis-Technologies/metaskills`
+  and comes back with a release of the package. A skill of this repository's own beside them
+  would turn the symlink into a directory of links (the pack mode of the CLI, with a block of its
+  own in `.gitignore`), and one named like a skill of the package hides that skill.
+- **`js-conventions` and `npm-publish` are the Alexis ones, for every library.** What mailer
+  does differently or adds is here: "Conventions" for the style, "Release process" for the
+  release. `alexis-libraries` describes mailer 1.x and this unreleased 2.0 to the other
+  repositories; keep it true when a release changes what it says (through the package).
+- `npm-publish` runs only as `/npm-publish`; the agent does not call it on its own
+  (`disable-model-invocation: true`).
+- `pnpm pack` runs `prepare` too, so `scripts/check-pack.js` packs with
+  `--config.ignore-scripts=true`, whose JSON would otherwise follow the output of the link.
 
-Keep the two adapted skills in sync with this file when conventions or the release process
-change. **This file wins** if they ever disagree.
+**This file wins** if a skill and this file ever disagree.
 
 ## Testing notes
 
@@ -789,7 +797,9 @@ published to npm, and lint/format do not cover it.
 ## Release process
 
 Manual, as in the sibling repositories: no workflow publishes, and GitHub CI is not changed for
-it. The `npm-publish` skill walks through it step by step:
+it. The `npm-publish` skill of alexiskills walks through it step by step; it runs only as
+`/npm-publish` (its frontmatter has `disable-model-invocation: true`), and this section wins
+where the two differ:
 
 1. Bump `version` in `package.json` and in `src/version.js` (`tests/unit/version.test.js` fails
    while they differ).
@@ -806,9 +816,25 @@ it. The `npm-publish` skill walks through it step by step:
    date, version, commit } }`), and `node scripts/provider-places.js <subpath>` lists where a
    provider to take out is. A source in `LICENSE` that no shipped file names leaves it before the
    release (`attribution.test.js` fails on one).
-4. Commit, merge into `main` (a squash merge, as #2 and #3), then tag `vX.Y.Z` on the commit of
-   `main`, never on the feature branch.
+4. Commit (`chore(release): X.Y.Z`), merge into `main` (a squash merge, as #2 and #3), then tag
+   `vX.Y.Z` on the commit of `main`, never on the feature branch.
 5. Run `pnpm run release` (`scripts/check-live-runs.js`, which fails while a provider of a
    channel of the exports map has no live run recorded, then `pnpm publish`, gated by
    `prepublishOnly`, which includes the size gate and the tarball check; `publishConfig.access`
    is public).
+
+What mailer adds to the steps of the skill:
+
+- **Gates (its step 1).** `prepublishOnly`, then what CI runs and `prepublishOnly` does not: the
+  comparison drift check (`pnpm docs:comparison` and `git diff --exit-code` of the two pages),
+  `pnpm docs:build`, and the unit and runtime suites on Bun and Deno; then step 3 above.
+  `pnpm outdated` and `pnpm audit` are about the devDependencies only: the package has no
+  runtime dependency.
+- **Docs (its step 5).** `docs/public/llms.txt` holds the key facts (entries, Node.js version,
+  transports and providers); `docs/comparison*.json` change with a feature a comparison tracks,
+  and their tables are regenerated, never edited; `SECURITY.md` keeps its threat model true when
+  a transport, a provider or a security default changed.
+- **Publishing (its step 8).** `pnpm run release` rather than a bare `pnpm publish`, on purpose:
+  the check of the live runs is what holds a provider of a channel to its e2e suite, and it is
+  not in `prepublishOnly`, which is also the gate of a merge (see "Commands") and would fail
+  there until every provider has run. It ends in `pnpm publish`, never `npm publish`.
