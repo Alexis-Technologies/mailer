@@ -140,8 +140,8 @@ const auditLost = async (audit, job, error) => {
     at: new Date().toISOString(),
     source: 'worker',
     correlationId:
-      typeof job?.data?.correlationId === 'string' ? job.data.correlationId : String(job?.id),
-    jobId: String(job?.id),
+      typeof job?.data?.correlationId === 'string' ? job.data.correlationId : `${job?.id}`,
+    jobId: `${job?.id}`,
     attempt,
     ...channelFieldOf(job),
     error: {

@@ -31,7 +31,7 @@ const widgetsOf = (message) => {
   const widgets = [];
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a card carries one picture.');
-  const [picture] = media;
+  const picture = media[0];
   if (picture !== undefined) {
     if (
       picture.url === undefined ||
@@ -85,9 +85,7 @@ const convertMessage = (message) => {
   const widgets = widgetsOf(message);
   if (widgets.length > 0) body.cardsV2 = [{ cardId: 'message', card: { sections: [{ widgets }] } }];
   if (message.thread !== undefined) body.thread = { threadKey: message.thread };
-  if (message.payload !== undefined) {
-    for (const name in message.payload) body[name] = message.payload[name];
-  }
+  if (message.payload !== undefined) Object.assign(body, message.payload);
   if (Buffer.byteLength(JSON.stringify(body)) > MAX_BYTES) {
     throw invalid(`the message is more than the ${MAX_BYTES} bytes of Chat.`);
   }

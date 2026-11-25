@@ -183,10 +183,7 @@ class TextWriter {
     const address = href.toLowerCase().startsWith('mailto:') ? href.slice(7) : href;
     // A label much longer than the address differs from it; one this long
     // is not read, so that nested links stay linear.
-    if (this.#length - link.start > href.length + 8) {
-      this.#append(` (${href})`);
-      return;
-    }
+    if (this.#length - link.start > href.length + 8) return void this.#append(` (${href})`);
     const label = this.#sliceFrom(link.start).trim();
     if (label === '') this.text(address);
     else if (label !== href && label !== address) this.#append(` (${href})`);
@@ -254,18 +251,18 @@ const htmlToText = (html) => {
   const lower = html.toLowerCase();
   const writer = new TextWriter();
   // The element skipped as `data-skip-in-text`, and its depth.
-  let skip;
+  let skip = null;
   let i = 0;
   while (i < html.length) {
     const lt = html.indexOf('<', i);
     const textEnd = lt < 0 ? html.length : lt;
-    if (textEnd > i && skip === undefined) writer.text(html.slice(i, textEnd));
+    if (textEnd > i && skip === null) writer.text(html.slice(i, textEnd));
     if (lt < 0) break;
     i = readTag(html, lower, lt, writer, (tag) => {
-      if (skip !== undefined) {
+      if (skip !== null) {
         if (tag.name === skip.name && tag.closing) skip.depth--;
         else if (tag.name === skip.name && !tag.selfClosing) skip.depth++;
-        if (skip.depth === 0) skip = undefined;
+        if (skip.depth === 0) skip = null;
         return;
       }
       if (!tag.closing && !tag.selfClosing && tag.skipInText) {
@@ -279,10 +276,7 @@ const htmlToText = (html) => {
 };
 
 const applyTag = (writer, tag) => {
-  if (tag.name === 'br') {
-    writer.lineBreak();
-    return;
-  }
+  if (tag.name === 'br') return void writer.lineBreak();
   if (PARAGRAPHS.has(tag.name)) writer.breakLine(2);
   else if (LINES.has(tag.name)) writer.breakLine(1);
   if (tag.closing) writer.close(tag.name);

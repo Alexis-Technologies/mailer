@@ -69,18 +69,24 @@ const copyRedacted = (value, ancestors) => {
   if (!isArray && Object.prototype.toString.call(value) !== '[object Object]') return value;
   if (ancestors.has(value)) return '[Circular]';
   ancestors.add(value);
-  let copy;
-  if (isArray) {
-    copy = [];
-    for (let i = 0; i < value.length; i++) copy.push(copyRedacted(value[i], ancestors));
-  } else {
-    copy = {};
-    for (const key of Object.keys(value)) {
-      const isSecret = SECRET_KEYS.has(key.toLowerCase()) && value[key] != null;
-      copy[key] = isSecret ? REDACTED : copyRedacted(value[key], ancestors);
-    }
-  }
+  const copy = isArray ? copyArray(value, ancestors) : copyObject(value, ancestors);
   ancestors.delete(value);
+  return copy;
+};
+
+const copyArray = (value, ancestors) => {
+  const copy = [];
+  for (let i = 0; i < value.length; i++) copy.push(copyRedacted(value[i], ancestors));
+  return copy;
+};
+
+const copyObject = (value, ancestors) => {
+  const copy = {};
+  for (const key of Object.keys(value)) {
+    const field = value[key];
+    const isSecret = SECRET_KEYS.has(key.toLowerCase()) && field !== undefined && field !== null;
+    copy[key] = isSecret ? REDACTED : copyRedacted(field, ancestors);
+  }
   return copy;
 };
 

@@ -344,6 +344,21 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   or held a field the worker does not know was given back as `queue.unsupported_version` for
   a week; the signature is now checked first, and fails it as `queue.signature_invalid`.
 
+### Tooling
+
+- **The skills of alexiskills 1.1:** `@alexify/metaskills` 1.1.0, a devDependency, is linked
+  into `.claude/skills` by `prepare` (`alexiskills claude`), in place of the seven skills of
+  metarhia/metaskills 1.0.5 the repository kept; what they said of mailer alone is in
+  `CLAUDE.md`. `check:pack` packs with `ignore-scripts`, as `pnpm pack` now runs `prepare`.
+- **The code of the rules of alexiskills 1.1, with no change of behavior:** strict
+  comparisons, `null` included (`eqeqeq` without its `null` option, `no-void` off for
+  `return void fn()`); no array destructuring in `src/`; every `let` with a value of its kind;
+  `Object.keys` and an index loop for the objects the library receives, in place of `for…in`
+  and `Object.entries`; `String()` only for a value that may be a symbol; `delete` only on
+  options a driver reads. The budgets of `./webhooks`, `./webhooks/ses`,
+  `./webhooks/sendgrid`, `./mailjet` and `./fcm` are half a kilobyte higher (34 to 87 bytes
+  more each, for the index loops).
+
 ## [1.2.1] - 2026-11-07
 
 A patch of 1.2.0: bugs found while planning 2.0, each with a test that fails without its fix.

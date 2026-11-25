@@ -130,9 +130,9 @@ class JmapHttpClient {
     }
 
     // Add custom headers from config
-    for (const [key, value] of Object.entries(this.config.headers)) {
-      headers.set(key, value);
-    }
+    const custom = this.config.headers;
+    const names = Object.keys(custom);
+    for (let i = 0; i < names.length; i++) headers.set(names[i], custom[names[i]]);
 
     // A redirect comes back as a response rather than being followed, so the
     // credentials in the headers never reach another origin.

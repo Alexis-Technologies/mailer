@@ -909,15 +909,15 @@ describe('Message Converter Integration Tests', () => {
       let current;
       for (const line of headerLines(raw)) {
         if (/^[ \t]/.test(line)) {
-          if (current != null) current += ` ${line.trim()}`;
+          if (current !== undefined && current !== null) current += ` ${line.trim()}`;
           continue;
         }
-        if (current != null) values.push(current);
+        if (current !== undefined && current !== null) values.push(current);
         current = line.toLowerCase().startsWith(`${name.toLowerCase()}:`)
           ? line.slice(line.indexOf(':') + 1).trim()
           : undefined;
       }
-      if (current != null) values.push(current);
+      if (current !== undefined && current !== null) values.push(current);
       return values;
     };
 

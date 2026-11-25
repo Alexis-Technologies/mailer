@@ -125,7 +125,8 @@ const createDiscordClient = (config) => {
     /** The URL of the webhook, with its query of the send. */
     webhookUrl: (query) => {
       const url = new URL(config.webhookUrl);
-      for (const name in query) url.searchParams.set(name, query[name]);
+      const names = Object.keys(query);
+      for (let i = 0; i < names.length; i++) url.searchParams.set(names[i], query[names[i]]);
       return url.toString();
     },
     /** Creates a message of a bot, under the nonce Discord enforces. */

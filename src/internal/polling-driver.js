@@ -57,8 +57,7 @@ const createWaker = (source) => {
   const wake = () => {
     for (const controller of waiting) {
       waiting.delete(controller);
-      controller.abort();
-      return;
+      return void controller.abort();
     }
     pending = true;
   };
@@ -178,7 +177,7 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
   const keeper = setInterval(keep, every);
   // A run that never ends does not keep the process alive by its lease.
   keeper.unref?.();
-  let outcome;
+  let outcome = undefined;
   try {
     outcome = await handler(lease.job, signal);
   } catch (error) {
@@ -195,8 +194,7 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
   }
   // Another worker may hold the job now: what this run made of it is moot.
   if (lost.signal.aborted) {
-    log.write('warn', () => ({ jobId: lease.job.id }), 'queue.lease.lost');
-    return;
+    return void log.write('warn', () => ({ jobId: lease.job.id }), 'queue.lease.lost');
   }
   try {
     const settled = await settle(source, lease, outcome, config);
@@ -240,7 +238,7 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
   };
   const lane = async () => {
     while (!stopping.signal.aborted) {
-      let reserved;
+      let reserved = undefined;
       try {
         reserved = await source.reserve(config.leaseMilliseconds);
       } catch (error) {

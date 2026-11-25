@@ -7,8 +7,11 @@
  * @returns The account ID with mail capability, or `null` if none found.
  */
 const findMailAccount = (session) => {
-  for (const [accountId, account] of Object.entries(session.accounts)) {
-    if ('urn:ietf:params:jmap:mail' in account.accountCapabilities) {
+  const { accounts } = session;
+  const accountIds = Object.keys(accounts);
+  for (let i = 0; i < accountIds.length; i++) {
+    const accountId = accountIds[i];
+    if ('urn:ietf:params:jmap:mail' in accounts[accountId].accountCapabilities) {
       return accountId;
     }
   }

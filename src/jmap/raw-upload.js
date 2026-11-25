@@ -13,7 +13,7 @@ const { timerMs } = require('../internal/sleep.js');
 const rawOperation = async (timeout, operation, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
-  let timer;
+  let timer = null;
   let finished = false;
   const progress = () => {
     if (finished) return;
@@ -23,7 +23,7 @@ const rawOperation = async (timeout, operation, signal) => {
       timerMs(timeout),
     );
   };
-  let abort;
+  let abort = null;
   try {
     combined.signal.throwIfAborted();
     progress();
@@ -55,7 +55,7 @@ const isRecord = (value) => {
 // The one method response with a call id, or `undefined` when there is none
 // or more than one.
 const findOnlyResponse = (methodResponses, id) => {
-  let found;
+  let found = undefined;
   for (const entry of methodResponses) {
     if (!Array.isArray(entry) || entry[2] !== id) continue;
     if (found !== undefined) return undefined;
@@ -158,7 +158,7 @@ const createRawUploadBody = (plan, analysis, outerSignal, progress) => {
   })[Symbol.asyncIterator]();
   const state = { eof: false, size: 0, sourceError: undefined, hasSourceError: false };
   let closed = false;
-  let bodyController;
+  let bodyController = null;
   const close = (reason) => {
     if (closed) return;
     closed = true;

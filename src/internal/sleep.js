@@ -14,10 +14,7 @@ const { abortReason, isAbortError, isCallerAbort } = require('./abort.js');
  */
 const sleep = (milliseconds, signal) =>
   new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(abortReason(signal));
-      return;
-    }
+    if (signal?.aborted) return void reject(abortReason(signal));
     const onAbort = () => {
       clearTimeout(timer);
       reject(abortReason(signal));

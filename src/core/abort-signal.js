@@ -12,7 +12,7 @@
  * @returns A combined signal and cleanup callback.
  */
 const combineSignals = (primarySignal, externalSignal) => {
-  if (externalSignal == null) {
+  if (externalSignal === undefined || externalSignal === null) {
     return { signal: primarySignal, cleanup: () => {} };
   }
 

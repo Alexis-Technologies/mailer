@@ -90,7 +90,7 @@ const webhookRejection = (response, text, attempt) => {
  * @internal
  */
 const isServiceUrl = (config, serviceUrl) => {
-  let url;
+  let url = null;
   try {
     url = new URL(serviceUrl);
   } catch {

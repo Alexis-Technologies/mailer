@@ -43,12 +43,20 @@ const areEmailAddresses = (addresses) => {
   return true;
 };
 
+// The size of the bytes in hand or of a Blob; a source read later has none yet.
+const sizeOf = (content) => {
+  if (content instanceof Uint8Array) return content.byteLength;
+  if (content instanceof Blob) return content.size;
+  return undefined;
+};
+
 const createRawMessagePlan = (message) => {
   const content = message?.content;
   if (content instanceof Promise) content.catch(() => {});
   const envelope = message?.envelope;
   if (
-    envelope == null ||
+    envelope === undefined ||
+    envelope === null ||
     (envelope.from !== null && !isEmailAddress(envelope.from)) ||
     !Array.isArray(envelope.to) ||
     envelope.to.length === 0 ||
@@ -72,9 +80,7 @@ const createRawMessagePlan = (message) => {
   ) {
     throw new RawMessageValidationError('Expected replayable raw message bytes.', 'content');
   }
-  let size;
-  if (content instanceof Uint8Array) size = content.byteLength;
-  else if (content instanceof Blob) size = content.size;
+  const size = sizeOf(content);
   return {
     envelope: { from: envelope.from, to: [...envelope.to] },
     content,

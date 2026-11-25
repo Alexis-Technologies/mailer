@@ -9,11 +9,12 @@ const { createApiClient } = require('../internal/api.js');
 // same sentence for any of them: the reasons of the fields say what failed.
 const messageOf = (json) => {
   const errors = json?.errors;
-  if (errors == null || typeof errors !== 'object') return json?.message;
+  if (errors === undefined || errors === null || typeof errors !== 'object') return json?.message;
   let text = '';
-  for (const field in errors) {
-    if (!Object.hasOwn(errors, field)) continue;
-    const reasons = Array.isArray(errors[field]) ? errors[field].join(', ') : String(errors[field]);
+  const fields = Object.keys(errors);
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i];
+    const reasons = Array.isArray(errors[field]) ? errors[field].join(', ') : `${errors[field]}`;
     text += text === '' ? `${field}: ${reasons}` : `; ${field}: ${reasons}`;
   }
   return text === '' ? json?.message : text;

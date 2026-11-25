@@ -36,7 +36,7 @@ const readRawMessage = async (message, signal) => {
   }
   const to = [];
   for (let i = 0; i < plan.envelope.to.length; i++) to.push(toAsciiAddress(plan.envelope.to[i]));
-  const from = plan.envelope.from == null ? null : toAsciiAddress(plan.envelope.from);
+  const from = plan.envelope.from === null ? null : toAsciiAddress(plan.envelope.from);
   return { envelope: { from, to }, bytes: joinChunks(chunks, size) };
 };
 

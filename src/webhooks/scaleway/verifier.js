@@ -55,13 +55,13 @@ const eventOf = (record, snsMessageId) => {
   // A deferral carries a soft bounce only when it gives its code or reason.
   const code = record.email_response_code ?? undefined;
   const diagnostic = stringOf(record.email_response_message) ?? stringOf(record.email_error);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') bounce = { kind: 'hard' };
   else if (type === 'deferred' && (code !== undefined || diagnostic !== undefined)) {
     bounce = { kind: 'soft' };
   }
   if (bounce !== undefined) {
-    if (code !== undefined) bounce.code = String(code);
+    if (code !== undefined) bounce.code = `${code}`;
     if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
   }
   return createEvent({

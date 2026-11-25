@@ -19,7 +19,9 @@ const isRelative = (name) => name.startsWith('./') || name.startsWith('../');
 
 // The options of the Environment that turn off its escaping: a falsy
 // `autoescape`, null and undefined keeping the default.
-const UNESCAPED = new Map([['autoescape', (value) => value != null && !value]]);
+const UNESCAPED = new Map([
+  ['autoescape', (value) => value !== undefined && value !== null && !value],
+]);
 
 // What Nunjucks says of a template no loader has.
 const NOT_FOUND = 'template not found: ';
@@ -87,8 +89,7 @@ const createNunjucksEngine = (options = {}) => {
             }),
           (error) => {
             if (!(error instanceof TemplateNotFoundError)) {
-              process.nextTick(callback, error);
-              return;
+              return void process.nextTick(callback, error);
             }
             failures.set(name, error);
             process.nextTick(callback, null, null);
@@ -114,7 +115,7 @@ const createNunjucksEngine = (options = {}) => {
       return (scope) =>
         new Promise((resolve, reject) => {
           template.render(scope, (error, output) => {
-            if (error == null) resolve(output ?? '');
+            if (error === undefined || error === null) resolve(output ?? '');
             else reject(missingOf(error, state.failures) ?? error);
           });
         });

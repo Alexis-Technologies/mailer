@@ -224,7 +224,7 @@ const toReceipt = (response, options) => {
   }
 
   const messageId = response?.message_ids?.[0];
-  if (messageId == null || messageId === '') {
+  if (messageId === undefined || messageId === null || messageId === '') {
     return createFailedReceipt(options.missingMessageIdMessage, {
       provider: 'mailtrap',
       category: 'unknown',
@@ -242,7 +242,7 @@ const toReceipt = (response, options) => {
 };
 
 const formatErrors = (errors) => {
-  if (errors == null || errors.length === 0) return undefined;
+  if (errors === undefined || errors === null || errors.length === 0) return undefined;
   return errors.join('; ');
 };
 

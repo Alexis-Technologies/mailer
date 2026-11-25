@@ -137,7 +137,7 @@ const CERTIFICATE_TEXT = /\binvalid peer certificate\b/i;
  */
 const isCertificateFailure = (error) => {
   let current = error;
-  for (let depth = 0; depth < 4 && current != null && typeof current === 'object'; depth++) {
+  for (let depth = 0; depth < 4 && current !== null && typeof current === 'object'; depth++) {
     if (isCertificateCode(current.code)) return true;
     if (typeof current.message === 'string' && CERTIFICATE_TEXT.test(current.message)) {
       return true;
@@ -151,7 +151,7 @@ const isCertificateFailure = (error) => {
 // socket error behind it.
 const findErrorCode = (error) => {
   let current = error;
-  for (let depth = 0; depth < 4 && current != null && typeof current === 'object'; depth++) {
+  for (let depth = 0; depth < 4 && current !== null && typeof current === 'object'; depth++) {
     if (typeof current.code === 'string') return current.code;
     current = current.cause;
   }
@@ -166,7 +166,7 @@ const findErrorCode = (error) => {
  * @returns The category, retryability and default code.
  */
 const classifyReceiptError = (error) => {
-  const statusCode = error != null && typeof error === 'object' ? error.statusCode : undefined;
+  const statusCode = error !== null && typeof error === 'object' ? error.statusCode : undefined;
   if (Number.isInteger(statusCode)) {
     return { ...classifyHttpStatus(statusCode), code: `http.${statusCode}` };
   }
@@ -215,17 +215,17 @@ const CHANNEL_RETRYABLE = new Map([
  * @returns A structured receipt error.
  */
 const createReceiptError = (message, options = {}) => {
-  const classification =
-    options.statusCode == null
-      ? classifyReceiptError(message)
-      : classifyHttpStatus(options.statusCode);
+  const hasStatus = options.statusCode !== undefined && options.statusCode !== null;
+  const classification = hasStatus
+    ? classifyHttpStatus(options.statusCode)
+    : classifyReceiptError(message);
   const category = options.category ?? classification.category;
   const retryable =
     options.retryable ?? CHANNEL_RETRYABLE.get(category) ?? classification.retryable;
   let code = options.code;
-  if (code == null) {
-    if (options.statusCode != null) code = `http.${options.statusCode}`;
-    else if (options.category != null) code = category;
+  if (code === undefined || code === null) {
+    if (hasStatus) code = `http.${options.statusCode}`;
+    else if (options.category !== undefined && options.category !== null) code = category;
     else code = classification.code ?? category;
   }
 
@@ -265,7 +265,9 @@ const describeFailure = (error, given, errorOptions) => {
   for (const item of error) {
     const isText = typeof item === 'string';
     errorMessages.push(isText ? item : item.message);
-    if (given == null) built.push(isText ? createReceiptError(item, errorOptions) : item);
+    if (given === undefined || given === null) {
+      built.push(isText ? createReceiptError(item, errorOptions) : item);
+    }
   }
   return { errors: given ?? built, errorMessages };
 };
@@ -339,7 +341,7 @@ const createFailedReceipt = (error, options = {}) => {
  * @returns Retry delay in milliseconds, or `undefined` if invalid.
  */
 const parseRetryAfter = (value, now = new Date()) => {
-  if (value == null || value.trim() === '') return undefined;
+  if (value === undefined || value === null || value.trim() === '') return undefined;
 
   const trimmed = value.trim();
   if (/^\d+$/.test(trimmed)) {
@@ -359,18 +361,20 @@ const getStringProperty = (value, property) => {
   if (value instanceof Error) {
     return value[property];
   }
-  if (typeof value !== 'object' || value == null || !(property in value)) {
+  if (typeof value !== 'object' || value === null || !(property in value)) {
     return undefined;
   }
   const propertyValue = value[property];
-  return propertyValue == null ? undefined : String(propertyValue);
+  return propertyValue === undefined || propertyValue === null ? undefined : String(propertyValue);
 };
 
 // Copies the defined fields of an object literal in one pass, without the
 // entry arrays of Object.entries and Object.fromEntries.
 const omitUndefined = (value) => {
   const result = {};
-  for (const key in value) {
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (value[key] !== undefined) result[key] = value[key];
   }
   return result;

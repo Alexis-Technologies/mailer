@@ -19,8 +19,10 @@ const checkRoutes = (routes) => {
     throw new TypeError('A router needs its routes: { email, sms, telegram, … }.');
   }
   const map = new Map();
-  for (const channel in routes) {
-    if (!Object.hasOwn(routes, channel) || routes[channel] === undefined) continue;
+  const channels = Object.keys(routes);
+  for (let i = 0; i < channels.length; i++) {
+    const channel = channels[i];
+    if (routes[channel] === undefined) continue;
     if (channel !== 'email' && !CHANNELS.has(channel)) {
       throw new TypeError(`A router routes no channel ${JSON.stringify(channel)}.`);
     }

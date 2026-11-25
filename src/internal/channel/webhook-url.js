@@ -15,7 +15,7 @@ const { isLoopbackHost } = require('../loopback.js');
  * @internal
  */
 const checkWebhookUrl = (value, name) => {
-  let url;
+  let url = null;
   try {
     url = new URL(value);
   } catch {

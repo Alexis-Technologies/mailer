@@ -31,7 +31,10 @@ const createMailtrapConfig = (config) => {
     sendBaseUrl: normalizeBaseUrl(config.sendBaseUrl ?? DEFAULT_SEND_BASE_URL),
     sandboxBaseUrl: normalizeBaseUrl(config.sandboxBaseUrl ?? DEFAULT_SANDBOX_BASE_URL),
     defaultCategory: config.defaultCategory ?? DEFAULT_CATEGORY,
-    metadata: config.metadata == null ? undefined : { ...config.metadata },
+    metadata:
+      config.metadata === undefined || config.metadata === null
+        ? undefined
+        : { ...config.metadata },
     userAgent: config.userAgent ?? DEFAULT_USER_AGENT,
     timeout: config.timeout ?? 30000,
     fetch: config.fetch,
@@ -39,7 +42,7 @@ const createMailtrapConfig = (config) => {
     logger: config.logger,
     retries: config.retries ?? 3,
     validateSsl: true,
-    headers: config.headers == null ? {} : { ...config.headers },
+    headers: config.headers === undefined || config.headers === null ? {} : { ...config.headers },
   };
   checkRequestOptions(resolved.timeout, resolved.retries);
   checkSecureUrl(resolved.sendBaseUrl, 'sendBaseUrl');

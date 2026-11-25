@@ -41,7 +41,7 @@ const STATUSES = new Map([
 // The details of an error: its FcmError, and whether a field violation
 // names the token of the message, which FCM refuses as an argument.
 const detailsOf = (details) => {
-  let errorCode;
+  let errorCode = undefined;
   let badToken = false;
   if (!Array.isArray(details)) return { errorCode, badToken };
   for (const detail of details) {

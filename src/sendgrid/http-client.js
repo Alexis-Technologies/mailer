@@ -39,15 +39,16 @@ class SendGridApiError extends ProviderApiError {
   }
 }
 
-const createSendGridApiError = (response, read, attempt) => {
-  const text = read ?? '';
-  let errorData;
+const errorDataOf = (response, text) => {
   try {
-    errorData = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    errorData = { message: text || `HTTP ${response.status}` };
+    return { message: text || `HTTP ${response.status}` };
   }
+};
 
+const createSendGridApiError = (response, read, attempt) => {
+  const errorData = errorDataOf(response, read ?? '');
   return new SendGridApiError(
     errorData.message || `HTTP ${response.status}`,
     response.status,
@@ -65,8 +66,8 @@ const createSendGridApiError = (response, read, attempt) => {
  */
 const headersToRecord = (headers) => {
   const record = {};
-  for (const [key, value] of headers.entries()) {
-    record[key] = value;
+  for (const entry of headers.entries()) {
+    record[entry[0]] = entry[1];
   }
   return record;
 };

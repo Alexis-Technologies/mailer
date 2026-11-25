@@ -22,8 +22,10 @@ const ERRORS = [
  */
 const classifyError = (error) => {
   const text = typeof error === 'string' ? error : '';
-  for (const [words, category] of ERRORS) {
-    if (words.test(text)) return { category, retryable: false, code: 'alphasms.error' };
+  for (const entry of ERRORS) {
+    if (entry[0].test(text)) {
+      return { category: entry[1], retryable: false, code: 'alphasms.error' };
+    }
   }
   return { category: 'rejected', retryable: false, code: 'alphasms.error' };
 };

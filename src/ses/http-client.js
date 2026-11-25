@@ -29,7 +29,7 @@ class SesHttpClient {
           { method: request.method, headers, body: request.body },
           credentials,
         );
-        for (const [name, value] of signed) headers.set(name, value);
+        for (const entry of signed) headers.set(entry[0], entry[1]);
       },
       read: (response, text, attempt) => {
         if (response.status !== 200) throw createSesApiError(response, text, attempt);
@@ -106,21 +106,23 @@ class SesHttpClient {
 
   headersToRecord(headers) {
     const record = {};
-    for (const [key, value] of headers.entries()) {
-      record[key] = value;
+    for (const entry of headers.entries()) {
+      record[entry[0]] = entry[1];
     }
     return record;
   }
 }
 
-const createSesApiError = (response, text, attempt) => {
-  let errorData;
+const errorDataOf = (response, text) => {
   try {
-    errorData = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    errorData = { message: text || `HTTP ${response.status}` };
+    return { message: text || `HTTP ${response.status}` };
   }
+};
 
+const createSesApiError = (response, text, attempt) => {
+  const errorData = errorDataOf(response, text);
   return new SesApiError(
     errorData.message || `HTTP ${response.status}`,
     response.status,

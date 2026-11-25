@@ -67,7 +67,7 @@ describe('parseMessageId()', () => {
   it('obeys the round-trip law', () => {
     for (const [input] of accepted) {
       const parsed = parseMessageId(input);
-      assert.ok(parsed != null);
+      assert.ok(parsed !== undefined && parsed !== null);
       assert.equal(parseMessageId(formatMessageId(parsed)), parsed);
     }
   });

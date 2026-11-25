@@ -27,7 +27,7 @@ const base64url = (text) => Buffer.from(text).toString('base64url');
 const privateKeyOf = (key, algorithm, name) => {
   const spec = ALGORITHMS.get(algorithm);
   if (spec === undefined) throw new TypeError(`No JWT algorithm ${algorithm}.`);
-  let object;
+  let object = null;
   try {
     object = typeof key === 'string' ? createPrivateKey(key) : key;
   } catch (error) {

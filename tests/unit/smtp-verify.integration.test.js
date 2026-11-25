@@ -32,7 +32,7 @@ const message = () =>
   });
 
 const authKind = (auth) => {
-  if (auth == null) return 'none';
+  if (auth === undefined || auth === null) return 'none';
   return 'pass' in auth ? 'password' : 'oauth';
 };
 

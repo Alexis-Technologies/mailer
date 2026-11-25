@@ -69,7 +69,7 @@ const estimateMessageSize = (message) => {
 
   // Calendar payload, which travels in full whichever way a transport
   // carries it
-  if (message.calendar != null) {
+  if (message.calendar !== undefined && message.calendar !== null) {
     size += utf8Length(message.calendar.content);
   }
 

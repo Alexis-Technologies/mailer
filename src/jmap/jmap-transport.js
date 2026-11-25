@@ -103,8 +103,8 @@ class JmapTransport {
         throw new JmapApiError('JMAP session lacks core, mail, or submission capability.');
       }
       const accountId = this.config.accountId ?? findMailAccount(session);
-      const account = accountId == null ? undefined : session.accounts[accountId];
-      if (accountId == null || account == null) {
+      const account = accountId === null ? undefined : session.accounts[accountId];
+      if (accountId === null || account === undefined) {
         throw new JmapApiError(`No JMAP mail account found: ${accountId ?? 'automatic selection'}`);
       }
       if (
@@ -124,14 +124,14 @@ class JmapTransport {
       }
       const identityId = this.config.identityId;
       const identities = await get('Identity/get', {
-        ids: identityId == null ? null : [identityId],
+        ids: identityId === null ? null : [identityId],
         properties: ['id', 'email'],
       });
       if (
         identities.notFound.length > 0 ||
         identities.list.length === 0 ||
         !haveEmails(identities.list) ||
-        (identityId != null &&
+        (identityId !== null &&
           (identities.list.length !== 1 || identities.list[0].id !== identityId))
       ) {
         throw new JmapApiError(`No valid JMAP identity found: ${identityId ?? accountId}`);
@@ -293,7 +293,8 @@ class JmapTransport {
       const capable = (id) => {
         const account = session.accounts[id];
         return (
-          account != null &&
+          account !== undefined &&
+          account !== null &&
           !account.isReadOnly &&
           JMAP_CAPABILITIES.mail in account.accountCapabilities &&
           JMAP_CAPABILITIES.submission in account.accountCapabilities
@@ -301,7 +302,7 @@ class JmapTransport {
       };
       const accountId = this.config.accountId ?? findAccount(session.accounts, capable);
       if (
-        accountId == null ||
+        accountId === undefined ||
         !capable(accountId) ||
         !hasRequiredCapabilities(session.capabilities)
       ) {
@@ -825,12 +826,8 @@ class JmapTransport {
   parseResponse(response) {
     const errors = [];
     const { email, submission } = setResultsOf(response);
-    for (const key in email?.notCreated) {
-      errors.push(describeSetError(`Email creation failed (${key})`, email.notCreated[key]));
-    }
-    for (const key in submission?.notCreated) {
-      errors.push(describeSetError(`Email submission failed (${key})`, submission.notCreated[key]));
-    }
+    describeNotCreated(errors, 'Email creation failed', email?.notCreated);
+    describeNotCreated(errors, 'Email submission failed', submission?.notCreated);
     if (submission?.created?.submission) {
       return { successful: true, messageId: submission.created.submission.id, provider: 'jmap' };
     }
@@ -903,8 +900,10 @@ const hasRequiredCapabilities = (capabilities) => {
 
 // The first account, in the order of the Session, that `capable` accepts.
 const findAccount = (accounts, capable) => {
-  for (const id in accounts) {
-    if (Object.hasOwn(accounts, id) && capable(id)) return id;
+  if (accounts === undefined || accounts === null) return undefined;
+  const ids = Object.keys(accounts);
+  for (let i = 0; i < ids.length; i++) {
+    if (capable(ids[i])) return ids[i];
   }
   return undefined;
 };
@@ -919,8 +918,8 @@ const findMethodResponse = (methodResponses, method) => {
 // The results of the first Email/set and EmailSubmission/set of a response,
 // found in one pass.
 const setResultsOf = (response) => {
-  let email;
-  let submission;
+  let email = null;
+  let submission = null;
   for (const entry of response.methodResponses) {
     if (entry[0] === 'Email/set') email ??= entry[1];
     else if (entry[0] === 'EmailSubmission/set') submission ??= entry[1];
@@ -930,6 +929,17 @@ const setResultsOf = (response) => {
 
 const describeSetError = (prefix, error) =>
   `${prefix}: ${error.type}${error.description ? ` - ${error.description}` : ''}`;
+
+// The errors of the `notCreated` of a set, which the server may leave out or
+// send as null.
+const describeNotCreated = (errors, prefix, notCreated) => {
+  if (notCreated === undefined || notCreated === null) return;
+  const keys = Object.keys(notCreated);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    errors.push(describeSetError(`${prefix} (${key})`, notCreated[key]));
+  }
+};
 
 /**
  * Finds the drafts mailbox, checking every mailbox of a raw discovery.
@@ -943,7 +953,7 @@ const findDraftsMailbox = (mailboxes, strict) => {
   if (strict && !Array.isArray(mailboxes)) {
     throw new JmapApiError('Invalid mailbox identifiers in raw discovery.');
   }
-  let drafts;
+  let drafts = undefined;
   for (const mailbox of mailboxes) {
     if (strict && !(isRecord(mailbox) && typeof mailbox.id === 'string' && mailbox.id !== '')) {
       throw new JmapApiError('Invalid mailbox identifiers in raw discovery.');
@@ -1017,7 +1027,9 @@ const refusalOf = (message) => {
       retryable: false,
     });
   }
-  return message.scheduledAt == null ? undefined : refuseScheduled();
+  return message.scheduledAt === undefined || message.scheduledAt === null
+    ? undefined
+    : refuseScheduled();
 };
 
 const createJmapFailure = (message, error, override = {}) => {
@@ -1087,7 +1099,7 @@ const isAbortError = (error) => {
 const verificationOperation = async (timeout, operation, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
-  let onAbort;
+  let onAbort = null;
   const timer = setTimeout(
     () => controller.abort(new JmapApiError('JMAP verification timed out.')),
     timerMs(timeout),
@@ -1197,9 +1209,9 @@ const checkSessionUrls = (session, config) => {
   for (const name of ['apiUrl', 'uploadUrl', 'downloadUrl']) {
     const value = session[name];
     // Only apiUrl serves every send; the others are checked when given.
-    if (value == null && name !== 'apiUrl') continue;
+    if ((value === undefined || value === null) && name !== 'apiUrl') continue;
     const origin = typeof value === 'string' && URL.canParse(value) ? new URL(value).origin : null;
-    if (origin == null) throw new JmapApiError(`Invalid JMAP Session field: ${name}`);
+    if (origin === null) throw new JmapApiError(`Invalid JMAP Session field: ${name}`);
     if (!trusted.has(origin)) {
       throw new JmapApiError(
         `JMAP Session ${name} is on ${origin}, which is not trusted; ` +
@@ -1227,7 +1239,10 @@ const validateVerificationSession = (session) => {
   if (!isRecord(session.accounts)) {
     throw new JmapApiError('Invalid JMAP Session field: accounts');
   }
-  for (const [id, account] of Object.entries(session.accounts)) {
+  const ids = Object.keys(session.accounts);
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const account = session.accounts[id];
     if (
       !isRecord(account) ||
       typeof account.isReadOnly !== 'boolean' ||
@@ -1280,7 +1295,9 @@ const verificationResult = (response, method, accountId) => {
     if (!isRecord(item) || typeof item.id !== 'string' || !item.id || ids.has(item.id)) {
       throw new JmapApiError(`Invalid JMAP discovery identifiers: ${method}`);
     }
-    if (item.role != null && typeof item.role !== 'string') roles = false;
+    if (item.role !== undefined && item.role !== null && typeof item.role !== 'string') {
+      roles = false;
+    }
     ids.add(item.id);
     list.push(item);
   }

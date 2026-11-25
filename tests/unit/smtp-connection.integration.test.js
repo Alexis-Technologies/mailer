@@ -138,7 +138,7 @@ describe('SMTP Connection Integration Tests', () => {
       } finally {
         MockSmtpServer.prototype.start = originalStart;
         MockSmtpServer.prototype.stop = originalStop;
-        if (startedServer != null && stopCalls === 0) {
+        if (startedServer !== undefined && startedServer !== null && stopCalls === 0) {
           await originalStop.call(startedServer);
         }
       }
@@ -317,7 +317,7 @@ describe('SMTP Connection Integration Tests', () => {
         },
       });
       const socket = new Socket();
-      if (remoteAddress != null) {
+      if (remoteAddress !== undefined && remoteAddress !== null) {
         Object.defineProperty(socket, 'remoteAddress', {
           configurable: true,
           value: remoteAddress,
@@ -856,7 +856,6 @@ describe('SMTP Connection Integration Tests', () => {
             raw: 'Pipelined message',
           }),
         );
-        // oxlint-disable-next-line no-void -- upstream
         void sending.catch(() => undefined);
 
         await waitForCommandCount(server, 4);
@@ -1124,7 +1123,6 @@ describe('SMTP Connection Integration Tests', () => {
             raw: 'Slow replies message',
           }),
         );
-        // oxlint-disable-next-line no-void -- upstream
         void sending.catch(() => undefined);
 
         await waitForCommandCount(server, 4);

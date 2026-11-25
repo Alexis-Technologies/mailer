@@ -39,7 +39,7 @@ const RETRYABLE = new Set(['rate-limit', 'server-error']);
 const typeOf = (json, headers) => {
   // oxlint-disable-next-line no-underscore-dangle -- the field of the AWS JSON protocol
   const raw = json?.__type ?? headers.get('x-amzn-errortype') ?? '';
-  const name = String(raw).split(':')[0];
+  const name = `${raw}`.split(':')[0];
   return name.slice(name.lastIndexOf('#') + 1);
 };
 
@@ -82,7 +82,7 @@ const createAwsSmsClient = (config) => {
         { method: request.method, headers, body: request.body },
         credentials,
       );
-      for (const [name, value] of signed) headers.set(name, value);
+      for (const entry of signed) headers.set(entry[0], entry[1]);
     },
     messageOf: (json) => {
       const message = json?.Message ?? json?.message;

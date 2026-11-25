@@ -94,11 +94,11 @@ class RetryTransport {
    * @returns The final delivery receipt.
    */
   async #withRetries(sendOnce, options) {
-    let lastThrownError;
+    let lastThrownError = undefined;
     for (let attempt = 1; attempt <= this.config.maxAttempts; attempt++) {
       options?.signal?.throwIfAborted();
 
-      let receipt;
+      let receipt = undefined;
       try {
         receipt = await sendOnce(options);
       } catch (error) {
@@ -237,32 +237,32 @@ class RetryTransport {
 
   shouldRetryReceipt(receipt) {
     const shouldRetry = this.config.shouldRetry;
-    if (shouldRetry != null) {
+    if (shouldRetry !== undefined && shouldRetry !== null) {
       return shouldRetry({ kind: 'receipt', receipt });
     }
     // The message may have been accepted: sending it again may deliver it twice.
     if (receipt.deliveryUnknown === true) return false;
-    if (receipt.retryable != null) return receipt.retryable;
+    if (receipt.retryable !== undefined && receipt.retryable !== null) return receipt.retryable;
     return this.hasRetryableError(receipt.errors);
   }
 
   shouldRetryError(error) {
     const receiptError = toReceiptError(error);
     const shouldRetry = this.config.shouldRetry;
-    if (shouldRetry != null) {
+    if (shouldRetry !== undefined && shouldRetry !== null) {
       return shouldRetry({
         kind: 'error',
         error,
         receiptError,
       });
     }
-    if (receiptError != null) return receiptError.retryable;
+    if (receiptError !== undefined) return receiptError.retryable;
     if (error instanceof Error && error.name === 'AbortError') return true;
     return classifyReceiptError(error).retryable;
   }
 
   hasRetryableError(errors) {
-    if (errors == null) return false;
+    if (errors === undefined || errors === null) return false;
     for (const error of errors) {
       if (error.retryable) return true;
     }
@@ -283,13 +283,14 @@ class RetryTransport {
   calculateDelay(attempt, failure) {
     const retryAfterMilliseconds = retryAfterOf(failure);
     const cappedRetryAfter =
-      retryAfterMilliseconds == null ||
+      retryAfterMilliseconds === undefined ||
+      retryAfterMilliseconds === null ||
       !Number.isFinite(retryAfterMilliseconds) ||
       retryAfterMilliseconds < 0
         ? undefined
         : Math.min(retryAfterMilliseconds, this.config.backoff.maxDelayMilliseconds);
 
-    if (cappedRetryAfter != null) return cappedRetryAfter;
+    if (cappedRetryAfter !== undefined) return cappedRetryAfter;
     return computeBackoff(attempt, this.config.backoff, this.config.jitter, this.config.random);
   }
 
@@ -462,13 +463,7 @@ class SendManyRun {
 
   async #pull() {
     this.#pullingInput = true;
-    let inputPull;
-    try {
-      inputPull = Promise.resolve(this.#iterator.next());
-    } catch (error) {
-      inputPull = Promise.reject(error);
-    }
-    const pulled = inputPull.finally(() => {
+    const pulled = nextOf(this.#iterator).finally(() => {
       this.#pullingInput = false;
     });
     return await raceWithAbort(pulled, this.#sendOptions.signal);
@@ -494,6 +489,15 @@ class SendManyRun {
     );
   }
 }
+
+// The next read of an iterator, a rejection when next() throws.
+const nextOf = (iterator) => {
+  try {
+    return Promise.resolve(iterator.next());
+  } catch (error) {
+    return Promise.reject(error);
+  }
+};
 
 const raceWithAbort = (promise, signal) => {
   if (signal.aborted) return Promise.reject(abortReason(signal));

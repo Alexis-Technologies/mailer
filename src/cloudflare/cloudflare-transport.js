@@ -142,7 +142,7 @@ class CloudflareTransport extends ProviderTransport {
       });
       const status = answer.json?.result?.status;
       if (status !== 'active') {
-        throw new Error(`Cloudflare: the API token is ${String(status ?? 'not active')}.`);
+        throw new Error(`Cloudflare: the API token is ${status ?? 'not active'}.`);
       }
     };
     try {

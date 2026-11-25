@@ -32,7 +32,7 @@ const hasControl = (text) => {
  * @internal
  */
 const checkScheduledAt = (date) => {
-  if (date == null) return undefined;
+  if (date === undefined || date === null) return undefined;
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   if (Number.isNaN(time)) throwTypeError(`Invalid scheduledAt: ${JSON.stringify(date)}`);
   return new Date(time);
@@ -59,15 +59,15 @@ const MAX_METADATA_VALUE = 1024;
  * @internal
  */
 const checkMetadata = (metadata) => {
-  if (metadata == null) return undefined;
+  if (metadata === undefined || metadata === null) return undefined;
   if (typeof metadata !== 'object' || Array.isArray(metadata)) {
     throwTypeError('Invalid metadata: it must be an object of strings.');
   }
   const checked = Object.create(null);
-  let count = 0;
-  for (const key in metadata) {
-    if (!Object.hasOwn(metadata, key)) continue;
-    if (++count > MAX_METADATA_KEYS) {
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (i >= MAX_METADATA_KEYS) {
       throwTypeError(`Invalid metadata: more than ${MAX_METADATA_KEYS} keys.`);
     }
     if (!METADATA_KEY.test(key)) throwTypeError(`Invalid metadata key: ${JSON.stringify(key)}`);

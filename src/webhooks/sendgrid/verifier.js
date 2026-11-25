@@ -97,7 +97,9 @@ const publicKeyOf = (value) => {
 
 const metadataOf = (record) => {
   const metadata = Object.create(null);
-  for (const name in record) {
+  const names = Object.keys(record);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     if (!OWN_FIELDS.has(name) && typeof record[name] === 'string') metadata[name] = record[name];
   }
   return metadata;
@@ -122,7 +124,7 @@ const SENDGRID_BOUNCE_KINDS = new Map([
 
 const eventOf = (record, index, timestamp) => {
   const type = TYPES.get(record.event) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (record.event === 'bounce') {
     bounce = { kind: SENDGRID_BOUNCE_KINDS.get(record.type) ?? 'undetermined' };
     if (stringOf(record.status) !== undefined) bounce.code = record.status;

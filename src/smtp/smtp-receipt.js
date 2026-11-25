@@ -9,7 +9,7 @@
  */
 const isSmtpResponseProviderDetails = (value) => {
   return (
-    value != null &&
+    value !== null &&
     typeof value === 'object' &&
     'command' in value &&
     typeof value.command === 'string' &&

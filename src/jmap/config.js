@@ -31,7 +31,7 @@ const createJmapConfig = (config) => {
   };
   checkRequestOptions(resolved.timeout, resolved.retries);
   checkSecureUrl(resolved.sessionUrl, 'sessionUrl');
-  if (resolved.baseUrl != null) checkSecureUrl(resolved.baseUrl, 'baseUrl');
+  if (resolved.baseUrl !== null) checkSecureUrl(resolved.baseUrl, 'baseUrl');
   for (const origin of resolved.trustedOrigins) checkSecureUrl(origin, 'trustedOrigins');
   return resolved;
 };

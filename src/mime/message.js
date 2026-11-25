@@ -39,11 +39,11 @@ const prepareMimeMessage = (message, dkimConfig, options = {}) => {
     }
   }
   // Checked before a key import is started for it.
-  if (dkimConfig != null) checkDkimConfig(dkimConfig);
-  const dkim =
-    dkimConfig == null
-      ? undefined
-      : { ...dkimConfig, signatures: resolveSignatures(dkimConfig.signatures) };
+  const hasDkim = dkimConfig !== undefined && dkimConfig !== null;
+  if (hasDkim) checkDkimConfig(dkimConfig);
+  const dkim = hasDkim
+    ? { ...dkimConfig, signatures: resolveSignatures(dkimConfig.signatures) }
+    : undefined;
   const parts = buildMimeParts(message, options.generateId);
   const first = parts[0];
   if (typeof first !== 'string') throw new TypeError('Missing MIME headers.');
@@ -107,7 +107,10 @@ const resolveSignatures = (signatures) => {
     resolved.push({
       ...signature,
       privateKey: resolvePrivateKey(signature),
-      headerFields: signature.headerFields == null ? undefined : [...signature.headerFields],
+      headerFields:
+        signature.headerFields === undefined || signature.headerFields === null
+          ? undefined
+          : [...signature.headerFields],
     });
   }
   return resolved;
@@ -188,11 +191,10 @@ const pushBody = (lines, alternatives) => {
 const pushRelated = (lines, alternatives, inline, top = false) => {
   const root = alternatives.length > 1 ? 'multipart/alternative' : mediaType(alternatives[0]);
   const parameters = `; type="${root}"`;
-  let boundary;
-  if (top) {
-    boundary = pushMultipartHeader(lines, 'multipart/related', parameters);
-  } else {
-    boundary = generateBoundary();
+  const boundary = top
+    ? pushMultipartHeader(lines, 'multipart/related', parameters)
+    : generateBoundary();
+  if (!top) {
     lines.push(`Content-Type: multipart/related; boundary="${boundary}"${parameters}`);
     lines.push('');
   }
@@ -229,7 +231,7 @@ const pushHeaderFields = (lines, message, generateId) => {
     // owns but left empty writes nothing at all.
     const owned = threading.get(name);
     const value = owned === undefined ? overridden(message, name) : owned;
-    if (value != null) lines.push(foldHeader(name, value));
+    if (value !== undefined && value !== null) lines.push(foldHeader(name, value));
   }
 
   const hasPriority = message.priority !== 'normal';
@@ -239,11 +241,11 @@ const pushHeaderFields = (lines, message, generateId) => {
     lines.push(`X-MSMail-Priority: ${high ? 'High' : 'Low'}`);
   }
 
-  for (const [key, value] of message.headers) {
-    const name = key.toLowerCase();
+  for (const header of message.headers) {
+    const name = header[0].toLowerCase();
     if (COMPOSED_HEADERS.has(name) || reservedHeaders.has(name)) continue;
     if (hasPriority && PRIORITY_HEADERS.has(name)) continue;
-    lines.push(foldHeader(canonicalHeaderName(name), encodeHeaderValue(value)));
+    lines.push(foldHeader(canonicalHeaderName(name), encodeHeaderValue(header[1])));
   }
 };
 
@@ -342,7 +344,7 @@ const buildAlternatives = (message) => {
     alternatives.push(textAlternative('text/html; charset=utf-8', message.content.html));
   }
 
-  if (message.calendar != null) {
+  if (message.calendar !== undefined && message.calendar !== null) {
     // Re-validated here rather than trusted from the message: `Message` is a
     // structural interface, and the method is written into a `Content-Type`
     // parameter, the same reason `formatMessageId()` checks again below.
@@ -455,7 +457,7 @@ const encodeBase64Body = (text) => {
  */
 const overridden = (message, name) => {
   const value = message.headers.get(name);
-  if (value == null) return undefined;
+  if (value === undefined || value === null) return undefined;
   if (/[\r\n]/.test(value)) {
     throw new TypeError(`Header field ${name} must not contain a carriage return or line feed.`);
   }
@@ -537,7 +539,7 @@ const resolveMessageId = (message, generateId) => {
     return formatMessageId(message.messageId);
   }
   const custom = overridden(message, 'Message-ID');
-  if (custom != null) return custom;
+  if (custom !== undefined) return custom;
   return formatMessageId(generateSenderMessageId(message.sender.address, generateId));
 };
 
@@ -590,7 +592,7 @@ const encodeAddress = (address) => {
     throw new TypeError('Address must not contain a carriage return or line feed.');
   }
   const email = toAsciiAddress(address.address);
-  if (address.name == null) {
+  if (address.name === undefined || address.name === null) {
     // No display name, just return the email address
     return email;
   }

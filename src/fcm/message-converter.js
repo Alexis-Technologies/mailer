@@ -29,7 +29,9 @@ const isPlainObject = (value) =>
 // anything else in their place.
 const merge = (base, over) => {
   const merged = { ...base };
-  for (const key in over) {
+  const keys = Object.keys(over);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const value = over[key];
     merged[key] =
       isPlainObject(value) && isPlainObject(base[key]) ? merge(base[key], value) : value;
@@ -38,7 +40,9 @@ const merge = (base, over) => {
 };
 
 const checkData = (data) => {
-  for (const key in data) {
+  const keys = Object.keys(data);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (RESERVED_KEYS.has(key)) throw invalid(`the key ${key} of data is FCM's own.`);
     for (const prefix of RESERVED_PREFIXES) {
       if (key.startsWith(prefix)) throw invalid(`a key of data starts with ${prefix}, FCM's own.`);
@@ -66,8 +70,8 @@ const platformsOf = (message, now, silent) => {
     const at = message.expiresAt.getTime();
     const seconds = Math.min(MAX_TTL_SECONDS, Math.max(0, Math.ceil((at - now()) / 1000)));
     android.ttl = `${seconds}s`;
-    apns.headers['apns-expiration'] = String(Math.max(0, Math.floor(at / 1000)));
-    webpush.headers.TTL = String(seconds);
+    apns.headers['apns-expiration'] = `${Math.max(0, Math.floor(at / 1000))}`;
+    webpush.headers.TTL = `${seconds}`;
   }
   const platforms = {};
   if (Object.keys(android).length > 0) platforms.android = android;
@@ -102,7 +106,7 @@ const convertMessage = (message, config) => {
   if (message.title !== undefined) notification.title = message.title;
   if (message.text !== undefined) notification.body = message.text;
   if (message.media !== undefined && message.media.length > 0) {
-    const [picture] = message.media;
+    const picture = message.media[0];
     if (message.media.length > 1 || picture.url === undefined) {
       throw unsupported('a push carries one picture, at its URL.');
     }
@@ -114,11 +118,12 @@ const convertMessage = (message, config) => {
     fcm.data = { ...message.data };
   }
   const platforms = platformsOf(message, config.now ?? Date.now, fcm.notification === undefined);
-  for (const key in platforms) fcm[key] = platforms[key];
+  Object.assign(fcm, platforms);
   let sent = fcm;
   if (message.payload !== undefined) {
-    for (const key in message.payload) {
-      if (TARGETS.has(key)) throw invalid(`the payload cannot set ${key}.`);
+    const keys = Object.keys(message.payload);
+    for (let i = 0; i < keys.length; i++) {
+      if (TARGETS.has(keys[i])) throw invalid(`the payload cannot set ${keys[i]}.`);
     }
     sent = merge(fcm, message.payload);
   }

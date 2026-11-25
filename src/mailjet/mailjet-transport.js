@@ -65,14 +65,17 @@ class MailjetTransport extends ProviderTransport {
         // By the status of its error; with none, Mailjet says nothing of it.
         ...(statusCode === undefined && { category: 'unknown' }),
         statusCode,
-        code: errors[0]?.ErrorCode == null ? undefined : `mailjet.${errors[0].ErrorCode}`,
-        deliveryUnknown: entry == null,
+        code:
+          errors[0]?.ErrorCode === undefined || errors[0].ErrorCode === null
+            ? undefined
+            : `mailjet.${errors[0].ErrorCode}`,
+        deliveryUnknown: entry === undefined || entry === null,
         providerDetails: entry ?? undefined,
       });
     }
     const recipient = entry.To?.[0] ?? entry.Cc?.[0] ?? entry.Bcc?.[0];
     let messageId =
-      recipient?.MessageUUID || (recipient?.MessageID ? String(recipient.MessageID) : '');
+      recipient?.MessageUUID || (recipient?.MessageID ? `${recipient.MessageID}` : '');
     // The sandbox checks and drops a message: it has no id of its own.
     if (messageId === '' && this.config.sandbox) {
       messageId = `sandbox-${generateId('receipt-id', this.config.generateId)}`;
@@ -90,7 +93,7 @@ class MailjetTransport extends ProviderTransport {
 
   // Sends entries in one request: the receipt of each, or the failure of all.
   async sendEntries(entries, options) {
-    let answers;
+    let answers = null;
     try {
       const answer = await this.httpClient.send(entries, options);
       answers = Array.isArray(answer.json?.Messages) ? answer.json.Messages : [];
@@ -149,7 +152,7 @@ class MailjetTransport extends ProviderTransport {
     let bytes = 16;
     for await (const message of messages) {
       signal?.throwIfAborted();
-      let entry;
+      let entry = null;
       try {
         entry = await convertMessage(message, this.config, signal);
       } catch (error) {

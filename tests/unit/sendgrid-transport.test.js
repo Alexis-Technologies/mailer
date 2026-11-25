@@ -92,7 +92,7 @@ describe('SendGridTransport', { concurrency: false }, () => {
     await withMockedFetch(
       (_url, options) =>
         new Promise((_resolve, reject) => {
-          if (options?.signal == null) {
+          if (options?.signal === undefined || options?.signal === null) {
             reject(new TypeError('Expected fetch to receive an AbortSignal.'));
             return;
           }
@@ -127,7 +127,7 @@ describe('SendGridTransport', { concurrency: false }, () => {
     await withMockedFetch(
       (_url, options) =>
         new Promise((_resolve, reject) => {
-          if (options?.signal == null) {
+          if (options?.signal === undefined || options?.signal === null) {
             reject(new TypeError('Expected fetch to receive an AbortSignal.'));
             return;
           }

@@ -34,14 +34,18 @@ const TYPES = new Map([
 ]);
 const TAG_VARIABLE = /^tag_/;
 
+// A body that is not one JSON value may be JSON Lines.
+const payloadOf = (bytes) => {
+  try {
+    return parseJsonOf(bytes);
+  } catch {
+    return undefined;
+  }
+};
+
 // The records of a body: `{ events: [...] }`, or JSON Lines, one event a line.
 const recordsOf = (bytes) => {
-  let payload;
-  try {
-    payload = parseJsonOf(bytes);
-  } catch {
-    payload = undefined;
-  }
+  const payload = payloadOf(bytes);
   if (isRecord(payload)) return Array.isArray(payload.events) ? payload.events : [payload];
   if (payload !== undefined) {
     throw new WebhookVerificationError('payload', 'The body is not a list of Mailtrap events.');
@@ -60,7 +64,9 @@ const tagsAndMetadataOf = (record) => {
   if (stringOf(record.category) !== undefined) tags.push(record.category);
   const variables = stringRecordOf(record.custom_variables);
   const metadata = Object.create(null);
-  for (const name in variables) {
+  const names = Object.keys(variables);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     if (TAG_VARIABLE.test(name)) tags.push(variables[name]);
     else metadata[name] = variables[name];
   }
@@ -69,11 +75,11 @@ const tagsAndMetadataOf = (record) => {
 
 const eventOf = (record) => {
   const type = TYPES.get(record.event) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: record.event === 'bounce' ? 'hard' : 'soft' };
     if (record.response_code !== undefined && record.response_code !== null) {
-      bounce.code = String(record.response_code);
+      bounce.code = `${record.response_code}`;
     }
     if (stringOf(record.response) !== undefined) bounce.diagnostic = record.response;
   }

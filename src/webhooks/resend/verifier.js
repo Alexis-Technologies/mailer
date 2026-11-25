@@ -90,7 +90,7 @@ const eventsOf = (payload, id) => {
   const data = isRecord(payload.data) ? payload.data : {};
   const type = TYPES.get(payload.type) ?? 'unknown';
   const { tags, metadata } = splitNamedTags(data.tags);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     const detail = isRecord(data.bounce) ? data.bounce : {};
     bounce = { kind: bounceKindOf(detail.type) };

@@ -115,7 +115,7 @@ const instrumentHandler = (handler, options = {}) => {
     });
     if (job.redelivered) instruments?.redeliveries.add(1, of);
     if (typeof job.enqueuedAt === 'number') instruments?.lag.record(started - job.enqueuedAt, of);
-    let outcome;
+    let outcome = undefined;
     try {
       outcome =
         span !== undefined && options.withSpan !== undefined

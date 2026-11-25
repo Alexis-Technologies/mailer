@@ -139,7 +139,7 @@ const requestWithRetry = async (request) => {
   const hasKey = request.hasIdempotencyKey === true;
   let wasAmbiguous = false;
   // Why the last ambiguous attempt left the delivery unknown.
-  let ambiguousReason;
+  let ambiguousReason = '';
   // The last failure, marked when an attempt left the delivery unknown.
   const settle = (error) =>
     wasAmbiguous && !isRead ? markDeliveryUnknown(error, ambiguousReason) : error;
@@ -148,7 +148,7 @@ const requestWithRetry = async (request) => {
     const deadline = startDeadline(request.timeoutMs, signal);
     let hasResponse = false;
     let isAccepted = false;
-    let failure;
+    let failure = undefined;
     try {
       const response = await request.send(deadline.signal, attempt);
       hasResponse = true;

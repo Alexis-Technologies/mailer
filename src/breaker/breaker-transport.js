@@ -29,7 +29,7 @@ const FAILURE_CATEGORIES = new Set(['network', 'timeout', 'server-error', 'servi
 
 const isProviderFailure = (receipt) => {
   if (receipt.successful) return false;
-  if (receipt.errors != null) {
+  if (receipt.errors !== undefined && receipt.errors !== null) {
     for (const error of receipt.errors) {
       if (FAILURE_CATEGORIES.has(error.category)) return true;
     }
@@ -129,7 +129,7 @@ class CircuitBreakerTransport {
   sendMany(messages, options) {
     // One error of the wrapped sendMany fails every message it held: it is one
     // failure of the provider, not as many as the messages.
-    let counted;
+    let counted = undefined;
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: (message) => {
         const entry = this.#enter();
@@ -172,7 +172,7 @@ class CircuitBreakerTransport {
     options?.signal?.throwIfAborted();
     const entry = this.#enter();
     if (entry.refusal !== undefined) return entry.refusal.receipt;
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await send(options);
     } catch (error) {

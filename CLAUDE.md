@@ -619,35 +619,64 @@ separate entry with no `node:*`, and a platform test would enforce it as in prot
 
 ## Conventions (oxlint/oxfmt + review)
 
+The style is `js-conventions` of alexiskills, its Library profile (CommonJS, hand-written
+`.d.ts`, `node:test` with c8, no runtime dependency). This section is what mailer adds to it or
+does otherwise, and it wins.
+
 - Formatting: 2 spaces, single quotes, semicolons, trailing commas, **100 columns**, LF
   (`.oxfmtrc.json`, `.editorconfig`). Lint: `.oxlintrc.json` (shared with protoarray: the explicit
   rule list, plus the `correctness` and `suspicious` categories as errors and `no-console`
-  everywhere but `scripts/`, `bench/` and the opt-in suites, `tests/e2e/` and `tests/helpers/`).
-  The code style below is enforced where a rule exists: `func-style` (expressions),
-  `no-nested-ternary` and `max-depth` 4 everywhere; in `src/`, `no-restricted-properties` on the
-  array iteration methods, the unicorn rules `no-array-for-each`, `no-array-reduce`,
-  `no-useless-spread` and `prefer-set-has`, and `max-lines-per-function` 80 as a warning.
+  everywhere but `scripts/`, `bench/` and the opt-in suites, `tests/e2e/` and `tests/helpers/`),
+  with the rules of alexiskills 1.1 since 2026-11-25:
+  - everywhere: `func-style: expression`, `no-nested-ternary`, `max-depth` 4, and `eqeqeq`
+    `always` with `null` included (`===` and `!==` only); `no-void` is off, as
+    `return void fn()` is the call-then-return;
+  - in `src/`: every array iteration method (`map`, `filter`, `some`, `every`, `find`,
+    `findIndex`, `findLast`, `findLastIndex`, `reduce`, `reduceRight`, `flatMap`, `forEach`)
+    through `no-restricted-properties`, the unicorn rules `no-array-for-each`, `no-array-reduce`,
+    `no-useless-spread` and `prefer-set-has`, and `max-lines-per-function` 80 as a warning; tests
+    under `src/` would be exempt, and there are none.
+
   Suppress a rule only for an intentional construct, with a targeted
   `// oxlint-disable-next-line <rule>`; `pnpm lint` fails on a directive that suppresses nothing.
-- Code style:
-  - module-level functions are arrow functions assigned to `const`; classes and prototype objects
-    use method shorthand; no `function` declarations;
-  - `Object.create(null)` for dictionaries;
-  - **loops, one pass, keyed collections** (stricter than the metaskills): `src/` uses no array
-    iteration method (`map`, `filter`, `some`, `every`, `find`, `findIndex`, `findLast`, `reduce`,
-    `flatMap`, `forEach`), cold paths included, but `for` and `for…of` loops, index loops on hot
-    paths (bytes, characters, lines, the messages of a batch), with no destructuring in them;
-    whatever a collection gives is computed in one pass with an early exit, never in chained
-    passes (`.map().join()`, `Object.entries().filter()`), and no array is made only to be
-    iterated (a spread iterable, `Array.from(string)`, `split` only to test); membership goes
-    through a module-level `Set`, keyed lookups through a `Map` built once, and caches or
-    metadata on objects the library does not own (a `Message`, a config, a transport) through a
-    `WeakMap` or `WeakSet` rather than a property on them. Plain objects stay for fixed shapes,
-    and `tests/`, `scripts/` and `bench/` are exempt;
-  - prefer `const`; no `var`;
-  - private class members with `#`.
-- Built-ins with the `node:` prefix; relative requires always end in `.js`.
-- Self-descriptive code; comments explain *why*, not what.
+- What mailer adds to the rules of the skill:
+  - **every shipped file starts with its attribution:** `// Ported from <source> v<version>
+    (<path>)` and the notice of its license, or `// Not ported:` and what the file is
+    (`tests/unit/attribution.test.js`; "Code ported from upyo" and the two sections after it
+    give the headers);
+  - **a lint rule that upstream code breaks** is suppressed on the line,
+    `// oxlint-disable-next-line <rule> -- upstream`, rather than rewritten in the port;
+  - **one pass, keyed collections:** whatever a collection gives is computed in one pass with an
+    early exit, and no array is made only to be iterated (a spread iterable, `Array.from(string)`,
+    `split` only to test); membership goes through a module-level `Set`, keyed lookups through a
+    `Map` built once, and caches or metadata on objects the library does not own (a `Message`, a
+    config, a transport) through a `WeakMap` or `WeakSet` rather than a property on them; plain
+    objects stay for fixed shapes;
+  - **`Object.create(null)`** for dictionaries and for tables keyed by the caller's or a peer's
+    input (headers, metadata, the fields of a provider's JSON);
+  - **a plain object the library receives** (options, headers, a payload, metadata, a peer's
+    JSON) is walked with `Object.keys` and an index loop, never `for…in`, `Object.entries` or
+    `Object.values`;
+  - **`"type": "commonjs"`** stays in `package.json`, though it is Node's default: Deno reads a
+    `.js` without it as ESM;
+  - **a transport reports a failure in its `Receipt`** (`{ successful: false, errors }`) rather
+    than throwing (see "Architecture"): this is the one place mailer returns an error value, which
+    `error-handling` otherwise leaves to hot system code, because a send's outcome is data the
+    caller routes (a retry, a failover, the audit, the queue's outcome) and a store persists. A
+    transport throws only for input it refuses (see "Errors").
+- Where mailer keeps a way of its own, on purpose:
+  - `String(value)` stays where the value may be a symbol: an invalid option or field the caller
+    passed, printed in the message of its error, and a value that was thrown, printed in a
+    receipt or a warning. A value known to be a string, a number or a peer's JSON is in a
+    template literal;
+  - `delete` stays on `jobOptions` in `src/queue/queue.js`: `prepareJob` spreads them over their
+    defaults, so a key set to `undefined` would override a default where a missing one does not;
+  - `let` that holds what the application's code returned (a hook, a callback, a store) starts as
+    `undefined`, the value of no return, and so does one whose absence a later reader tells from
+    `null` (a field `createEvent` drops when it is `undefined`);
+  - the waiting lists of `src/internal/gate.js`, `./ratelimit` and `./sendmail` are arrays read
+    with `shift()`: the application's own calls grow them, bounded by its concurrency, never a
+    peer.
 - Conventional Commits (`feat(scope):`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor!:`).
   A commit per subpath and per fix: a feature that spans subpaths lands as a commit for each, so
   that a review reads one at a time (the 1.2 commit of four subpaths, 88 files, was not).

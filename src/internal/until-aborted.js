@@ -18,7 +18,7 @@ const { abortReason } = require('./abort.js');
 const untilAborted = async (promise, signal) => {
   if (signal === undefined) return promise;
   if (signal.aborted) throw abortReason(signal);
-  let onAbort;
+  let onAbort = null;
   const aborted = new Promise((_resolve, reject) => {
     onAbort = () => reject(abortReason(signal));
     signal.addEventListener('abort', onAbort, { once: true });

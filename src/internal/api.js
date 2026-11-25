@@ -118,8 +118,10 @@ const mailboxesOf = (addresses, emailKey, nameKey) => {
  * @internal
  */
 const visitMetadataHeaders = (message, visit) => {
-  if (message.metadata === undefined) return;
-  for (const key in message.metadata) visit(`X-Metadata-${key}`, message.metadata[key]);
+  const metadata = message.metadata;
+  if (metadata === undefined || metadata === null) return;
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) visit(`X-Metadata-${keys[i]}`, metadata[keys[i]]);
 };
 
 module.exports = {

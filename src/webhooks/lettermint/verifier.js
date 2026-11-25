@@ -54,7 +54,7 @@ const bounceOf = (event, data) => {
   const bounce = { kind: event === 'message.hard_bounced' ? 'hard' : 'soft' };
   const response = isRecord(data.response) ? data.response : {};
   const code = stringOf(response.enhanced_status_code) ?? response.status_code;
-  if (code !== undefined && code !== null) bounce.code = String(code);
+  if (code !== undefined && code !== null) bounce.code = `${code}`;
   if (stringOf(response.content) !== undefined) bounce.diagnostic = response.content;
   return bounce;
 };

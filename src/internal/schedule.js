@@ -27,7 +27,9 @@ const schedulingRefusal = (provider) =>
  * @internal
  */
 const refuseScheduledAt = (message, provider) => {
-  if (message.scheduledAt != null) throw new RefusalError(schedulingRefusal(provider));
+  if (message.scheduledAt !== undefined && message.scheduledAt !== null) {
+    throw new RefusalError(schedulingRefusal(provider));
+  }
 };
 
 module.exports = { refuseScheduledAt, schedulingRefusal };

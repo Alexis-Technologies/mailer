@@ -45,7 +45,7 @@ describe('LoggerTransport', () => {
       assert.match(receipt.messageId, /^logger-[0-9a-f-]+$/);
       assert.equal(receipt.provider, 'logger');
       assert.equal(receipt.attempts, 1);
-      assert.ok(receipt.timestamp != null);
+      assert.ok(receipt.timestamp !== undefined && receipt.timestamp !== null);
       assert.equal(transport.id, 'logger');
       assert.equal(transport.config.recordMessage, false);
       assert.equal(recorder.records.length, 2);
@@ -627,7 +627,9 @@ class RecordingTransport {
     this.sendCalls++;
     this.sentMessages.push(message);
     this.lastOptions = options;
-    if (this.throwError != null) return Promise.reject(this.throwError);
+    if (this.throwError !== undefined && this.throwError !== null) {
+      return Promise.reject(this.throwError);
+    }
     return Promise.resolve(this.nextReceipt);
   }
 
@@ -638,7 +640,7 @@ class RecordingTransport {
     // oxlint-disable-next-line no-shadow -- upstream
     for await (const message of messages) {
       this.sentMessages.push(message);
-      if (this.throwError != null) throw this.throwError;
+      if (this.throwError !== undefined && this.throwError !== null) throw this.throwError;
       yield {
         successful: true,
         messageId: `base-batch-${++index}`,

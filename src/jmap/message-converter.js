@@ -75,7 +75,9 @@ const structuredHeaders = new Set([
 const extractCustomHeaders = (message) => {
   const headers = [];
 
-  for (const [name, value] of message.headers.entries()) {
+  for (const entry of message.headers.entries()) {
+    const name = entry[0];
+    const value = entry[1];
     const lowered = name.toLowerCase();
     if (structuredHeaders.has(lowered) || lowered.startsWith('content-')) {
       continue;
@@ -122,7 +124,7 @@ const buildBodyStructure = (message, uploadedBlobs) => {
 
   // Calendar part, last so that a client which schedules prefers it over the
   // prose describing the same appointment (RFC 2046 §5.1.4).
-  if (message.calendar != null) {
+  if (message.calendar !== undefined && message.calendar !== null) {
     // Re-validated rather than trusted: `Message` is a structural interface,
     // and the method is written into a `Content-Type` parameter.
     const calendar = resolveCalendarContent(message.calendar);
@@ -141,51 +143,42 @@ const buildBodyStructure = (message, uploadedBlobs) => {
     });
   }
 
-  let contentPart;
-
-  if (parts.length === 1) {
-    // Simple single-part message
-    contentPart = parts[0];
-  } else if (parts.length > 1) {
-    // multipart/alternative for text + HTML
-    contentPart = {
-      type: 'multipart/alternative',
-      subParts: parts,
-    };
-  } else {
-    // Fallback to empty text
-    bodyValues['text'] = { value: '' };
-    contentPart = { partId: 'text', type: 'text/plain; charset=utf-8' };
-  }
+  const contentPart = buildContentPart(parts, bodyValues);
 
   // Separate inline and regular attachments
   const inlineParts = buildInlineAttachmentParts(message.attachments, uploadedBlobs);
   const attachmentParts = buildAttachmentParts(message.attachments, uploadedBlobs);
 
   // If there are inline attachments, wrap content in multipart/related
-  let mainBodyPart;
-  if (inlineParts.length > 0) {
-    mainBodyPart = {
-      type: 'multipart/related',
-      subParts: [contentPart, ...inlineParts],
-    };
-  } else {
-    mainBodyPart = contentPart;
-  }
-
-  let bodyStructure;
+  const mainBodyPart =
+    inlineParts.length > 0
+      ? { type: 'multipart/related', subParts: [contentPart, ...inlineParts] }
+      : contentPart;
 
   // If there are regular attachments, wrap in multipart/mixed
-  if (attachmentParts.length > 0) {
-    bodyStructure = {
-      type: 'multipart/mixed',
-      subParts: [mainBodyPart, ...attachmentParts],
-    };
-  } else {
-    bodyStructure = mainBodyPart;
-  }
+  const bodyStructure =
+    attachmentParts.length > 0
+      ? { type: 'multipart/mixed', subParts: [mainBodyPart, ...attachmentParts] }
+      : mainBodyPart;
 
   return { bodyStructure, bodyValues };
+};
+
+/**
+ * Builds the part of the bodies of a message.
+ * @param parts The parts of the text, HTML and calendar bodies the message has.
+ * @param bodyValues The body values, which gain an empty text for a message
+ * with no body.
+ * @returns The one part, a multipart/alternative of several, or an empty text.
+ */
+const buildContentPart = (parts, bodyValues) => {
+  // Simple single-part message
+  if (parts.length === 1) return parts[0];
+  // multipart/alternative for text + HTML
+  if (parts.length > 1) return { type: 'multipart/alternative', subParts: parts };
+  // Fallback to empty text
+  bodyValues['text'] = { value: '' };
+  return { partId: 'text', type: 'text/plain; charset=utf-8' };
 };
 
 /**
@@ -331,21 +324,21 @@ const resolveIdentity = (message) => {
     owned.add('x-priority');
     owned.add('importance');
   }
-  if (message.messageId != null) {
+  if (message.messageId !== undefined && message.messageId !== null) {
     owned.add('message-id');
     properties.messageId = [checkMessageId(message.messageId)];
   }
-  if (message.date != null) {
+  if (message.date !== undefined && message.date !== null) {
     owned.add('date');
     properties.sentAt = formatSentAt(message.date);
   }
-  if (message.inReplyTo != null) {
+  if (message.inReplyTo !== undefined && message.inReplyTo !== null) {
     owned.add('in-reply-to');
     if (message.inReplyTo.length > 0) {
       properties.inReplyTo = checkMessageIds(message.inReplyTo);
     }
   }
-  if (message.references != null) {
+  if (message.references !== undefined && message.references !== null) {
     owned.add('references');
     if (message.references.length > 0) {
       properties.references = checkMessageIds(message.references);
@@ -367,7 +360,7 @@ const resolveIdentity = (message) => {
  */
 const checkMessageId = (id) => {
   const parsed = parseMessageId(id);
-  if (parsed == null) {
+  if (parsed === undefined) {
     throw new TypeError(`Invalid message ID: ${JSON.stringify(id)}`);
   }
   return parsed;

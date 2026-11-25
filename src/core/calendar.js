@@ -85,7 +85,7 @@ const parseCalendarMethod = (content) => {
 const resolveCalendarContent = (calendar) => {
   const content = normalizeLineEndings(calendar.content ?? '');
   const method = readMethod(content);
-  if (method == null) {
+  if (method === undefined) {
     throw new TypeError(
       'The calendar content declares no supported top-level METHOD property.  ' +
         'Add one, such as `METHOD:REQUEST`, to the VCALENDAR object: RFC 6047 ' +
@@ -93,7 +93,7 @@ const resolveCalendarContent = (calendar) => {
         'client reads the property rather than the parameter.',
     );
   }
-  if (calendar.method != null && calendar.method !== method) {
+  if (calendar.method !== undefined && calendar.method !== null && calendar.method !== method) {
     throw new TypeError(
       `The calendar content declares METHOD:${method}, but ${JSON.stringify(
         calendar.method,
@@ -179,7 +179,7 @@ const readMethod = (content) => {
   checkSurrogates(content);
   const stack = [];
   let closed = false;
-  let method;
+  let method = '';
   let methods = 0;
 
   for (const line of unfold(content)) {

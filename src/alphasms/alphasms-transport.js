@@ -28,6 +28,14 @@ const OWN_FIELDS = new Set(['id', 'phone']);
 const invalid = (message) => new InvalidMessageError(`AlphaSMS: ${message}`);
 const unsupported = (message) => new RefusalError(`AlphaSMS: ${message}`);
 
+const parse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 // The id of a message, a number: of its idempotency key, or a new one.
 const idOf = (message, config) =>
   message.idempotencyKey === undefined
@@ -58,11 +66,11 @@ const smsOf = (item, message, config) => {
 const viberOf = (item, message, config) => {
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a message of Viber carries one picture.');
-  const [picture] = media;
+  const picture = media[0];
   if (picture !== undefined && picture.url === undefined) {
     throw unsupported('a picture goes by its URL.');
   }
-  const [button] = message.buttons ?? [];
+  const button = message.buttons?.[0];
   if (message.buttons !== undefined && (message.buttons.length > 1 || button.type !== 'url')) {
     throw unsupported('a message of Viber carries one button, a link.');
   }
@@ -112,7 +120,9 @@ const itemOf = (message, config) => {
   else viberOf(item, message, config);
   if (config.hook !== undefined) item.hook = config.hook;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       item[name] = message.payload[name];
     }
@@ -147,7 +157,7 @@ const receiptOf = (json, message) => {
   }
   const receipt = {
     successful: true,
-    messageId: String(id),
+    messageId: `${id}`,
     provider: PROVIDER,
     channel: message.channel,
     state: 'accepted',
@@ -158,12 +168,7 @@ const receiptOf = (json, message) => {
 
 // The balance answers a refused key in a 200 too, by its success.
 const checkBalance = (_status, text) => {
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = undefined;
-  }
+  const json = parse(text);
   if (json?.success !== true || json.data?.[0]?.success !== true) {
     throw Object.assign(
       new Error(

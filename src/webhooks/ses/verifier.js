@@ -33,7 +33,9 @@ const tagsOf = (mail) => {
   const tags = [];
   const metadata = Object.create(null);
   if (!isRecord(mail?.tags)) return { tags, metadata };
-  for (const name in mail.tags) {
+  const names = Object.keys(mail.tags);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const values = mail.tags[name];
     if (!Array.isArray(values) || OWN_TAG.test(name) || name === 'priority') continue;
     if (name === 'category') {

@@ -42,9 +42,9 @@ const createMemoryIdempotencyStore = (options = {}) => {
   const isFull = () => pending.size + done.size > maxEntries;
 
   const dropExpired = (entries, at) => {
-    for (const [key, entry] of entries) {
-      if (!isFull() || entry.expiresAt > at) return;
-      entries.delete(key);
+    for (const item of entries) {
+      if (!isFull() || item[1].expiresAt > at) return;
+      entries.delete(item[0]);
     }
   };
 

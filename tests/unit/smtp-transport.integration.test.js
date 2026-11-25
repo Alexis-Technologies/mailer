@@ -757,7 +757,11 @@ describe('SmtpTransport Integration Tests', () => {
         // a transport whose limit the message is under.
         assert.equal(receipt.errors?.[0]?.category, 'unsupported');
         const providerDetails = receipt.errors?.[0]?.providerDetails;
-        if (providerDetails == null || typeof providerDetails !== 'object') {
+        if (
+          providerDetails === undefined ||
+          providerDetails === null ||
+          typeof providerDetails !== 'object'
+        ) {
           assert.fail('Expected provider details for the SIZE rejection.');
         }
         assert.ok('maximumSize' in providerDetails);
@@ -1333,7 +1337,7 @@ describe('SmtpTransport Integration Tests', () => {
         assert.equal(receipt.errors?.[0]?.category, 'rejected');
         assert.equal(receipt.errors?.[0]?.retryable, false);
         const details = receipt.errors?.[0]?.providerDetails;
-        assert.ok(details != null && typeof details === 'object');
+        assert.ok(details !== undefined && details !== null && typeof details === 'object');
         assert.ok('enhancedStatusCode' in details);
         assert.deepStrictEqual(details.enhancedStatusCode, {
           code: '5.7.1',
@@ -1389,7 +1393,7 @@ describe('SmtpTransport Integration Tests', () => {
         if (!receipt.successful) {
           assert.equal(receipt.errors?.[0]?.category, 'rejected');
           const details = receipt.errors?.[0]?.providerDetails;
-          assert.ok(details != null && typeof details === 'object');
+          assert.ok(details !== undefined && details !== null && typeof details === 'object');
           assert.ok(!('enhancedStatusCode' in details));
         }
       } finally {

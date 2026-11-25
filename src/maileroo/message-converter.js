@@ -91,7 +91,7 @@ const convertMessage = async (message, config, signal) => {
   }
 
   const headers = convertHeaders(message);
-  if (headers !== undefined) emailData.headers = headers;
+  if (headers !== null) emailData.headers = headers;
 
   if (attachments.length > 0) {
     emailData.attachments = await convertAttachments(attachments, convertAttachment, signal);
@@ -105,8 +105,12 @@ const convertMessage = async (message, config, signal) => {
 // A reference is 24 hexadecimal digits: random ones, or the hash of the key of
 // the message or of the one the generator of the application makes.
 const createMailerooReference = (idempotencyKey, generator) => {
-  if (idempotencyKey != null && idempotencyKey !== '') return hashReference(idempotencyKey);
-  if (generator != null) return hashReference(generateId('idempotency-key', generator));
+  if (idempotencyKey !== undefined && idempotencyKey !== null && idempotencyKey !== '') {
+    return hashReference(idempotencyKey);
+  }
+  if (generator !== undefined && generator !== null) {
+    return hashReference(generateId('idempotency-key', generator));
+  }
   return crypto.getRandomValues(Buffer.allocUnsafe(12)).toString('hex');
 };
 
@@ -131,7 +135,7 @@ const hashReference = (value) => {
 };
 
 const convertAddress = (address) => {
-  return address.name == null || address.name === ''
+  return address.name === undefined || address.name === null || address.name === ''
     ? { address: toAsciiAddress(address.address) }
     : { address: toAsciiAddress(address.address), display_name: address.name };
 };
@@ -153,10 +157,12 @@ const NUMBERED_TAG = /^tag\d+$/;
 // The tags of the configuration, the metadata of the message over them, then
 // `tag1`… of its tags, which a key of the metadata may not take.
 const convertTags = (message, config) => {
-  const tags = config.tags == null ? {} : { ...config.tags };
+  const tags = config.tags === undefined ? {} : { ...config.tags };
 
   if (message.metadata !== undefined) {
-    for (const key in message.metadata) {
+    const keys = Object.keys(message.metadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       const value = message.metadata[key];
       if (value.length > MAX_TAG_VALUE || NUMBERED_TAG.test(key)) {
         throw new RefusalError(
@@ -175,9 +181,9 @@ const convertTags = (message, config) => {
   return tags;
 };
 
-// The priority and the custom headers, or `undefined` when there are none.
+// The priority and the custom headers, or `null` when there are none.
 const convertHeaders = (message) => {
-  let headers;
+  let headers = null;
   if (message.priority !== 'normal') headers = { 'X-Priority': PRIORITIES[message.priority] };
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};

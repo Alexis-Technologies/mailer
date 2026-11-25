@@ -221,9 +221,10 @@ const createErrorClassifier = (options = {}) => {
       const message = error.message.toLowerCase();
 
       // Check custom patterns first
-      for (const [category, pattern] of Object.entries(patterns)) {
-        if (pattern.test(message)) {
-          return category;
+      const categories = Object.keys(patterns);
+      for (let i = 0; i < categories.length; i++) {
+        if (patterns[categories[i]].test(message)) {
+          return categories[i];
         }
       }
     }

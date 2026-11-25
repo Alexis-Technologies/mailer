@@ -61,7 +61,7 @@ const UNDETERMINED = { type: 'bounced', kind: 'undetermined' };
 const classOf = (event) =>
   event.bounce_class === undefined
     ? UNDETERMINED
-    : (BOUNCE_CLASSES.get(String(event.bounce_class)) ?? SOFT);
+    : (BOUNCE_CLASSES.get(`${event.bounce_class}`) ?? SOFT);
 
 const bounceOf = (event, kind) => {
   const bounce = { kind };
@@ -76,15 +76,16 @@ const bounceOf = (event, kind) => {
 const innerOf = (record) => {
   const msys = record.msys;
   if (!isRecord(msys)) return undefined;
-  for (const name in msys) {
-    if (isRecord(msys[name])) return msys[name];
+  const names = Object.keys(msys);
+  for (let i = 0; i < names.length; i++) {
+    if (isRecord(msys[names[i]])) return msys[names[i]];
   }
   return undefined;
 };
 
 const eventOf = (inner, index) => {
   let type = TYPES.get(inner.type) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     const classed = classOf(inner);
     type = classed.type;

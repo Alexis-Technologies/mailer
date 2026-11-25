@@ -39,7 +39,7 @@ class MailgunApiError extends ProviderApiError {
 
 const rejectionOf = (response, read, attempt) => {
   const text = read ?? '';
-  let errorMessage;
+  let errorMessage = '';
   try {
     // Try to parse the error message from the JSON body
     errorMessage = JSON.parse(text)?.message;

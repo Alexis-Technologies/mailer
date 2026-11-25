@@ -27,7 +27,7 @@ const MAX_BATCH_BYTES = 50 * 1000 * 1000;
 // The receipt of an answer of Postmark: an `ErrorCode` other than 0 fails it,
 // though it came in a 200.
 const receiptOf = (entry) => {
-  if (entry == null || typeof entry !== 'object') {
+  if (entry === undefined || entry === null || typeof entry !== 'object') {
     return createFailedReceipt('Postmark gave no answer for the message.', {
       provider: 'postmark',
       category: 'unknown',
@@ -90,7 +90,7 @@ class PostmarkTransport extends ProviderTransport {
     let bytes = 2;
     for await (const message of messages) {
       signal?.throwIfAborted();
-      let payload;
+      let payload = null;
       try {
         payload = await convertMessage(message, this.config, signal);
       } catch (error) {

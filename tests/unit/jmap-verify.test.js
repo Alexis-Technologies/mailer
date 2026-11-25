@@ -251,7 +251,7 @@ test('JMAP pre-abort preserves arbitrary reasons without I/O', async () => {
 });
 
 for (const accountId of [undefined, 'a']) {
-  test(`all Session accounts are validated, configured=${accountId != null}`, async () => {
+  test(`all Session accounts are validated, configured=${accountId !== undefined && accountId !== null}`, async () => {
     const f = await setup();
     try {
       f.state.session.accounts = {

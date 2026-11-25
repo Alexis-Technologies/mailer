@@ -22,7 +22,7 @@ const failureOf = (error) => {
  * @internal
  */
 const createLog = (logger, bindings) => {
-  if (logger == null) return SILENT;
+  if (logger === undefined || logger === null) return SILENT;
   const bound = typeof logger.child === 'function' ? logger.child(bindings) : logger;
   const merge = bound === logger;
   // A logger that throws for every record would fill the output: its first
@@ -73,10 +73,7 @@ const SILENT = Object.freeze({
  * @internal
  */
 const warnDegradation = (log, code, message, properties) => {
-  if (log.hasLogger) {
-    log.write('warn', () => ({ code, ...properties }), message);
-    return;
-  }
+  if (log.hasLogger) return void log.write('warn', () => ({ code, ...properties }), message);
   // oxlint-disable-next-line no-console -- mail sent with less protection than asked, without a logger to tell
   console.warn(`${code}: ${message}`);
 };

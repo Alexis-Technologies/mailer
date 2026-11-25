@@ -10,7 +10,7 @@
  * @internal
  */
 const settledWithin = async (promise, milliseconds) => {
-  let timer;
+  let timer = null;
   const late = new Promise((resolve) => {
     timer = setTimeout(resolve, milliseconds, 'timeout');
   });

@@ -47,7 +47,7 @@ const eventOf = (record) => {
   const data = isRecord(record.data) ? record.data : {};
   let type = 'unknown';
   let at = record.eventTime;
-  let url;
+  let url = undefined;
   if (record.eventType === DELIVERY) {
     type = DELIVERY_TYPES.get(data.status) ?? 'unknown';
     at = data.deliveryAttemptTimeStamp ?? at;
@@ -58,7 +58,7 @@ const eventOf = (record) => {
   }
   const details = isRecord(data.deliveryStatusDetails) ? data.deliveryStatusDetails : {};
   const reason = stringOf(details.statusMessage);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: 'undetermined' };
     if (reason !== undefined) bounce.diagnostic = reason;
@@ -94,7 +94,7 @@ const eventOf = (record) => {
  * @throws {TypeError} If an option is invalid.
  */
 const isEventGridUrl = (value) => {
-  let url;
+  let url = null;
   try {
     url = new URL(value);
   } catch {

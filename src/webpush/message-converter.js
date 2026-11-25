@@ -55,8 +55,12 @@ const notificationOf = (message) => {
   }
   if (message.data !== undefined) notification.data = { ...message.data };
   if (message.buttons !== undefined) notification.actions = actionsOf(message.buttons);
-  for (const key in message.payload) {
-    if (key !== 'topic') notification[key] = message.payload[key];
+  if (message.payload !== undefined) {
+    const keys = Object.keys(message.payload);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (key !== 'topic') notification[key] = message.payload[key];
+    }
   }
   return notification;
 };
@@ -127,11 +131,11 @@ const convertMessage = async (message, config, signal) => {
       : Math.max(0, Math.ceil((message.expiresAt.getTime() - config.now()) / 1000));
   const headers = {
     'Content-Encoding': 'aes128gcm',
-    TTL: String(ttl),
+    TTL: `${ttl}`,
     Urgency: URGENCY.get(message.priority) ?? 'normal',
   };
   if (topic !== undefined) headers.Topic = topic;
-  let body;
+  let body = null;
   try {
     body = encryptPush(plaintext, subscription);
   } catch {

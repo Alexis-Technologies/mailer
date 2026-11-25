@@ -38,12 +38,12 @@ const RETRY_PAUSE_MS = 30 * 1000;
 const createTokenCache = (make, options = {}) => {
   const refreshMs = options.refreshMs ?? DEFAULT_REFRESH_MS;
   const now = options.now ?? Date.now;
-  let held;
-  let pending;
+  let held = null;
+  let pending = null;
   let quietUntil = 0;
   // A refusal that a retry does not mend (credentials refused), given to the
   // callers of the pause after it without asking again.
-  let refused;
+  let refused = null;
   const refresh = () => {
     pending ??= (async () => {
       try {
@@ -61,13 +61,13 @@ const createTokenCache = (make, options = {}) => {
         // call.
         const refreshAt = made.expiresAt - Math.min(refreshMs, (made.expiresAt - asked) / 2);
         held = { token: made.token, expiresAt: made.expiresAt, refreshAt };
-        refused = undefined;
+        refused = null;
         return made.token;
       } catch (error) {
         if (error?.retryable === false) refused = { error, until: now() + RETRY_PAUSE_MS };
         throw error;
       } finally {
-        pending = undefined;
+        pending = null;
       }
     })();
     return pending;
@@ -80,7 +80,7 @@ const createTokenCache = (make, options = {}) => {
     async get(signal) {
       signal?.throwIfAborted();
       const time = now();
-      if (held !== undefined && time < held.expiresAt) {
+      if (held !== null && time < held.expiresAt) {
         // A refresh that fails leaves the token held, which still serves, and
         // is tried again after a pause rather than at every call.
         if (time >= held.refreshAt && time >= quietUntil) {
@@ -96,7 +96,7 @@ const createTokenCache = (make, options = {}) => {
         }
         return held.token;
       }
-      if (refused !== undefined && time < refused.until) throw ownFailureOf(refused.error);
+      if (refused !== null && time < refused.until) throw ownFailureOf(refused.error);
       try {
         return await untilAborted(refresh(), signal);
       } catch (error) {
@@ -109,7 +109,7 @@ const createTokenCache = (make, options = {}) => {
      * already: a refusal of an old token does not drop the one made since.
      */
     invalidate(token) {
-      if (held !== undefined && (token === undefined || held.token === token)) held = undefined;
+      if (held !== null && (token === undefined || held.token === token)) held = null;
     },
   };
 };

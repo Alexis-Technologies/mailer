@@ -100,7 +100,7 @@ const loadFailure = (name, error) =>
 // each call of an engine, so that the includes it looks up before it returns
 // are counted against that render.  What an engine looks up in a continuation
 // of its own, after an await, is not counted, as no render is running then.
-let current;
+let current = null;
 
 /**
  * Calls an engine with the bounds of a render.
@@ -121,7 +121,7 @@ const withBounds = (bounds, step) => {
 };
 
 const spend = () => {
-  if (current === undefined) return;
+  if (current === null) return;
   current.includes++;
   if (current.includes > current.maxIncludes) {
     throw new RangeError(
@@ -166,7 +166,7 @@ const readsOf = (loader, options) => {
     }
     const kept = syncSources.get(name);
     if (kept !== undefined) return kept.source;
-    let source;
+    let source = undefined;
     try {
       source = loader.loadSync(name) ?? undefined;
     } catch (error) {

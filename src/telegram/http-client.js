@@ -44,8 +44,8 @@ const BAD_REQUEST = [
 ];
 
 const matchOf = (table, description) => {
-  for (const [pattern, code, category] of table) {
-    if (pattern.test(description)) return { code: `telegram.${code}`, category };
+  for (const entry of table) {
+    if (entry[0].test(description)) return { code: `telegram.${entry[1]}`, category: entry[2] };
   }
   return undefined;
 };

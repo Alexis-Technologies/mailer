@@ -36,7 +36,9 @@ const checkToken = (value, name) => {
 const createMetaConfig = (config = {}) => {
   const channels = Object.create(null);
   let count = 0;
-  for (const [channel, idName] of BLOCKS) {
+  for (const entry of BLOCKS) {
+    const channel = entry[0];
+    const idName = entry[1];
     const block = config[channel];
     if (block === undefined) continue;
     const id = block?.[idName];

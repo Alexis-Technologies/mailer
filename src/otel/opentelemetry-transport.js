@@ -395,18 +395,23 @@ class OpenTelemetryTransport {
     } finally {
       // Also when the caller stops reading the receipts early.
       metrics?.recordSendEnd(transportName);
-      if (span) {
-        span.setBatchChannel(totals.channel);
-        span.recordBatchTotals(totals);
-        // Apply custom attributes if configured
-        if (this.config.attributeExtractor) {
-          span.setAttributes(
-            this.config.attributeExtractor('send_batch', transportName, totals.count, totals.size),
-          );
-        }
-        span.end();
-      }
+      if (span) this.#endBatchSpan(span, totals);
     }
+  }
+
+  /**
+   * Ends the span of a batch with the totals of the messages it read, and the
+   * custom attributes, if configured.
+   */
+  #endBatchSpan(span, totals) {
+    span.setBatchChannel(totals.channel);
+    span.recordBatchTotals(totals);
+    if (this.config.attributeExtractor) {
+      span.setAttributes(
+        this.config.attributeExtractor('send_batch', this.transportName, totals.count, totals.size),
+      );
+    }
+    span.end();
   }
 
   /**
@@ -475,12 +480,8 @@ class OpenTelemetryTransport {
         config.domain &&
         `https://api.${config.region === 'eu' ? 'eu.' : ''}mailgun.net`);
     if (!url || typeof url !== 'string') return undefined;
-    let parsedUrl;
-    try {
-      parsedUrl = new URL(url);
-    } catch {
-      return undefined;
-    }
+    if (!URL.canParse(url)) return undefined;
+    const parsedUrl = new URL(url);
     if (!HTTP_SCHEMES.has(parsedUrl.protocol)) return undefined;
     // The protocol is HTTP whether or not over TLS; the scheme says which.
     return {
@@ -498,7 +499,7 @@ class OpenTelemetryTransport {
    */
   withRetryRecording(options, span, channel) {
     const metrics = this.metricsCollector;
-    if (span == null && metrics == null) return options;
+    if (span === undefined && metrics === undefined) return options;
     const onRetry = options?.onRetry;
     return {
       ...options,
@@ -518,7 +519,9 @@ class OpenTelemetryTransport {
 
   classifyReceipt(receipt) {
     const structuredCategory = receipt.errors?.[0]?.category;
-    if (structuredCategory != null) return structuredCategory;
+    if (structuredCategory !== undefined && structuredCategory !== null) {
+      return structuredCategory;
+    }
     return this.classifyErrors(receipt.errorMessages);
   }
 

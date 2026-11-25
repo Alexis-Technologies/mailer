@@ -31,27 +31,34 @@ const copyJson = (value, path, ancestors) => {
     throw new TypeError(`${path} is nested more than ${MAX_DEPTH} deep.`);
   }
   ancestors.add(value);
-  let copy;
-  if (Array.isArray(value)) {
-    copy = [];
-    for (let index = 0; index < value.length; index++) {
-      if (value[index] === undefined) throw new TypeError(`${path}[${index}] is undefined.`);
-      copy.push(copyJson(value[index], `${path}[${index}]`, ancestors));
-    }
-  } else {
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) {
-      throw new TypeError(`${path} is ${kindOf(value)}, which JSON has not.`);
-    }
-    copy = {};
-    for (const key of Object.keys(value)) {
-      // Assigned, it would set the prototype of the copy rather than a key,
-      // which a JSON round trip drops: a message would differ in the queue.
-      if (key === '__proto__') throw new TypeError(`${path} holds a key __proto__.`);
-      if (value[key] !== undefined) copy[key] = copyJson(value[key], `${path}.${key}`, ancestors);
-    }
-  }
+  const copy = Array.isArray(value)
+    ? copyArray(value, path, ancestors)
+    : copyObject(value, path, ancestors);
   ancestors.delete(value);
+  return copy;
+};
+
+const copyArray = (value, path, ancestors) => {
+  const copy = [];
+  for (let index = 0; index < value.length; index++) {
+    if (value[index] === undefined) throw new TypeError(`${path}[${index}] is undefined.`);
+    copy.push(copyJson(value[index], `${path}[${index}]`, ancestors));
+  }
+  return copy;
+};
+
+const copyObject = (value, path, ancestors) => {
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(`${path} is ${kindOf(value)}, which JSON has not.`);
+  }
+  const copy = {};
+  for (const key of Object.keys(value)) {
+    // Assigned, it would set the prototype of the copy rather than a key,
+    // which a JSON round trip drops: a message would differ in the queue.
+    if (key === '__proto__') throw new TypeError(`${path} holds a key __proto__.`);
+    if (value[key] !== undefined) copy[key] = copyJson(value[key], `${path}.${key}`, ancestors);
+  }
   return copy;
 };
 

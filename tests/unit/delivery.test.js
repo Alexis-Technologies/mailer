@@ -296,7 +296,9 @@ test('Delivery: the failure of fetch stays the cause of the provider error', asy
     const error = await sending.catch((caught) => caught);
     assert.ok(error instanceof Error, name);
     let cause = error;
-    while (cause !== refused && cause?.cause != null) cause = cause.cause;
+    while (cause !== refused && cause?.cause !== undefined && cause?.cause !== null) {
+      cause = cause.cause;
+    }
     assert.strictEqual(cause, refused, `${name}: ${error.name}`);
   }
 });

@@ -192,13 +192,17 @@ class LettermintTransport {
 }
 
 const normalizeIdempotencyKey = (idempotencyKey, generator) => {
-  return idempotencyKey != null && idempotencyKey !== ''
+  return idempotencyKey !== undefined && idempotencyKey !== null && idempotencyKey !== ''
     ? idempotencyKey
     : generateIdempotencyKey(generator);
 };
 
 const hasIdempotencyKey = (message) => {
-  return message.idempotencyKey != null && message.idempotencyKey !== '';
+  return (
+    message.idempotencyKey !== undefined &&
+    message.idempotencyKey !== null &&
+    message.idempotencyKey !== ''
+  );
 };
 
 const anyHasIdempotencyKey = (messages) => {
@@ -209,7 +213,11 @@ const anyHasIdempotencyKey = (messages) => {
 };
 
 const responseToReceipt = (response) => {
-  if (response?.message_id == null || response.message_id === '') {
+  if (
+    response?.message_id === undefined ||
+    response.message_id === null ||
+    response.message_id === ''
+  ) {
     return createFailedReceipt('Lettermint response is missing a message ID.', {
       provider: 'lettermint',
       category: 'unknown',

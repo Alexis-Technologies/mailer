@@ -36,7 +36,7 @@ const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
   const headers = parseHeaders(headerSectionOf(rawHeaders));
 
   // Determine canonicalization methods
-  const [headerCanon] = canonicalization.split('/');
+  const headerCanon = canonicalization.split('/')[0];
 
   // Get or import the private key
   const privateKey = await getPrivateKey(config.privateKey, algorithm);
@@ -155,7 +155,9 @@ const resolvePrivateKey = (signature) => {
  * @internal
  */
 const checkDkimKeys = (config) => {
-  if (config == null || config.onSigningFailure === 'send-unsigned') return;
+  if (config === undefined || config === null || config.onSigningFailure === 'send-unsigned') {
+    return;
+  }
   for (const signature of config.signatures) {
     if (typeof signature.privateKey !== 'string') continue;
     try {

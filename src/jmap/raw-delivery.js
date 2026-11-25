@@ -16,7 +16,7 @@ const using = [
 ];
 
 const failure = (message, stage, retryable, unknown = false, error) => {
-  let category;
+  let category = undefined;
   if (unknown) category = 'unknown';
   else if (error?.statusCode === undefined && !retryable) category = 'rejected';
   return createFailedReceipt(message, {
@@ -76,7 +76,7 @@ const creation = (args) => {
 };
 
 const errorDescription = (error) => {
-  return `Raw JMAP operation rejected: ${String(error.type)}${
+  return `Raw JMAP operation rejected: ${error.type}${
     typeof error.description === 'string' ? `: ${error.description}` : ''
   }`;
 };

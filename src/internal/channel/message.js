@@ -74,10 +74,10 @@ const HTTP = new Set(['http:', 'https:']);
 const HTTPS = new Set(['https:']);
 
 const checkFields = (value, allowed, what) => {
-  for (const key in value) {
-    if (Object.hasOwn(value, key) && value[key] !== undefined && !allowed.has(key)) {
-      throwTypeError(`${what} takes no ${key}.`);
-    }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (value[key] !== undefined && !allowed.has(key)) throwTypeError(`${what} takes no ${key}.`);
   }
 };
 
@@ -201,7 +201,10 @@ const mediumOf = (medium) => {
     throwTypeError('The url of a medium must be an http or https URL.');
   }
   if (medium.id !== undefined && !isId(medium.id)) throwTypeError('The id of a medium is no id.');
-  if (medium.content !== undefined && (!isContent(medium.content) || medium.contentType == null)) {
+  if (
+    medium.content !== undefined &&
+    (!isContent(medium.content) || medium.contentType === undefined || medium.contentType === null)
+  ) {
     throwTypeError('The content of a medium is bytes, a Blob or a factory, with its contentType.');
   }
   if (
@@ -300,8 +303,9 @@ const dataOf = (data) => {
   if (data === undefined) return undefined;
   if (!isObject(data)) throwTypeError('data must be an object of strings.');
   const copy = Object.create(null);
-  for (const key in data) {
-    if (!Object.hasOwn(data, key)) continue;
+  const keys = Object.keys(data);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (key === '' || typeof data[key] !== 'string') {
       throwTypeError(`Invalid data of ${JSON.stringify(key)}: a string.`);
     }
@@ -328,12 +332,7 @@ const assign = (message, name, value) => {
   if (value !== undefined) message[name] = value;
 };
 
-const hasKey = (object) => {
-  for (const key in object) {
-    if (Object.hasOwn(object, key)) return true;
-  }
-  return false;
-};
+const hasKey = (object) => Object.keys(object).length > 0;
 
 // What the message says, so that one with nothing to send is refused: an
 // empty text, list of media, payload or data says nothing.
@@ -357,9 +356,11 @@ const buildChannelMessage = (input, options, strict) => {
   if (channel === 'email') throwTypeError('An email message is made by createMessage.');
   if (!CHANNELS.has(channel)) throwTypeError(`Unknown channel: ${JSON.stringify(channel)}.`);
   const own = OWN_FIELDS.get(channel);
-  for (const key in input) {
+  const keys = Object.keys(input);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const known = COMMON.has(key) || own?.has(key) === true;
-    if (Object.hasOwn(input, key) && input[key] !== undefined && !known) {
+    if (input[key] !== undefined && !known) {
       throwTypeError(`A message of ${channel} takes no ${key}.`);
     }
   }

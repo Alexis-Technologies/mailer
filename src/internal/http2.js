@@ -43,10 +43,12 @@ const headersOf = (init) => {
 
 const responseHeadersOf = (fields) => {
   const headers = new Headers();
-  for (const name in fields) {
+  const names = Object.keys(fields);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     if (name.startsWith(':')) continue;
     const value = fields[name];
-    if (!Array.isArray(value)) headers.set(name, String(value));
+    if (!Array.isArray(value)) headers.set(name, `${value}`);
     else for (const item of value) headers.append(name, item);
   }
   return headers;
@@ -207,11 +209,8 @@ const streamFailure = (session, stream, error) => {
 const requestOn = (session, url, init) =>
   new Promise((resolve, reject) => {
     const signal = init.signal ?? undefined;
-    if (signal?.aborted) {
-      reject(abortReason(signal));
-      return;
-    }
-    let stream;
+    if (signal?.aborted) return void reject(abortReason(signal));
+    let stream = null;
     try {
       stream = session.handle.request({
         ...headersOf(init.headers),
@@ -220,18 +219,14 @@ const requestOn = (session, url, init) =>
       });
     } catch (error) {
       // A session that is going away takes no request: none was sent.
-      reject(markUnsent(error));
-      return;
+      return void reject(markUnsent(error));
     }
     session.hold();
     let settled = false;
     // At the deadline or the caller's abort: before the answer, the request
     // is cancelled; after it, the body being read fails with the reason.
     const onAbort = () => {
-      if (settled) {
-        stream.destroy(abortReason(signal));
-        return;
-      }
+      if (settled) return void stream.destroy(abortReason(signal));
       settled = true;
       const sent = stream.id !== undefined;
       stream.close(NGHTTP2_CANCEL);
@@ -239,8 +234,7 @@ const requestOn = (session, url, init) =>
         // Sent and unanswered: the session may have died without a word,
         // which a ping tells at once rather than at its next interval.
         session.ping();
-        reject(abortReason(signal));
-        return;
+        return void reject(abortReason(signal));
       }
       // A stream without an id never had its headers sent, as the session
       // still connected: an abort of its own, marked unsent, so that the
@@ -278,8 +272,9 @@ const requestOn = (session, url, init) =>
       // its error, thrown in this listener, would end the process.
       if (!(status >= 200 && status <= 599)) {
         stream.close(NGHTTP2_CANCEL);
-        reject(new Error(`The server answered with the status ${status}, which is none of HTTP.`));
-        return;
+        return void reject(
+          new Error(`The server answered with the status ${status}, which is none of HTTP.`),
+        );
       }
       const hasBody = !NULL_BODY.has(status) && init.method !== 'HEAD';
       if (!hasBody) stream.resume();
@@ -325,15 +320,15 @@ const createHttp2Fetch = (options = {}) => {
       pool = new Set();
       sessions.set(origin, pool);
     }
-    let least;
+    let least = null;
     for (const session of pool) {
       if (!session.isUsable) {
         pool.delete(session);
         continue;
       }
-      if (least === undefined || session.active < least.active) least = session;
+      if (least === null || session.active < least.active) least = session;
     }
-    if (least === undefined || (least.active > 0 && pool.size < maxSessions)) {
+    if (least === null || (least.active > 0 && pool.size < maxSessions)) {
       least = new Session(origin, options, forget);
       pool.add(least);
     }
@@ -341,7 +336,7 @@ const createHttp2Fetch = (options = {}) => {
   };
   return {
     fetch: async (input, init = {}) => {
-      const url = new URL(String(input));
+      const url = new URL(`${input}`);
       return requestOn(sessionOf(url.origin), url, init);
     },
     /** Closes every session, the requests out on them let finish. */

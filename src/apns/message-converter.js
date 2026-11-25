@@ -34,7 +34,9 @@ const badToken = () =>
 
 const merge = (base, over) => {
   const merged = { ...base };
-  for (const key in over) {
+  const keys = Object.keys(over);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const value = over[key];
     merged[key] =
       isPlainObject(value) && isPlainObject(base[key]) ? merge(base[key], value) : value;
@@ -47,7 +49,9 @@ const headersOf = (fields) => {
   const headers = Object.create(null);
   if (fields === undefined) return headers;
   if (!isPlainObject(fields)) throw invalid('the headers of the payload are an object.');
-  for (const name in fields) {
+  const names = Object.keys(fields);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const lower = name.toLowerCase();
     if (!lower.startsWith('apns-')) throw invalid(`the payload cannot set the header ${name}.`);
     if (typeof fields[name] !== 'string') throw invalid(`the header ${name} is a string.`);
@@ -56,9 +60,12 @@ const headersOf = (fields) => {
   return headers;
 };
 
-const isEmpty = (object) => {
-  for (const key in object) {
-    if (Object.hasOwn(object, key)) return false;
+const isEmpty = (object) => Object.keys(object).length === 0;
+
+const holdsOnly = (object, only) => {
+  const keys = Object.keys(object);
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i] !== only) return false;
   }
   return true;
 };
@@ -99,7 +106,9 @@ const convertMessage = (message, config) => {
     throw unsupported('a push carries no buttons; they are the actions of an aps.category.');
   }
   const extra = message.payload ?? {};
-  for (const key in extra) {
+  const extraKeys = Object.keys(extra);
+  for (let i = 0; i < extraKeys.length; i++) {
+    const key = extraKeys[i];
     if (!PAYLOAD_KEYS.has(key)) throw invalid(`the payload holds headers and payload, not ${key}.`);
   }
   const aps = {};
@@ -110,7 +119,9 @@ const convertMessage = (message, config) => {
   }
   let body = { aps };
   if (message.data !== undefined) {
-    for (const key in message.data) {
+    const keys = Object.keys(message.data);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       if (key === 'aps') throw invalid('the key aps of data is APNs own.');
       body[key] = message.data[key];
     }
@@ -124,11 +135,7 @@ const convertMessage = (message, config) => {
   const pushType = given['apns-push-type'] ?? (isInteractive(body.aps) ? 'alert' : 'background');
   if (pushType === 'background') {
     // Apple: a background push has priority 5 and content-available alone.
-    let alone = true;
-    for (const key in body) {
-      if (key !== 'aps') alone = false;
-    }
-    if (alone && isEmpty(body.aps)) {
+    if (holdsOnly(body, 'aps') && isEmpty(body.aps)) {
       throw invalid('a push needs a title, a text, data or a payload.');
     }
     body.aps = { 'content-available': 1, ...body.aps };
@@ -142,11 +149,10 @@ const convertMessage = (message, config) => {
   if (pushType === 'background' || message.priority === 'low') headers['apns-priority'] = '5';
   else if (message.priority === 'high') headers['apns-priority'] = '10';
   if (message.expiresAt !== undefined) {
-    headers['apns-expiration'] = String(
-      Math.max(0, Math.floor(message.expiresAt.getTime() / 1000)),
-    );
+    headers['apns-expiration'] = `${Math.max(0, Math.floor(message.expiresAt.getTime() / 1000))}`;
   }
-  for (const name in given) headers[name] = given[name];
+  const names = Object.keys(given);
+  for (let i = 0; i < names.length; i++) headers[names[i]] = given[names[i]];
   const json = JSON.stringify(body);
   const limit = pushType === 'voip' ? MAX_VOIP_PAYLOAD : MAX_PAYLOAD;
   if (Buffer.byteLength(json) > limit) {

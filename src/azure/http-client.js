@@ -35,7 +35,11 @@ const createAzureClient = (config) => {
     // Each attempt is signed anew, with the time it is sent.
     authorize: (headers, request) => {
       const signed = signRequest({ ...request, date: new Date(config.now()) }, config.accessKey);
-      for (const name in signed) headers.set(name, signed[name]);
+      const names = Object.keys(signed);
+      for (let i = 0; i < names.length; i++) {
+        const name = names[i];
+        headers.set(name, signed[name]);
+      }
     },
     classify,
   });

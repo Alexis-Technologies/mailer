@@ -262,7 +262,9 @@ test('JMAP: attachments that share a content ID keep their own blobs', async (t)
     }),
   );
   assert.strictEqual(receipt.successful, true, receipt.errorMessages?.join(' | '));
-  const parts = created.bodyStructure.subParts.filter((part) => part.blobId != null);
+  const parts = created.bodyStructure.subParts.filter(
+    (part) => part.blobId !== undefined && part.blobId !== null,
+  );
   assert.deepStrictEqual(
     parts.map((part) => [part.name, part.blobId]),
     [
@@ -447,7 +449,11 @@ test('JMAP: a batch goes in requests within maxSizeRequest, a message too large 
     const served = globalThis.fetch;
     const sizes = [];
     t.mock.method(globalThis, 'fetch', async (input, init) => {
-      if (init?.body != null && String(init.body).includes('Email/set')) {
+      if (
+        init?.body !== undefined &&
+        init?.body !== null &&
+        String(init.body).includes('Email/set')
+      ) {
         sizes.push(Buffer.byteLength(String(init.body)));
       }
       return served(input, init);

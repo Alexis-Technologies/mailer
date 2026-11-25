@@ -31,7 +31,7 @@ const prepareMimeStream = async (plan, options = {}) => {
     }
     options.checkSize?.(size);
   };
-  if (knownSize != null) checkSize(knownSize);
+  if (knownSize !== undefined) checkSize(knownSize);
   const signatures = plan.dkim?.signatures ?? [];
   if (signatures.length === 0) {
     return {
@@ -104,8 +104,8 @@ const hashBody = async (plan, signatures, buffered, checkSize, signal, progress)
     for (const hasher of hashers.values()) hasher.update(chunk);
   }
   const hashes = new Map();
-  for (const [mode, hasher] of hashers) hashes.set(mode, hasher.digest());
-  const digest = rawHash == null ? undefined : base64(rawHash.digest());
+  for (const entry of hashers) hashes.set(entry[0], entry[1].digest());
+  const digest = rawHash === undefined ? undefined : base64(rawHash.digest());
   return { hashes, length, chunks, digest };
 };
 

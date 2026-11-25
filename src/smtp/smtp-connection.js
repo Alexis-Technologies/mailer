@@ -65,7 +65,7 @@ const createReplyReader = () => {
       pending += decoder.write(data);
       const lines = [];
       let start = 0;
-      let end;
+      let end = -1;
       while ((end = pending.indexOf('\r\n', start)) !== -1) {
         if (end - start > MAX_REPLY_LINE_LENGTH) return undefined;
         lines.push(pending.slice(start, end));
@@ -162,17 +162,17 @@ const describeRejection = (recipient, response) => {
     code: response.code,
     response: response.message,
     retryable: response.code >= 400 && response.code < 500,
-    ...(enhancedStatusCode == null ? {} : { enhancedStatusCode }),
+    ...(enhancedStatusCode === undefined ? {} : { enhancedStatusCode }),
   };
 };
 
 // The error of an envelope whose every recipient was refused: its reply is the
 // first temporary refusal, or the first refusal when all are permanent.
 const everyRecipientRejected = (rejectedRecipients) => {
-  let rejection;
+  let rejection = null;
   let details = '';
   for (const item of rejectedRecipients) {
-    if (rejection === undefined && item.retryable) rejection = item;
+    if (rejection === null && item.retryable) rejection = item;
     details += `${details === '' ? '' : '; '}${item.recipient}: ${item.code} ${item.response}`;
   }
   rejection ??= rejectedRecipients[0];
@@ -330,10 +330,10 @@ const indexCapabilities = (lines) => {
 };
 
 const parseSizeCapability = (capability) => {
-  if (capability == null) return null;
+  if (capability === undefined) return null;
 
   const match = /^SIZE(?:[ \t]+([0-9]+))?[ \t]*$/i.exec(capability);
-  if (match?.[1] == null) return { maximum: null };
+  if (match?.[1] === undefined) return { maximum: null };
 
   const maximum = BigInt(match[1]);
   return { maximum: maximum === 0n ? null : maximum };
@@ -413,7 +413,9 @@ const secureConnectOf = (socket, signal) =>
 
 const isLoopbackConnection = (socket, host) => {
   const remoteAddress = socket?.remoteAddress;
-  return remoteAddress == null ? isLoopbackHost(host) : isLoopbackAddress(remoteAddress);
+  return remoteAddress === undefined || remoteAddress === null
+    ? isLoopbackHost(host)
+    : isLoopbackAddress(remoteAddress);
 };
 
 class SmtpConnection {
@@ -438,7 +440,7 @@ class SmtpConnection {
   tunneled = false;
 
   get usable() {
-    return this.socket != null && !this.socket.destroyed && this.socket.writable;
+    return this.socket !== null && !this.socket.destroyed && this.socket.writable;
   }
 
   /** Whether it has started as many transactions as `maxMessages` allows. */
@@ -476,7 +478,7 @@ class SmtpConnection {
     }
 
     signal?.throwIfAborted();
-    if (this.config.connect != null) return this.connectThrough(signal);
+    if (this.config.connect !== undefined) return this.connectThrough(signal);
 
     // Implicit TLS is established once its handshake completes, not when the
     // TCP connection opens, so the connection timeout covers the handshake.
@@ -581,8 +583,11 @@ class SmtpConnection {
       () => timeout.abort(new TypeError('Connection timeout.')),
       timerMs(this.config.connectionTimeout),
     );
-    const combined = signal == null ? timeout.signal : AbortSignal.any([timeout.signal, signal]);
-    let tunnel;
+    const combined =
+      signal === undefined || signal === null
+        ? timeout.signal
+        : AbortSignal.any([timeout.signal, signal]);
+    let tunnel = undefined;
     try {
       tunnel = await this.config.connect({
         host: this.config.host,
@@ -591,7 +596,8 @@ class SmtpConnection {
         signal: combined,
       });
       if (
-        tunnel == null ||
+        tunnel === undefined ||
+        tunnel === null ||
         typeof tunnel.write !== 'function' ||
         typeof tunnel.setTimeout !== 'function'
       ) {
@@ -664,8 +670,7 @@ class SmtpConnection {
         cleanup();
         if (commands[0] === 'DATA' && (moreLines || reader.pending.length > 0)) {
           this.socket?.destroy();
-          reject(new TypeError('Premature SMTP reply after DATA readiness.'));
-          return;
+          return void reject(new TypeError('Premature SMTP reply after DATA readiness.'));
         }
         this.log.write('trace', () => ({ codes: replyCodes(responses) }), 'SMTP replies');
         resolve(responses);
@@ -673,26 +678,18 @@ class SmtpConnection {
 
       const onData = (data) => {
         const lines = reader.read(data);
-        if (lines === undefined) {
-          failOnLimit();
-          return;
-        }
+        if (lines === undefined) return void failOnLimit();
         for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
           const response = collector.add(lines[lineIndex]);
-          if (response === null) {
-            failOnLimit();
-            return;
-          }
+          if (response === null) return void failOnLimit();
           if (response === undefined) continue;
           responses.push(response);
           if (responses.length === commands.length) {
-            finish(lineIndex + 1 < lines.length);
-            return;
+            return void finish(lineIndex + 1 < lines.length);
           }
           if (response.code === 421) {
             cleanup();
-            reject(new SmtpPipelineTerminatedError(responses.length - 1, response));
-            return;
+            return void reject(new SmtpPipelineTerminatedError(responses.length - 1, response));
           }
           clearTimeout(timer);
           timer = startTimer();
@@ -758,21 +755,18 @@ class SmtpConnection {
         const lines = reader.read(data);
         if (lines === undefined) {
           this.socket?.destroy();
-          onError(createReplyLimitError());
-          return;
+          return void onError(createReplyLimitError());
         }
 
         for (let i = 0; i < lines.length; i++) {
           const reply = collector.add(lines[i]);
           if (reply === null) {
             this.socket?.destroy();
-            onError(createReplyLimitError());
-            return;
+            return void onError(createReplyLimitError());
           }
           if (reply !== undefined) {
             cleanup();
-            resolve(reply);
-            return;
+            return void resolve(reply);
           }
         }
       };
@@ -956,7 +950,7 @@ class SmtpConnection {
       );
     }
 
-    let mechanism;
+    let mechanism = '';
     this.authenticating = true;
     try {
       if ('accessToken' in auth || 'refreshToken' in auth) {
@@ -1106,7 +1100,7 @@ class SmtpConnection {
       return;
     }
     if (response.code === 334) {
-      let finalResponse;
+      let finalResponse = null;
       let finalMessage = '';
       try {
         finalResponse = await this.sendCommand(continuation, signal);
@@ -1120,7 +1114,7 @@ class SmtpConnection {
       const message =
         `${mechanism} authentication failed: ` +
         `${decodeOAuth2Challenge(response.message)}${finalMessage}`;
-      if (finalResponse != null) {
+      if (finalResponse !== null) {
         throw new SmtpAuthResponseError(
           message,
           finalResponse.code,
@@ -1175,7 +1169,7 @@ class SmtpConnection {
       signal,
     );
     mail.negotiate(stream.encoding);
-    if (stream.size != null) mail.checkSize(stream.size);
+    if (stream.size !== undefined) mail.checkSize(stream.size);
     const rejectedRecipients = await this.sendEnvelope(
       message.envelope,
       mail.command(stream.size),
@@ -1212,21 +1206,27 @@ class SmtpConnection {
 
     const sizeCapability = parseSizeCapability(this.capabilityLine('SIZE'));
     const dsn = message.envelope.dsn;
-    if (dsn != null && !/^DSN[ \t]*$/i.test(this.capabilityLine('DSN') ?? '')) {
+    if (dsn !== undefined && !/^DSN[ \t]*$/i.test(this.capabilityLine('DSN') ?? '')) {
       throw new SmtpDsnUnsupportedError();
     }
     const dsnParameters =
-      dsn == null || dsn.mailParameters.length === 0 ? '' : ` ${dsn.mailParameters.join(' ')}`;
+      dsn === undefined || dsn.mailParameters.length === 0
+        ? ''
+        : ` ${dsn.mailParameters.join(' ')}`;
     const checkSize = (size, phase = 'preflight') => {
       if (!Number.isSafeInteger(size)) {
         throw new RangeError('Message size exceeds the safe integer range.');
       }
-      if (sizeCapability?.maximum != null && BigInt(size) > sizeCapability.maximum) {
+      if (
+        sizeCapability !== null &&
+        sizeCapability.maximum !== null &&
+        BigInt(size) > sizeCapability.maximum
+      ) {
         throw new SmtpMessageSizeError(size, sizeCapability.maximum, phase);
       }
     };
     const command = (size) => {
-      const sizeParameter = size != null && sizeCapability != null ? ` SIZE=${size}` : '';
+      const sizeParameter = size !== undefined && sizeCapability !== null ? ` SIZE=${size}` : '';
       return (
         `MAIL FROM:<${message.envelope.from ?? ''}>` +
         `${sizeParameter}${bodyParameters}${dsnParameters}`
@@ -1393,10 +1393,7 @@ class SmtpConnection {
         socket.once('error', done);
         socket.once('close', done);
         signal?.addEventListener('abort', onAbort, { once: true });
-        if (signal?.aborted) {
-          onAbort();
-          return;
-        }
+        if (signal?.aborted) return void onAbort();
         try {
           socket.write('QUIT\r\n', done);
         } catch {

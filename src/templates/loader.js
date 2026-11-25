@@ -141,7 +141,7 @@ const loadFile = async (files, name, signal) => {
   if (!accepts(files, name)) return undefined;
   signal?.throwIfAborted();
   files.root ??= await fsp.realpath(files.dir);
-  let real;
+  let real = '';
   try {
     real = await fsp.realpath(path.join(files.root, name));
   } catch (error) {
@@ -150,7 +150,7 @@ const loadFile = async (files, name, signal) => {
   }
   checkWithin(files, name, real);
   signal?.throwIfAborted();
-  let handle;
+  let handle = null;
   try {
     handle = await fsp.open(real, OPEN_FLAGS);
   } catch (error) {
@@ -173,7 +173,7 @@ const loadFile = async (files, name, signal) => {
 const loadFileSync = (files, name) => {
   if (!accepts(files, name)) return undefined;
   files.root ??= fs.realpathSync.native(files.dir);
-  let real;
+  let real = '';
   try {
     real = fs.realpathSync.native(path.join(files.root, name));
   } catch (error) {
@@ -181,7 +181,7 @@ const loadFileSync = (files, name) => {
     throw error;
   }
   checkWithin(files, name, real);
-  let fd;
+  let fd = -1;
   try {
     fd = fs.openSync(real, OPEN_FLAGS);
   } catch (error) {

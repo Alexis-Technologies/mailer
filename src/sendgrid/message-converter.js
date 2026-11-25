@@ -84,7 +84,7 @@ const convertMessage = async (message, config, signal) => {
   }
 
   const trackingSettings = trackingSettingsOf(config, message.tracking);
-  if (trackingSettings !== undefined) sendGridMail.tracking_settings = trackingSettings;
+  if (trackingSettings !== null) sendGridMail.tracking_settings = trackingSettings;
   if (message.scheduledAt !== undefined) {
     sendGridMail.send_at = Math.floor(message.scheduledAt.getTime() / 1000);
   }
@@ -111,9 +111,9 @@ const contentOf = (message) => {
 };
 
 // The tracking settings of the message over those of the configuration, or
-// `undefined` for none.
+// `null` for none.
 const trackingSettingsOf = (config, tracking) => {
-  let settings;
+  let settings = null;
   const clicks = tracking?.clicks ?? config.clickTracking;
   const opens = tracking?.opens ?? config.openTracking;
   if (clicks !== undefined) {

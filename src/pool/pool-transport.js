@@ -280,7 +280,7 @@ class PoolTransport {
   async attempt(selection, sendOnce, options, failure) {
     const transportId = selection.entry.transport.id;
     const sendOptions = this.createSendOptions(options);
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await sendOnce(selection.entry.transport, sendOptions.options);
     } catch (error) {
@@ -402,9 +402,9 @@ class PoolTransport {
 
     // Create AbortController for timeout
     const timeoutController = new AbortController();
-    let abortSource;
+    let abortSource = '';
     const timeoutId = setTimeout(() => {
-      abortSource ??= 'timeout';
+      abortSource ||= 'timeout';
       timeoutController.abort(createAbortError());
     }, timerMs(this.config.timeout));
     let cleanupAbortSource = noop;
@@ -414,7 +414,7 @@ class PoolTransport {
     // Combine with existing signal if present
     if (options?.signal) {
       const markCallerAbort = () => {
-        abortSource ??= 'caller';
+        abortSource ||= 'caller';
         clearTimeout(timeoutId);
       };
       if (options.signal.aborted) {
@@ -460,7 +460,7 @@ const createAbortError = () => {
 // Appends the structured errors of a failed receipt, or ones made from its
 // messages, each naming the transport.
 const appendReceiptErrors = (target, receipt, provider) => {
-  if (receipt.errors != null && receipt.errors.length > 0) {
+  if (receipt.errors !== undefined && receipt.errors !== null && receipt.errors.length > 0) {
     for (const error of receipt.errors) target.push(withReceiptErrorProvider(error, provider));
     return;
   }
@@ -534,7 +534,7 @@ const withReceiptErrorProvider = (error, provider) => {
 const isReceiptError = (value) => {
   return (
     typeof value === 'object' &&
-    value != null &&
+    value !== null &&
     typeof value.message === 'string' &&
     typeof value.code === 'string' &&
     typeof value.retryable === 'boolean' &&
@@ -545,7 +545,7 @@ const isReceiptError = (value) => {
 const isFailedReceipt = (value) => {
   return (
     typeof value === 'object' &&
-    value != null &&
+    value !== null &&
     value.successful === false &&
     Array.isArray(value.errorMessages)
   );
@@ -572,7 +572,7 @@ const STOP_FAILOVER = new Set([
 ]);
 
 const hasMessageRejection = (errors) => {
-  if (errors == null) return false;
+  if (errors === undefined || errors === null) return false;
   for (const error of errors) {
     if (STOP_FAILOVER.has(error.category)) return true;
   }

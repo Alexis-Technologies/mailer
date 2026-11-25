@@ -21,7 +21,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 
 const parseHttpUrl = (value) => {
-  let url;
+  let url = null;
   try {
     url = value instanceof URL ? new URL(value.href) : new URL(value);
   } catch {
@@ -48,7 +48,7 @@ const signalOf = (timeout, signal) => {
       ? undefined
       : AbortSignal.timeout(timerMs(timeout));
   if (timer === undefined) return signal;
-  return signal == null ? timer : AbortSignal.any([timer, signal]);
+  return signal === undefined || signal === null ? timer : AbortSignal.any([timer, signal]);
 };
 
 // A decoded segment without the controls and separators a file name of a

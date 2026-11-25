@@ -41,7 +41,7 @@ const waitForContent = (promise, signal) => {
 
 const blobIterator = (blob) => {
   const reader = blob.stream().getReader();
-  let pending;
+  let pending = null;
   let released = false;
   const release = () => {
     if (!released) {
@@ -82,11 +82,11 @@ const iterateAttachmentContent = async function* (content, signal) {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
   const ownedSignal = combined.signal;
-  let iterator;
+  let iterator = undefined;
   let returned = false;
   let done = false;
   const close = () => {
-    if (iterator == null || returned || done) return;
+    if (iterator === undefined || iterator === null || returned || done) return;
     returned = true;
     try {
       Promise.resolve(iterator.return?.()).catch(() => {});

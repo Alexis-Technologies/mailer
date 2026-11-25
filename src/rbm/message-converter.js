@@ -19,7 +19,9 @@ const isPlainObject = (value) =>
 
 const merge = (base, over) => {
   const merged = { ...base };
-  for (const key in over) {
+  const keys = Object.keys(over);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const value = over[key];
     merged[key] =
       isPlainObject(value) && isPlainObject(base[key]) ? merge(base[key], value) : value;
@@ -51,7 +53,7 @@ const suggestionOf = (button) => {
 const contentOf = (message) => {
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a message carries one medium.');
-  const [medium] = media;
+  const medium = media[0];
   if (medium !== undefined && medium.url === undefined) {
     throw unsupported('a medium goes by its URL; a file uploaded to RBM by the payload.');
   }

@@ -15,7 +15,7 @@ const message = (content) =>
     subject: 'Test',
     content: { text: 'x'.repeat(200000) },
     attachments:
-      content == null
+      content === undefined || content === null
         ? []
         : [
             {

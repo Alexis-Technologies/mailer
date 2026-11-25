@@ -46,7 +46,7 @@ const markUnsent = (error) => {
 const isUnsentRequestError = (error) => {
   if (isCertificateFailure(error)) return true;
   let current = error;
-  for (let depth = 0; depth < 4 && current != null; depth++) {
+  for (let depth = 0; depth < 4 && current !== undefined && current !== null; depth++) {
     if (UNSENT_CODES.has(current.code) || UNSENT.has(current)) return true;
     current = current.cause;
   }

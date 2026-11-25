@@ -33,7 +33,10 @@ const createSmtpConfig = (config) => {
     tls: config.tls,
     connectionTimeout: config.connectionTimeout ?? 60000,
     socketTimeout: config.socketTimeout ?? 60000,
-    localName: config.localName == null ? defaultLocalName() : checkLocalName(config.localName),
+    localName:
+      config.localName === undefined || config.localName === null
+        ? defaultLocalName()
+        : checkLocalName(config.localName),
     localAddress: checkLocalAddress(config.localAddress),
     connect: checkConnect(config.connect),
     pool: config.pool ?? true,
@@ -62,7 +65,7 @@ const FQDN =
  * @internal
  */
 const defaultLocalName = () => {
-  let name;
+  let name = '';
   try {
     name = os.hostname().replace(/\.$/, '');
   } catch {
@@ -117,7 +120,7 @@ const PASSWORD_METHODS = new Set(['plain', 'login']);
 const OAUTH2_METHODS = new Set(['xoauth2', 'oauthbearer']);
 
 const checkAuthMethod = (auth) => {
-  if (auth?.method == null) return;
+  if (auth?.method === undefined || auth.method === null) return;
   const methods =
     'accessToken' in auth || 'refreshToken' in auth ? OAUTH2_METHODS : PASSWORD_METHODS;
   if (!methods.has(auth.method)) {

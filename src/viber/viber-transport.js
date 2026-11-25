@@ -16,7 +16,7 @@ const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { verifyByGet } = require('../internal/verify.js');
 const { createViberConfig, MAX_SENDER_NAME } = require('./config.js');
-const { classifyStatus, createViberClient } = require('./http-client.js');
+const { classifyStatus, createViberClient, parse } = require('./http-client.js');
 
 const PROVIDER = 'viber';
 const MAX_TEXT = 7000;
@@ -58,7 +58,7 @@ const bodyOf = (message, config) => {
   const body = { receiver: message.to, sender };
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a message carries one picture.');
-  const [picture] = media;
+  const picture = media[0];
   if (picture === undefined) {
     if (message.text !== undefined) {
       if (message.text.length > MAX_TEXT) {
@@ -88,7 +88,9 @@ const bodyOf = (message, config) => {
     body.tracking_data = correlationId;
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (name === 'receiver') throw invalid('the payload cannot set receiver.');
       body[name] = message.payload[name];
     }
@@ -113,7 +115,7 @@ const receiptOf = (answer) => {
     });
   }
   if (status !== 0) {
-    const reason = answer.json?.status_message ?? `status ${String(status)}`;
+    const reason = answer.json?.status_message ?? `status ${status}`;
     return createFailedReceipt(`Viber: ${reason}`, {
       provider: PROVIDER,
       channel: 'viber',
@@ -135,12 +137,7 @@ const receiptOf = (answer) => {
 
 // The account answers a refused token in a 200 too, by its status.
 const checkAccount = (_status, text) => {
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = undefined;
-  }
+  const json = parse(text);
   if (json?.status !== 0) {
     throw Object.assign(
       new Error(`Viber refused the token: ${json?.status_message ?? text.slice(0, 200)}`),

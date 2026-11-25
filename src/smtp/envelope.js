@@ -60,8 +60,8 @@ const resolveSmtpEnvelope = (message, override) => {
     throw new SmtpEnvelopeValidationError('SMTP envelope must contain at least one recipient.');
   }
 
-  for (const [index, recipient] of recipients.entries()) {
-    if (!isEmailAddress(recipient)) {
+  for (let index = 0; index < recipients.length; index++) {
+    if (!isEmailAddress(recipients[index])) {
       throw new SmtpEnvelopeValidationError(
         `SMTP envelope recipient at index ${index} must be a valid email address.`,
       );
@@ -114,7 +114,7 @@ const hasNonAscii = (text) => {
  * @internal
  */
 const hasNonAsciiAddress = (envelope) => {
-  if (envelope.from != null && hasNonAscii(envelope.from)) return true;
+  if (envelope.from !== null && hasNonAscii(envelope.from)) return true;
   for (let i = 0; i < envelope.to.length; i++) {
     if (hasNonAscii(envelope.to[i])) return true;
   }
@@ -134,7 +134,7 @@ const toAsciiEnvelope = (envelope) => {
   for (let i = 0; i < envelope.to.length; i++) to.push(toAsciiAddress(envelope.to[i]));
   return {
     ...envelope,
-    from: envelope.from == null ? envelope.from : toAsciiAddress(envelope.from),
+    from: envelope.from === null ? envelope.from : toAsciiAddress(envelope.from),
     to,
   };
 };

@@ -63,10 +63,10 @@ const describeRecord = (record) => {
     const known =
       BOUNCES.get(record.Type) ??
       (record.Type === undefined ? { type: 'bounced', kind: 'undetermined' } : { type: 'unknown' });
-    let bounce;
+    let bounce = undefined;
     if (known.kind !== undefined) {
       bounce = { kind: known.kind };
-      if (record.TypeCode !== undefined) bounce.code = String(record.TypeCode);
+      if (record.TypeCode !== undefined) bounce.code = `${record.TypeCode}`;
       const diagnostic = stringOf(record.Details) ?? stringOf(record.Description);
       if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
     }

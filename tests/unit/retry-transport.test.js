@@ -777,7 +777,7 @@ describe('RetryTransport', () => {
     assert.ok(first.value.successful);
 
     const returned = iterator.return?.();
-    assert.ok(returned != null);
+    assert.ok(returned !== undefined && returned !== null);
     assert.ok(await settlesWithin(returned, 50));
   });
 
@@ -823,7 +823,7 @@ describe('RetryTransport', () => {
     await pendingPullStarted.promise;
 
     const returned = iterator.return?.();
-    assert.ok(returned != null);
+    assert.ok(returned !== undefined && returned !== null);
     assert.ok(await settlesWithin(returned, 50));
     await returned;
     await waitFor(() => closed);
@@ -1112,8 +1112,8 @@ const createDeferred = () => {
     resolve = promiseResolve;
     reject = promiseReject;
   });
-  assert.ok(resolve != null);
-  assert.ok(reject != null);
+  assert.ok(resolve !== undefined && resolve !== null);
+  assert.ok(reject !== undefined && reject !== null);
   return { promise, resolve, reject };
 };
 
@@ -1140,7 +1140,7 @@ const settlesWithin = async (promise, milliseconds = 10) => {
       }),
     ]);
   } finally {
-    if (timeout != null) clearTimeout(timeout);
+    if (timeout !== undefined && timeout !== null) clearTimeout(timeout);
   }
 };
 
@@ -1172,7 +1172,7 @@ class SequenceTransport {
     if (result instanceof Error) return Promise.reject(result);
     if (isReceiptError(result)) return Promise.reject(result);
     if (typeof result === 'function') return Promise.resolve(result(message));
-    if (result == null) {
+    if (result === undefined || result === null) {
       return Promise.resolve({ successful: true, messageId: 'fallback' });
     }
     return Promise.resolve(result);
@@ -1188,7 +1188,8 @@ class SequenceTransport {
 const isReceiptError = (value) => {
   return (
     typeof value === 'object' &&
-    value != null &&
+    value !== undefined &&
+    value !== null &&
     'category' in value &&
     'retryable' in value &&
     'message' in value

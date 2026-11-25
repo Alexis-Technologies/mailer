@@ -30,7 +30,7 @@ const TYPES = new Map([
 
 const eventOf = (record) => {
   const type = TYPES.get(record.event) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     let kind = 'undetermined';
     if (record.hard_bounce === true) kind = 'hard';
@@ -41,7 +41,7 @@ const eventOf = (record) => {
   // The MessageUUID of the send's answer, the receipt's id.
   const messageId =
     stringOf(record.Message_GUID) ??
-    (record.MessageID === undefined ? undefined : String(record.MessageID));
+    (record.MessageID === undefined ? undefined : `${record.MessageID}`);
   const recipient = stringOf(record.email);
   const customCampaign = stringOf(record.customcampaign);
   return createEvent({

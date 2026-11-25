@@ -14,7 +14,10 @@ const { refuseRaw } = require('../internal/capabilities.js');
 const { disposeOf, verifyWrapped } = require('../internal/decorator.js');
 
 // A raw message has its envelope where a message has its recipients.
-const isRawMessage = (message) => message.envelope != null && message.recipients == null;
+const isRawMessage = (message) =>
+  message.envelope !== undefined &&
+  message.envelope !== null &&
+  (message.recipients === undefined || message.recipients === null);
 
 // A message without a channel is email, as 1.x made them.
 const channelOf = (message) => message.channel ?? 'email';
@@ -115,7 +118,7 @@ class LoggerTransport {
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 
-    if (this.wrappedTransport == null) {
+    if (this.wrappedTransport === undefined || this.wrappedTransport === null) {
       for await (const message of messages) {
         yield await this.sendOne(message, options, 'sendMany');
       }
@@ -167,7 +170,7 @@ class LoggerTransport {
 
     try {
       const receipt =
-        this.wrappedTransport == null
+        this.wrappedTransport === undefined || this.wrappedTransport === null
           ? this.createSyntheticReceipt()
           : await deliver(message, this.withRetryLogging(options, message, operation));
       this.logReceipt(receipt, { message, startedAt }, operation);
@@ -207,7 +210,7 @@ class LoggerTransport {
     const errorMessage = describe(event.error);
     const statusCode = event.error?.statusCode;
     this.log(this.config.levels.retrying, 'Retrying message.', {
-      ...(message == null ? {} : this.getMessageProperties(message)),
+      ...(message === undefined ? {} : this.getMessageProperties(message)),
       event: 'message.retrying',
       operation,
       transportId: this.id,
@@ -217,7 +220,7 @@ class LoggerTransport {
         this.config.recordMessage === false
           ? redactMessageRecipient(errorMessage, message)
           : errorMessage,
-      ...(statusCode == null ? {} : { statusCode }),
+      ...(statusCode === undefined || statusCode === null ? {} : { statusCode }),
     });
   }
 
@@ -242,16 +245,16 @@ class LoggerTransport {
 
   logReceipt(receipt, pendingMessage, operation) {
     const durationMilliseconds =
-      pendingMessage == null ? undefined : performance.now() - pendingMessage.startedAt;
+      pendingMessage === undefined ? undefined : performance.now() - pendingMessage.startedAt;
     const messageProperties =
-      pendingMessage == null ? {} : this.getMessageProperties(pendingMessage.message);
+      pendingMessage === undefined ? {} : this.getMessageProperties(pendingMessage.message);
 
     if (receipt.successful) {
       const sent =
         this.config.recordMessage === false
           ? redactSuccess(receipt, pendingMessage?.message)
           : receipt;
-      this.log(
+      return void this.log(
         this.config.levels.sent,
         this.getMessageText('Message sent.', pendingMessage?.message),
         {
@@ -265,7 +268,6 @@ class LoggerTransport {
           receipt: sent,
         },
       );
-      return;
     }
 
     const failure =
@@ -301,7 +303,7 @@ class LoggerTransport {
       this.config.levels.failed,
       this.getMessageText(`Failed to send message: ${describe(error)}`, message),
       {
-        ...(message == null ? {} : this.getMessageProperties(message)),
+        ...(message === undefined ? {} : this.getMessageProperties(message)),
         ...extraProperties,
         event: 'message.failed',
         operation,
@@ -321,8 +323,13 @@ class LoggerTransport {
       pendingCount: pending.size,
     };
     if (pending.size < 1) {
-      this.logThrownError(error, undefined, 'sendMany', batchStartedAt, batchProperties);
-      return;
+      return void this.logThrownError(
+        error,
+        undefined,
+        'sendMany',
+        batchStartedAt,
+        batchProperties,
+      );
     }
 
     for (const pendingMessage of pending) {
@@ -374,7 +381,12 @@ class LoggerTransport {
   // placeholders of a template; a pino-like logger does not, so the text is
   // built here.
   getMessageText(lifecycleMessage, message) {
-    if (this.config.recordMessage !== 'inline' || message == null || isRawMessage(message)) {
+    if (
+      this.config.recordMessage !== 'inline' ||
+      message === undefined ||
+      message === null ||
+      isRawMessage(message)
+    ) {
       return lifecycleMessage;
     }
     if (channelOf(message) !== 'email') {
@@ -427,7 +439,7 @@ const redactFailure = (receipt, message) => {
     errorMessages.push(redactMessageRecipient(text, message));
   }
   let errors = receipt.errors;
-  if (errors != null) {
+  if (errors !== undefined && errors !== null) {
     errors = [];
     for (const error of receipt.errors) {
       errors.push({

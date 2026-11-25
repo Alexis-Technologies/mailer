@@ -48,7 +48,7 @@ const isFinalState = (state) => FINAL.has(state);
  * @returns The state, or `undefined` for none.
  */
 const stateOf = (events) => {
-  let state;
+  let state = undefined;
   let rank = -1;
   for (const event of events) {
     const at = RANKS.get(event.state);

@@ -46,11 +46,11 @@ const eventOf = (payload) => {
   if (isRecord(data.meta)) meta = data.meta;
   else if (isRecord(data.morph)) meta = data.morph;
   const type = TYPES.get(payload.type) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: payload.type === 'activity.hard_bounced' ? 'hard' : 'soft' };
     if (meta.bounce_code !== undefined && meta.bounce_code !== null) {
-      bounce.code = String(meta.bounce_code);
+      bounce.code = `${meta.bounce_code}`;
     }
     const diagnostic = stringOf(meta.bounce_reason) ?? stringOf(meta.reason);
     if (diagnostic !== undefined) bounce.diagnostic = diagnostic;

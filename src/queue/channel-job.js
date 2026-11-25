@@ -92,24 +92,24 @@ const prepareMedia = (given, config) => {
     if (!isObject(medium)) {
       throw new TypeError('A medium of a job is { url }, { id }, { content } or { ref }.');
     }
-    const probe = { ...medium };
     if (medium.ref !== undefined) {
       if (!isText(medium.ref, MAX_REF_LENGTH) || medium.content !== undefined) {
         throw new TypeError('The ref of a medium of a job is a string, without content.');
       }
-      delete probe.ref;
+      const { ref, ...probe } = medium;
       probe.content = EMPTY;
-      kept.push({ ref: medium.ref });
+      kept.push({ ref });
+      probes.push(probe);
     } else if (medium.content !== undefined) {
       if (!(medium.content instanceof Uint8Array)) {
         throw new TypeError('A medium of a job holds bytes; give a Blob or a stream as { ref }.');
       }
-      probe.content = EMPTY;
       kept.push({ data: storeBytes(medium.content, counter, config, 'media') });
+      probes.push({ ...medium, content: EMPTY });
     } else {
       kept.push(undefined);
+      probes.push({ ...medium });
     }
-    probes.push(probe);
   }
   return { kept, probes };
 };
@@ -200,8 +200,10 @@ const channelJob = {
       throw new TypeError(`A job of ${input.channel} takes no providerTemplate.`);
     }
     const probeInput = {};
-    for (const key in input) {
-      if (Object.hasOwn(input, key) && !JOB_FIELDS.has(key)) probeInput[key] = input[key];
+    const keys = Object.keys(input);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (!JOB_FIELDS.has(key)) probeInput[key] = input[key];
     }
     if (input.kind === 'template') {
       if (input.text !== undefined) {

@@ -28,7 +28,7 @@ const addMessage = (hash, message) => {
   addValue(hash, 'priority', message.priority);
   addValue(hash, 'tags', message.tags);
   // Headers iterate in the order of their lowercased names.
-  for (const [name, value] of message.headers) addValue(hash, `header ${name}`, value);
+  for (const entry of message.headers) addValue(hash, `header ${entry[0]}`, entry[1]);
   for (const attachment of message.attachments) {
     addValue(hash, 'attachment', [
       attachment.filename,

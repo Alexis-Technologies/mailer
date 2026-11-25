@@ -90,17 +90,17 @@ const convertMessage = async (message, config, signal) => {
   }
 
   const settings = convertSettings(config, message.tracking);
-  if (settings != null) {
+  if (settings !== undefined) {
     emailData.settings = settings;
   }
 
-  let headers;
+  let headers = null;
   if (message.priority !== 'normal') headers = { 'X-Priority': PRIORITIES[message.priority] };
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};
     headers[name] = value;
   });
-  if (headers !== undefined) emailData.headers = headers;
+  if (headers !== null) emailData.headers = headers;
 
   if (attachments.length > 0) {
     emailData.attachments = await convertAttachments(attachments, convertAttachment, signal);

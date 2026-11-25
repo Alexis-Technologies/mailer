@@ -85,13 +85,13 @@ const convertMessage = async (message, config, signal) => {
     emailData.custom_variables = customVariables;
   }
 
-  let headers;
+  let headers = null;
   if (message.priority !== 'normal') headers = { 'X-Priority': PRIORITIES[message.priority] };
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};
     headers[name] = value;
   });
-  if (headers !== undefined) emailData.headers = headers;
+  if (headers !== null) emailData.headers = headers;
 
   if (attachments.length > 0) {
     emailData.attachments = await convertAttachments(attachments, convertAttachment, signal);
@@ -111,13 +111,19 @@ const resolveCategory = (tags, fallback) => {
 const buildCustomVariables = (tags, metadata, messageMetadata) => {
   const customVariables = {};
 
-  if (metadata != null) {
-    for (const [key, value] of Object.entries(metadata)) {
-      customVariables[key] = value;
+  if (metadata !== undefined) {
+    const keys = Object.keys(metadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      customVariables[key] = metadata[key];
     }
   }
   if (messageMetadata !== undefined) {
-    for (const key in messageMetadata) customVariables[key] = messageMetadata[key];
+    const keys = Object.keys(messageMetadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      customVariables[key] = messageMetadata[key];
+    }
   }
 
   for (const tag of tags.slice(1)) {

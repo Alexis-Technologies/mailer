@@ -19,7 +19,7 @@ const MAX_ANSWER_BYTES = 64 * 1024;
  */
 const createBotAuth = (config) => {
   const make = async () => {
-    let response;
+    let response = null;
     try {
       response = await (config.fetch ?? globalThis.fetch)(config.tokenUrl, {
         method: 'POST',

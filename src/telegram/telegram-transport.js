@@ -25,7 +25,7 @@ const messageIdOf = (result) => {
   const messageId = first?.message_id;
   if (!Number.isSafeInteger(messageId)) return undefined;
   const chatId = first.chat?.id;
-  return chatId === undefined ? String(messageId) : `${chatId}:${messageId}`;
+  return chatId === undefined ? `${messageId}` : `${chatId}:${messageId}`;
 };
 
 const receiptOf = (json) => {

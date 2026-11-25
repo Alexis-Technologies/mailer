@@ -21,8 +21,14 @@ const createLettermintConfig = (config) => {
     headers: config.headers ?? {},
     route: config.route,
     tag: config.tag,
-    metadata: config.metadata == null ? undefined : { ...config.metadata },
-    settings: config.settings == null ? undefined : { ...config.settings },
+    metadata:
+      config.metadata === undefined || config.metadata === null
+        ? undefined
+        : { ...config.metadata },
+    settings:
+      config.settings === undefined || config.settings === null
+        ? undefined
+        : { ...config.settings },
   };
   checkRequestOptions(resolved.timeout, resolved.retries);
   checkSecureUrl(resolved.baseUrl, 'baseUrl');

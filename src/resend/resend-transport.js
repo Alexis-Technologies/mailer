@@ -328,8 +328,8 @@ class ResendTransport {
         message.attachments.length > 0 ||
         message.tags.length > 0 ||
         message.metadata !== undefined ||
-        message.calendar != null ||
-        message.scheduledAt != null
+        (message.calendar !== undefined && message.calendar !== null) ||
+        (message.scheduledAt !== undefined && message.scheduledAt !== null)
       ) {
         return false;
       }

@@ -270,7 +270,7 @@ class EmailAttributeExtractor {
     // A calendar is a second body part wherever it goes: an alternative beside
     // the text and HTML on the transports that compose one, and a synthesized
     // invite.ics attachment on the rest.
-    if (message.calendar != null) {
+    if (message.calendar !== undefined && message.calendar !== null) {
       return 'multipart';
     }
 

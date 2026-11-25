@@ -18,7 +18,7 @@ const withHangingServer = async (callback) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
       const address = server.address();
-      if (address == null || typeof address === 'string') {
+      if (address === undefined || address === null || typeof address === 'string') {
         reject(new TypeError('Expected TCP server address.'));
         return;
       }
@@ -40,7 +40,7 @@ const withHangingServer = async (callback) => {
       server.close((error) => {
         const code =
           typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
-        if (error != null && code !== 'ERR_SERVER_NOT_RUNNING') {
+        if (error !== undefined && error !== null && code !== 'ERR_SERVER_NOT_RUNNING') {
           reject(error);
           return;
         }

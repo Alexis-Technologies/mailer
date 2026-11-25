@@ -188,7 +188,10 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
     const contentType = mime
       .split(/\r?\n/)
       .find((line) => /^Content-Type:\s*text\/calendar/i.test(line));
-    assert.ok(contentType != null, `no text/calendar part in the composed message:\n${mime}`);
+    assert.ok(
+      contentType !== undefined && contentType !== null,
+      `no text/calendar part in the composed message:\n${mime}`,
+    );
     assert.match(contentType, /method=["]?REQUEST["]?/i);
     assert.match(mime, /multipart\/alternative/i);
 
@@ -428,7 +431,7 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
   const downloadComposedMime = async (config, subject) => {
     const { sessionUrl, basicAuth, bearerToken, baseUrl } = config.jmap;
     const authorization =
-      bearerToken == null
+      bearerToken === undefined || bearerToken === null
         ? `Basic ${btoa(`${basicAuth.username}:${basicAuth.password}`)}`
         : `Bearer ${bearerToken}`;
     const headers = {
@@ -439,7 +442,9 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
     const session = await (await fetch(sessionUrl, { headers })).json();
     const accountId = session.primaryAccounts['urn:ietf:params:jmap:mail'];
     const rebase = (url) =>
-      baseUrl == null ? url : new URL(new URL(url).pathname + new URL(url).search, baseUrl).href;
+      baseUrl === undefined || baseUrl === null
+        ? url
+        : new URL(new URL(url).pathname + new URL(url).search, baseUrl).href;
     const apiUrl = rebase(session.apiUrl);
 
     const response = await (
@@ -470,7 +475,7 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
 
     const emails = response.methodResponses.find((call) => call[2] === 'get')?.[1]?.list;
     assert.ok(
-      emails != null && emails.length > 0,
+      emails !== undefined && emails !== null && emails.length > 0,
       `no stored Email found for subject ${JSON.stringify(subject)}`,
     );
 
@@ -493,7 +498,7 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
   const fetchStoredEmail = async (config, subject) => {
     const { sessionUrl, basicAuth, bearerToken, baseUrl } = config.jmap;
     const authorization =
-      bearerToken == null
+      bearerToken === undefined || bearerToken === null
         ? `Basic ${btoa(`${basicAuth.username}:${basicAuth.password}`)}`
         : `Bearer ${bearerToken}`;
     const headers = {
@@ -506,7 +511,9 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
     // The session advertises the server's own hostname, which is not what
     // reaches it from outside its container.
     const apiUrl =
-      baseUrl == null ? session.apiUrl : new URL(new URL(session.apiUrl).pathname, baseUrl).href;
+      baseUrl === undefined || baseUrl === null
+        ? session.apiUrl
+        : new URL(new URL(session.apiUrl).pathname, baseUrl).href;
     const response = await (
       await fetch(apiUrl, {
         method: 'POST',
@@ -535,7 +542,7 @@ describe('JmapTransport E2E Tests', { skip: !isStalwartTestingEnabled(), concurr
 
     const emails = response.methodResponses.find((call) => call[2] === 'get')?.[1]?.list;
     assert.ok(
-      emails != null && emails.length > 0,
+      emails !== undefined && emails !== null && emails.length > 0,
       `no stored Email found for subject ${JSON.stringify(subject)}`,
     );
     return emails[0];

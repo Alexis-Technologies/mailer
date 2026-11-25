@@ -30,7 +30,9 @@ const { ATEXT, isDotAtomText } = require('./text.js');
  * @return A string representation of the address.
  */
 const formatAddress = (address) => {
-  return address.name == null ? address.address : formatMailbox(address);
+  return address.name === undefined || address.name === null
+    ? address.address
+    : formatMailbox(address);
 };
 
 // A phrase of atoms separated by spaces goes as it is; anything else, such as
@@ -164,7 +166,7 @@ const parseAddress = (address) => {
     // Remove quotes from name if present, and the backslashes of the pairs
     // they quote, so a name formatted by formatAddress() comes back as it was.
     const quoted = /^"(.+)"$/.exec(name);
-    const cleanName = quoted == null ? name : quoted[1].replace(/\\(.)/g, '$1');
+    const cleanName = quoted === null ? name : quoted[1].replace(/\\(.)/g, '$1');
     return { name: cleanName, address: email };
   }
 
@@ -242,7 +244,7 @@ const isValidLocalPart = (localPart) => {
     const quotedContent = localPart.slice(1, -1);
     for (let i = 0; i < quotedContent.length;) {
       const codePoint = quotedContent.codePointAt(i);
-      if (codePoint == null || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+      if (codePoint === undefined || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
         return false;
       }
       if (codePoint > 0x7f) {
@@ -252,7 +254,7 @@ const isValidLocalPart = (localPart) => {
 
       if (codePoint === 0x5c) {
         const escapedCodePoint = quotedContent.codePointAt(i + 1);
-        if (escapedCodePoint == null || escapedCodePoint < 0x20 || escapedCodePoint > 0x7e) {
+        if (escapedCodePoint === undefined || escapedCodePoint < 0x20 || escapedCodePoint > 0x7e) {
           return false;
         }
         i += 2;

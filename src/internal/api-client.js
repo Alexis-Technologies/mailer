@@ -55,7 +55,7 @@ const shorten = (text) =>
 
 // The message an API gives for an error, in the fields most of them use.
 const defaultMessageOf = (json) => {
-  if (json == null || typeof json !== 'object') return undefined;
+  if (json === null || typeof json !== 'object') return undefined;
   if (typeof json.message === 'string') return json.message;
   if (typeof json.Message === 'string') return json.Message;
   if (typeof json.error === 'string') return json.error;
@@ -167,7 +167,7 @@ const createApiClient = (config, provider) => {
   const log = createLog(config.logger, { transport: provider.id });
 
   const fetchWithAuth = async (url, options, signal) => {
-    let headers;
+    let headers = null;
     try {
       headers = new Headers(options.headers);
       // The signal of the attempt, which a token the request waits for hears.
@@ -177,8 +177,10 @@ const createApiClient = (config, provider) => {
         body: options.body,
         signal,
       });
-      for (const name in config.headers) {
-        if (Object.hasOwn(config.headers, name)) headers.set(name, config.headers[name]);
+      const extra = config.headers;
+      if (extra !== undefined && extra !== null) {
+        const names = Object.keys(extra);
+        for (let i = 0; i < names.length; i++) headers.set(names[i], extra[names[i]]);
       }
     } catch (error) {
       throw unsentOf(provider, error);

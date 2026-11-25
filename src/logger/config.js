@@ -4,6 +4,7 @@
 
 /** The level names of pino (LogTape's `warning` is pino's `warn`). */
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
+const LEVEL_NAMES = new Set(LEVELS);
 
 /**
  * Resolves logger transport options with their defaults.
@@ -16,7 +17,11 @@ const LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
  */
 const resolveLoggerTransportOptions = (options) => {
   const { logger } = options;
-  if (logger == null || (typeof logger !== 'object' && typeof logger !== 'function')) {
+  if (
+    logger === undefined ||
+    logger === null ||
+    (typeof logger !== 'object' && typeof logger !== 'function')
+  ) {
     throw new TypeError(
       'Expected a logger: an object with a method per level, such as a pino logger.',
     );
@@ -27,11 +32,15 @@ const resolveLoggerTransportOptions = (options) => {
     failed: options.levels?.failed ?? 'error',
     retrying: options.levels?.retrying ?? 'warn',
   };
-  for (const [event, level] of Object.entries(levels)) {
+  const wrapped = options.transport !== undefined && options.transport !== null;
+  const events = Object.keys(levels);
+  for (let i = 0; i < events.length; i++) {
+    const event = events[i];
+    const level = levels[event];
     // Only a wrapped transport retries, so a log-only transport needs no
     // method for the retries.
-    if (event === 'retrying' && options.transport == null) continue;
-    if (!LEVELS.includes(level)) {
+    if (event === 'retrying' && !wrapped) continue;
+    if (!LEVEL_NAMES.has(level)) {
       throw new TypeError(
         `Expected levels.${event} to be one of ${LEVELS.join(', ')}: ${JSON.stringify(level)}`,
       );

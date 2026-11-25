@@ -28,16 +28,16 @@ const labelOf = (channel) => (channel === 'instagram' ? 'Instagram' : 'Messenger
 
 const kindOf = (medium) => {
   const type = medium.contentType ?? '';
-  for (const [prefix, kind] of KINDS) {
-    if (type.startsWith(prefix)) return kind;
+  for (const entry of KINDS) {
+    if (type.startsWith(entry[0])) return entry[1];
   }
   return 'file';
 };
 
-// The buttons of a message, set on what it sends: quick replies under a text
-// of Instagram, which reply alone; a template of buttons of Messenger, which
-// carries the text.
-const addButtons = (message, sent, isInstagram, invalid, unsupported) => {
+// What a message with buttons sends: quick replies under a text of Instagram,
+// which reply alone; a template of buttons of Messenger, which carries the
+// text in its place.
+const withButtons = (message, sent, isInstagram, invalid, unsupported) => {
   for (const button of message.buttons) {
     if (button.text.length > MAX_TITLE) {
       throw invalid(`the text of a button is more than ${MAX_TITLE} characters.`);
@@ -56,28 +56,29 @@ const addButtons = (message, sent, isInstagram, invalid, unsupported) => {
       replies.push({ content_type: 'text', title: button.text, payload: button.id });
     }
     sent.quick_replies = replies;
-  } else {
-    if (sent.text === undefined) throw invalid('a message with buttons needs a text.');
-    if (sent.text.length > MAX_TEMPLATE_TEXT) {
-      throw invalid(`a text with buttons is more than ${MAX_TEMPLATE_TEXT} characters.`);
-    }
-    if (message.buttons.length > MAX_BUTTONS) {
-      throw invalid(`a message holds ${MAX_BUTTONS} buttons at most.`);
-    }
-    const buttons = [];
-    for (const button of message.buttons) {
-      buttons.push(
-        button.type === 'url'
-          ? { type: 'web_url', url: button.url, title: button.text }
-          : { type: 'postback', title: button.text, payload: button.id },
-      );
-    }
-    sent.attachment = {
+    return sent;
+  }
+  if (sent.text === undefined) throw invalid('a message with buttons needs a text.');
+  if (sent.text.length > MAX_TEMPLATE_TEXT) {
+    throw invalid(`a text with buttons is more than ${MAX_TEMPLATE_TEXT} characters.`);
+  }
+  if (message.buttons.length > MAX_BUTTONS) {
+    throw invalid(`a message holds ${MAX_BUTTONS} buttons at most.`);
+  }
+  const buttons = [];
+  for (const button of message.buttons) {
+    buttons.push(
+      button.type === 'url'
+        ? { type: 'web_url', url: button.url, title: button.text }
+        : { type: 'postback', title: button.text, payload: button.id },
+    );
+  }
+  return {
+    attachment: {
       type: 'template',
       payload: { template_type: 'button', text: sent.text, buttons },
-    };
-    delete sent.text;
-  }
+    },
+  };
 };
 
 /**
@@ -94,14 +95,14 @@ const messengerBodyOf = (message) => {
   const invalid = (text) => new InvalidMessageError(`${label}: ${text}`);
   const unsupported = (text) => new RefusalError(`${label}: ${text}`);
   const isInstagram = message.channel === 'instagram';
-  const sent = {};
+  const content = {};
   const hasMedia = message.media !== undefined && message.media.length > 0;
   if (hasMedia) {
     if (message.media.length > 1) throw unsupported('a message carries one attachment.');
     if (message.text !== undefined) throw unsupported('a message carries a text or an attachment.');
     const medium = message.media[0];
     if (medium.content !== undefined) throw unsupported('an attachment is a URL or an id.');
-    sent.attachment = {
+    content.attachment = {
       type: kindOf(medium),
       payload: medium.url === undefined ? { attachment_id: medium.id } : { url: medium.url },
     };
@@ -118,18 +119,21 @@ const messengerBodyOf = (message) => {
           : `the text is more than ${MAX_TEXT} characters.`,
       );
     }
-    sent.text = message.text;
+    content.text = message.text;
   }
-  if (message.buttons !== undefined) {
-    addButtons(message, sent, isInstagram, invalid, unsupported);
-  }
+  const sent =
+    message.buttons === undefined
+      ? content
+      : withButtons(message, content, isInstagram, invalid, unsupported);
   const correlationId = message.metadata?.correlationId;
   if (correlationId !== undefined && correlationId.length <= MAX_METADATA) {
     sent.metadata = correlationId;
   }
   const body = { recipient: { id: message.to }, messaging_type: 'RESPONSE', message: sent };
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }

@@ -67,7 +67,7 @@ const prepareOnSocket = async (socket, timeoutMs, prepare, signal) => {
   const fail = (error) => controller.abort(error);
   const closed = () => fail(new TypeError('SMTP connection closed during message preparation.'));
   const data = () => fail(new TypeError('Unexpected SMTP reply during message preparation.'));
-  let timer;
+  let timer = null;
   const progress = () => {
     clearTimeout(timer);
     timer = setTimeout(
@@ -143,10 +143,9 @@ const writeToSocket = (socket, bytes, owned, progress) => {
       owned.addEventListener('abort', cleanup, { once: true });
       try {
         const accepted = socket.write(bytes, (error) => {
-          if (error != null) {
+          if (error !== undefined && error !== null) {
             cleanup();
-            reject(error);
-            return;
+            return void reject(error);
           }
           written = true;
           finish();
@@ -213,11 +212,10 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
   return (chunk) => {
     replyBytes += chunk.length;
     if (replyBytes > MAX_DATA_REPLY_BYTES) {
-      fail(new RangeError('SMTP DATA reply exceeds 64 KiB.'));
-      return;
+      return void fail(new RangeError('SMTP DATA reply exceeds 64 KiB.'));
     }
     buffer += Buffer.from(chunk).toString('utf8');
-    let end;
+    let end = -1;
     while ((end = buffer.indexOf('\r\n')) >= 0) {
       const line = buffer.slice(0, end);
       buffer = buffer.slice(end + 2);
@@ -246,7 +244,7 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   const owned = combined.signal;
   let terminated = false;
   let complete = false;
-  let resolveReply;
+  let resolveReply = null;
   const reply = new Promise((resolve) => (resolveReply = resolve));
   // Once the terminating dot is on its way, a failure of the connection can
   // no longer tell whether the server accepted the message.
@@ -258,7 +256,7 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   };
   const close = () => fail(new TypeError('SMTP connection closed during DATA.'));
   const onAbort = () => socket.destroy();
-  let timer;
+  let timer = null;
   const progress = () => {
     clearTimeout(timer);
     timer = setTimeout(() => fail(new TypeError('SMTP DATA timeout.')), timerMs(timeoutMs));
@@ -273,7 +271,7 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   socket.on('data', data);
   owned.addEventListener('abort', onAbort, { once: true });
   progress();
-  let iterator;
+  let iterator = null;
   const write = (bytes) => writeToSocket(socket, bytes, owned, progress);
   try {
     iterator = source(owned, progress)[Symbol.asyncIterator]();

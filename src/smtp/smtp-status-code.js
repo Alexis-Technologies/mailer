@@ -15,7 +15,7 @@
  */
 const parseEnhancedSmtpStatusCode = (replyCode, response) => {
   const match = /^([245])\.((?:0|[1-9][0-9]{0,2}))\.((?:0|[1-9][0-9]{0,2})) +/.exec(response);
-  if (match == null) return undefined;
+  if (match === null) return undefined;
 
   const statusClass = Number(match[1]);
   if (Math.trunc(replyCode / 100) !== statusClass) return undefined;

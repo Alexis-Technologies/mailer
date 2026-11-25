@@ -65,7 +65,7 @@ const memoize = (cache, key, make, timeoutMilliseconds) => {
   const controller = hasTimeout(timeoutMilliseconds) ? new AbortController() : undefined;
   const made = Promise.resolve().then(() => make(controller?.signal));
   cache.set(key, made);
-  let timer;
+  let timer = null;
   if (controller !== undefined) {
     timer = setTimeout(() => {
       cache.forget(key, made);

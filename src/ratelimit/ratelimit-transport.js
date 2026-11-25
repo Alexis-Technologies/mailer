@@ -231,10 +231,7 @@ class RateLimitTransport {
     return new Promise((resolve, reject) => {
       // A signal that aborted before, between two messages of a batch, fires
       // no event: the message would wait and take its tokens.
-      if (signal?.aborted) {
-        reject(abortReason(signal));
-        return;
-      }
+      if (signal?.aborted) return void reject(abortReason(signal));
       const waiter = { cost, resolve, reject, cancelled: false, signal, onAbort: undefined };
       if (signal !== undefined) {
         waiter.onAbort = () => {
@@ -308,17 +305,18 @@ class RateLimitTransport {
   // more tokens than it had, which is told.  A bucket with waiters is never
   // dropped, so they alone can hold more than `maxKeys`.
   #evict() {
-    for (const [key, bucket] of this.#buckets) {
+    for (const entry of this.#buckets) {
       if (this.#buckets.size < this.config.maxKeys) return;
+      const bucket = entry[1];
       if (bucket.waiters.size > 0) continue;
       this.#refill(bucket);
-      if (bucket.tokens >= this.config.burst) this.#buckets.delete(key);
+      if (bucket.tokens >= this.config.burst) this.#buckets.delete(entry[0]);
     }
     let dropped = 0;
-    for (const [key, bucket] of this.#buckets) {
+    for (const entry of this.#buckets) {
       if (this.#buckets.size < this.config.maxKeys) break;
-      if (bucket.waiters.size === 0) {
-        this.#buckets.delete(key);
+      if (entry[1].waiters.size === 0) {
+        this.#buckets.delete(entry[0]);
         dropped++;
       }
     }

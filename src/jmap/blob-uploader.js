@@ -7,6 +7,16 @@ const { readJson, readText } = require('../internal/body.js');
 const { Buffer } = require('node:buffer');
 const { timerMs } = require('../internal/sleep.js');
 
+const authorizationOf = (config) => {
+  if (config.bearerToken) return `Bearer ${config.bearerToken}`;
+  if (config.basicAuth) {
+    const { username, password } = config.basicAuth;
+    const credentials = Buffer.from(`${username}:${password}`).toString('base64');
+    return `Basic ${credentials}`;
+  }
+  throw new Error('No authentication method configured');
+};
+
 /**
  * Upload a blob to the JMAP server.
  *
@@ -22,26 +32,14 @@ const uploadBlob = async (config, uploadUrl, accountId, blob, signal) => {
 
   const url = uploadUrl.replace('{accountId}', encodeURIComponent(accountId));
 
-  let authHeader;
-  if (config.bearerToken) {
-    authHeader = `Bearer ${config.bearerToken}`;
-  } else if (config.basicAuth) {
-    const { username, password } = config.basicAuth;
-    const credentials = Buffer.from(`${username}:${password}`).toString('base64');
-    authHeader = `Basic ${credentials}`;
-  } else {
-    throw new Error('No authentication method configured');
-  }
-
   const headers = {
-    Authorization: authHeader,
+    Authorization: authorizationOf(config),
     'Content-Type': blob.type || 'application/octet-stream',
   };
 
   // Add custom headers from config
-  for (const [key, value] of Object.entries(config.headers)) {
-    headers[key] = value;
-  }
+  const names = Object.keys(config.headers);
+  for (let i = 0; i < names.length; i++) headers[names[i]] = config.headers[names[i]];
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timerMs(config.timeout));

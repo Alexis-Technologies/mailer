@@ -21,7 +21,7 @@ const readText = async (response, maxBytes = MAX_RESPONSE_BYTES) => {
     await response.body?.cancel();
     throw tooLong();
   }
-  if (response.body == null) return '';
+  if (response.body === undefined || response.body === null) return '';
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let text = '';
@@ -66,7 +66,7 @@ const readBytes = async (response, maxBytes) => {
     await response.body?.cancel();
     throw tooLong();
   }
-  if (response.body == null) return new Uint8Array(0);
+  if (response.body === undefined || response.body === null) return new Uint8Array(0);
   const reader = response.body.getReader();
   const chunks = [];
   let sizeBytes = 0;

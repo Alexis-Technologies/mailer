@@ -324,7 +324,7 @@ const renderStep = async (run) => {
       }),
     };
   }
-  let fields;
+  let fields = null;
   try {
     fields = await renderFields(config.renderer, {
       template: data.template,
@@ -368,7 +368,7 @@ const partsStep = async (run) => {
         }),
       };
     }
-    let resolved;
+    let resolved = undefined;
     try {
       resolved = await config.resolveAttachment(stored.ref, {
         job: data,
@@ -398,7 +398,7 @@ const logIdOf = (id, message) =>
 
 const sendStep = async (run, message) => {
   const { config, job, signal } = run;
-  let receipt;
+  let receipt = undefined;
   try {
     receipt = await config.transport.send(message, { signal });
   } catch (error) {
@@ -465,7 +465,7 @@ const sendStep = async (run, message) => {
 const sentBefore = async (run) => {
   const { audit } = run.config;
   if (typeof audit?.has === 'function') {
-    let submitted;
+    let submitted = undefined;
     try {
       submitted = await audit.has(eventIdOf(run.job, run.job.attempt, 'submitted'));
     } catch {
@@ -516,7 +516,7 @@ const attempt = async (run) => {
   if (rendered.outcome !== undefined) return rendered.outcome;
   const resolved = await partsStep(run);
   if (resolved.outcome !== undefined) return resolved.outcome;
-  let message;
+  let message = null;
   try {
     message = run.strategy.build(data, rendered.fields, resolved.parts, job);
   } catch (error) {

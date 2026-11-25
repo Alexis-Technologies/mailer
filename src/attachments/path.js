@@ -62,7 +62,7 @@ const fromPath = async (filePath, options = {}) => {
   }
   const maxBytes = checkMaxBytes(options.maxBytes);
   const file = await fsp.realpath(filePath);
-  if (options.root != null) {
+  if (options.root !== undefined && options.root !== null) {
     const root = await fsp.realpath(options.root);
     if (!isWithin(file, root)) {
       throw new RangeError(

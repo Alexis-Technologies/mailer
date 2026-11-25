@@ -542,7 +542,9 @@ describe('MailerooTransport - send', { concurrency: false }, () => {
       (_url, init) => {
         calls++;
         const body = JSON.parse(String(init?.body));
-        if (body.reference_id != null) referenceIds.push(body.reference_id);
+        if (body.reference_id !== undefined && body.reference_id !== null) {
+          referenceIds.push(body.reference_id);
+        }
 
         if (calls === 1) {
           return Promise.resolve(

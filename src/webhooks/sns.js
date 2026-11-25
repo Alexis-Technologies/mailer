@@ -54,7 +54,7 @@ const SIGNED_FIELDS = new Map([
  * @internal
  */
 const isHttpsUrlOf = (value, host, path) => {
-  let url;
+  let url = null;
   try {
     url = new URL(value);
   } catch {
@@ -83,6 +83,16 @@ const stringToSign = (message, fields) => {
   return text;
 };
 
+// The message of a notification, when it is a JSON object.
+const recordOf = (text) => {
+  try {
+    const record = JSON.parse(text);
+    return isRecord(record) ? record : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const certificateError = (message, cause, status) =>
   new WebhookVerificationError('certificate', message, { cause, status });
 
@@ -92,7 +102,7 @@ const UNREAD = 503;
 
 const loadCertificate = async (fetchOption, url, timeoutMs) => {
   const fetch = fetchOption ?? globalThis.fetch;
-  let response;
+  let response = undefined;
   try {
     response = await fetch(url, {
       redirect: 'error',
@@ -274,13 +284,7 @@ const createSnsVerifier = (options, service) => {
         },
       });
     }
-    let record;
-    try {
-      record = JSON.parse(message.Message);
-    } catch {
-      record = undefined;
-    }
-    const events = service.eventsOf(message, isRecord(record) ? record : undefined);
+    const events = service.eventsOf(message, recordOf(message.Message));
     return claimDelivery(common, [{ key, events }]);
   });
 };

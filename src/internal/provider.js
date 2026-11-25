@@ -17,7 +17,7 @@ const { lowerCaseNames } = require('./headers.js');
  * @internal
  */
 const withCalendarAttachment = (message) => {
-  if (message.calendar == null) return message.attachments;
+  if (message.calendar === undefined || message.calendar === null) return message.attachments;
   const attachments = [createCalendarAttachment(message.calendar)];
   for (const attachment of message.attachments) attachments.push(attachment);
   return attachments;
@@ -61,13 +61,14 @@ const convertAttachments = async (attachments, convert, signal) => {
 const visitCustomHeaders = (message, isStandardHeader, visit) => {
   const threading = resolveThreadingHeaders(message);
   const ownedHeaders = lowerCaseNames(threading.keys());
-  if (message.headers != null) {
-    for (const [name, value] of message.headers) {
-      if (!isStandardHeader(name) && !ownedHeaders.has(name.toLowerCase())) visit(name, value);
+  if (message.headers !== undefined && message.headers !== null) {
+    for (const entry of message.headers) {
+      const name = entry[0];
+      if (!isStandardHeader(name) && !ownedHeaders.has(name.toLowerCase())) visit(name, entry[1]);
     }
   }
-  for (const [name, value] of threading) {
-    if (value != null) visit(name, value);
+  for (const entry of threading) {
+    if (entry[1] !== null) visit(entry[0], entry[1]);
   }
 };
 
@@ -78,7 +79,7 @@ const visitCustomHeaders = (message, isStandardHeader, visit) => {
  * @internal
  */
 const collectCustomHeaders = (message, isStandardHeader) => {
-  let headers;
+  let headers = undefined;
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};
     headers[name] = value;

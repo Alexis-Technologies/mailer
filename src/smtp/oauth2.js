@@ -66,8 +66,8 @@ const formatXoauth2 = (user, accessToken) => {
  */
 const formatOauthbearer = (user, accessToken, host, port) => {
   let response = `n,a=${escapeSaslName(user)},\x01`;
-  if (host != null) response += `host=${host}\x01`;
-  if (port != null) response += `port=${port}\x01`;
+  if (host !== undefined && host !== null) response += `host=${host}\x01`;
+  if (port !== undefined) response += `port=${port}\x01`;
   response += `auth=Bearer ${accessToken}\x01\x01`;
   return toBase64(response);
 };
@@ -97,7 +97,7 @@ const escapeSaslName = (name) => {
  * @returns The selected mechanism, either `"xoauth2"` or `"oauthbearer"`.
  */
 const selectOAuth2Mechanism = (capabilities) => {
-  let authLine;
+  let authLine = '';
   for (const capability of capabilities) {
     if (capability.toUpperCase().startsWith('AUTH')) {
       authLine = capability;
@@ -107,7 +107,7 @@ const selectOAuth2Mechanism = (capabilities) => {
   // Normalize "=" to whitespace so the older `AUTH=XOAUTH2 ...` form (where the
   // first mechanism is glued to the AUTH keyword) is parsed like `AUTH XOAUTH2`.
   const mechanisms =
-    authLine == null ? [] : authLine.toUpperCase().replace(/=/g, ' ').split(/\s+/).slice(1);
+    authLine === '' ? [] : authLine.toUpperCase().replace(/=/g, ' ').split(/\s+/).slice(1);
   if (mechanisms.includes('XOAUTH2')) return 'xoauth2';
   if (mechanisms.includes('OAUTHBEARER')) return 'oauthbearer';
   return 'xoauth2';
@@ -121,7 +121,7 @@ const selectOAuth2Mechanism = (capabilities) => {
  * @throws {TypeError} If the URL is malformed or uses an insecure scheme.
  */
 const assertSecureTokenEndpoint = (endpoint) => {
-  let url;
+  let url = null;
   try {
     url = new URL(endpoint);
   } catch {
@@ -177,7 +177,7 @@ const truncateErrorBody = (text) => {
  *          aborts.
  */
 const abortable = (promise, signal) => {
-  if (signal == null) return promise;
+  if (signal === undefined || signal === null) return promise;
   return new Promise((resolve, reject) => {
     // Fall back to a standard AbortError when the signal has no reason (e.g.
     // aborted without one, or a runtime that does not populate `reason`), so the
@@ -263,7 +263,7 @@ class OAuth2TokenManager {
     }
 
     const cached = this.cached;
-    if (cached != null && cached.expiresAt > Date.now()) {
+    if (cached !== undefined && cached.expiresAt > Date.now()) {
       return cached.accessToken;
     }
 
@@ -318,8 +318,10 @@ class OAuth2TokenManager {
       client_id: auth.clientId,
       refresh_token: auth.refreshToken,
     });
-    if (auth.clientSecret != null) body.set('client_secret', auth.clientSecret);
-    if (auth.scope != null) body.set('scope', auth.scope);
+    if (auth.clientSecret !== undefined && auth.clientSecret !== null) {
+      body.set('client_secret', auth.clientSecret);
+    }
+    if (auth.scope !== undefined && auth.scope !== null) body.set('scope', auth.scope);
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -373,13 +375,13 @@ const readTokenResponse = (response, text) => {
       `OAuth 2.0 token endpoint responded with HTTP ${response.status}: ${safeText}`,
     );
   }
-  let json;
+  let json = null;
   try {
     json = JSON.parse(text);
   } catch {
     throw new SmtpAuthError(`OAuth 2.0 token endpoint returned a non-JSON response: ${safeText}`);
   }
-  if (typeof json !== 'object' || json == null || typeof json.access_token !== 'string') {
+  if (typeof json !== 'object' || json === null || typeof json.access_token !== 'string') {
     throw new SmtpAuthError(
       `OAuth 2.0 token endpoint response did not include an access_token: ${safeText}`,
     );

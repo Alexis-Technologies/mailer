@@ -66,12 +66,16 @@ const createMessage = (constructor, options) => {
     idempotencyKey: constructor.idempotencyKey,
     tenantId: checkKey(constructor.tenantId, 'tenantId'),
     messageId:
-      constructor.messageId == null ? undefined : checkMessageId('', constructor.messageId),
+      constructor.messageId === undefined || constructor.messageId === null
+        ? undefined
+        : checkMessageId('', constructor.messageId),
     date: checkDate(constructor.date),
     inReplyTo: checkMessageIds('in-reply-to ', constructor.inReplyTo),
     references: checkMessageIds('references ', constructor.references),
     calendar:
-      constructor.calendar == null ? undefined : resolveCalendarContent(constructor.calendar),
+      constructor.calendar === undefined || constructor.calendar === null
+        ? undefined
+        : resolveCalendarContent(constructor.calendar),
     scheduledAt: checkScheduledAt(constructor.scheduledAt),
     tracking: checkTracking(constructor.tracking),
     metadata: checkMetadata(constructor.metadata),
@@ -106,7 +110,7 @@ const checkAddress = (label, address) => {
   if (/[\r\n]/.test(parsed.address)) {
     throwTypeError(`Invalid ${label} address: ${JSON.stringify(parsed.address)}`);
   }
-  if (parsed.name != null && /[\r\n]/.test(parsed.name)) {
+  if (parsed.name !== undefined && parsed.name !== null && /[\r\n]/.test(parsed.name)) {
     throwTypeError(`Invalid ${label} display name: it contains a carriage return or line feed.`);
   }
   return parsed;
@@ -115,7 +119,7 @@ const checkAddress = (label, address) => {
 // One address or several, none for `null` or `undefined`, each checked.
 const checkAddresses = (label, value) => {
   const addresses = [];
-  if (value == null) return addresses;
+  if (value === undefined || value === null) return addresses;
   if (!Array.isArray(value)) {
     addresses.push(checkAddress(label, value));
     return addresses;
@@ -136,7 +140,7 @@ const checkAttachments = (value, sender, options) => {
           filename: attachment.name,
           content: attachment,
           contentType:
-            attachment.type == null || attachment.type === ''
+            attachment.type === undefined || attachment.type === null || attachment.type === ''
               ? 'application/octet-stream'
               : attachment.type,
           contentId: `${generateId('content-id', options?.generateId)}@${sender.address.replace(/^[^@]*@/, '')}`,
@@ -205,7 +209,7 @@ const checkMessageId = (label, id) => {
  * @throws {TypeError} If any value is not a valid message identifier.
  */
 const checkMessageIds = (label, ids) => {
-  if (ids == null) return undefined;
+  if (ids === undefined || ids === null) return undefined;
   if (typeof ids === 'string') return [checkMessageId(label, ids)];
   const checked = [];
   for (const id of ids) checked.push(checkMessageId(label, id));
@@ -222,7 +226,7 @@ const checkMessageIds = (label, ids) => {
  * can express.
  */
 const checkDate = (date) => {
-  if (date == null) return undefined;
+  if (date === undefined || date === null) return undefined;
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   if (Number.isNaN(time) || date.getUTCFullYear() < 1900) {
     throwTypeError(`Invalid date: ${JSON.stringify(date)}`);
@@ -231,13 +235,15 @@ const checkDate = (date) => {
 };
 
 const checkTracking = (tracking) => {
-  if (tracking == null) return undefined;
+  if (tracking === undefined || tracking === null) return undefined;
   if (typeof tracking !== 'object' || Array.isArray(tracking)) {
     throwTypeError('Invalid tracking: it must be an object of `opens` and `clicks`.');
   }
   const checked = {};
-  for (const key in tracking) {
-    if (!Object.hasOwn(tracking, key) || tracking[key] === undefined) continue;
+  const keys = Object.keys(tracking);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (tracking[key] === undefined) continue;
     if (key !== 'opens' && key !== 'clicks') throwTypeError(`Invalid tracking field: ${key}`);
     if (typeof tracking[key] !== 'boolean') throwTypeError(`Invalid tracking.${key}: a boolean.`);
     checked[key] = tracking[key];
@@ -247,7 +253,7 @@ const checkTracking = (tracking) => {
 
 const ensureArray = (value) => {
   if (Array.isArray(value)) return value;
-  return value == null ? [] : [value];
+  return value === undefined || value === null ? [] : [value];
 };
 
 // The lists of addresses of a message and how its errors name them.
@@ -270,7 +276,9 @@ const ADDRESS_LISTS = [
  */
 const checkMessage = (message) => {
   checkAddress('sender', message.sender);
-  for (const [field, label] of ADDRESS_LISTS) {
+  for (const entry of ADDRESS_LISTS) {
+    const field = entry[0];
+    const label = entry[1];
     if (!Array.isArray(message[field])) throwTypeError(`Invalid ${field}: it must be an array.`);
     for (const address of message[field]) checkAddress(label, address);
   }
@@ -280,7 +288,9 @@ const checkMessage = (message) => {
     checkAttachment(attachment);
   }
   if (!(message.headers instanceof Headers)) throwTypeError('Invalid headers: not a Headers.');
-  if (message.messageId != null) checkMessageId('', message.messageId);
+  if (message.messageId !== undefined && message.messageId !== null) {
+    checkMessageId('', message.messageId);
+  }
   checkMessageIds('in-reply-to ', message.inReplyTo);
   checkMessageIds('references ', message.references);
   if (message.date !== undefined) checkDate(message.date);

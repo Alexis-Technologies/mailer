@@ -44,9 +44,10 @@ const headerLines = (url, headers) => {
     const credentials = `${decodeCredential(url.username)}:${decodeCredential(url.password)}`;
     lines += `Proxy-Authorization: Basic ${Buffer.from(credentials, 'utf8').toString('base64')}\r\n`;
   }
-  if (headers == null) return lines;
-  for (const name in headers) {
-    if (!Object.hasOwn(headers, name)) continue;
+  if (headers === undefined || headers === null) return lines;
+  const names = Object.keys(headers);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const value = headers[name];
     if (!TOKEN.test(name) || typeof value !== 'string' || /[\r\n\0]/.test(value)) {
       throwTypeError(`Invalid proxy header field: ${JSON.stringify(name)}`);
@@ -57,7 +58,7 @@ const headerLines = (url, headers) => {
 };
 
 const parseProxyUrl = (value) => {
-  let url;
+  let url = null;
   try {
     url = new URL(value);
   } catch {
@@ -108,7 +109,7 @@ const proxyError = (status, target) => {
  * credentials would go in clear.
  */
 const createHttpProxyConnector = (options) => {
-  if (options == null || typeof options !== 'object') {
+  if (options === null || typeof options !== 'object') {
     throwTypeError('createHttpProxyConnector() needs { url }.');
   }
   const url = parseProxyUrl(options.url);
@@ -170,7 +171,7 @@ const tunnel = (socket, isHttps, request, target, timeout, signal) =>
     let received = 0;
     let tail = '';
 
-    let timer;
+    let timer = null;
     const cleanup = () => {
       socket.off(connected, onConnect);
       socket.off('data', onData);
@@ -204,8 +205,7 @@ const tunnel = (socket, isHttps, request, target, timeout, signal) =>
       const headEnd = received - window.length + end;
       const status = statusOf(reply.toString('latin1', 0, headEnd));
       if (status === undefined || status < 200 || status > 299) {
-        fail(proxyError(status, target));
-        return;
+        return void fail(proxyError(status, target));
       }
       cleanup();
       // What the server sent with the reply, its greeting perhaps, waits in

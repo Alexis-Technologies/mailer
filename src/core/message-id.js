@@ -129,7 +129,7 @@ const normalizeIdRight = (domain) => {
   // `URL` applies IDNA, which is the only Punycode implementation available on
   // every runtime Upyo targets.  It is used for the conversion alone; the
   // value has already been validated, and the result is validated again.
-  let url;
+  let url = null;
   try {
     url = new URL(`http://${domain}/`);
   } catch {
@@ -218,8 +218,12 @@ const hasNonAscii = (value) => {
  */
 const resolveThreadingHeaders = (message) => {
   const resolved = new Map();
-  if (message.inReplyTo != null) resolved.set('In-Reply-To', joinMessageIds(message.inReplyTo));
-  if (message.references != null) resolved.set('References', joinMessageIds(message.references));
+  if (message.inReplyTo !== undefined && message.inReplyTo !== null) {
+    resolved.set('In-Reply-To', joinMessageIds(message.inReplyTo));
+  }
+  if (message.references !== undefined && message.references !== null) {
+    resolved.set('References', joinMessageIds(message.references));
+  }
   return resolved;
 };
 
@@ -248,13 +252,15 @@ const joinMessageIds = (ids) => {
  */
 const generateSenderMessageId = (address, generator) => {
   const left = generateId('message-id', generator);
-  let right;
+  return `${left}@${idRightOf(address)}`;
+};
+
+const idRightOf = (address) => {
   try {
-    right = normalizeIdRight(domainOf(address).replace(/\.$/, ''));
+    return normalizeIdRight(domainOf(address).replace(/\.$/, ''));
   } catch {
-    right = 'localhost';
+    return 'localhost';
   }
-  return `${left}@${right}`;
 };
 
 /**
@@ -318,10 +324,12 @@ const pinReference = (message, generator) => {
  */
 const pinMessageId = (message, generator) => {
   if (typeof message !== 'object' || message === null) return message;
-  if (message.sender == null) return pinReference(message, generator);
-  if (message.messageId !== undefined || message.headers?.get('Message-ID') != null) {
-    return message;
+  if (message.sender === undefined || message.sender === null) {
+    return pinReference(message, generator);
   }
+  if (message.messageId !== undefined) return message;
+  const header = message.headers?.get('Message-ID');
+  if (header !== undefined && header !== null) return message;
   let pinned = pinnedMessages.get(message);
   if (pinned === undefined) {
     pinned = { ...message, messageId: generateSenderMessageId(message.sender.address, generator) };

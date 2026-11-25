@@ -22,8 +22,7 @@ const withoutDetails = (errors) => {
       kept.push(receiptError);
       continue;
     }
-    const copy = { ...receiptError };
-    delete copy.providerDetails;
+    const { providerDetails, ...copy } = receiptError;
     kept.push(copy);
   }
   return kept;

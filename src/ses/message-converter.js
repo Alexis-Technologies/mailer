@@ -38,7 +38,9 @@ const OWN_TAGS = new Set(['category', 'priority']);
 
 // The metadata of a message as tags, which SES returns in its events.
 const metadataTagsOf = (metadata, tags) => {
-  for (const key in metadata) {
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const value = metadata[key];
     if (!TAG_TEXT.test(key) || !TAG_TEXT.test(value) || OWN_TAGS.has(key)) {
       throw new RefusalError(
@@ -102,11 +104,10 @@ const convertMessage = async (message, config, signal) => {
   if (message.metadata !== undefined) metadataTagsOf(message.metadata, tags);
 
   // A default tag gives way to a key of the metadata.
-  for (const name in config.defaultTags) {
-    if (
-      Object.hasOwn(config.defaultTags, name) &&
-      (message.metadata === undefined || !Object.hasOwn(message.metadata, name))
-    ) {
+  const defaultNames = Object.keys(config.defaultTags);
+  for (let i = 0; i < defaultNames.length; i++) {
+    const name = defaultNames[i];
+    if (message.metadata === undefined || !Object.hasOwn(message.metadata, name)) {
       tags.push({ Name: name, Value: config.defaultTags[name] });
     }
   }
@@ -131,13 +132,13 @@ const convertRawMessage = (raw, config) => {
     Destination: { ToAddresses: raw.envelope.to },
     Content: { Raw: { Data: toBase64(raw.bytes) } },
   };
-  if (raw.envelope.from != null) sesMessage.FromEmailAddress = raw.envelope.from;
+  if (raw.envelope.from !== null) sesMessage.FromEmailAddress = raw.envelope.from;
   if (config.configurationSetName) sesMessage.ConfigurationSetName = config.configurationSetName;
   const tags = [];
-  for (const name in config.defaultTags) {
-    if (Object.hasOwn(config.defaultTags, name)) {
-      tags.push({ Name: name, Value: config.defaultTags[name] });
-    }
+  const defaultNames = Object.keys(config.defaultTags);
+  for (let i = 0; i < defaultNames.length; i++) {
+    const name = defaultNames[i];
+    tags.push({ Name: name, Value: config.defaultTags[name] });
   }
   if (tags.length > 0) sesMessage.Tags = tags;
   return sesMessage;

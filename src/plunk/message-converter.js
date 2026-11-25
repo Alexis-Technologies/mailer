@@ -35,6 +35,13 @@ const addressesOf = (message) => {
   return addresses;
 };
 
+// HTML takes precedence over text.
+const bodyOf = (content) => {
+  if ('html' in content && content.html) return content.html;
+  if ('text' in content && content.text) return content.text;
+  return '';
+};
+
 const convertMessage = async (message, _config, signal) => {
   checkEmailMessage(message, 'Plunk');
   refuseScheduledAt(message, 'plunk');
@@ -54,15 +61,7 @@ const convertMessage = async (message, _config, signal) => {
       ? toAsciiAddress(message.replyRecipients[0].address)
       : undefined;
 
-  // Convert content - HTML takes precedence over text
-  let body;
-  if ('html' in message.content && message.content.html) {
-    body = message.content.html;
-  } else if ('text' in message.content && message.content.text) {
-    body = message.content.text;
-  } else {
-    body = '';
-  }
+  const body = bodyOf(message.content);
 
   // The names of the custom headers come lower-cased from Headers.
   const customHeaders = collectCustomHeaders(message, isDedicatedHeader);
@@ -78,7 +77,7 @@ const convertMessage = async (message, _config, signal) => {
   // five is only acceptable while nothing important is at the end.  Once the
   // invitation occupies a slot, going over the limit would silently drop one of
   // the caller's own files, so it is refused instead.
-  if (message.calendar != null && sourceAttachments.length > 5) {
+  if (message.calendar !== undefined && message.calendar !== null && sourceAttachments.length > 5) {
     throw new RefusalError(
       'Plunk supports at most five attachments, and a calendar message needs ' +
         'one of them for the invitation.',

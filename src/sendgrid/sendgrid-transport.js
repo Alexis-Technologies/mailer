@@ -10,6 +10,14 @@ const { convertMessage } = require('./message-converter.js');
 const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.js');
 const { sendConcurrently } = require('../internal/batch.js');
 
+const scopesOf = (body) => {
+  try {
+    return JSON.parse(body).scopes;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * SendGrid transport implementation for sending emails via SendGrid API.
  *
@@ -86,12 +94,7 @@ class SendGridTransport {
         this.httpClient.fetchWithAuth(`${this.config.baseUrl}/scopes`, { method: 'GET' }, signal),
       check: (status, body) => {
         if (status < 200 || status > 299) return false;
-        let scopes;
-        try {
-          scopes = JSON.parse(body).scopes;
-        } catch {
-          scopes = undefined;
-        }
+        const scopes = scopesOf(body);
         if (!Array.isArray(scopes) || !scopes.includes('mail.send')) {
           throw new Error('The SendGrid API key has no mail.send scope, so it may not send mail.');
         }

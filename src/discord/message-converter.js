@@ -170,7 +170,9 @@ const convertMessage = async (message, config, signal) => {
     fields.enforce_nonce = true;
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       fields[name] = message.payload[name];
     }

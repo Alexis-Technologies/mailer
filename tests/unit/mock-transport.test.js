@@ -304,7 +304,7 @@ describe('MockTransport identity inspection', () => {
     await transport.send(message);
     const sent = transport.getLastSentMessage();
 
-    assert.ok(sent != null);
+    assert.ok(sent !== undefined && sent !== null);
     assert.equal(sent.messageId, 'ticket-4821@example.com');
     assert.equal(sent.date?.toISOString(), '2026-09-01T10:00:00.000Z');
     assert.deepEqual(sent.inReplyTo, ['122@example.com']);

@@ -152,7 +152,7 @@ class HooksTransport {
   async #before(name, message, context) {
     const hook = this.config[name];
     if (hook === undefined) return { message };
-    let replaced;
+    let replaced = undefined;
     try {
       replaced = await hook(message, context);
     } catch (error) {
@@ -194,7 +194,7 @@ class HooksTransport {
   }
 
   async #around(message, context, options, send) {
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await send(this.#optionsOf(options, context));
     } catch (error) {

@@ -125,7 +125,7 @@ const responseToReceipt = (response) => {
   }
 
   const messageId = response.data?.reference_id;
-  if (messageId == null || messageId === '') {
+  if (messageId === undefined || messageId === null || messageId === '') {
     return createFailedReceipt('Maileroo response is missing a reference ID.', {
       provider: 'maileroo',
       category: 'unknown',

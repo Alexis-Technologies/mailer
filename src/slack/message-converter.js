@@ -129,7 +129,9 @@ const convertMessage = (message) => {
   }
   if (message.thread !== undefined) body.thread_ts = message.thread;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }

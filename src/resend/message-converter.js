@@ -30,7 +30,9 @@ const tagsOf = (message) => {
     tags.push({ name, value: message.tags[index] });
   }
   if (message.metadata !== undefined) {
-    for (const key in message.metadata) {
+    const keys = Object.keys(message.metadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
       const value = message.metadata[key];
       if (!TAG_TEXT.test(key) || !TAG_TEXT.test(value) || names.has(key)) {
         throw new RefusalError(
@@ -119,13 +121,13 @@ const convertMessage = async (message, _config, options = {}) => {
   const tags = tagsOf(message);
   if (tags.length > 0) emailData.tags = tags;
 
-  let headers;
+  let headers = null;
   if (message.priority !== 'normal') headers = { 'X-Priority': PRIORITIES[message.priority] };
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};
     headers[name] = value;
   });
-  if (headers !== undefined) emailData.headers = headers;
+  if (headers !== null) emailData.headers = headers;
 
   // Scheduled sending
   if (message.scheduledAt !== undefined) {
@@ -157,7 +159,10 @@ const convertMessagesBatch = async (messages, _config) => {
   // `message.attachments` alone would let one through the batch API that
   // forbids attachments.
   for (const message of messages) {
-    if (message.attachments.length > 0 || message.calendar != null) {
+    if (
+      message.attachments.length > 0 ||
+      (message.calendar !== undefined && message.calendar !== null)
+    ) {
       throw new Error('Attachments are not supported in Resend batch API');
     }
     if (message.tags.length > 0) {

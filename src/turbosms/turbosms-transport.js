@@ -20,7 +20,7 @@ const { RefusalError } = require('../internal/refusal.js');
 const { toUuid } = require('../internal/uuid.js');
 const { verifyByGet } = require('../internal/verify.js');
 const { createTurboSmsConfig } = require('./config.js');
-const { classifyCode, createTurboSmsClient } = require('./http-client.js');
+const { classifyCode, createTurboSmsClient, parse } = require('./http-client.js');
 
 const PROVIDER = 'turbosms';
 // What TurboSMS takes of an SMS, ten parts: 1521 characters of GSM-7, 661 of
@@ -70,7 +70,7 @@ const viberOf = (message, config) => {
     viber.image_url = media[0].url;
   }
   if (message.buttons !== undefined) {
-    const [button] = message.buttons;
+    const button = message.buttons[0];
     if (message.buttons.length > 1 || button.type !== 'url') {
       throw unsupported('a message of Viber carries one button, a link.');
     }
@@ -102,7 +102,9 @@ const bodyOf = (message, config, sequenceId) => {
   const channel = body.sms ?? body.viber;
   if (channel.sender === undefined) throw invalid('a message needs a sender: from.');
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }
@@ -128,7 +130,7 @@ const duplicate = (message) =>
 // The receipt of an answer: its code, then the code of its recipient.
 const receiptOf = (json, message) => {
   const fail = (code, reason) =>
-    createFailedReceipt(`TurboSMS: ${reason ?? `code ${String(code)}`}`, {
+    createFailedReceipt(`TurboSMS: ${reason ?? `code ${code}`}`, {
       provider: PROVIDER,
       channel: message.channel,
       ...classifyCode(code),
@@ -145,7 +147,7 @@ const receiptOf = (json, message) => {
       deliveryUnknownReason: 'unreadable-answer',
     });
   }
-  const [recipient] = Array.isArray(json.response_result) ? json.response_result : [];
+  const recipient = Array.isArray(json.response_result) ? json.response_result[0] : undefined;
   if (!ACCEPTED.has(code)) {
     // A request refused whole, unless the code is its recipient's.
     if (recipient?.response_code === undefined) {
@@ -176,12 +178,7 @@ const receiptOf = (json, message) => {
 
 // The balance answers a refused token in a 200 too, by its code.
 const checkBalance = (_status, text) => {
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = undefined;
-  }
+  const json = parse(text);
   if (json?.response_code !== 0) {
     throw Object.assign(
       new Error(`TurboSMS refused the token: ${json?.response_status ?? text.slice(0, 200)}`),

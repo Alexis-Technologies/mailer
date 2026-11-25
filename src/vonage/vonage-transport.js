@@ -58,10 +58,12 @@ const formOf = (message, config) => {
   if (config.callback !== undefined) form.set('callback', config.callback);
   if (message.expiresAt !== undefined) {
     const ms = message.expiresAt.getTime() - config.now();
-    form.set('ttl', String(Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, ms))));
+    form.set('ttl', `${Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, ms))}`);
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       form.set(name, String(message.payload[name]));
     }
@@ -82,7 +84,7 @@ const receiptOf = (json) => {
       deliveryUnknownReason: 'unreadable-answer',
     });
   }
-  let failed;
+  let failed = undefined;
   let sent = 0;
   let unnamed = 0;
   for (const part of parts) {
@@ -93,7 +95,7 @@ const receiptOf = (json) => {
     } else if (failed === undefined) failed = part;
   }
   if (failed !== undefined) {
-    const classified = classifyStatus(String(failed?.status));
+    const classified = classifyStatus(`${failed?.status}`);
     return createFailedReceipt(`Vonage: ${failed?.['error-text'] ?? `status ${failed?.status}`}`, {
       provider: PROVIDER,
       channel: 'sms',

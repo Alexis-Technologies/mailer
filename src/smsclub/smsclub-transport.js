@@ -36,7 +36,9 @@ const bodyOf = (message, config) => {
   if (sender === undefined) throw invalid('an SMS needs a sender: from.');
   const body = { phone: [message.to.slice(1)], message: message.text, src_addr: sender };
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }
@@ -53,8 +55,9 @@ const reasonsOf = (info) => {
   if (typeof info === 'string') return info.slice(0, MAX_REASON_LENGTH);
   let text = '';
   let count = 0;
-  for (const key in info) {
-    const reason = info[key];
+  const keys = Object.keys(info ?? {});
+  for (let i = 0; i < keys.length; i++) {
+    const reason = info[keys[i]];
     if (typeof reason !== 'string' || count === MAX_REASONS) continue;
     text += count === 0 ? reason : `; ${reason}`;
     count++;
@@ -66,11 +69,7 @@ const reasonsOf = (info) => {
 // `add_info` tells.
 const receiptOf = (json, message) => {
   const request = json?.success_request;
-  let id;
-  for (const key in request?.info) {
-    id = key;
-    break;
-  }
+  const id = Object.keys(request?.info ?? {})[0];
   if (id !== undefined) {
     return {
       successful: true,

@@ -213,10 +213,11 @@ class MongoOutboxSource {
   // The tenants whose jobs wait now, and when the first of them resumes.
   #pausedTenants(now) {
     const paused = [];
-    let resumesAt;
-    for (const [tenant, until] of this.#pauses.tenants) {
+    let resumesAt = undefined;
+    for (const pause of this.#pauses.tenants) {
+      const until = pause[1];
       if (until <= now) continue;
-      paused.push(tenant);
+      paused.push(pause[0]);
       if (resumesAt === undefined || until < resumesAt) resumesAt = until;
     }
     return { paused, resumesAt };
@@ -381,8 +382,8 @@ class MongoOutboxSource {
     this.#pauses.readAt = -Infinity;
     const pauses = await this.#readPauses(now);
     const tenants = [];
-    for (const [tenantId, until] of pauses.tenants) {
-      if (until > now) tenants.push({ tenantId, until });
+    for (const pause of pauses.tenants) {
+      if (pause[1] > now) tenants.push({ tenantId: pause[0], until: pause[1] });
     }
     return { until: pauses.until, tenants };
   }
@@ -427,11 +428,11 @@ const closeStream = async (stream) => {
 // later, then up to every 30 seconds.
 const subscribe = (collection, listener, config) => {
   const stopped = new AbortController();
-  let stream;
+  let stream = null;
   let failures = 0;
   // Closes a stream that failed and opens another after the wait.
   const reopen = async (current) => {
-    if (stream === current) stream = undefined;
+    if (stream === current) stream = null;
     await closeStream(current);
     const delay = Math.min(MAX_RESUBSCRIBE_MS, 1000 * 2 ** failures);
     failures += 1;
@@ -465,7 +466,7 @@ const subscribe = (collection, listener, config) => {
   open();
   return () => {
     stopped.abort();
-    if (stream !== undefined) closeStream(stream);
+    if (stream !== null) closeStream(stream);
   };
 };
 

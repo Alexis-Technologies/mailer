@@ -63,6 +63,15 @@ const EXPIRED_TOKEN = 'ExpiredProviderToken';
 
 const reasonOf = (json) => (typeof json?.reason === 'string' ? json.reason : undefined);
 
+// The reason of a 403, read of a clone, as the client reads the answer again.
+const refusalReasonOf = async (response) => {
+  try {
+    return JSON.parse(await readText(response.clone())).reason;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * The category of a refusal of APNs: by its reason, then its status.  An
  * expired token is retried, with a new one.
@@ -98,7 +107,7 @@ const createApnsClient = (config) => {
         })
       : undefined;
   const base = config.fetch ?? http2.fetch;
-  let issued;
+  let issued = null;
   const tokens = createTokenCache(
     async () => {
       const at = config.now();
@@ -116,13 +125,8 @@ const createApnsClient = (config) => {
   // twenty minutes between two tokens: a new one would be refused too.
   const fetch = async (url, init) => {
     const response = await base(url, init);
-    if (response.status === 403 && issued !== undefined) {
-      let reason;
-      try {
-        reason = JSON.parse(await readText(response.clone())).reason;
-      } catch {
-        reason = undefined;
-      }
+    if (response.status === 403 && issued !== null) {
+      const reason = await refusalReasonOf(response);
       const token = new Headers(init.headers).get('authorization')?.slice('bearer '.length);
       if (
         reason === EXPIRED_TOKEN &&

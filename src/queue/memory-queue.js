@@ -191,8 +191,8 @@ class MemorySource {
   // The pauses in force: the queue's, and the tenants'.
   pausesAt(now) {
     const tenants = [];
-    for (const [tenantId, until] of this.#tenantPauses) {
-      if (until > now) tenants.push({ tenantId, until });
+    for (const pause of this.#tenantPauses) {
+      if (pause[1] > now) tenants.push({ tenantId: pause[0], until: pause[1] });
     }
     return { until: this.#pausedUntil, tenants };
   }
@@ -233,10 +233,7 @@ class MemorySource {
 
   // A job due, onto the heap it is taken from.
   #ready(node) {
-    if (node.rank === 0) {
-      this.#high.push(node);
-      return;
-    }
+    if (node.rank === 0) return void this.#high.push(node);
     const key = this.#config.fairness === 'tenant' ? (node.entry.tenantId ?? '') : '';
     let heap = this.#buckets.get(key);
     if (heap === undefined) {
@@ -271,10 +268,10 @@ class MemorySource {
 
   // The tenants whose pause ended give their jobs back.
   #unpark(now) {
-    for (const [tenant, until] of this.#tenantPauses) {
-      if (until > now) continue;
-      this.#tenantPauses.delete(tenant);
-      this.#releaseParked(tenant);
+    for (const pause of this.#tenantPauses) {
+      if (pause[1] > now) continue;
+      this.#tenantPauses.delete(pause[0]);
+      this.#releaseParked(pause[0]);
     }
   }
 
@@ -292,7 +289,9 @@ class MemorySource {
   #nextReady(now, take) {
     const high = this.#firstOf(this.#high, now);
     if (high !== undefined) return { node: high, heap: this.#high };
-    for (const [key, heap] of this.#buckets) {
+    for (const bucket of this.#buckets) {
+      const key = bucket[0];
+      const heap = bucket[1];
       const node = this.#firstOf(heap, now);
       if (node === undefined) {
         this.#buckets.delete(key);
@@ -309,7 +308,7 @@ class MemorySource {
 
   // When the first paused tenant resumes, if its jobs wait.
   #nextResume() {
-    let next;
+    let next = undefined;
     for (const tenant of this.#parked.keys()) {
       const until = this.#tenantPauses.get(tenant);
       if (until !== undefined && (next === undefined || until < next)) next = until;
@@ -564,7 +563,7 @@ const createMemoryQueue = (options = {}) => {
       source.prune();
       const now = config.now();
       const stats = { ready: 0, delayed: 0, active: 0, completed: 0, failed: 0 };
-      let oldest;
+      let oldest = undefined;
       for (const entry of source.jobs.values()) {
         if (entry.state !== 'waiting') {
           stats[entry.state] += 1;

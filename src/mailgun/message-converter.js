@@ -111,7 +111,11 @@ const convertMessage = async (message, config, signal) => {
 
   // Metadata, as variables Mailgun returns in its events
   if (message.metadata !== undefined) {
-    for (const key in message.metadata) formData.append(`v:${key}`, message.metadata[key]);
+    const keys = Object.keys(message.metadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      formData.append(`v:${key}`, message.metadata[key]);
+    }
   }
 
   return formData;

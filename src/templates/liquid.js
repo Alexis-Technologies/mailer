@@ -157,7 +157,7 @@ const createLiquidEngine = (options = {}) => {
     extensions,
     compile(source, context) {
       const liquid = instanceOf(context.includes);
-      let template;
+      let template = null;
       try {
         template = liquid.parse(source, context.name);
       } catch (error) {

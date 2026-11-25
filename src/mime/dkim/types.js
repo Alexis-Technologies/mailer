@@ -64,7 +64,7 @@ const isDomainName = (value) => {
  */
 const checkDkimConfig = (config) => {
   validateDkimBodyMode(config);
-  if (config == null) return;
+  if (config === undefined || config === null) return;
   if (!Array.isArray(config.signatures)) refuse('signatures', config.signatures);
   for (const signature of config.signatures) {
     if (!isDomainName(signature.signingDomain)) refuse('signing domain', signature.signingDomain);

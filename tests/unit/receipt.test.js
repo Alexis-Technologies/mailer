@@ -250,8 +250,7 @@ const typedTransport = {
 };
 const typedTransportId = typedTransport.id;
 
-// oxlint-disable no-void -- upstream: marks the values of TypeScript type checks as used
+// Upstream marks the values of its TypeScript type checks as used.
 void typedErrorProvider;
 void typedReceiptProvider;
 void typedTransportId;
-// oxlint-enable no-void

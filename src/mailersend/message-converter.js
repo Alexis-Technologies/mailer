@@ -42,7 +42,10 @@ const addressOf = (address) => mailboxOf(address, 'email', 'name');
 const addressesOf = (addresses) => mailboxesOf(addresses, 'email', 'name');
 
 const checkLimits = (message, config) => {
-  for (const [field, name, limit] of LIMITS) {
+  for (const entry of LIMITS) {
+    const field = entry[0];
+    const name = entry[1];
+    const limit = entry[2];
     if (message[field].length > limit) {
       throw new RefusalError(`MailerSend takes at most ${limit} ${name} recipients.`);
     }

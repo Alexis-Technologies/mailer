@@ -293,7 +293,7 @@ const inTime = (config, checked, rendering) => {
   const { signal } = checked;
   if (!hasTimeout(timeout) && signal === undefined) return rendering;
   return new Promise((resolve, reject) => {
-    let timer;
+    let timer = null;
     const onAbort = () => {
       settle();
       reject(abortReason(signal));
@@ -355,7 +355,7 @@ const createTemplateRenderer = (options = {}) => {
       // kept: a cache miss.
       const bounds = { includes: 0, maxIncludes: config.maxIncludes, missed: false };
       const start = performance.now();
-      let output;
+      let output = null;
       try {
         output = await inTime(config, checked, renderTemplate(current, checked, input, bounds));
       } catch (error) {
@@ -457,7 +457,7 @@ const resolvedFor = (state, template, locale, bounds) =>
 const compileEntry = async (state, found, part, bounds) => {
   const { name, engine } = found;
   let body = found.source.source;
-  let fields;
+  let fields = undefined;
   if (state.config.frontMatter && typeof body === 'string') {
     try {
       ({ body, fields } = parseFrontMatter(body));
@@ -544,7 +544,7 @@ const layoutNameOf = (config, entry) => {
 const applyLayout = async (state, entry, html, scope, locale, bounds) => {
   const name = layoutNameOf(state.config, entry);
   if (name === undefined) return { html, engine: entry.engine, context: entry.context };
-  let resolution;
+  let resolution = null;
   try {
     resolution = await resolvedFor(state, name, locale, bounds);
   } catch (error) {
@@ -579,7 +579,7 @@ const applyLayout = async (state, entry, html, scope, locale, bounds) => {
 
 const renderTemplate = async (state, checked, input, bounds) => {
   const { config } = state;
-  let resolution;
+  let resolution = null;
   try {
     resolution = await resolvedFor(
       state,
@@ -600,9 +600,9 @@ const renderTemplate = async (state, checked, input, bounds) => {
     bounds,
   );
   bounds.engine = main.engine.name;
-  let html;
-  let text;
-  let subject;
+  let html = undefined;
+  let text = undefined;
+  let subject = undefined;
   checked.signal?.throwIfAborted();
   const output = await run('render', main.name, main.engine, () => main.render(scope), bounds);
   checked.signal?.throwIfAborted();

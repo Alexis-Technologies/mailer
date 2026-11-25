@@ -25,11 +25,12 @@ const isReceiptError = (value) =>
  * @internal
  */
 const retryAfterOf = (failure) => {
-  if (failure == null) return undefined;
+  if (failure === undefined || failure === null) return undefined;
   if (isReceiptError(failure)) return failure.retryAfterMilliseconds;
-  if (failure.errors == null) return undefined;
+  if (failure.errors === undefined || failure.errors === null) return undefined;
   for (const error of failure.errors) {
-    if (error.retryAfterMilliseconds != null) return error.retryAfterMilliseconds;
+    const delay = error.retryAfterMilliseconds;
+    if (delay !== undefined && delay !== null) return delay;
   }
   return undefined;
 };

@@ -20,8 +20,7 @@ const createWriter = (digest) => {
       if (text.length >= CHUNK_LENGTH) {
         if (buffered !== '') digest.update(buffered);
         buffered = '';
-        digest.update(text);
-        return;
+        return void digest.update(text);
       }
       buffered += text;
       if (buffered.length >= CHUNK_LENGTH) {
@@ -37,18 +36,14 @@ const createWriter = (digest) => {
 };
 
 const write = (writer, value) => {
-  if (value === null || typeof value !== 'object') {
-    writer.write(JSON.stringify(value));
-    return;
-  }
+  if (value === null || typeof value !== 'object') return void writer.write(JSON.stringify(value));
   if (Array.isArray(value)) {
     writer.write('[');
     for (let index = 0; index < value.length; index++) {
       if (index > 0) writer.write(',');
       write(writer, value[index]);
     }
-    writer.write(']');
-    return;
+    return void writer.write(']');
   }
   writer.write('{');
   let first = true;

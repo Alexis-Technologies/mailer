@@ -120,6 +120,18 @@ const answerOf = (queue, prepared, result) => {
   return { ...answer, duplicate: result?.duplicate };
 };
 
+// What the driver answers for each job, in one call where it can.
+const enqueueAll = async (driver, prepared, enqueueOptions) => {
+  if (typeof driver.enqueueMany === 'function') {
+    const requests = [];
+    for (const job of prepared) requests.push(job.request);
+    return driver.enqueueMany(requests, enqueueOptions);
+  }
+  const results = [];
+  for (const job of prepared) results.push(await driver.enqueue(job.request, enqueueOptions));
+  return results;
+};
+
 // The options of a queue, checked: a bad one fails the queue, not an enqueue.
 const createQueueConfig = (options) => {
   const driver = checkDriver(options.driver);
@@ -215,15 +227,7 @@ const createQueue = (options = {}) => {
       const prepared = [];
       for (const input of inputs) prepared.push(await prepareEntry(queue, input));
       if (transaction === undefined) await appendQueued(queue, prepared, undefined);
-      let results;
-      if (typeof driver.enqueueMany === 'function') {
-        const requests = [];
-        for (const job of prepared) requests.push(job.request);
-        results = await driver.enqueueMany(requests, enqueueOptions);
-      } else {
-        results = [];
-        for (const job of prepared) results.push(await driver.enqueue(job.request, enqueueOptions));
-      }
+      const results = await enqueueAll(driver, prepared, enqueueOptions);
       // Every job the driver took is told to the sink, a key used before for
       // another message refused once all are.
       const answers = [];

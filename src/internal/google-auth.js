@@ -75,7 +75,7 @@ const createGoogleAuth = (options) => {
     );
     // The token is shared, so no caller's signal ends its request: each
     // caller stops waiting on its own (createTokenCache).
-    let response;
+    let response = undefined;
     try {
       response = await (options.fetch ?? globalThis.fetch)(tokenUrl, {
         method: 'POST',

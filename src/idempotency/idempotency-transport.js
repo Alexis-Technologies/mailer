@@ -137,7 +137,7 @@ class IdempotencyTransport {
       await this.#release(entry);
       options.signal.throwIfAborted();
     }
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await send(options);
     } catch (error) {
@@ -156,7 +156,7 @@ class IdempotencyTransport {
     if (key === undefined || key === null || key === '') return {};
     const storeKey = `${this.config.namespace}:${key}${ownKey ? tenantOf(message) : ''}`;
     const fingerprint = fingerprintOf(message);
-    let reservation;
+    let reservation = undefined;
     try {
       reservation = await this.config.store.reserve(storeKey, fingerprint, this.config.leaseMs);
     } catch (error) {
@@ -303,10 +303,7 @@ class IdempotencyTransport {
   // A store that failed after the send: the logger hears of it when there is
   // one, the process otherwise.
   #storeThrew(error) {
-    if (!this.#log.hasLogger) {
-      warnThrown('The idempotency store', error, STORE_FAILED);
-      return;
-    }
+    if (!this.#log.hasLogger) return void warnThrown('The idempotency store', error, STORE_FAILED);
     this.#log.write(
       'warn',
       () => ({ code: STORE_FAILED, error: describeThrown(error) }),

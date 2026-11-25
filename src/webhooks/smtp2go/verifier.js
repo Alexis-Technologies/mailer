@@ -32,7 +32,7 @@ const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
 // A body of JSON or of a form, as the webhook is set up.
 const recordOf = (bytes) => {
-  let text;
+  let text = '';
   try {
     text = UTF8.decode(bytes);
   } catch (error) {
@@ -46,13 +46,13 @@ const recordOf = (bytes) => {
     }
   }
   const record = Object.create(null);
-  for (const [name, value] of new URLSearchParams(text)) record[name] = value;
+  for (const pair of new URLSearchParams(text)) record[pair[0]] = pair[1];
   return record;
 };
 
 const eventOf = (record) => {
   const type = TYPES.get(record.event) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     let kind = 'undetermined';
     if (record.bounce === 'hard' || record.bounce === 'soft') kind = record.bounce;

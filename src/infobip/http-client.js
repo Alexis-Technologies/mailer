@@ -59,9 +59,9 @@ const isFailedStatus = (status) =>
 const classifyStatus = (status) => {
   const name = typeof status?.name === 'string' ? status.name.toUpperCase() : '';
   let category = 'rejected';
-  for (const [word, named] of REJECTIONS) {
-    if (name.includes(word)) {
-      category = named;
+  for (const entry of REJECTIONS) {
+    if (name.includes(entry[0])) {
+      category = entry[1];
       break;
     }
   }

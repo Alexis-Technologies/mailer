@@ -56,7 +56,7 @@ const V1_KEYS = new Set([
 ]);
 
 const addressOf = (address) =>
-  address.name == null
+  address.name === undefined || address.name === null
     ? { address: address.address }
     : { name: address.name, address: address.address };
 
@@ -136,7 +136,7 @@ const fieldsOf = (input, probe, attachments, messageId) => {
   if (probe.tags.length > 0) fields.tags = [...probe.tags];
   if (input.headers !== undefined) {
     fields.headers = {};
-    for (const [name, value] of new Headers(input.headers)) fields.headers[name] = value;
+    for (const pair of new Headers(input.headers)) fields.headers[pair[0]] = pair[1];
   }
   if (input.list !== undefined) fields.list = JSON.parse(JSON.stringify(input.list));
   fields.messageId = messageId;

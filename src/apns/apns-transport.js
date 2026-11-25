@@ -28,7 +28,7 @@ class ApnsTransport extends ProviderTransport {
    * @throws The reason of the signal if it aborts.
    */
   send(message, options) {
-    let push;
+    let push = null;
     return sendConverted(message, options, {
       provider: PROVIDER,
       now: this.config.now,

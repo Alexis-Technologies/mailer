@@ -29,7 +29,7 @@ const describe = (outcome) => {
 // A send of a mirror that does not settle by `timeout`, as one that ignores
 // its signal would not, fails then all the same.
 const withDeadline = (sending, timeout, mirror, detached) => {
-  let timer;
+  let timer = null;
   const deadline = new Promise((resolve, reject) => {
     timer = setTimeout(
       () => reject(new Error(`The mirror ${mirror} did not answer within ${timeout} ms.`)),
@@ -152,17 +152,19 @@ class TeeTransport {
 
   async #mirrorOne(mirror, message, signal, operation) {
     if (operation === 'sendRaw' && !isRawTransport(mirror)) {
-      this.#report({ mirror: mirror.id, message, skipped: 'it does not send raw messages' });
-      return;
+      return void this.#report({
+        mirror: mirror.id,
+        message,
+        skipped: 'it does not send raw messages',
+      });
     }
     const detached = !this.config.awaitMirrors;
     if (detached && this.#pending >= this.config.maxPending) {
-      this.#report({
+      return void this.#report({
         mirror: mirror.id,
         message,
         skipped: `${this.config.maxPending} mirrored sends are in flight`,
       });
-      return;
     }
     // A detached mirror outlives the caller's signal; an awaited one follows it.
     const timeout = AbortSignal.timeout(timerMs(this.config.timeout));

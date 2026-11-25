@@ -31,7 +31,9 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 // The fields of a payload over those of the message, an object of both
 // merged one level down (`options`, `webhooks`, `content`).
 const applyPayload = (entry, payload) => {
-  for (const name in payload) {
+  const names = Object.keys(payload);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const value = payload[name];
     if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
     if (name === 'content' && value?.text !== undefined) {

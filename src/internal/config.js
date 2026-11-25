@@ -33,7 +33,7 @@ const checkRequestOptions = (timeoutMs, retries) => {
  * @internal
  */
 const checkSecureUrl = (value, name) => {
-  let url;
+  let url = null;
   try {
     url = new URL(value);
   } catch {

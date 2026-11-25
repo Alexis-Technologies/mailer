@@ -18,7 +18,7 @@ const STATUSES = new Map([[420, { category: 'rate-limit', retryable: true }]]);
 // SparkPost gives `{ errors: [{ message, description, code }] }`.
 const messageOf = (json) => {
   const error = Array.isArray(json?.errors) ? json.errors[0] : undefined;
-  if (error == null) return json?.message;
+  if (error === undefined || error === null) return json?.message;
   return error.description ? `${error.message}: ${error.description}` : error.message;
 };
 
@@ -35,8 +35,10 @@ const createSparkPostClient = (config) => {
     messageOf,
     classify: (status, json) => {
       const code = Array.isArray(json?.errors) ? json.errors[0]?.code : undefined;
-      const classified = CODES.get(String(code)) ?? STATUSES.get(status) ?? {};
-      return code == null ? classified : { ...classified, code: `sparkpost.${code}` };
+      const classified = CODES.get(`${code}`) ?? STATUSES.get(status) ?? {};
+      return code === undefined || code === null
+        ? classified
+        : { ...classified, code: `sparkpost.${code}` };
     },
   });
   return {

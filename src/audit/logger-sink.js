@@ -33,7 +33,7 @@ const LEVELS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
  * @throws {TypeError} If the logger is none or a level is unknown.
  */
 const createLoggerAuditSink = (logger, options = {}) => {
-  if (logger == null || typeof logger !== 'object') {
+  if (logger === null || typeof logger !== 'object') {
     throw new TypeError('createLoggerAuditSink needs a logger, such as pino().');
   }
   const levels = { ...DEFAULT_LEVELS, ...options.levels };

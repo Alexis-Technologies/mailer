@@ -70,7 +70,7 @@ const withAttempts = (error, attempts) => {
 const parseErrorMessage = (text, statusCode) => {
   try {
     const errorBody = JSON.parse(text);
-    if (errorBody != null && typeof errorBody === 'object') {
+    if (errorBody !== null && typeof errorBody === 'object') {
       if (typeof errorBody.message === 'string' && errorBody.message !== '') {
         return truncateErrorText(errorBody.message);
       }
@@ -93,7 +93,7 @@ const invalidJson = (error) =>
 
 const parseResponse = (text) => {
   const response = parseAnswer(text, invalidJson);
-  if (response == null || typeof response !== 'object') {
+  if (response === null || typeof response !== 'object') {
     throw invalidJson(new SyntaxError('response is not an object'));
   }
   return response;

@@ -53,7 +53,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
 
       assert.ok(connection.authenticated);
       const command = server.getLastAuthCommand();
-      assert.ok(command != null);
+      assert.ok(command !== undefined && command !== null);
       assert.ok(command.startsWith('AUTH XOAUTH2 '));
       assert.equal(
         decodeAuthInitialResponse(command),
@@ -165,7 +165,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
 
       assert.ok(connection.authenticated);
       const command = server.getLastAuthCommand();
-      assert.ok(command != null);
+      assert.ok(command !== undefined && command !== null);
       assert.ok(command.startsWith('AUTH OAUTHBEARER '));
       const decoded = decodeAuthInitialResponse(command);
       assert.ok(decoded.startsWith('n,a=user@example.com,\x01'));

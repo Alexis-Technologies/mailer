@@ -107,4 +107,4 @@ const createTurboSmsClient = (config) => {
   };
 };
 
-module.exports = { classifyCode, createTurboSmsClient };
+module.exports = { classifyCode, createTurboSmsClient, parse };

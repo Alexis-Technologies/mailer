@@ -20,7 +20,11 @@ const { DEFAULT_TYPE, extensionOfType, typeOfFilename } = require('./mime-types.
  */
 const fromStream = async (source, options = {}) => {
   const maxBytes = checkMaxBytes(options.maxBytes);
-  if (source == null || typeof source[Symbol.asyncIterator] !== 'function') {
+  if (
+    source === undefined ||
+    source === null ||
+    typeof source[Symbol.asyncIterator] !== 'function'
+  ) {
     throw new TypeError('fromStream() needs an async iterable of bytes.');
   }
   options.signal?.throwIfAborted();

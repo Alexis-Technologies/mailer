@@ -87,7 +87,7 @@ const createBullMQProcessor = (handler, options = {}) => {
   const processor = async (job, token, signal) => {
     const run = jobOf(job);
     const aborted = AbortSignal.any(signal === undefined ? signals : [...signals, signal]);
-    let outcome;
+    let outcome = undefined;
     try {
       outcome = await handler(run, aborted);
     } catch (error) {

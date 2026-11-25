@@ -44,7 +44,9 @@ const contextOf = (metadata) => {
     context.correlationId = correlationId;
     count++;
   }
-  for (const key in metadata) {
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (count === MAX_CONTEXT) break;
     if (key === 'correlationId' || !isContextEntry(key, metadata[key])) continue;
     context[key] = metadata[key];
@@ -89,7 +91,9 @@ const convertMessage = (message, config) => {
   const context = contextOf(message.metadata);
   if (context !== undefined) body.Context = context;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }

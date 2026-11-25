@@ -41,21 +41,21 @@ const classifyStatus = (status) => {
   return { category, retryable: category === 'rate-limit', code: `viber.${status}` };
 };
 
-// The answer, with the token of the message as the text wrote it.
-const readAnswer = (response, text) => {
-  let json;
+const parse = (text) => {
   try {
-    json = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
-    json = undefined;
+    return undefined;
   }
-  return {
-    status: response.status,
-    headers: response.headers,
-    json,
-    messageToken: MESSAGE_TOKEN.exec(text)?.[1],
-  };
 };
+
+// The answer, with the token of the message as the text wrote it.
+const readAnswer = (response, text) => ({
+  status: response.status,
+  headers: response.headers,
+  json: parse(text),
+  messageToken: MESSAGE_TOKEN.exec(text)?.[1],
+});
 
 /**
  * The client of the bot.
@@ -87,4 +87,4 @@ const createViberClient = (config) => {
   };
 };
 
-module.exports = { classifyStatus, createViberClient };
+module.exports = { classifyStatus, createViberClient, parse };

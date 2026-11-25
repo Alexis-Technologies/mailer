@@ -25,7 +25,8 @@ const disposeOf = async (transport) => {
  */
 const verifyWrapped = async (transport, options) => {
   options?.signal?.throwIfAborted();
-  if (transport != null && isVerifiableTransport(transport)) await transport.verify(options);
+  if (transport === undefined || transport === null) return;
+  if (isVerifiableTransport(transport)) await transport.verify(options);
 };
 
 /**

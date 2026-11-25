@@ -26,7 +26,7 @@ class PendingQueue {
    */
   enqueue(value) {
     const node = { value };
-    if (this.tail == null) {
+    if (this.tail === undefined) {
       this.head = node;
     } else {
       this.tail.next = node;
@@ -42,19 +42,19 @@ class PendingQueue {
    */
   dequeue() {
     const node = this.head;
-    if (node == null) return undefined;
+    if (node === undefined) return undefined;
 
     this.head = node.next;
     node.next = undefined;
     this.valueCount--;
-    if (this.head == null) this.tail = undefined;
+    if (this.head === undefined) this.tail = undefined;
     return node.value;
   }
 
   /** Iterates over queued values without removing them. */
   *[Symbol.iterator]() {
     let node = this.head;
-    while (node != null) {
+    while (node !== undefined) {
       yield node.value;
       node = node.next;
     }

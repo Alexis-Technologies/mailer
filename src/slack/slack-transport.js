@@ -17,6 +17,14 @@ const { convertMessage } = require('./message-converter.js');
 
 const PROVIDER = 'slack';
 
+const parse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
 const sent = (messageId) => ({
   successful: true,
   messageId,
@@ -104,12 +112,7 @@ class SlackTransport extends ProviderTransport {
     await verifyByGet(this, 'Slack', this.httpClient.urlOf('auth.test'), options, {
       init: { method: 'POST', headers: { Accept: 'application/json' } },
       check: (status, body) => {
-        let json;
-        try {
-          json = JSON.parse(body);
-        } catch {
-          json = undefined;
-        }
+        const json = parse(body);
         if (status >= 200 && status <= 299 && json?.ok !== true) {
           throw Object.assign(
             new Error(`Slack refused the token: ${json?.error ?? 'no answer'}.`),

@@ -81,7 +81,7 @@ const checkArgument = (address) => {
 const argsOf = (config, envelope) => {
   const args = ['-i'];
   if (config.args === undefined) {
-    args.push('-f', envelope.from == null ? '<>' : checkArgument(envelope.from));
+    args.push('-f', envelope.from === null ? '<>' : checkArgument(envelope.from));
   } else {
     for (let i = 0; i < config.args.length; i++) args.push(config.args[i]);
   }
@@ -218,7 +218,7 @@ const receiptOf = (result, path, messageId) => {
       deliveryUnknown: result.written,
     });
   }
-  if (result.code === 0 && result.signal == null) {
+  if (result.code === 0 && (result.signal === undefined || result.signal === null)) {
     if (result.written) return { successful: true, messageId, provider: 'sendmail' };
     // It took a part of the message, or none, and said it was done: what it
     // queued, if anything, is not the message.
@@ -229,7 +229,7 @@ const receiptOf = (result, path, messageId) => {
       deliveryUnknownReason: 'lost-answer',
     });
   }
-  if (result.code == null) {
+  if (result.code === undefined || result.code === null) {
     // Killed once it had the whole message, it may have queued it.
     return createFailedReceipt(`sendmail was killed by ${result.signal}${said}`, {
       provider: 'sendmail',
@@ -299,8 +299,8 @@ class SendmailTransport {
   async send(message, options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
-    let composed;
-    let pinned;
+    let composed = null;
+    let pinned = null;
     try {
       checkEmailMessage(message, 'sendmail');
       refuseScheduledAt(message, 'sendmail');
@@ -335,7 +335,7 @@ class SendmailTransport {
     const signal = options?.signal;
     if (message?.content instanceof Promise) message.content.catch(() => {});
     signal?.throwIfAborted();
-    let plan;
+    let plan = null;
     try {
       plan = createRawMessagePlan(message);
     } catch (error) {
@@ -358,14 +358,14 @@ class SendmailTransport {
   }
 
   async deliver(envelope, chunks, messageId, signal) {
-    let args;
+    let args = null;
     try {
       args = argsOf(this.config, envelope);
     } catch (error) {
       return failureOf(error);
     }
     await this.#acquire(signal);
-    let child;
+    let child = undefined;
     try {
       const spawn = this.config.spawn ?? childProcess.spawn;
       child = spawn(this.config.path, args, {
@@ -404,10 +404,7 @@ class SendmailTransport {
       return undefined;
     }
     return new Promise((resolve, reject) => {
-      if (signal?.aborted) {
-        reject(abortReason(signal));
-        return;
-      }
+      if (signal?.aborted) return void reject(abortReason(signal));
       const waiter = { resolve, cancelled: false, signal, onAbort: undefined };
       if (signal !== undefined) {
         waiter.onAbort = () => {
@@ -426,8 +423,7 @@ class SendmailTransport {
       const next = this.#waiting.shift();
       if (next.cancelled) continue;
       next.signal?.removeEventListener('abort', next.onAbort);
-      next.resolve();
-      return;
+      return void next.resolve();
     }
     this.#running--;
   }

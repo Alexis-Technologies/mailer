@@ -53,7 +53,7 @@ const HARD = new Set(['hard_bounce', 'hardBounce']);
 const eventOf = (record) => {
   const type = TYPES.get(record.event) ?? 'unknown';
   const reason = stringOf(record.reason);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: HARD.has(record.event) ? 'hard' : 'soft' };
     if (reason !== undefined) bounce.diagnostic = reason;

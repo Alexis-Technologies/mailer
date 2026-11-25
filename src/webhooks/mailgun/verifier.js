@@ -49,7 +49,7 @@ const failureOf = (data) => {
   if (data.severity === 'temporary') kind = 'soft';
   else if (data.severity === 'permanent') kind = 'hard';
   const bounce = { kind };
-  if (status.code !== undefined && status.code !== null) bounce.code = String(status.code);
+  if (status.code !== undefined && status.code !== null) bounce.code = `${status.code}`;
   const diagnostic = stringOf(status.description) ?? stringOf(status.message);
   if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
   return { type: data.severity === 'temporary' ? 'deferred' : 'bounced', bounce, reason };

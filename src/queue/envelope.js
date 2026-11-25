@@ -82,7 +82,7 @@ const openJob = async (data, codec) => {
       'The job is sealed, and this worker has no codec to open it.',
     );
   }
-  let text;
+  let text = undefined;
   try {
     text = await codec.decode(data.enc);
   } catch (error) {
@@ -92,7 +92,7 @@ const openJob = async (data, codec) => {
       { cause: error },
     );
   }
-  let fields;
+  let fields = null;
   try {
     fields = JSON.parse(text);
   } catch {

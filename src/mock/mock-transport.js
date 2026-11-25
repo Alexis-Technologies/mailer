@@ -7,7 +7,7 @@ const { recipientOf } = require('../internal/channel/recipient.js');
 const { createMockConfig } = require('./config.js');
 
 const hasAddress = (addresses, email) => {
-  if (addresses == null) return false;
+  if (addresses === undefined || addresses === null) return false;
   for (const address of addresses) {
     if (address.address === email) return true;
   }
@@ -431,8 +431,8 @@ class MockTransport {
         successful: true,
         messageId: `mock-message-${this.messageIdCounter++}`,
         provider: 'mock',
-        ...(attempts == null ? {} : { attempts }),
-        ...(timestamp == null ? {} : { timestamp }),
+        ...(attempts === undefined || attempts === null ? {} : { attempts }),
+        ...(timestamp === undefined || timestamp === null ? {} : { timestamp }),
       };
     }
 

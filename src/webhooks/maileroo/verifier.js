@@ -39,7 +39,7 @@ const eventsOf = (payload) => {
   // Maileroo says neither whether a failure is permanent nor whether a
   // deferral is a bounce: a failure is of a kind not said, and a deferral
   // carries a soft bounce only when it gives its reason.
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') bounce = { kind: 'undetermined' };
   else if (type === 'deferred' && reason !== undefined) bounce = { kind: 'soft' };
   if (bounce !== undefined && reason !== undefined) bounce.diagnostic = reason;

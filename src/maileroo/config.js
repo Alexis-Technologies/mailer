@@ -19,9 +19,9 @@ const createMailerooConfig = (config) => {
     logger: config.logger,
     retries: config.retries ?? 3,
     concurrency: config.concurrency ?? 1,
-    headers: config.headers == null ? {} : { ...config.headers },
+    headers: config.headers === undefined || config.headers === null ? {} : { ...config.headers },
     tracking: config.tracking,
-    tags: config.tags == null ? undefined : { ...config.tags },
+    tags: config.tags === undefined || config.tags === null ? undefined : { ...config.tags },
   };
   checkRequestOptions(resolved.timeout, resolved.retries);
   checkConcurrency(resolved.concurrency);

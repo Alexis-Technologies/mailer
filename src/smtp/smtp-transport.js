@@ -137,7 +137,9 @@ class SmtpTransport {
     checkDkimKeys(config.dkim);
     checkAuthMethod(config.auth);
     checkLocalAddress(config.localAddress);
-    if (config.localName != null) checkLocalName(config.localName);
+    if (config.localName !== undefined && config.localName !== null) {
+      checkLocalName(config.localName);
+    }
     checkMaxMessages(config.maxMessages);
     checkConnect(config.connect);
     this.config = config;
@@ -152,7 +154,7 @@ class SmtpTransport {
     this.poolSize = poolSize;
     const auth = config.auth;
     this.tokenManager =
-      auth != null && ('accessToken' in auth || 'refreshToken' in auth)
+      auth !== undefined && auth !== null && ('accessToken' in auth || 'refreshToken' in auth)
         ? new OAuth2TokenManager(auth, config.fetch)
         : undefined;
   }
@@ -189,7 +191,7 @@ class SmtpTransport {
   async verify(options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
-    let connection;
+    let connection = null;
     try {
       connection = await this.getConnection(signal, true);
       signal?.throwIfAborted();
@@ -197,7 +199,7 @@ class SmtpTransport {
       signal?.throwIfAborted();
       throw error;
     } finally {
-      if (connection != null) await this.discardConnection(connection, signal);
+      if (connection !== null) await this.discardConnection(connection, signal);
     }
     signal?.throwIfAborted();
   }
@@ -233,7 +235,7 @@ class SmtpTransport {
   async send(message, options) {
     options?.signal?.throwIfAborted();
 
-    let connection;
+    let connection = null;
 
     try {
       checkEmailMessage(message, 'SMTP');
@@ -256,11 +258,11 @@ class SmtpTransport {
 
       await this.returnConnection(connection);
       // Cleared so the catch below cannot hand the same connection back twice.
-      connection = undefined;
+      connection = null;
 
       return sentReceipt(result);
     } catch (error) {
-      if (connection != null) {
+      if (connection !== null) {
         if (connection.usable && isReusableLocalFailure(error)) {
           await this.returnConnection(connection);
         } else {
@@ -286,7 +288,7 @@ class SmtpTransport {
   async sendRaw(message, options) {
     if (message?.content instanceof Promise) message.content.catch(() => {});
     options?.signal?.throwIfAborted();
-    let connection;
+    let connection = null;
     try {
       const plan = createRawMessagePlan(message);
       if (options?.envelope !== undefined) {
@@ -299,10 +301,10 @@ class SmtpTransport {
         options?.signal,
       );
       await this.returnConnection(connection);
-      connection = undefined;
+      connection = null;
       return sentReceipt(result);
     } catch (error) {
-      if (connection != null) {
+      if (connection !== null) {
         if (connection.usable && isReusableLocalFailure(error)) {
           await this.returnConnection(connection);
         } else {
@@ -349,9 +351,9 @@ class SmtpTransport {
 
     // The connection is taken for the first message that is composed, so a
     // batch of nothing, or of messages that cannot be composed, takes none.
-    let connection;
+    let connection = null;
     // A setup that failed, including authentication, fails every message.
-    let setupError;
+    let setupError = undefined;
     let connectionValid = true;
 
     try {
@@ -360,7 +362,7 @@ class SmtpTransport {
       for await (const message of messages) {
         options?.signal?.throwIfAborted();
 
-        let smtpMessage;
+        let smtpMessage = null;
         try {
           checkEmailMessage(message, 'SMTP');
           const envelope = resolveEnvelopeOption(message, options?.envelope, index++);
@@ -382,7 +384,7 @@ class SmtpTransport {
           continue;
         }
 
-        if (connection == null) {
+        if (connection === null) {
           try {
             connection = await this.getConnection(options?.signal);
           } catch (error) {
@@ -394,7 +396,7 @@ class SmtpTransport {
           }
         }
 
-        let receipt;
+        let receipt = null;
         try {
           options?.signal?.throwIfAborted();
           receipt = sentReceipt(await connection.sendMessage(smtpMessage, options?.signal));
@@ -412,7 +414,7 @@ class SmtpTransport {
         // and the next message of the batch takes a new one.
         if (connectionValid && connection.exhausted) {
           const used = connection;
-          connection = undefined;
+          connection = null;
           await this.returnConnection(used);
         }
         yield receipt;
@@ -425,7 +427,7 @@ class SmtpTransport {
       // Runs on normal completion, on error, and when the consumer abandons
       // the iteration early with `break` or `return`.  Without it an abandoned
       // iteration would hold its connection slot forever.
-      if (connection != null) {
+      if (connection !== null) {
         if (connectionValid) {
           await this.returnConnection(connection);
         } else {
@@ -448,7 +450,7 @@ class SmtpTransport {
    */
   async getConnection(signal, fresh = false) {
     signal?.throwIfAborted();
-    while (this.closing != null) {
+    while (this.closing !== undefined) {
       await this.waitForShutdown(this.closing, signal);
       signal?.throwIfAborted();
     }
@@ -487,7 +489,7 @@ class SmtpTransport {
       signal?.throwIfAborted();
       if (fresh && this.openConnectionCount >= this.poolSize) {
         const idle = this.connectionPool.pop();
-        if (idle != null) {
+        if (idle !== undefined) {
           // Transfer this slot without waking a competing acquisition.
           await this.closeConnection(idle, signal);
           return await this.setupReservedConnection(signal);
@@ -497,7 +499,7 @@ class SmtpTransport {
       // slot, so nothing else needs to be reserved.
       if (!fresh) {
         const pooled = await this.takePooledConnection(signal);
-        if (pooled != null) return pooled;
+        if (pooled !== undefined) return pooled;
       }
 
       if (this.openConnectionCount < this.poolSize) {
@@ -531,7 +533,7 @@ class SmtpTransport {
    */
   async takePooledConnection(signal) {
     let pooled = this.connectionPool.pop();
-    while (pooled != null) {
+    while (pooled !== undefined) {
       if (pooled.usable) {
         pooled.socket.ref?.();
         if (!pooled.needsReset) return pooled;
@@ -557,7 +559,7 @@ class SmtpTransport {
 
   /** Establishes a connection using a slot already owned by this acquisition. */
   async setupReservedConnection(signal) {
-    let connection;
+    let connection = null;
     try {
       signal?.throwIfAborted();
       connection = new SmtpConnection(this.config, this.tokenManager);
@@ -565,7 +567,7 @@ class SmtpTransport {
       signal?.throwIfAborted();
       return connection;
     } catch (error) {
-      if (connection != null) await this.closeConnection(connection, signal);
+      if (connection !== null) await this.closeConnection(connection, signal);
       this.releaseConnectionSlot();
       throw error;
     }
@@ -689,7 +691,7 @@ class SmtpTransport {
       !connection.usable ||
       !connection.config.pool ||
       connection.exhausted ||
-      this.closing != null
+      this.closing !== undefined
     ) {
       await this.discardConnection(connection);
       return;
@@ -748,9 +750,9 @@ class SmtpTransport {
    * ```
    */
   async closeAllConnections() {
-    if (this.closing != null) return this.closing;
+    if (this.closing !== undefined) return this.closing;
 
-    let drained;
+    let drained = null;
     const shutdown = new Promise((resolve) => {
       drained = resolve;
     });
@@ -897,7 +899,7 @@ const createReplyFailure = (message, error) => {
       command: error.command,
       response: error.response,
       rejectedRecipients: error instanceof SmtpResponseError ? error.rejectedRecipients : undefined,
-      ...(enhancedStatusCode == null ? {} : { enhancedStatusCode }),
+      ...(enhancedStatusCode === undefined ? {} : { enhancedStatusCode }),
     },
   });
 };
@@ -915,7 +917,7 @@ const isReusableLocalFailure = (error) => {
 };
 
 const resolveEnvelopeOption = (message, option, index) => {
-  let override;
+  let override = undefined;
   if (typeof option === 'function') {
     try {
       override = option(message, index);
@@ -934,7 +936,7 @@ const resolveEnvelopeOption = (message, option, index) => {
 
 const classifySmtpReply = (code, enhancedStatusCode) => {
   const retryable =
-    enhancedStatusCode == null ? code >= 400 && code < 500 : enhancedStatusCode.class === 4;
+    enhancedStatusCode === undefined ? code >= 400 && code < 500 : enhancedStatusCode.class === 4;
 
   if (enhancedStatusCode?.subject === 1 || enhancedStatusCode?.subject === 6) {
     return { category: 'validation', retryable };

@@ -94,11 +94,12 @@ const createMemoryReplayStore = (options = {}) => {
   // when it changes, so the first ones are the oldest.
   const trim = (at) => {
     let dropped = 0;
-    for (const [id, entry] of entries) {
+    for (const item of entries) {
+      const entry = item[1];
       const live = entry.expiresAt > at;
       if (live && entries.size <= maxEntries) break;
       if (live && !entry.done) continue;
-      entries.delete(id);
+      entries.delete(item[0]);
       if (live) dropped++;
     }
     // A committed id dropped before its time can be taken again: the store
@@ -194,7 +195,7 @@ const observed = (common, provider, verify) => {
   if (listener === undefined) return verify;
   return async (request) => {
     const started = performance.now();
-    let delivery;
+    let delivery = null;
     try {
       delivery = await verify(request);
     } catch (error) {
@@ -279,8 +280,8 @@ const STORE_WINDOW = 64;
  */
 const callEach = async (keys, call) => {
   const succeeded = [];
-  let failure;
-  for (let start = 0; start < keys.length && failure === undefined; start += STORE_WINDOW) {
+  let failure = null;
+  for (let start = 0; start < keys.length && failure === null; start += STORE_WINDOW) {
     const end = Math.min(start + STORE_WINDOW, keys.length);
     const calls = [];
     for (let i = start; i < end; i++) calls.push(call(keys[i], i));
@@ -310,8 +311,10 @@ class WebhookDelivery {
   #keyOf = new WeakMap();
 
   constructor(fields, store, ttlMs, token) {
-    for (const name in fields) {
-      if (Object.hasOwn(fields, name)) this[name] = fields[name];
+    const names = Object.keys(fields);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      this[name] = fields[name];
     }
     this.#store = store;
     this.#ttlMs = ttlMs;
@@ -370,7 +373,7 @@ class WebhookDelivery {
   async #settle(keys, call) {
     const { succeeded, failure } = await callEach(keys, call);
     for (const key of succeeded) this.#left.delete(key);
-    if (failure !== undefined) throw failure.error;
+    if (failure !== null) throw failure.error;
   }
 }
 
@@ -409,7 +412,7 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
   });
   // The events keep the order of the request, whatever order the store
   // answered in.
-  let invalid;
+  let invalid = null;
   for (let i = 0; i < keys.length; i++) {
     const state = states[i];
     if (state === 'reserved') delivery.add(keys[i], entries[i].events);
@@ -417,7 +420,7 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
     else if (state === 'done') done++;
     else invalid ??= { state };
   }
-  if (failure !== undefined || invalid !== undefined) {
+  if (failure !== null || invalid !== null) {
     await delivery.release();
     throw failure?.error ?? new TypeError(`replayStore.reserve answered ${String(invalid.state)}.`);
   }
@@ -445,7 +448,7 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
  *
  * @internal
  */
-const deliveryOf = (events, fields) => {
+const deliveryOf = (events, fields = {}) => {
   const delivery = new WebhookDelivery(fields, null, 0);
   delivery.add(undefined, events);
   return delivery;
@@ -459,10 +462,10 @@ const deliveryOf = (events, fields) => {
  */
 const bodyBytesOf = (request, common) => {
   const body = request?.body;
-  let bytes;
-  if (typeof body === 'string') bytes = Buffer.from(body, 'utf8');
-  else if (body instanceof Uint8Array) bytes = body;
-  else throw new TypeError('body must be the raw body of the request, a string or bytes.');
+  if (typeof body !== 'string' && !(body instanceof Uint8Array)) {
+    throw new TypeError('body must be the raw body of the request, a string or bytes.');
+  }
+  const bytes = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
   if (bytes.length > common.maxBodyBytes) {
     throw new WebhookVerificationError('payload', `The body is over ${common.maxBodyBytes} bytes.`);
   }
@@ -475,10 +478,8 @@ const bodyBytesOf = (request, common) => {
  * @internal
  */
 const parseJsonOf = (bytes) => {
-  let text;
   try {
-    text = UTF8.decode(bytes);
-    return JSON.parse(text);
+    return JSON.parse(UTF8.decode(bytes));
   } catch (error) {
     throw new WebhookVerificationError('payload', 'The body is not JSON in UTF-8.', {
       cause: error,
@@ -494,10 +495,12 @@ const parseJsonOf = (bytes) => {
  */
 const headerOf = (request, name) => {
   const headers = request?.headers;
-  if (headers == null) return undefined;
+  if (headers === undefined || headers === null) return undefined;
   if (typeof headers.get === 'function') return headers.get(name) ?? undefined;
   const wanted = name.toLowerCase();
-  for (const key in headers) {
+  const keys = Object.keys(headers);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (key.toLowerCase() !== wanted) continue;
     const value = headers[key];
     return Array.isArray(value) ? value[0] : value;
@@ -594,12 +597,11 @@ const requireSecret = (value, message) => {
  * @internal
  */
 const dateOf = (value) => {
-  let date;
+  if (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value)) return dateOf(Number(value));
+  let date = null;
   if (typeof value === 'number') date = new Date(value < 1e12 ? value * 1000 : value);
-  else if (typeof value === 'string' && value !== '') {
-    date = /^\d+(\.\d+)?$/.test(value) ? dateOf(Number(value)) : new Date(value);
-  }
-  return date !== undefined && Number.isFinite(date.getTime()) ? date : undefined;
+  else if (typeof value === 'string' && value !== '') date = new Date(value);
+  return date !== null && Number.isFinite(date.getTime()) ? date : undefined;
 };
 
 const OPTIONAL_FIELDS = [
@@ -711,10 +713,12 @@ const checkBasicCredentials = (request, expected) => {
 const stringRecordOf = (values) => {
   const record = Object.create(null);
   if (!isRecord(values)) return record;
-  for (const name in values) {
+  const names = Object.keys(values);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const value = values[name];
     if (typeof value === 'string') record[name] = value;
-    else if (typeof value === 'number' || typeof value === 'boolean') record[name] = String(value);
+    else if (typeof value === 'number' || typeof value === 'boolean') record[name] = `${value}`;
   }
   return record;
 };
@@ -783,8 +787,9 @@ const headerValueOf = (headers, name) => {
     return undefined;
   }
   if (!isRecord(headers)) return undefined;
-  for (const key in headers) {
-    if (key.toLowerCase() === wanted) return stringOf(headers[key]);
+  const keys = Object.keys(headers);
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i].toLowerCase() === wanted) return stringOf(headers[keys[i]]);
   }
   return undefined;
 };
@@ -806,7 +811,8 @@ const metadataFromHeaders = (headers) => {
   if (Array.isArray(headers)) {
     for (const header of headers) add(header?.name ?? header?.key, header?.value);
   } else if (isRecord(headers)) {
-    for (const name in headers) add(name, headers[name]);
+    const names = Object.keys(headers);
+    for (let i = 0; i < names.length; i++) add(names[i], headers[names[i]]);
   }
   return metadata;
 };
@@ -850,7 +856,9 @@ const splitNamedTags = (named) => {
   const numbered = [];
   const metadata = Object.create(null);
   if (!isRecord(named)) return { tags: [], metadata };
-  for (const name in named) {
+  const names = Object.keys(named);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const value = named[name];
     if (typeof value !== 'string') continue;
     const match = NUMBERED_TAG.exec(name);
