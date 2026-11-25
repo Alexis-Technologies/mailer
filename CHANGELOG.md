@@ -413,7 +413,8 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   wording after `should`. The count of tests is the same.
 - **CI on the exact floor of `engines`:** a `floor` job runs `tests/runtime` (the package by
   its name, with no mock) on Node 22.0.0, and the aggregate `ci-success` needs it. The unit
-  suite stays on 22 and 24, as its tools need Node 22.12.
+  suite runs from 22.12.0, the lowest Node its tools take, then on the newest 22.x and 24;
+  `engines` stays `>=22.0.0`.
 
 ## [1.2.1] - 2026-11-07
 

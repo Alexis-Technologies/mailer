@@ -58,8 +58,10 @@ jobs:
       # other compiler pass over it.
       - run: pnpm run check:dts
 
-  # The engines floor is Node 22, which expands the `tests/unit/*.test.js`
-  # glob itself, so Windows (where cmd.exe does not) runs every version.
+  # The unit suite from the lowest Node its tools take, 22.12.0 (the floor of
+  # engines, 22.0.0, runs the runtime tier alone, in `floor` below), then the
+  # newest 22.x and 24. Node 22 expands the `tests/unit/*.test.js` glob itself,
+  # so Windows (where cmd.exe does not) runs every line it is given.
   test:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -67,7 +69,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node-version: [22, 24]
+        node-version: ['22.12.0', 22, 24]
+        exclude:
+          - os: windows-latest
+            node-version: '22.12.0'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -84,7 +89,7 @@ jobs:
   # The exact floor of engines (">=22.0.0"): the package by its name, with no
   # mock, as a consumer runs it. The unit suite needs Node 22.12 for its own
   # tools (require(esm) of the ESM-only juice, t.mock.method on the lazy
-  # global fetch, a fix of mock.timers), so it runs from 22, the newest 22.x.
+  # global fetch, a fix of mock.timers), so it runs from 22.12.0, above.
   floor:
     name: test (22.0.0, runtime)
     runs-on: ubuntu-latest

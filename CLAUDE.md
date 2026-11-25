@@ -592,11 +592,21 @@ definitions of BullMQ 6 have no group options.
 
 ## Platform
 
-Node.js ≥ 22 is the target: `engines` is `>=22.0.0`, and CI runs 22 and 24 on Linux and Windows,
-and `tests/runtime` on the exact floor, 22.0.0, on Linux (the `floor` job). The unit suite does not
-run on 22.0.0: its tools need 22.12 (`require()` of the ESM-only `juice`, `t.mock.method` on the
-global `fetch`, which 22.0 defines as a lazy getter, and a bug of `mock.timers`), so it runs from
-the newest 22.x up.
+Node.js ≥ 22 is the target: `engines` is `>=22.0.0`. CI runs the unit and runtime suites on
+22.12.0 (Linux), on the newest 22.x and on 24 (Linux and Windows), and `tests/runtime` alone on the
+exact floor, 22.0.0 (the `floor` job, Linux).
+
+**The unit suite starts at 22.12.0, not at the floor of `engines`, on purpose** (an exception to
+the CI of `node-tooling-testing`, which runs every suite on the exact floor). On 22.0.0, 374 of its
+3263 tests fail for its own tools, not for the package: `require()` of the ESM-only `juice` (a
+devDependency of `./templates`'s tests) needs `require(esm)`, which 22.12 turns on;
+`t.mock.method(globalThis, 'fetch', …)` refuses the `fetch` that 22.0 defines as a lazy getter;
+and `mock.timers` of 22.0 throws on `priorityQueuePosition`. The package itself is held to 22.0.0
+by `tests/runtime`, which runs it by its name with no mock (sockets, TLS, `fetch`, a child process,
+HTTP/2) and passes there whole. `engines` stays `>=22.0.0`, the maintainer's choice of
+2026-11-25: raising it would refuse users the package serves. A test that needs a Node of 22.12 or
+later for the package's own code, not for its tools, goes into `tests/runtime` or raises
+`engines`.
 Bun 1.4.3 and Deno 2.9.6 run the unit suite and `tests/runtime` in CI too, on Linux, through
 their Node compatibility; their versions are pinned in `ci.yml` and named in the docs
 (getting started), and `engines` names neither. A Deno user imports `npm:@alexify/mailer`. What
