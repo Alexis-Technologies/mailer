@@ -592,7 +592,11 @@ definitions of BullMQ 6 have no group options.
 
 ## Platform
 
-Node.js ≥ 22 is the target: `engines` is `>=22.0.0`, and CI runs 22 and 24 on Linux and Windows.
+Node.js ≥ 22 is the target: `engines` is `>=22.0.0`, and CI runs 22 and 24 on Linux and Windows,
+and `tests/runtime` on the exact floor, 22.0.0, on Linux (the `floor` job). The unit suite does not
+run on 22.0.0: its tools need 22.12 (`require()` of the ESM-only `juice`, `t.mock.method` on the
+global `fetch`, which 22.0 defines as a lazy getter, and a bug of `mock.timers`), so it runs from
+the newest 22.x up.
 Bun 1.4.3 and Deno 2.9.6 run the unit suite and `tests/runtime` in CI too, on Linux, through
 their Node compatibility; their versions are pinned in `ci.yml` and named in the docs
 (getting started), and `engines` names neither. A Deno user imports `npm:@alexify/mailer`. What

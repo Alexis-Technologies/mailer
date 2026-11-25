@@ -81,6 +81,24 @@ jobs:
       # the same files run on Bun and Deno below.
       - run: pnpm run test:runtime
 
+  # The exact floor of engines (">=22.0.0"): the package by its name, with no
+  # mock, as a consumer runs it. The unit suite needs Node 22.12 for its own
+  # tools (require(esm) of the ESM-only juice, t.mock.method on the lazy
+  # global fetch, a fix of mock.timers), so it runs from 22, the newest 22.x.
+  floor:
+    name: test (22.0.0, runtime)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.0.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:runtime
+
   # Bun and Deno run the unit and runtime suites through their own node:test.
   # The versions are pinned, as the docs name the ones tested; engines stays
   # Node >= 22, and Node installs the devDependencies the tests import.
@@ -159,7 +177,7 @@ jobs:
   ci-success:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [lint, types, test, runtimes, coverage, docs]
+    needs: [lint, types, test, floor, runtimes, coverage, docs]
     if: always()
     steps:
       - name: Fail when any needed job failed, was cancelled or was skipped

@@ -396,6 +396,9 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   every tier: the 1832 flat `test('Area: …')` calls of the suites of this repository are
   `describe('Area')` blocks, and the titles of the suites ported from upyo keep their
   wording after `should`. The count of tests is the same.
+- **CI on the exact floor of `engines`:** a `floor` job runs `tests/runtime` (the package by
+  its name, with no mock) on Node 22.0.0, and the aggregate `ci-success` needs it. The unit
+  suite stays on 22 and 24, as its tools need Node 22.12.
 
 ## [1.2.1] - 2026-11-07
 
