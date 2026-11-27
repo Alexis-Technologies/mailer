@@ -338,6 +338,12 @@ fails without it; ported tests that pinned the old behavior say "Changed after t
     the message went out sent it again through the next transport. A bug, as `./retry`
     tells it since 65 (`isProgrammerError`, now `internal/programmer-error.js`), rejects
     the send; a fetch failure still fails over.
+90. otel: the tracer, the meter, the `attributeExtractor` and the `errorClassifier` ran in the
+    `try` of a send, so one that threw after the wrapped transport answered made a message
+    that went out a throw, which a queue retries and sends again, and one that threw before it
+    stopped the send. Every call of the instruments runs under `watch`, which tells its failure
+    (`MAILER_OTEL_FAILED`, to the `logger` the decorator now takes, or as a process warning)
+    and leaves the receipt and what the wrapped transport threw to the caller.
 
 ## Code ported from nodemailer, unemail and sently
 

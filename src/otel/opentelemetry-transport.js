@@ -6,6 +6,8 @@ const { MetricsCollector } = require('./metrics.js');
 const { TracingCollector } = require('./tracing.js');
 const { estimateMessageSize } = require('./message-size.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
+const { warnThrown } = require('../internal/callback.js');
+const { createLog } = require('../internal/log.js');
 
 // How many error messages of a failed batch its span keeps; the count says how
 // many there were in all.
@@ -119,6 +121,7 @@ class OpenTelemetryTransport {
   tracingCollector;
   transportName;
   transportVersion;
+  #log;
 
   /**
    * Creates a new OpenTelemetry transport that wraps an existing transport.
@@ -130,6 +133,7 @@ class OpenTelemetryTransport {
     this.wrappedTransport = transport;
     this.id = transport.id;
     this.config = createOpenTelemetryConfig(config);
+    this.#log = createLog(this.config.logger, { transport: transport.id, decorator: 'otel' });
 
     // Extract transport information
     this.transportName = this.extractTransportName(transport);
@@ -166,15 +170,15 @@ class OpenTelemetryTransport {
     const messageSize = estimateMessageSize(message);
 
     // Create span if tracing is enabled
-    const span = this.tracingCollector?.createSendSpan(
-      message,
-      this.extractNetworkAttributes(),
-      messageSize,
+    const span = this.watch(() =>
+      this.tracingCollector?.createSendSpan(message, this.extractNetworkAttributes(), messageSize),
     );
 
     // Record metrics start
-    this.metricsCollector?.recordSendStart(this.transportName, channel);
-    this.metricsCollector?.recordMessage(message, this.transportName, messageSize);
+    this.watch(() => {
+      this.metricsCollector?.recordSendStart(this.transportName, channel);
+      this.metricsCollector?.recordMessage(message, this.transportName, messageSize);
+    });
 
     return this.observe(
       { startTime, span, messageSize, priority: message.priority, channel },
@@ -197,12 +201,14 @@ class OpenTelemetryTransport {
     if (refusal !== undefined) return refusal;
     const startTime = performance.now();
     const messageSize = message?.content instanceof Uint8Array ? message.content.byteLength : 0;
-    const span = this.tracingCollector?.createRawSendSpan(
-      message,
-      this.extractNetworkAttributes(),
-      messageSize,
+    const span = this.watch(() =>
+      this.tracingCollector?.createRawSendSpan(
+        message,
+        this.extractNetworkAttributes(),
+        messageSize,
+      ),
     );
-    this.metricsCollector?.recordSendStart(this.transportName, 'email');
+    this.watch(() => this.metricsCollector?.recordSendStart(this.transportName, 'email'));
     return this.observe(
       { startTime, span, messageSize, priority: 'normal', channel: 'email' },
       (sendOptions) => this.wrappedTransport.sendRaw(message, sendOptions),
@@ -223,68 +229,93 @@ class OpenTelemetryTransport {
    * outcome, the error and the end.
    */
   async observe(context, deliver, options) {
-    const { startTime, span, messageSize, priority, channel } = context;
+    const { span } = context;
+    // Apply custom attributes if configured
+    if (this.config.attributeExtractor && span) {
+      this.watch(() =>
+        span.setAttributes(
+          this.config.attributeExtractor('send', this.transportName, 1, context.messageSize),
+        ),
+      );
+    }
+    let receipt = undefined;
     try {
-      // Apply custom attributes if configured
-      if (this.config.attributeExtractor && span) {
-        const customAttributes = this.config.attributeExtractor(
-          'send',
-          this.transportName,
-          1,
-          messageSize,
-        );
-        span.setAttributes(customAttributes);
-      }
-
       // Delegate to wrapped transport
-      const receipt = await deliver(this.withRetryRecording(options, span, channel));
-      const duration = (performance.now() - startTime) / 1000; // Convert to seconds
-      this.metricsCollector?.recordMessageOutcome(this.transportName, channel, priority, receipt);
-
-      // Record success/failure
-      if (receipt.successful) {
-        span?.recordSuccess(receipt.messageId);
-        this.metricsCollector?.recordAttempt(
-          this.transportName,
-          'send',
-          duration,
-          'success',
-          undefined,
-          channel,
-        );
-      } else {
-        const errorCategory = this.classifyReceipt(receipt);
-        span?.recordFailure(receipt.errorMessages);
-        if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
-        this.metricsCollector?.recordAttempt(
-          this.transportName,
-          'send',
-          duration,
-          'failure',
-          errorCategory,
-          channel,
-        );
-      }
-
-      return receipt;
+      receipt = await deliver(this.withRetryRecording(options, span, context.channel));
     } catch (error) {
-      const duration = (performance.now() - startTime) / 1000;
-      const errorCategory = this.classifyError(error);
+      this.watch(() => this.recordThrown(context, error));
+      this.watch(() => this.endSend(context));
+      throw error;
+    }
+    // What the instruments make of the receipt never changes it: a message
+    // that went out is not told to the caller as a throw, to be sent again.
+    this.watch(() => this.recordReceipt(context, receipt));
+    this.watch(() => this.endSend(context));
+    return receipt;
+  }
 
-      span?.recordError(error, errorCategory);
+  // The end of a send, after its outcome is recorded in the span.
+  endSend(context) {
+    this.metricsCollector?.recordSendEnd(this.transportName, context.channel);
+    context.span?.end();
+  }
+
+  // The outcome of a send in its span and metrics, before the span ends.
+  recordReceipt(context, receipt) {
+    const { startTime, span, priority, channel } = context;
+    const duration = (performance.now() - startTime) / 1000; // Convert to seconds
+    this.metricsCollector?.recordMessageOutcome(this.transportName, channel, priority, receipt);
+    if (receipt.successful) {
+      span?.recordSuccess(receipt.messageId);
       this.metricsCollector?.recordAttempt(
         this.transportName,
         'send',
         duration,
-        'failure',
-        errorCategory,
+        'success',
+        undefined,
         channel,
       );
+      return;
+    }
+    const errorCategory = this.classifyReceipt(receipt);
+    span?.recordFailure(receipt.errorMessages);
+    if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
+    this.metricsCollector?.recordAttempt(
+      this.transportName,
+      'send',
+      duration,
+      'failure',
+      errorCategory,
+      channel,
+    );
+  }
 
-      throw error;
-    } finally {
-      this.metricsCollector?.recordSendEnd(this.transportName, channel);
-      span?.end();
+  // What the wrapped transport threw, in the span and metrics of its send.
+  recordThrown(context, error) {
+    const duration = (performance.now() - context.startTime) / 1000;
+    const errorCategory = this.classifyError(error);
+    context.span?.recordError(error, errorCategory);
+    this.metricsCollector?.recordAttempt(
+      this.transportName,
+      'send',
+      duration,
+      'failure',
+      errorCategory,
+      context.channel,
+    );
+  }
+
+  /**
+   * Runs a step of the instruments: a tracer, a meter, an extractor or a
+   * classifier of the application that throws is told, and the send goes on
+   * without what it would have recorded.
+   */
+  watch(step) {
+    try {
+      return step();
+    } catch (error) {
+      warnThrown(this.#log, 'The OpenTelemetry instruments of a send', error, 'MAILER_OTEL_FAILED');
+      return undefined;
     }
   }
 
@@ -303,10 +334,12 @@ class OpenTelemetryTransport {
     const transportName = this.transportName;
 
     // Create batch span if tracing is enabled
-    const span = this.tracingCollector?.createBatchSpan(this.extractNetworkAttributes());
+    const span = this.watch(() =>
+      this.tracingCollector?.createBatchSpan(this.extractNetworkAttributes()),
+    );
 
     // Record batch start
-    metrics?.recordSendStart(transportName);
+    this.watch(() => metrics?.recordSendStart(transportName));
 
     // The messages are observed as the wrapped transport reads them rather
     // than collected first, so a batch of any length takes bounded memory.
@@ -322,7 +355,7 @@ class OpenTelemetryTransport {
         channel: addToTotals(totals, message, size),
         to: message.to,
       });
-      metrics?.recordMessage(message, transportName, size);
+      this.watch(() => metrics?.recordMessage(message, transportName, size));
     });
 
     let successCount = 0;
@@ -340,8 +373,15 @@ class OpenTelemetryTransport {
           pending.length = 0;
           head = 0;
         }
-        metrics?.recordMessageOutcome(transportName, answered.channel, answered.priority, receipt);
-        if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
+        this.watch(() => {
+          metrics?.recordMessageOutcome(
+            transportName,
+            answered.channel,
+            answered.priority,
+            receipt,
+          );
+          if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
+        });
 
         if (receipt.successful) {
           successCount++;
@@ -358,44 +398,57 @@ class OpenTelemetryTransport {
 
         yield receipt;
       }
-
-      const duration = (performance.now() - startTime) / 1000;
-
-      // Record batch completion
-      metrics?.recordBatch(transportName, duration, successCount, failureCount, totals.channel);
-
-      // Update span based on results
-      span?.setBatchChannel(totals.channel);
-      if (failureCount === 0) {
-        span?.recordSuccess();
-      } else if (successCount > 0) {
-        span?.addEvent('partial_success', {
-          success_count: successCount,
-          failure_count: failureCount,
-        });
-      } else {
-        span?.recordFailure(errorMessages, errorMessageCount);
-      }
+      const counts = { successCount, failureCount, errorMessages, errorMessageCount };
+      this.watch(() => this.#recordBatch(span, startTime, counts, totals));
     } catch (error) {
-      const duration = (performance.now() - startTime) / 1000;
-      const errorCategory = this.classifyError(error);
-
-      span?.setBatchChannel(totals.channel);
-      span?.recordError(error, errorCategory);
-      metrics?.recordAttempt(
-        transportName,
-        'send_batch',
-        duration,
-        'failure',
-        errorCategory,
-        totals.channel,
-      );
-
+      this.watch(() => {
+        const duration = (performance.now() - startTime) / 1000;
+        const errorCategory = this.classifyError(error);
+        span?.setBatchChannel(totals.channel);
+        span?.recordError(error, errorCategory);
+        metrics?.recordAttempt(
+          transportName,
+          'send_batch',
+          duration,
+          'failure',
+          errorCategory,
+          totals.channel,
+        );
+      });
       throw error;
     } finally {
       // Also when the caller stops reading the receipts early.
-      metrics?.recordSendEnd(transportName);
-      if (span) this.#endBatchSpan(span, totals);
+      this.watch(() => {
+        metrics?.recordSendEnd(transportName);
+        if (span) this.#endBatchSpan(span, totals);
+      });
+    }
+  }
+
+  // The outcome of a batch the wrapped transport read to its end.
+  #recordBatch(span, startTime, counts, totals) {
+    const duration = (performance.now() - startTime) / 1000;
+
+    // Record batch completion
+    this.metricsCollector?.recordBatch(
+      this.transportName,
+      duration,
+      counts.successCount,
+      counts.failureCount,
+      totals.channel,
+    );
+
+    // Update span based on results
+    span?.setBatchChannel(totals.channel);
+    if (counts.failureCount === 0) {
+      span?.recordSuccess();
+    } else if (counts.successCount > 0) {
+      span?.addEvent('partial_success', {
+        success_count: counts.successCount,
+        failure_count: counts.failureCount,
+      });
+    } else {
+      span?.recordFailure(counts.errorMessages, counts.errorMessageCount);
     }
   }
 
@@ -504,9 +557,11 @@ class OpenTelemetryTransport {
     return {
       ...options,
       onRetry: (event) => {
-        const errorType = this.classifyError(event.error);
-        span?.recordRetry(event.attempt, errorType);
-        metrics?.recordRetry(this.transportName, errorType, channel);
+        this.watch(() => {
+          const errorType = this.classifyError(event.error);
+          span?.recordRetry(event.attempt, errorType);
+          metrics?.recordRetry(this.transportName, errorType, channel);
+        });
         onRetry?.(event);
       },
     };

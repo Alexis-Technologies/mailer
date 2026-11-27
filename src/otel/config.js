@@ -72,6 +72,7 @@ const createOpenTelemetryConfig = (config = {}) => {
     attributeExtractor: config.attributeExtractor,
     errorClassifier: config.errorClassifier,
     random: config.random,
+    logger: config.logger,
   };
 
   // Validate required providers

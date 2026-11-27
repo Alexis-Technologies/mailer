@@ -518,6 +518,19 @@ root entry gives a failed receipt (`auth`, `rate-limit`, `network`, `timeout`,
 land in the same categories, and `aborted` for an `AbortError`, which is a
 cancellation rather than a failure of the transport.
 
+## Instruments that fail
+
+The tracer, the meter, `attributeExtractor` and `errorClassifier` watch a send;
+none of them changes it. One that throws is told, a `warn` record with the code
+`MAILER_OTEL_FAILED` to the `logger` of the decorator, or a process warning
+without one (`logger: false` silences it), and the send goes on: the caller
+gets the receipt of the wrapped transport, or what that transport threw, and a
+message that went out is never reported as a throw that a queue would retry.
+
+```js
+const transport = createOpenTelemetryTransport(smtp, { tracerProvider, meterProvider, logger });
+```
+
 ## Custom attributes and context
 
 You can enhance telemetry data with custom attributes that provide additional

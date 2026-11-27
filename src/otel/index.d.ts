@@ -5,6 +5,7 @@
 
 import type {
   AnyMessage,
+  Logger,
   Message,
   QueueHandler,
   RawMessage,
@@ -197,6 +198,13 @@ export interface OpenTelemetryConfig {
    * @default Math.random, read at each span
    */
   readonly random?: () => number;
+  /**
+   * A pino-like logger: it hears, at `warn`, a tracer, a meter, an
+   * `attributeExtractor` or an `errorClassifier` that throws
+   * (`MAILER_OTEL_FAILED`), which is a process warning without one. The send
+   * goes on and its receipt is the wrapped transport's. `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved configuration with all defaults applied.

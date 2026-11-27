@@ -783,3 +783,66 @@ describe('OTel', () => {
     assert.strictEqual(messages.records[0].attributes['mailer.error.code'], 'other');
   });
 });
+
+describe('OTel instruments that throw', () => {
+  // A meter and a tracer of the application watch a send: what they throw is told, and the
+  // receipt of the wrapped transport is the caller's, never a throw a queue would retry.
+  const breaking = () => {
+    const throwing = () => {
+      throw new Error('exporter down');
+    };
+    const instrument = { add: throwing, record: throwing };
+    return {
+      tracerProvider: { getTracer: () => ({ startSpan: throwing }) },
+      meterProvider: {
+        getMeter: () => ({
+          createCounter: () => instrument,
+          createHistogram: () => instrument,
+          createUpDownCounter: () => instrument,
+        }),
+      },
+    };
+  };
+  const logger = () => {
+    const records = [];
+    const write = (level) => (properties, text) => records.push({ level, ...properties, text });
+    return { records, warn: write('warn'), error: write('error'), info: write('info') };
+  };
+
+  it('should return the receipt of a send whose instruments throw, and tell it', async () => {
+    const log = logger();
+    const transport = new OpenTelemetryTransport(plain({}), { ...breaking(), logger: log });
+    const receipt = await transport.send(createTestMessage());
+    assert.deepStrictEqual(receipt, { successful: true, messageId: 'm1' });
+    assert.ok(log.records.length > 0);
+    assert.strictEqual(log.records[0].code, 'MAILER_OTEL_FAILED');
+  });
+
+  it('should yield the receipts of a batch whose instruments throw', async () => {
+    const transport = new OpenTelemetryTransport(plain({}), { ...breaking(), logger: false });
+    const receipts = await collect(transport.sendMany([createTestMessage(), createTestMessage()]));
+    assert.strictEqual(receipts.length, 2);
+    assert.strictEqual(receipts[1].successful, true);
+  });
+
+  it('should rethrow what the wrapped transport threw, not what an instrument threw', async () => {
+    const thrown = new Error('Socket closed');
+    const failing = { ...plain({}), send: async () => Promise.reject(thrown) };
+    const transport = new OpenTelemetryTransport(failing, { ...breaking(), logger: false });
+    await assert.rejects(transport.send(createTestMessage()), (error) => error === thrown);
+  });
+
+  it('should send through an attributeExtractor and an errorClassifier that throw', async () => {
+    const throwing = () => {
+      throw new Error('a bug of the application');
+    };
+    const failure = { successful: false, errorMessages: ['Rejected'], errors: [] };
+    const transport = new OpenTelemetryTransport(plain({}, failure), {
+      ...providers(),
+      attributeExtractor: throwing,
+      errorClassifier: throwing,
+      logger: false,
+    });
+    assert.deepStrictEqual(await transport.send(createTestMessage()), failure);
+  });
+});
