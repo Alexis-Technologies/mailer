@@ -57,6 +57,9 @@ jobs:
       # Compiles index.d.ts on its own — the hand-written type surface has no
       # other compiler pass over it.
       - run: pnpm run check:dts
+      # Every entry imported by the name of the package under nodenext, from
+      # ESM and CommonJS, as a consumer resolves it through the exports map.
+      - run: pnpm run check:consumer
 
   # The unit suite from the lowest Node its tools take, 22.12.0 (the floor of
   # engines, 22.0.0, runs the runtime tier alone, in `floor` below), then the

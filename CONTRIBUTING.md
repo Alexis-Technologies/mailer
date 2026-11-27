@@ -55,6 +55,7 @@ pnpm run test:coverage
 pnpm run test:runtime
 pnpm run test:types
 pnpm run check:dts
+pnpm run check:consumer
 pnpm size --check
 pnpm run check:pack
 ```

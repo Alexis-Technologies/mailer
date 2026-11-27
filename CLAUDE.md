@@ -74,6 +74,7 @@ node --test --test-name-pattern="Bundle" tests/unit/*.test.js   # filter by name
 pnpm run test:coverage             # c8 over src/, gated at 98 lines/statements, 90 branches, 100 functions
 pnpm run test:types                # tsd: tests/types/*.test-d.ts, one file per entry
 pnpm run check:dts                 # tsc --noEmit --strict over the d.ts of every entry
+pnpm run check:consumer            # every entry imported by name under nodenext, from ESM and CommonJS
 pnpm run check:pack                # the files `pnpm publish` would pack: the exports map, nothing else
 pnpm run lint                      # oxlint src tests scripts bench
 pnpm run format                    # oxfmt src tests scripts bench (format:check in CI)
@@ -84,7 +85,7 @@ pnpm run docs:dev                  # VitePress dev server for docs/ (docs:build,
 ```
 
 `prepublishOnly` runs lint + format:check + test:coverage + test:runtime + test:types + check:dts +
-the size gate + check:pack. CI adds the comparison drift check, the docs build, and the unit and
+check:consumer + the size gate + check:pack. CI adds the comparison drift check, the docs build, and the unit and
 runtime suites on Bun and Deno. Treat that as the pre-merge gate. There is no build step.
 
 ## No build step: CommonJS + hand-written types

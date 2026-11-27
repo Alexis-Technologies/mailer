@@ -134,3 +134,7 @@ examples/**/package-lock.json
 
 # The alexiskills skills: a symlink into node_modules that `prepare` makes (CLAUDE.md, Skills).
 .claude/skills
+
+# Written by scripts/check-consumer.js from the exports map.
+tests/consumer/*.mts
+tests/consumer/*.cts
