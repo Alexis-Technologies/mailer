@@ -1275,9 +1275,7 @@ const verificationResult = (response, method, accountId) => {
       typeof result.description === 'string'
         ? result.description
         : `JMAP method failed: ${result.type}`,
-      undefined,
-      undefined,
-      result.type,
+      { jmapErrorType: result.type },
     );
   }
   if (

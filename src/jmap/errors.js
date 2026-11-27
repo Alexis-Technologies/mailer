@@ -2,7 +2,8 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 /**
- * Error class for JMAP API errors.
+ * Error class for JMAP API errors.  Its fields are its options, as of every
+ * error class of mailer, where upstream took them as positional arguments.
  */
 class JmapApiError extends Error {
   statusCode;
@@ -11,22 +12,19 @@ class JmapApiError extends Error {
   retryAfterMilliseconds;
   attempts;
 
-  constructor(
-    message,
-    statusCode,
-    responseBody,
-    jmapErrorType,
-    retryAfterMilliseconds,
-    attempts,
-    options,
-  ) {
+  /**
+   * @param message What failed.
+   * @param options `statusCode`, `responseBody`, `jmapErrorType`,
+   * `retryAfterMilliseconds`, `attempts` and `cause`.
+   */
+  constructor(message, options = {}) {
     super(message, options);
     this.name = 'JmapApiError';
-    this.statusCode = statusCode;
-    this.responseBody = responseBody;
-    this.jmapErrorType = jmapErrorType;
-    this.retryAfterMilliseconds = retryAfterMilliseconds;
-    this.attempts = attempts;
+    this.statusCode = options.statusCode;
+    this.responseBody = options.responseBody;
+    this.jmapErrorType = options.jmapErrorType;
+    this.retryAfterMilliseconds = options.retryAfterMilliseconds;
+    this.attempts = options.attempts;
   }
 }
 

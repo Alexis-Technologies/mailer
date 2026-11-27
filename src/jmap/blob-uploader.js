@@ -60,11 +60,10 @@ const uploadBlob = async (config, uploadUrl, accountId, blob, signal) => {
 
     if (!response.ok) {
       const body = await readText(response);
-      throw new JmapApiError(
-        `Blob upload failed: ${response.status} ${response.statusText}`,
-        response.status,
-        body,
-      );
+      throw new JmapApiError(`Blob upload failed: ${response.status} ${response.statusText}`, {
+        statusCode: response.status,
+        responseBody: body,
+      });
     }
 
     const result = await readJson(response);

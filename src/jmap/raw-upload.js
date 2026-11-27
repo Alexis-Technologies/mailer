@@ -247,13 +247,11 @@ const uploadHeaders = (config) => {
  */
 const readUploadResult = async (response, accountId, state, outerSignal) => {
   if (!response.ok) {
-    throw new JmapApiError(
-      `Raw upload failed: ${response.status}`,
-      response.status,
-      await readText(response),
-      undefined,
-      parseRetryAfter(response.headers.get('Retry-After')),
-    );
+    throw new JmapApiError(`Raw upload failed: ${response.status}`, {
+      statusCode: response.status,
+      responseBody: await readText(response),
+      retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    });
   }
   if (!state.eof) {
     throw new JmapApiError('Raw upload responded before validated EOF.');

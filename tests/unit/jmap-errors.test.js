@@ -5,6 +5,9 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { isCapabilityError, JmapApiError } = require('../../src/jmap/errors.js');
 
+// Changed in the port: the fields of JmapApiError are its options, where
+// upstream took them as positional arguments.
+
 describe('JmapApiError', () => {
   it('should create an error with message only', () => {
     const error = new JmapApiError('Something went wrong');
@@ -18,14 +21,17 @@ describe('JmapApiError', () => {
   });
 
   it('should create an error with status code', () => {
-    const error = new JmapApiError('Not found', 404);
+    const error = new JmapApiError('Not found', { statusCode: 404 });
 
     assert.equal(error.message, 'Not found');
     assert.equal(error.statusCode, 404);
   });
 
   it('should create an error with response body', () => {
-    const error = new JmapApiError('Server error', 500, '{"error": "details"}');
+    const error = new JmapApiError('Server error', {
+      statusCode: 500,
+      responseBody: '{"error": "details"}',
+    });
 
     assert.equal(error.message, 'Server error');
     assert.equal(error.statusCode, 500);
@@ -33,12 +39,10 @@ describe('JmapApiError', () => {
   });
 
   it('should create an error with JMAP error type', () => {
-    const error = new JmapApiError(
-      'Unknown capability',
-      400,
-      undefined,
-      'urn:ietf:params:jmap:error:unknownCapability',
-    );
+    const error = new JmapApiError('Unknown capability', {
+      statusCode: 400,
+      jmapErrorType: 'urn:ietf:params:jmap:error:unknownCapability',
+    });
 
     assert.equal(error.jmapErrorType, 'urn:ietf:params:jmap:error:unknownCapability');
   });
@@ -46,23 +50,19 @@ describe('JmapApiError', () => {
 
 describe('isCapabilityError', () => {
   it('should return true for capability error', () => {
-    const error = new JmapApiError(
-      'Unknown capability',
-      400,
-      undefined,
-      'urn:ietf:params:jmap:error:unknownCapability',
-    );
+    const error = new JmapApiError('Unknown capability', {
+      statusCode: 400,
+      jmapErrorType: 'urn:ietf:params:jmap:error:unknownCapability',
+    });
 
     assert.equal(isCapabilityError(error), true);
   });
 
   it('should return false for other JMAP errors', () => {
-    const error = new JmapApiError(
-      'Invalid arguments',
-      400,
-      undefined,
-      'urn:ietf:params:jmap:error:invalidArguments',
-    );
+    const error = new JmapApiError('Invalid arguments', {
+      statusCode: 400,
+      jmapErrorType: 'urn:ietf:params:jmap:error:invalidArguments',
+    });
 
     assert.equal(isCapabilityError(error), false);
   });
