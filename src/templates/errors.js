@@ -9,10 +9,9 @@
 // for, as the template of the error is the one that failed.
 const FIELDS = ['phase', 'engine', 'requested', 'locale'];
 
+// Every error of ./templates has each of these fields, set or `undefined`.
 const describe = (error, options) => {
-  for (const field of FIELDS) {
-    if (options[field] !== undefined) error[field] = options[field];
-  }
+  for (const field of FIELDS) error[field] = options[field];
 };
 
 // The names a message lists, of all those tried.
@@ -44,7 +43,7 @@ class TemplateNotFoundError extends Error {
     this.code = 'ALX_ERR_TEMPLATE_NOT_FOUND';
     this.retryable = false;
     this.template = options.template;
-    if (options.from !== undefined) this.from = options.from;
+    this.from = options.from;
     this.tried = Object.freeze([...tried]);
     describe(this, options);
   }
@@ -133,9 +132,9 @@ class TemplateLoadError extends Error {
     super(message, options);
     this.name = 'TemplateLoadError';
     this.code = 'ALX_ERR_TEMPLATE_LOAD';
-    if (cause?.retryable !== false && !isBug(cause)) this.retryable = true;
+    this.retryable = cause?.retryable !== false && !isBug(cause) ? true : undefined;
     this.template = options.template;
-    if (options.from !== undefined) this.from = options.from;
+    this.from = options.from;
     describe(this, options);
   }
 }

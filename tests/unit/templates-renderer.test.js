@@ -567,7 +567,7 @@ describe('Templates', () => {
       });
       const error = await buggy.render({ template: 'x' }).catch((e) => e);
       assert.ok(error instanceof TemplateLoadError);
-      assert.ok(!('retryable' in error));
+      assert.strictEqual(error.retryable, undefined);
     }
     // A loader that throws an error of ./templates throws it as it is.
     const refusal = new TemplateNotFoundError('No template "x".', { template: 'x' });

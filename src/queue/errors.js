@@ -17,8 +17,8 @@ class QueueError extends Error {
     super(message, options);
     this.name = 'QueueError';
     this.code = options.code;
-    if (options.jobIds !== undefined) this.jobIds = options.jobIds;
-    if (options.answers !== undefined) this.answers = options.answers;
+    this.jobIds = options.jobIds;
+    this.answers = options.answers;
   }
 }
 
