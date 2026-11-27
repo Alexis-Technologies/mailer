@@ -1076,3 +1076,13 @@ that fails without it; C for the channels):
   which throws for an object of no prototype or whose `toString` throws, so a warning or a log
   record of such a value threw in its turn, out of the catch that was to tell it (a lane of a
   queue consumer died so). Such a value is told as one that cannot be printed.
+- C82. queue: the polling driver of the outbox and the memory queue took a `sleep` of the
+  application that failed for another reason than a wake as a wake, so its lanes reserved in a
+  loop with no wait; a lane that threw (C81) was an unhandled rejection, as `Promise.all` of
+  the lanes was awaited only in `close()`; a lease was kept by `setInterval`, so a store slower
+  than a third of the lease had two extends of it in flight, against the rule of timers that a
+  callback of an interval may overlap; and the consumer's signal stopped the lanes but left the
+  source's subscription, the change stream of the outbox, open until `close()`. The driver
+  waits its own interval after a sleep that fails (`queue.sleep_failed`), tells a lane that
+  throws (`MAILER_QUEUE_WORKER_THREW`), sets each keep once the last answered, and
+  unsubscribes, once, when its lanes end.

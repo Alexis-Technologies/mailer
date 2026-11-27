@@ -74,7 +74,7 @@ const createWaker = (source) => {
     }
     pending = true;
   };
-  const unsubscribe = typeof source.subscribe === 'function' ? source.subscribe(wake) : undefined;
+  let unsubscribe = typeof source.subscribe === 'function' ? source.subscribe(wake) : undefined;
   return {
     // The signal of one wait, aborted by a wake.
     take() {
@@ -90,7 +90,12 @@ const createWaker = (source) => {
     release(controller) {
       waiting.delete(controller);
     },
-    unsubscribe: () => unsubscribe?.(),
+    // Once: when the lanes end, and again by close().
+    unsubscribe() {
+      const done = unsubscribe;
+      unsubscribe = undefined;
+      done?.();
+    },
   };
 };
 
@@ -191,9 +196,19 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
       }
     }
   };
-  const keeper = setInterval(keep, every);
-  // A run that never ends does not keep the process alive by its lease.
-  keeper.unref?.();
+  // The next keep is set once the last has answered, so that a store slower
+  // than `every` never has two extends of one lease in flight.
+  let keeper = null;
+  let isRunning = true;
+  const scheduleKeep = () => {
+    keeper = setTimeout(async () => {
+      await keep();
+      if (isRunning) scheduleKeep();
+    }, every);
+    // A run that never ends does not keep the process alive by its lease.
+    keeper.unref?.();
+  };
+  scheduleKeep();
   let outcome = undefined;
   try {
     outcome = await handler(lease.job, signal);
@@ -206,7 +221,8 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
       reason: 'The handler threw.',
     };
   } finally {
-    clearInterval(keeper);
+    isRunning = false;
+    clearTimeout(keeper);
     cleanup();
   }
   // Another worker may hold the job now: what this run made of it is moot.
@@ -246,8 +262,14 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
     const { signal, cleanup } = combineSignals(stopping.signal, woken.signal);
     try {
       await config.sleep(milliseconds, signal);
-    } catch {
-      // Woken: a job may be ready, or the consumer stops.
+    } catch (error) {
+      // Woken: a job may be ready, or the consumer stops.  A sleep of the
+      // application that fails otherwise would make a loop of reserves with
+      // no wait: the wait is the package's own then.
+      if (!signal.aborted) {
+        log.write('warn', () => ({ error: describeThrown(error) }), 'queue.sleep_failed');
+        await sleep(milliseconds, signal).catch(() => {});
+      }
     } finally {
       cleanup();
       waker.release(woken);
@@ -272,9 +294,18 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
       await wait(Math.max(1, Math.min(config.pollIntervalMilliseconds, until)));
     }
   };
+  // A lane that throws, a bug of the driver, is told rather than left an
+  // unhandled rejection.
+  const runLane = () =>
+    lane().catch((error) =>
+      warnThrown(log, 'A lane of a queue consumer', error, 'MAILER_QUEUE_WORKER_THREW'),
+    );
   const lanes = [];
-  for (let index = 0; index < concurrency; index++) lanes.push(lane());
+  for (let index = 0; index < concurrency; index++) lanes.push(runLane());
   const all = Promise.all(lanes);
+  // The lanes end on close() or on the consumer's signal: either way the
+  // source's change stream is closed.
+  all.then(() => waker.unsubscribe());
   return {
     async close(closeOptions = {}) {
       stopping.abort();

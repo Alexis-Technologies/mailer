@@ -992,3 +992,85 @@ describe('Errors', () => {
     });
   });
 });
+
+describe('Polling driver', () => {
+  const { createPollingDriver } = require('../../src/internal/polling-driver.js');
+  const noop = async () => undefined;
+  const sourceOf = (extra) => ({
+    id: 'memory',
+    enqueue: noop,
+    reserve: async () => ({}),
+    extend: async () => true,
+    ack: noop,
+    retry: noop,
+    fail: noop,
+    release: noop,
+    ...extra,
+  });
+  const lease = { job: { id: 'j1', attempt: 1, maxAttempts: 3 }, token: 't' };
+
+  it('should wait its own interval when the sleep it is given fails, not loop on reserve', async () => {
+    let reserves = 0;
+    const records = [];
+    const source = sourceOf({
+      reserve: async () => {
+        reserves++;
+        return {};
+      },
+    });
+    const driver = createPollingDriver(source, {
+      pollIntervalMilliseconds: 20,
+      sleep: async () => {
+        throw new Error('a broken sleep');
+      },
+      logger: { warn: (_record, message) => records.push(message) },
+    });
+    const consumer = driver.consume(async () => ({ type: 'ack' }));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await consumer.close();
+    assert.ok(reserves <= 10, `${reserves} reserves in 100 ms`);
+    assert.ok(records.includes('queue.sleep_failed'));
+  });
+
+  it('should keep a lease with one extend in flight at a time, however slow the store', async () => {
+    let inFlight = 0;
+    let most = 0;
+    let given = false;
+    const source = sourceOf({
+      reserve: async () => {
+        if (given) return {};
+        given = true;
+        return { lease };
+      },
+      extend: async () => {
+        inFlight++;
+        most = Math.max(most, inFlight);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        inFlight--;
+        return true;
+      },
+    });
+    const driver = createPollingDriver(source, { leaseMilliseconds: 30, logger: false });
+    const consumer = driver.consume(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      return { type: 'ack' };
+    });
+    await new Promise((resolve) => setTimeout(resolve, 160));
+    await consumer.close();
+    assert.strictEqual(most, 1);
+  });
+
+  it('should close the subscription of the source when the signal of the consumer aborts', async () => {
+    let unsubscribed = 0;
+    const source = sourceOf({ subscribe: () => () => unsubscribed++ });
+    const driver = createPollingDriver(source, { pollIntervalMilliseconds: 5 });
+    const controller = new AbortController();
+    const consumer = driver.consume(async () => ({ type: 'ack' }), { signal: controller.signal });
+    controller.abort();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.strictEqual(unsubscribed, 1);
+    // close() after the lanes ended closes nothing twice.
+    await consumer.close();
+    assert.strictEqual(unsubscribed, 1);
+  });
+});

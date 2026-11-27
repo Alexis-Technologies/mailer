@@ -464,6 +464,7 @@ code in step.
 | `queue.settle_fenced` | log | a settle the token fenced off: the job may run twice |
 | `queue.settle_failed` | log | the store failed a settle: the lease will run out |
 | `queue.reserve_failed` | log | the store failed a reserve |
+| `queue.sleep_failed` | log | the `sleep` of a polling driver failed: its own wait is used |
 | `queue.close_abandoned` | log | jobs still running past twice the timeout of `close()` |
 | `queue.change_stream_failed` | log | the change stream failed, to be opened again |
 | `queue.change_stream_abandoned` | log | the sleep before a reopen failed: the polling goes on alone |
