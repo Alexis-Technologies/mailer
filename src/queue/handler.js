@@ -25,6 +25,7 @@ const { keyringOf } = require('./signing.js');
 const { bytesOf } = require('./stored.js');
 const { strategyOfData } = require('./strategies.js');
 const { MailerTypeError } = require('../core/errors.js');
+const { channels, publish } = require('../internal/diagnostics.js');
 
 const DEFAULT_BACKOFF = Object.freeze({
   baseDelayMilliseconds: 30_000,
@@ -614,55 +615,74 @@ const readJob = async (config, job) => {
  * not throw.
  * @throws {TypeError} If an option is invalid.
  */
+// A run on its diagnostics channel: the job, its outcome and its time, no data.
+const publishRun = (job, outcome, startedMs) =>
+  publish(channels.queueJob, () => ({
+    jobId: job?.id,
+    name: job?.name,
+    attempt: job?.attempt,
+    outcome: outcome?.type,
+    code: outcome?.code,
+    durationMs: performance.now() - startedMs,
+  }));
+
 const createJobHandler = (options) => {
   const config = createHandlerConfig(options);
+  const handle = runJob(config);
   return async (job, signal) => {
-    const read = await readJob(config, job);
-    if (read.outcome !== undefined) return read.outcome;
-    const run = {
-      config,
-      job,
-      data: read.data,
-      strategy: read.strategy,
-      signal,
-      started: config.now(),
-      base: baseAuditOf(job, read.data, read.strategy),
-    };
-    if (job.redelivered) {
-      config.log.write(
-        'warn',
-        () => ({ jobId: job.id, attempt: job.attempt, redeliveries: job.redeliveries }),
-        'queue.job.redelivered',
-      );
+    const startedMs = performance.now();
+    const outcome = await handle(job, signal);
+    publishRun(job, outcome, startedMs);
+    return outcome;
+  };
+};
+
+const runJob = (config) => async (job, signal) => {
+  const read = await readJob(config, job);
+  if (read.outcome !== undefined) return read.outcome;
+  const run = {
+    config,
+    job,
+    data: read.data,
+    strategy: read.strategy,
+    signal,
+    started: config.now(),
+    base: baseAuditOf(job, read.data, read.strategy),
+  };
+  if (job.redelivered) {
+    config.log.write(
+      'warn',
+      () => ({ jobId: job.id, attempt: job.attempt, redeliveries: job.redeliveries }),
+      'queue.job.redelivered',
+    );
+  }
+  config.log.write(
+    'debug',
+    () => ({
+      jobId: job.id,
+      attempt: job.attempt,
+      channel: read.data.channel ?? 'email',
+      template: read.data.template,
+      priority: read.data.priority,
+    }),
+    'queue.job.started',
+  );
+  try {
+    return await attempt(run);
+  } catch (error) {
+    // What escaped the steps: a bug of this worker, or a sink or logger
+    // that threw where it is not guarded. Told, not only failed.
+    const reason = reasonOf(messageOf(error), run.data);
+    if (!config.log.hasLogger) {
+      warnThrown(config.log, 'The worker of the queue', error, 'MAILER_QUEUE_WORKER_THREW');
     }
     config.log.write(
-      'debug',
-      () => ({
-        jobId: job.id,
-        attempt: job.attempt,
-        channel: read.data.channel ?? 'email',
-        template: read.data.template,
-        priority: read.data.priority,
-      }),
-      'queue.job.started',
+      'error',
+      () => ({ jobId: job.id, reason, code: 'MAILER_QUEUE_WORKER_THREW' }),
+      'queue.worker.error',
     );
-    try {
-      return await attempt(run);
-    } catch (error) {
-      // What escaped the steps: a bug of this worker, or a sink or logger
-      // that threw where it is not guarded. Told, not only failed.
-      const reason = reasonOf(messageOf(error), run.data);
-      if (!config.log.hasLogger) {
-        warnThrown(config.log, 'The worker of the queue', error, 'MAILER_QUEUE_WORKER_THREW');
-      }
-      config.log.write(
-        'error',
-        () => ({ jobId: job.id, reason, code: 'MAILER_QUEUE_WORKER_THREW' }),
-        'queue.worker.error',
-      );
-      return { type: 'fail', code: 'queue.thrown', reason };
-    }
-  };
+    return { type: 'fail', code: 'queue.thrown', reason };
+  }
 };
 
 module.exports = { createJobHandler };

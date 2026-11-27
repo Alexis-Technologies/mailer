@@ -10,6 +10,7 @@ const { abortReason, isAbortError, sleep, timerMs } = require('./sleep.js');
 const { redactRecipients } = require('./redact-addresses.js');
 const { callListener } = require('./callback.js');
 const { createLog } = require('./log.js');
+const { channels, publish } = require('./diagnostics.js');
 
 /**
  * The delay before retry `attempt` (from 0): one second, doubled each time.
@@ -78,6 +79,7 @@ const startDeadline = (timeoutMs, signal) => {
   const combined = combineSignals(controller.signal, signal);
   return {
     signal: combined.signal,
+    startedMs: performance.now(),
     get isExpired() {
       return controller.signal.aborted;
     },
@@ -144,6 +146,26 @@ const ambiguousReasonOf = (isAccepted, hasResponse, failure, isExpired) => {
   return isExpired ? 'timeout' : 'lost-answer';
 };
 
+// An attempt of a request of a provider, on its diagnostics channel: the
+// provider, the method and the host, never the path, which may hold a token.
+const publishRequest = (diagnostic, attempt, statusCode, deadline) => {
+  if (diagnostic === undefined) return;
+  publish(channels.httpRequest, () => {
+    let outcome = 'failed';
+    if (statusCode !== 0) outcome = 'answered';
+    else if (deadline.isExpired) outcome = 'timeout';
+    return {
+      provider: diagnostic.provider,
+      method: diagnostic.method,
+      host: new URL(diagnostic.url).host,
+      attempt: attempt + 1,
+      statusCode: statusCode === 0 ? undefined : statusCode,
+      outcome,
+      durationMs: performance.now() - deadline.startedMs,
+    };
+  });
+};
+
 const requestWithRetry = async (request) => {
   const signal = request.signal;
   const wait = request.sleep ?? sleep;
@@ -158,13 +180,14 @@ const requestWithRetry = async (request) => {
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted();
     const deadline = startDeadline(request.timeoutMs, signal);
-    let hasResponse = false;
     let isAccepted = false;
+    // The status of the answer, 0 while there is none.
+    let statusCode = 0;
     let failure = undefined;
     try {
       const response = await request.send(deadline.signal, attempt);
-      hasResponse = true;
       isAccepted = response.ok;
+      statusCode = response.status;
       if (response.ok || request.accepts?.(response.status) === true) {
         return await request.read(response, attempt);
       }
@@ -177,7 +200,9 @@ const requestWithRetry = async (request) => {
       if (failure !== error && isUnsentRequestError(error)) markUnsent(failure);
     } finally {
       deadline.stop();
+      publishRequest(request.diagnostic, attempt, statusCode, deadline);
     }
+    const hasResponse = statusCode !== 0;
     if (!(failure instanceof Error)) failure = new Error(String(failure));
 
     if (signal?.aborted) throw abortReason(signal);

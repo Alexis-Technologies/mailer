@@ -2109,6 +2109,58 @@ export interface MailerErrorOptions extends ErrorOptions {
   readonly code?: ErrorCode;
 }
 /**
+ * The names of the channels of `node:diagnostics_channel` the package
+ * publishes on, for the instrumentation of an application to subscribe to
+ * (`diagnostics_channel.subscribe(DIAGNOSTICS_CHANNELS.httpRequest, …)`). A
+ * message is built only while a channel has subscribers, and holds no
+ * recipient, content, path of a URL or secret. A subscriber that throws is
+ * rethrown by Node.js on a later tick, as for any channel: it does not fail
+ * the operation, and it is the application's to guard.
+ */
+export declare const DIAGNOSTICS_CHANNELS: {
+  /** Each attempt of a request of an HTTP provider: {@link HttpRequestDiagnostic}. */
+  readonly httpRequest: 'alexify:mailer:http.request';
+  /** Each run of a job by `createJobHandler` of `./queue`: {@link QueueJobDiagnostic}. */
+  readonly queueJob: 'alexify:mailer:queue.job';
+  /** Each request a webhook verifier takes or refuses: {@link WebhookDiagnostic}. */
+  readonly webhook: 'alexify:mailer:webhook';
+};
+/** An attempt of a request of an HTTP provider. */
+export interface HttpRequestDiagnostic {
+  /** The id of the transport, such as `sendgrid`. */
+  readonly provider: string;
+  readonly method: string;
+  /** The host and port of the URL; never its path, which may hold a token. */
+  readonly host: string;
+  /** From 1. */
+  readonly attempt: number;
+  /** The status of the answer, when there was one. */
+  readonly statusCode?: number;
+  /** `answered` (any status), `timeout`, or `failed` with no answer. */
+  readonly outcome: 'answered' | 'timeout' | 'failed';
+  readonly durationMs: number;
+}
+/** A run of a job. */
+export interface QueueJobDiagnostic {
+  readonly jobId: string;
+  /** The name of the job: `mail`, or the channel of a job of a channel. */
+  readonly name?: string;
+  readonly attempt: number;
+  readonly outcome: QueueOutcome['type'];
+  /** The code of a retry or a failure. */
+  readonly code?: string;
+  readonly durationMs: number;
+}
+/** A request a webhook verifier took or refused, as its `onVerify` hears it. */
+export interface WebhookDiagnostic {
+  readonly provider: string;
+  readonly status: 'taken' | 'refused' | 'error';
+  readonly reason?: string;
+  readonly events: number;
+  readonly durationMs: number;
+}
+
+/**
  * An option, an argument or a message of the wrong type or shape. It
  * replaces the plain `TypeError` of 1.x, so `instanceof TypeError` holds.
  */

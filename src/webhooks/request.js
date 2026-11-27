@@ -15,6 +15,7 @@ const {
   checkPositiveNumber,
 } = require('../internal/options.js');
 const { MailerTypeError } = require('../core/errors.js');
+const { channels, publish } = require('../internal/diagnostics.js');
 
 const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
 // Longer than an application takes to handle a request. A delivery that
@@ -182,10 +183,14 @@ const resolveCommonOptions = (options, defaultToleranceMs) => ({
   log: createLog(options.logger, { component: 'webhooks' }),
 });
 
-const tell = (listener, report, log) =>
+// The report goes to onVerify and to the diagnostics channel of webhooks.
+const tell = (listener, report, log) => {
+  publish(channels.webhook, () => report);
+  if (listener === undefined) return;
   callListener(log, 'The onVerify of a webhook verifier', 'MAILER_WEBHOOK_LISTENER_FAILED', () =>
     listener(report),
   );
+};
 
 /**
  * Tells `onVerify` of each request a verifier takes or refuses: the
@@ -197,8 +202,8 @@ const tell = (listener, report, log) =>
  */
 const observed = (common, provider, verify) => {
   const listener = common.onVerify;
-  if (listener === undefined) return verify;
   return async (request) => {
+    if (listener === undefined && !channels.webhook.hasSubscribers) return verify(request);
     const started = performance.now();
     let delivery = null;
     try {

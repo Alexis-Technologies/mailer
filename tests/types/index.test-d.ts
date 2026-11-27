@@ -1,5 +1,9 @@
 import { expectAssignable, expectError, expectType } from 'tsd';
 import {
+  DIAGNOSTICS_CHANNELS,
+  type HttpRequestDiagnostic,
+  type QueueJobDiagnostic,
+  type WebhookDiagnostic,
   createFailedReceipt,
   createMessage,
   createReceiptError,
@@ -342,3 +346,14 @@ declare const reliabilitySource: RootQueueSource;
 expectType<string>(reliabilityDriver.id);
 expectType<string>(reliabilitySource.id);
 void [reliabilityState, reliabilityOutcome, reliabilitySink, reliabilityJson];
+
+// The channels of node:diagnostics_channel and their messages.
+expectType<'alexify:mailer:http.request'>(DIAGNOSTICS_CHANNELS.httpRequest);
+expectType<'alexify:mailer:queue.job'>(DIAGNOSTICS_CHANNELS.queueJob);
+expectType<'alexify:mailer:webhook'>(DIAGNOSTICS_CHANNELS.webhook);
+declare const requestDiagnostic: HttpRequestDiagnostic;
+expectType<'answered' | 'timeout' | 'failed'>(requestDiagnostic.outcome);
+declare const jobDiagnostic: QueueJobDiagnostic;
+expectType<'ack' | 'retry' | 'fail' | 'release'>(jobDiagnostic.outcome);
+declare const webhookDiagnostic: WebhookDiagnostic;
+expectType<'taken' | 'refused' | 'error'>(webhookDiagnostic.status);

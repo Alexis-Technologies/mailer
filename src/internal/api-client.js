@@ -171,6 +171,15 @@ const unsentOf = (provider, error) =>
  * @returns `{ log, fetchWithAuth, request }`.
  * @internal
  */
+// What the provider says of an error is retried as it says, a 420 of
+// SparkPost's spent limit among them; the status says the rest. A provider
+// whose token a 401 drops sends its first refusal once more, with a new
+// token: a token revoked or rotated costs no send.
+const retryableFor = (provider) =>
+  provider.refreshesToken === true
+    ? (error) => (error.statusCode === 401 && error.attempts === 1) || retryableOf(error)
+    : retryableOf;
+
 const createApiClient = (config, provider) => {
   const log = createLog(config.logger, { transport: provider.id });
 
@@ -243,6 +252,7 @@ const createApiClient = (config, provider) => {
     const readAnswer = options.read ?? read;
     return requestWithRetry({
       log,
+      diagnostic: { provider: provider.id, method: options.method ?? 'POST', url: options.url },
       signal: options.signal,
       onRetry: options.onRetry,
       retries: config.retries,
@@ -253,14 +263,7 @@ const createApiClient = (config, provider) => {
         fetchWithAuth(options.url, { method: options.method ?? 'POST', headers, body }, signal),
       read: async (response, attempt) => readAnswer(response, await readText(response), attempt),
       reject: async (response, attempt) => reject(response, await readErrorText(response), attempt),
-      // What the provider says of an error is retried as it says, a 420 of
-      // SparkPost's spent limit among them; the status says the rest. A
-      // provider whose token a 401 drops sends its first refusal once more,
-      // with a new token: a token revoked or rotated costs no send.
-      isRetryable:
-        provider.refreshesToken === true
-          ? (error) => (error.statusCode === 401 && error.attempts === 1) || retryableOf(error)
-          : retryableOf,
+      isRetryable: retryableFor(provider),
       createTimeoutError: timeoutError,
       finalError,
       wrapAccepted: provider.acceptedError,
