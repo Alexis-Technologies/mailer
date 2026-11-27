@@ -115,11 +115,12 @@ describe('API', () => {
   });
 
   it('should carry what the error says in the receipt of a failure', () => {
-    const error = new ProviderApiError('demo', 'Demo: refused', {
+    const error = new ProviderApiError('Demo: refused', {
+      provider: 'demo',
       statusCode: 422,
       category: 'rejected',
       retryable: false,
-      code: 'demo.7',
+      receiptCode: 'demo.7',
       providerDetails: { reason: 'x' },
     });
     const receipt = providerFailure('demo', error);
@@ -169,13 +170,19 @@ describe('API', () => {
     assert.deepStrictEqual(direct, ['jmap']);
   });
 
-  it('should keep the names, arguments and fields of the errors of 1.0 over the shared error', () => {
+  it('should keep the names and fields of the errors of 1.0, given as options', () => {
     const { SendGridApiError } = require('../../src/sendgrid/index.js');
     const { MailgunApiError } = require('../../src/mailgun/index.js');
     const maileroo = require('../../src/maileroo/index.js');
     const lettermint = require('../../src/lettermint/index.js');
     const mailtrap = require('../../src/mailtrap/index.js');
-    const sendgrid = new SendGridApiError('bad', 400, [{ message: 'x' }], 1000, 2, { cause: 'c' });
+    const sendgrid = new SendGridApiError('bad', {
+      statusCode: 400,
+      errors: [{ message: 'x' }],
+      retryAfterMilliseconds: 1000,
+      attempts: 2,
+      cause: 'c',
+    });
     assert.ok(sendgrid instanceof Error && sendgrid instanceof ProviderApiError);
     assert.deepStrictEqual(
       [sendgrid.name, sendgrid.message, sendgrid.statusCode, sendgrid.retryAfterMilliseconds],
@@ -186,7 +193,7 @@ describe('API', () => {
     assert.deepStrictEqual(providerFailure('sendgrid', sendgrid).errors[0].providerDetails, [
       { message: 'x' },
     ]);
-    const mailgun = new MailgunApiError('down', 503, undefined, 3);
+    const mailgun = new MailgunApiError('down', { statusCode: 503, attempts: 3 });
     assert.deepStrictEqual(
       [mailgun.name, mailgun.statusCode, mailgun.attempts],
       ['MailgunApiError', 503, 3],
@@ -196,24 +203,31 @@ describe('API', () => {
       [lettermint, 'Lettermint'],
       [mailtrap, 'Mailtrap'],
     ]) {
-      const api = new module[`${prefix}ApiError`]('no', 401, 5, 1);
+      const api = new module[`${prefix}ApiError`]('no', {
+        statusCode: 401,
+        retryAfterMilliseconds: 5,
+        attempts: 1,
+      });
       assert.deepStrictEqual(
         [api.name, api.statusCode, api.retryAfterMilliseconds, api.attempts],
         [`${prefix}ApiError`, 401, 5, 1],
       );
-      const timeout = new module[`${prefix}TimeoutError`](1500, 2);
+      const message = `${prefix} API request timed out after 1500 ms.`;
+      const timeout = new module[`${prefix}TimeoutError`](message, { timeout: 1500, attempts: 2 });
       assert.deepStrictEqual(
         [timeout.name, timeout.timeout, timeout.attempts],
         [`${prefix}TimeoutError`, 1500, 2],
       );
-      assert.strictEqual(timeout.message, `${prefix} API request timed out after 1500 ms.`);
+      assert.strictEqual(timeout.message, message);
+      assert.strictEqual(Object.hasOwn(timeout, 'cause'), false);
       const receipt = providerFailure(prefix.toLowerCase(), timeout);
       assert.deepStrictEqual(
         [receipt.errors[0].category, receipt.errors[0].code, receipt.retryable, receipt.attempts],
         ['timeout', 'timeout', true, 2],
       );
     }
-    const read = new mailtrap.MailtrapResponseError(new mailtrap.MailtrapTimeoutError(10), 1);
+    const cause = new mailtrap.MailtrapTimeoutError('Timed out.', { timeout: 10 });
+    const read = new mailtrap.MailtrapResponseError(cause.message, { cause, attempts: 1 });
     assert.deepStrictEqual(
       [read.name, read.attempts, read.retryable],
       ['MailtrapResponseError', 1, false],

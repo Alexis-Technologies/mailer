@@ -88,18 +88,15 @@ const classifySlackError = (error, status) => {
 const webhookRejection = (response, text, attempt) => {
   const error = (text ?? '').trim();
   const classified = classifySlackError(error, response.status);
-  return new ProviderApiError(
-    'slack',
-    `Slack: ${error === '' ? `HTTP ${response.status}` : error}`,
-    {
-      statusCode: response.status,
-      retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
-      attempts: attempt + 1,
-      category: classified.category,
-      retryable: classified.retryable,
-      code: classified.code,
-    },
-  );
+  return new ProviderApiError(`Slack: ${error === '' ? `HTTP ${response.status}` : error}`, {
+    provider: 'slack',
+    statusCode: response.status,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+    category: classified.category,
+    retryable: classified.retryable,
+    receiptCode: classified.code,
+  });
 };
 
 /**

@@ -55,6 +55,13 @@ worker of 1.2 holds reads the same.
   audit sink, a handler or a store that throws, and a token that cannot be made anew, are a
   `warn` record with their `code` (`MAILER_BREAKER_LISTENER_FAILED`, `MAILER_AUDIT_FAILED`…),
   no longer a process warning; without one they still are.
+- **Construct an error of mailer with `(message, options)`,** as `Error` does: where a test or
+  a custom transport built one with positional arguments, the fields go into `options`.
+  `new SendGridApiError(message, 400, errors, 1000, 2, { cause })` is
+  `new SendGridApiError(message, { statusCode: 400, errors, retryAfterMilliseconds: 1000,
+  attempts: 2, cause })`, and so for `MailgunApiError`, `MailerooApiError`,
+  `LettermintApiError` and `MailtrapApiError`; a timeout error takes its message and
+  `{ timeout, attempts }`, and `MailtrapResponseError` its message and `{ cause, attempts }`.
 - **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
   `QueueError` an enqueue throws for a key used before for another message.
 - **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
@@ -80,6 +87,13 @@ worker of 1.2 holds reads the same.
   anew, where `./idempotency`, `./ratelimit` and `./tee` (a mirror that failed) told their
   logger: every one tells it to the logger now, and a process warning stays for a component
   without one.
+- **The errors of the providers take `(message, options)`.** `SendGridApiError`,
+  `MailgunApiError`, `MailerooApiError`, `LettermintApiError`, `MailtrapApiError` and the
+  timeout and response errors of Maileroo, Lettermint and Mailtrap took their fields as
+  positional arguments, as upstream did; they take them in `options` with the `cause`, which is
+  set only when given, as alexiskills 1.2.0 asks of every error class. Their names and fields
+  are those of 1.x, and each subpath declares the type of its options
+  (`SendGridApiErrorOptions`…).
 - **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
   that an invalid option, argument or message threw is a `MailerTypeError` or a
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:

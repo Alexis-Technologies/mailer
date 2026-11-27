@@ -20,22 +20,15 @@ class SendGridApiError extends ProviderApiError {
    * Creates a SendGrid API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code returned by SendGrid.
-   * @param errors Provider-supplied SendGrid error details.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
-   * @param options The cause of the error, such as the failure of `fetch`.
+   * @param options `statusCode`, the HTTP status code; `errors`, the details
+   * the provider gave; `retryAfterMilliseconds`, the retry delay from the
+   * response; `attempts`, the number of attempts made before this error; and
+   * `cause`, such as the failure of `fetch`.
    */
-  constructor(message, statusCode, errors, retryAfterMilliseconds, attempts, options) {
-    super('sendgrid', message, {
-      statusCode,
-      retryAfterMilliseconds,
-      attempts,
-      cause: options?.cause,
-      providerDetails: errors,
-    });
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'sendgrid', providerDetails: options.errors });
     this.name = 'SendGridApiError';
-    this.errors = errors;
+    this.errors = options.errors;
   }
 }
 
@@ -49,13 +42,12 @@ const errorDataOf = (response, text) => {
 
 const createSendGridApiError = (response, read, attempt) => {
   const errorData = errorDataOf(response, read ?? '');
-  return new SendGridApiError(
-    errorData.message || `HTTP ${response.status}`,
-    response.status,
-    errorData.errors,
-    parseRetryAfter(response.headers.get('Retry-After')),
-    attempt + 1,
-  );
+  return new SendGridApiError(errorData.message || `HTTP ${response.status}`, {
+    statusCode: response.status,
+    errors: errorData.errors,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+  });
 };
 
 /**
@@ -102,9 +94,7 @@ class SendGridHttpClient {
       finalError: (error, attempts) =>
         error instanceof SendGridApiError
           ? error
-          : new SendGridApiError(error.message, undefined, undefined, undefined, attempts, {
-              cause: error,
-            }),
+          : new SendGridApiError(error.message, { attempts, cause: error }),
     });
     this.log = client.log;
     this.fetchWithAuth = client.fetchWithAuth;

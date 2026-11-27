@@ -15,12 +15,12 @@ class LettermintApiError extends ProviderApiError {
    * Creates a Lettermint API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
+   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
+   * the retry delay from the response; `attempts`, the number of attempts made
+   * before this error; and `cause`, such as the failure of `fetch`.
    */
-  constructor(message, statusCode, retryAfterMilliseconds, attempts) {
-    super('lettermint', message, { statusCode, retryAfterMilliseconds, attempts });
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'lettermint' });
     this.name = 'LettermintApiError';
   }
 }
@@ -37,24 +37,29 @@ class LettermintTimeoutError extends ProviderApiError {
   /**
    * Creates a Lettermint request timeout error.
    *
-   * @param timeout Request timeout in milliseconds.
-   * @param attempts Number of attempts made before this error.
+   * @param message Error message.
+   * @param options `timeout`, the request timeout in milliseconds, and
+   * `attempts`, the number of attempts made before this error.
    */
-  constructor(timeout, attempts) {
-    super('lettermint', `Lettermint API request timed out after ${timeout} ms.`, {
-      attempts,
+  constructor(message, options = {}) {
+    super(message, {
+      ...options,
+      provider: 'lettermint',
       category: 'timeout',
-      code: 'timeout',
+      receiptCode: 'timeout',
       retryable: true,
     });
     this.name = 'LettermintTimeoutError';
-    this.timeout = timeout;
+    this.timeout = options.timeout;
   }
 }
 
 const withAttempts = (error, attempts) => {
   if (error instanceof LettermintTimeoutError) {
-    return new LettermintTimeoutError(error.timeout, attempts);
+    return new LettermintTimeoutError(
+      `Lettermint API request timed out after ${error.timeout} ms.`,
+      { timeout: error.timeout, attempts },
+    );
   }
   if (error instanceof LettermintApiError) {
     return error;
@@ -106,13 +111,15 @@ class LettermintHttpClient {
       authorize: (headers) => headers.set('x-lettermint-token', config.apiToken),
       read: (_response, text) => parseAnswer(text, invalidJson),
       reject: (response, text, attempt) =>
-        new LettermintApiError(
-          parseErrorMessage(text ?? '', response.status),
-          response.status,
-          parseRetryAfter(response.headers.get('Retry-After')),
-          attempt + 1,
-        ),
-      timeoutError: () => new LettermintTimeoutError(config.timeout),
+        new LettermintApiError(parseErrorMessage(text ?? '', response.status), {
+          statusCode: response.status,
+          retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+          attempts: attempt + 1,
+        }),
+      timeoutError: () =>
+        new LettermintTimeoutError(`Lettermint API request timed out after ${config.timeout} ms.`, {
+          timeout: config.timeout,
+        }),
       finalError: withAttempts,
     });
     this.log = client.log;

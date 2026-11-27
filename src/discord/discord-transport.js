@@ -76,16 +76,13 @@ class DiscordTransport extends ProviderTransport {
         const route = this.httpClient.routeOf(converted.url);
         const delay = this.httpClient.buckets.delayOf(route);
         if (delay > MAX_BUCKET_WAIT_MS) {
-          throw new ProviderApiError(
-            PROVIDER,
-            `Discord: the bucket of the route is empty for ${delay} ms.`,
-            {
-              retryAfterMilliseconds: delay,
-              category: 'rate-limit',
-              retryable: true,
-              code: 'discord.bucket',
-            },
-          );
+          throw new ProviderApiError(`Discord: the bucket of the route is empty for ${delay} ms.`, {
+            provider: PROVIDER,
+            retryAfterMilliseconds: delay,
+            category: 'rate-limit',
+            retryable: true,
+            receiptCode: 'discord.bucket',
+          });
         }
         if (delay > 0) await sleep(delay, sendOptions?.signal);
         return converted.toWebhook

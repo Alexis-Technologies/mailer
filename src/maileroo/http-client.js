@@ -20,12 +20,12 @@ class MailerooApiError extends ProviderApiError {
    * Creates a Maileroo API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
+   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
+   * the retry delay from the response; `attempts`, the number of attempts made
+   * before this error; and `cause`, such as the failure of `fetch`.
    */
-  constructor(message, statusCode, retryAfterMilliseconds, attempts) {
-    super('maileroo', message, { statusCode, retryAfterMilliseconds, attempts });
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'maileroo' });
     this.name = 'MailerooApiError';
   }
 }
@@ -42,24 +42,29 @@ class MailerooTimeoutError extends ProviderApiError {
   /**
    * Creates a Maileroo request timeout error.
    *
-   * @param timeout Request timeout in milliseconds.
-   * @param attempts Number of attempts made before this error.
+   * @param message Error message.
+   * @param options `timeout`, the request timeout in milliseconds, and
+   * `attempts`, the number of attempts made before this error.
    */
-  constructor(timeout, attempts) {
-    super('maileroo', `Maileroo API request timed out after ${timeout} ms.`, {
-      attempts,
+  constructor(message, options = {}) {
+    super(message, {
+      ...options,
+      provider: 'maileroo',
       category: 'timeout',
-      code: 'timeout',
+      receiptCode: 'timeout',
       retryable: true,
     });
     this.name = 'MailerooTimeoutError';
-    this.timeout = timeout;
+    this.timeout = options.timeout;
   }
 }
 
 const withAttempts = (error, attempts) => {
   if (error instanceof MailerooTimeoutError) {
-    return new MailerooTimeoutError(error.timeout, attempts);
+    return new MailerooTimeoutError(`Maileroo API request timed out after ${error.timeout} ms.`, {
+      timeout: error.timeout,
+      attempts,
+    });
   }
   if (error instanceof MailerooApiError) {
     return error;
@@ -119,13 +124,15 @@ class MailerooHttpClient {
       authorize: (headers) => headers.set('X-API-Key', config.apiKey),
       read: (_response, text) => parseResponse(text),
       reject: (response, text, attempt) =>
-        new MailerooApiError(
-          parseErrorMessage(text ?? '', response.status),
-          response.status,
-          parseRetryAfter(response.headers.get('Retry-After')),
-          attempt + 1,
-        ),
-      timeoutError: () => new MailerooTimeoutError(config.timeout),
+        new MailerooApiError(parseErrorMessage(text ?? '', response.status), {
+          statusCode: response.status,
+          retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+          attempts: attempt + 1,
+        }),
+      timeoutError: () =>
+        new MailerooTimeoutError(`Maileroo API request timed out after ${config.timeout} ms.`, {
+          timeout: config.timeout,
+        }),
       finalError: withAttempts,
     });
     this.log = client.log;

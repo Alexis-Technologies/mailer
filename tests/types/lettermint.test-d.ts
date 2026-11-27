@@ -23,6 +23,13 @@ expectType<Promise<Receipt<'lettermint'>>>(transport.send(message));
 expectType<AsyncIterable<Receipt<'lettermint'>>>(transport.sendMany([message]));
 
 expectAssignable<LettermintConfig>({ apiToken: 'token', tag: null, metadata: { app: 'x' } });
-expectAssignable<Error>(new LettermintApiError('Unauthorized', 401));
-expectAssignable<Error>(new LettermintTimeoutError(1000));
+expectAssignable<Error>(new LettermintApiError('Unauthorized', { statusCode: 401 }));
+expectAssignable<Error>(
+  new LettermintTimeoutError('Lettermint API request timed out after 1000 ms.', {
+    timeout: 1000,
+  }),
+);
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new LettermintApiError('Unauthorized', 401));
+expectError(new LettermintTimeoutError(1000));
 expectError(new LettermintTransport({ route: 'outgoing' }));

@@ -26,19 +26,25 @@ const MAX_ERROR_TEXT = 500;
  * @internal
  */
 class ProviderApiError extends Error {
-  constructor(provider, message, details = {}) {
-    super(message, details.cause === undefined ? undefined : { cause: details.cause });
+  /**
+   * @param message What failed.
+   * @param options `provider`, `statusCode`, `retryAfterMilliseconds`,
+   * `attempts`, `category`, `retryable`, `providerDetails`, `receiptCode`
+   * and `cause`.
+   */
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'ProviderApiError';
-    this.provider = provider;
-    this.statusCode = details.statusCode;
-    this.retryAfterMilliseconds = details.retryAfterMilliseconds;
-    this.attempts = details.attempts;
-    this.category = details.category;
-    this.retryable = details.retryable;
-    this.providerDetails = details.providerDetails;
+    this.provider = options.provider;
+    this.statusCode = options.statusCode;
+    this.retryAfterMilliseconds = options.retryAfterMilliseconds;
+    this.attempts = options.attempts;
+    this.category = options.category;
+    this.retryable = options.retryable;
+    this.providerDetails = options.providerDetails;
     // The code of the receipt, apart from `code`, which classifyReceiptError
     // reads as a system error code.
-    this.receiptCode = details.code;
+    this.receiptCode = options.receiptCode;
   }
 }
 
@@ -70,7 +76,8 @@ const defaultMessageOf = (json) => {
 const defaultRead = (provider) => (response, text) => {
   const json = text.trim() === '' ? null : parseJson(text);
   if (json === undefined) {
-    throw new ProviderApiError(provider.id, `${provider.label} answered with no JSON.`, {
+    throw new ProviderApiError(`${provider.label} answered with no JSON.`, {
+      provider: provider.id,
       statusCode: response.status,
     });
   }
@@ -78,15 +85,15 @@ const defaultRead = (provider) => (response, text) => {
 };
 
 const defaultTimeoutError = (config, provider) => () =>
-  new ProviderApiError(
-    provider.id,
-    `${provider.label} API request timed out after ${config.timeout} ms.`,
-  );
+  new ProviderApiError(`${provider.label} API request timed out after ${config.timeout} ms.`, {
+    provider: provider.id,
+  });
 
 const defaultFinalError = (provider) => (error, attempts) =>
   error instanceof ProviderApiError
     ? error
-    : new ProviderApiError(provider.id, `${provider.label}: ${error.message}`, {
+    : new ProviderApiError(`${provider.label}: ${error.message}`, {
+        provider: provider.id,
         attempts,
         cause: error,
       });
@@ -131,7 +138,8 @@ const readErrorText = async (response) => {
 const unsentOf = (provider, error) =>
   markUnsent(
     error instanceof TypeError && !isUnsentRequestError(error)
-      ? new ProviderApiError(provider.id, `${provider.label}: a header field is no valid value.`, {
+      ? new ProviderApiError(`${provider.label}: a header field is no valid value.`, {
+          provider: provider.id,
           category: 'configuration',
           retryable: false,
         })
@@ -198,7 +206,8 @@ const createApiClient = (config, provider) => {
       (provider.messageOf ?? defaultMessageOf)(json, text) ??
       (text.trim() === '' ? `HTTP ${response.status}` : shorten(text.trim()));
     const classified = provider.classify?.(response.status, json, response.headers) ?? {};
-    return new ProviderApiError(provider.id, `${provider.label}: ${message}`, {
+    return new ProviderApiError(`${provider.label}: ${message}`, {
+      provider: provider.id,
       statusCode: response.status,
       // Some APIs tell the wait in their body (Telegram, Discord) rather than
       // in Retry-After.
@@ -207,7 +216,7 @@ const createApiClient = (config, provider) => {
       attempts: attempt + 1,
       category: classified.category,
       retryable: classified.retryable,
-      code: classified.code,
+      receiptCode: classified.code,
       providerDetails: json ?? undefined,
     });
   };

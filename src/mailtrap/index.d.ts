@@ -271,6 +271,15 @@ export interface MailtrapError {
   readonly message?: string;
   readonly errors?: readonly string[];
 }
+/** The options of `MailtrapApiError`. */
+export interface MailtrapApiErrorOptions extends ErrorOptions {
+  /** HTTP status code. */
+  readonly statusCode: number;
+  /** Retry delay from the response or Mailtrap's known sandbox rate-limit window. */
+  readonly retryAfterMilliseconds?: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
+}
 /**
  * Mailtrap API error class for API-specific failures.
  */
@@ -282,17 +291,16 @@ export declare class MailtrapApiError extends Error {
    * Creates a Mailtrap API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code.
-   * @param retryAfterMilliseconds Retry delay from the response or Mailtrap's
-   * known sandbox rate-limit window.
-   * @param attempts Number of attempts made before this error.
+   * @param options The status, the retry delay and the attempts.
    */
-  constructor(
-    message: string,
-    statusCode: number,
-    retryAfterMilliseconds?: number,
-    attempts?: number,
-  );
+  constructor(message: string, options: MailtrapApiErrorOptions);
+}
+/** The options of `MailtrapTimeoutError`. */
+export interface MailtrapTimeoutErrorOptions extends ErrorOptions {
+  /** Request timeout in milliseconds. */
+  readonly timeout: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
 }
 /**
  * Mailtrap request timeout error.
@@ -309,10 +317,15 @@ export declare class MailtrapTimeoutError extends Error {
   /**
    * Creates a Mailtrap request timeout error.
    *
-   * @param timeout Request timeout in milliseconds.
-   * @param attempts Number of attempts made before this error.
+   * @param message Error message.
+   * @param options The timeout and the attempts.
    */
-  constructor(timeout: number, attempts?: number);
+  constructor(message: string, options: MailtrapTimeoutErrorOptions);
+}
+/** The options of `MailtrapResponseError`. */
+export interface MailtrapResponseErrorOptions extends ErrorOptions {
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
 }
 /**
  * Failure to read a successful Mailtrap response after the request was accepted.
@@ -326,10 +339,11 @@ export declare class MailtrapResponseError extends Error {
   /**
    * Creates an error for an unreadable successful response.
    *
-   * @param cause The response body error, including a possible timeout.
-   * @param attempts Number of attempts made before this error.
+   * @param message Error message.
+   * @param options The response body error as `cause`, including a possible
+   * timeout, and the attempts.
    */
-  constructor(cause: unknown, attempts?: number);
+  constructor(message: string, options?: MailtrapResponseErrorOptions);
 }
 /**
  * HTTP client wrapper for Mailtrap API requests.

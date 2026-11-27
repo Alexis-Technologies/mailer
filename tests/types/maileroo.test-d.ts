@@ -31,6 +31,11 @@ expectNotAssignable<MailerooConfig>({
   retries: 1,
   concurrency: '4',
 });
-expectAssignable<Error>(new MailerooApiError('Unauthorized', 401));
-expectAssignable<Error>(new MailerooTimeoutError(1000));
+expectAssignable<Error>(new MailerooApiError('Unauthorized', { statusCode: 401 }));
+expectAssignable<Error>(
+  new MailerooTimeoutError('Maileroo API request timed out after 1000 ms.', { timeout: 1000 }),
+);
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new MailerooApiError('Unauthorized', 401));
+expectError(new MailerooTimeoutError(1000));
 expectError(new MailerooTransport({ timeout: 5000 }));

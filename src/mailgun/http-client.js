@@ -21,18 +21,12 @@ class MailgunApiError extends ProviderApiError {
    * Creates a Mailgun API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code returned by Mailgun.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
-   * @param options The cause of the error, such as the failure of `fetch`.
+   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
+   * the retry delay from the response; `attempts`, the number of attempts made
+   * before this error; and `cause`, such as the failure of `fetch`.
    */
-  constructor(message, statusCode, retryAfterMilliseconds, attempts, options) {
-    super('mailgun', message, {
-      statusCode,
-      retryAfterMilliseconds,
-      attempts,
-      cause: options?.cause,
-    });
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'mailgun' });
     this.name = 'MailgunApiError';
   }
 }
@@ -53,12 +47,11 @@ const rejectionOf = (response, read, attempt) => {
   // 3. If the raw `text` is also empty, fall back to the HTTP status.
   // Using `||` is intentional here to treat empty strings as falsy
   // and ensure a non-empty error message for the tests.
-  return new MailgunApiError(
-    errorMessage || truncateErrorText(text) || `HTTP ${response.status}`,
-    response.status,
-    parseRetryAfter(response.headers.get('Retry-After')),
-    attempt + 1,
-  );
+  return new MailgunApiError(errorMessage || truncateErrorText(text) || `HTTP ${response.status}`, {
+    statusCode: response.status,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+  });
 };
 
 // This handles cases where the request was successful (e.g., 2xx status)
@@ -90,7 +83,7 @@ class MailgunHttpClient {
       finalError: (error, attempts) =>
         error instanceof MailgunApiError
           ? error
-          : new MailgunApiError(error.message, undefined, undefined, attempts, { cause: error }),
+          : new MailgunApiError(error.message, { attempts, cause: error }),
     });
     this.log = client.log;
     this.fetchWithAuth = client.fetchWithAuth;

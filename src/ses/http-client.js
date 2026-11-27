@@ -44,9 +44,7 @@ class SesHttpClient {
       finalError: (error, attempts) =>
         error instanceof SesApiError
           ? error
-          : new SesApiError(error.message, undefined, undefined, undefined, attempts, {
-              cause: error,
-            }),
+          : new SesApiError(error.message, { attempts, cause: error }),
     });
     this.log = client.log;
     this.fetchWithAuth = client.fetchWithAuth;
@@ -123,28 +121,21 @@ const errorDataOf = (response, text) => {
 
 const createSesApiError = (response, text, attempt) => {
   const errorData = errorDataOf(response, text);
-  return new SesApiError(
-    errorData.message || `HTTP ${response.status}`,
-    response.status,
-    errorData.errors,
-    parseRetryAfter(response.headers.get('Retry-After')),
-    attempt + 1,
-  );
+  return new SesApiError(errorData.message || `HTTP ${response.status}`, {
+    statusCode: response.status,
+    errors: errorData.errors,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+  });
 };
 
 class SesApiError extends ProviderApiError {
   errors;
 
-  constructor(message, statusCode, errors, retryAfterMilliseconds, attempts, options) {
-    super('ses', message, {
-      statusCode,
-      retryAfterMilliseconds,
-      attempts,
-      cause: options?.cause,
-      providerDetails: errors,
-    });
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'ses', providerDetails: options.errors });
     this.name = 'SesApiError';
-    this.errors = errors;
+    this.errors = options.errors;
   }
 }
 

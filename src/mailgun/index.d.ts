@@ -270,6 +270,15 @@ export declare class MailgunTransport
   ): AsyncIterable<Receipt<'mailgun'>>;
 }
 
+/** The options of `MailgunApiError`. */
+export interface MailgunApiErrorOptions extends ErrorOptions {
+  /** HTTP status code returned by Mailgun. */
+  readonly statusCode?: number;
+  /** Retry delay from the response. */
+  readonly retryAfterMilliseconds?: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
+}
 /**
  * Error thrown when a Mailgun API request fails.
  */
@@ -290,15 +299,7 @@ export declare class MailgunApiError extends Error {
    * Creates a Mailgun API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code returned by Mailgun.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
+   * @param options The status, the retry delay, the attempts and the cause.
    */
-  constructor(
-    message: string,
-    statusCode?: number,
-    retryAfterMilliseconds?: number,
-    attempts?: number,
-    options?: { readonly cause?: unknown },
-  );
+  constructor(message: string, options?: MailgunApiErrorOptions);
 }

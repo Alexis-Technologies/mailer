@@ -72,9 +72,9 @@ const webhookRejection = (response, text, attempt) => {
   const body = (text ?? '').trim();
   const classified = classifyWebhook(response.status, body);
   return new ProviderApiError(
-    'teams',
     `Teams: ${body === '' ? `HTTP ${response.status}` : body.slice(0, 200)}`,
     {
+      provider: 'teams',
       statusCode: response.status,
       retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
       attempts: attempt + 1,

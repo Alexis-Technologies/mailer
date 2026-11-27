@@ -220,6 +220,15 @@ export interface MailerooError {
   /** Validation errors from Maileroo. */
   readonly errors?: readonly unknown[];
 }
+/** The options of `MailerooApiError`. */
+export interface MailerooApiErrorOptions extends ErrorOptions {
+  /** HTTP status code. */
+  readonly statusCode: number;
+  /** Retry delay from the response. */
+  readonly retryAfterMilliseconds?: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
+}
 /**
  * Maileroo API error class for API-specific failures.
  */
@@ -231,16 +240,16 @@ export declare class MailerooApiError extends Error {
    * Creates a Maileroo API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
+   * @param options The status, the retry delay and the attempts.
    */
-  constructor(
-    message: string,
-    statusCode: number,
-    retryAfterMilliseconds?: number,
-    attempts?: number,
-  );
+  constructor(message: string, options: MailerooApiErrorOptions);
+}
+/** The options of `MailerooTimeoutError`. */
+export interface MailerooTimeoutErrorOptions extends ErrorOptions {
+  /** Request timeout in milliseconds. */
+  readonly timeout: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
 }
 /**
  * Maileroo request timeout error.
@@ -257,10 +266,10 @@ export declare class MailerooTimeoutError extends Error {
   /**
    * Creates a Maileroo request timeout error.
    *
-   * @param timeout Request timeout in milliseconds.
-   * @param attempts Number of attempts made before this error.
+   * @param message Error message.
+   * @param options The timeout and the attempts.
    */
-  constructor(timeout: number, attempts?: number);
+  constructor(message: string, options: MailerooTimeoutErrorOptions);
 }
 /**
  * HTTP client wrapper for Maileroo API requests.
