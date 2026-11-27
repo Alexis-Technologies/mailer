@@ -82,20 +82,18 @@ const sealJob = async (data, codec) => {
 const openJob = async (data, codec) => {
   if (!isSealed(data)) return data;
   if (codec === undefined) {
-    throw new QueueError(
-      'queue.codec_missing',
-      'The job is sealed, and this worker has no codec to open it.',
-    );
+    throw new QueueError('The job is sealed, and this worker has no codec to open it.', {
+      code: 'queue.codec_missing',
+    });
   }
   let text = undefined;
   try {
     text = await codec.decode(data.enc);
   } catch (error) {
-    throw new QueueError(
-      'queue.codec_failed',
-      `The codec could not open the job: ${messageOf(error)}`,
-      { cause: error },
-    );
+    throw new QueueError(`The codec could not open the job: ${messageOf(error)}`, {
+      code: 'queue.codec_failed',
+      cause: error,
+    });
   }
   let fields = null;
   try {

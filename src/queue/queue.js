@@ -50,14 +50,11 @@ const queuedEventOf = (data, request) => {
 // The refusal of keys used before for other messages, with what the other
 // jobs of the call gave.
 const keyReused = (jobIds, answers) =>
-  Object.assign(
-    new QueueError(
-      'ALX_ERR_QUEUE_KEY_REUSED',
-      jobIds.length === 1
-        ? `The key of job ${jobIds[0]} was used before for another message.`
-        : `The keys of ${jobIds.length} jobs were used before for other messages: ${jobIds.join(', ')}.`,
-    ),
-    { jobIds, answers },
+  new QueueError(
+    jobIds.length === 1
+      ? `The key of job ${jobIds[0]} was used before for another message.`
+      : `The keys of ${jobIds.length} jobs were used before for other messages: ${jobIds.join(', ')}.`,
+    { code: 'ALX_ERR_QUEUE_KEY_REUSED', jobIds, answers },
   );
 
 // Tells the sink of a first enqueue. Without a transaction it is told before

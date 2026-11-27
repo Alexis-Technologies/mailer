@@ -8,14 +8,17 @@
  */
 class QueueError extends Error {
   /**
-   * @param code The code of the failure.
    * @param message What happened.
-   * @param options `cause`.
+   * @param options `code`, the code of the failure; `jobIds` and `answers`
+   * of `ALX_ERR_QUEUE_KEY_REUSED`, the jobs whose keys were used before and
+   * what the other jobs of the call gave; and `cause`.
    */
-  constructor(code, message, options) {
+  constructor(message, options = {}) {
     super(message, options);
     this.name = 'QueueError';
-    this.code = code;
+    this.code = options.code;
+    if (options.jobIds !== undefined) this.jobIds = options.jobIds;
+    if (options.answers !== undefined) this.answers = options.answers;
   }
 }
 
@@ -24,6 +27,7 @@ class QueueError extends Error {
  *
  * @internal
  */
-const invalidJob = (message) => new QueueError('queue.invalid_job', `Invalid job: ${message}`);
+const invalidJob = (message) =>
+  new QueueError(`Invalid job: ${message}`, { code: 'queue.invalid_job' });
 
 module.exports = { QueueError, invalidJob };

@@ -243,6 +243,7 @@ describe('Queue', () => {
     await consumer.close();
     assert.ok(extended >= 2);
     assert.ok(reason instanceof QueueLeaseLostError);
+    assert.deepStrictEqual([reason.jobId, reason.message], ['j', 'The lease of job j was lost.']);
     // The run of a lost lease is not settled.
     assert.deepStrictEqual(settled, []);
   });

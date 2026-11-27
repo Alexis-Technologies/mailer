@@ -22,11 +22,19 @@ const DEFAULTS = Object.freeze({
  * may run it now.
  */
 class QueueLeaseLostError extends Error {
-  constructor(jobId) {
-    super(`The lease of job ${jobId} was lost.`);
+  /**
+   * @param message What happened.
+   * @param options `jobId`, the job whose lease was lost, and `cause`.
+   */
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'QueueLeaseLostError';
+    this.jobId = options.jobId;
   }
 }
+
+const leaseLost = (jobId) =>
+  new QueueLeaseLostError(`The lease of job ${jobId} was lost.`, { jobId });
 
 const checkSource = (source) => {
   for (const name of ['enqueue', 'reserve', 'extend', 'ack', 'retry', 'fail', 'release']) {
@@ -167,7 +175,7 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
   const keep = async () => {
     try {
       const kept = await source.extend(lease, config.leaseMilliseconds);
-      if (!kept) lost.abort(new QueueLeaseLostError(lease.job.id));
+      if (!kept) lost.abort(leaseLost(lease.job.id));
       else keptAt = config.now();
     } catch (error) {
       log.write(
@@ -179,7 +187,7 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
       // out, and another worker may take the job. The run stops now, before
       // it sends what the other would send too.
       if (config.now() - keptAt + every >= config.leaseMilliseconds) {
-        lost.abort(new QueueLeaseLostError(lease.job.id));
+        lost.abort(leaseLost(lease.job.id));
       }
     }
   };

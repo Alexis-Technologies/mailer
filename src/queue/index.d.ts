@@ -433,6 +433,16 @@ export type QueueErrorCode =
   | 'queue.codec_missing'
   | 'queue.codec_failed';
 
+/** The options of a {@link QueueError}. */
+export interface QueueErrorOptions extends ErrorOptions {
+  /** The code of the failure. */
+  readonly code: QueueErrorCode;
+  /** `ALX_ERR_QUEUE_KEY_REUSED`: the jobs whose keys were used before for other messages. */
+  readonly jobIds?: readonly string[];
+  /** `ALX_ERR_QUEUE_KEY_REUSED` of `enqueueMany`: what the other jobs of the call gave. */
+  readonly answers?: readonly EnqueueResult[];
+}
+
 /** A failure of the queue, by its code. */
 export declare class QueueError extends Error {
   readonly code: QueueErrorCode;
@@ -440,7 +450,12 @@ export declare class QueueError extends Error {
   readonly jobIds?: readonly string[];
   /** `ALX_ERR_QUEUE_KEY_REUSED` of `enqueueMany`: what the other jobs of the call gave. */
   readonly answers?: readonly EnqueueResult[];
-  constructor(code: QueueErrorCode, message: string, options?: ErrorOptions);
+  /**
+   * @param message What happened.
+   * @param options The code, the jobs and answers of a key used again, and
+   * the cause.
+   */
+  constructor(message: string, options: QueueErrorOptions);
 }
 
 /** The input a worker gives its renderer for a template job. */
@@ -682,9 +697,21 @@ export declare function createPollingDriver(
   options?: PollingDriverOptions,
 ): QueueDriver;
 
+/** The options of a {@link QueueLeaseLostError}. */
+export interface QueueLeaseLostErrorOptions extends ErrorOptions {
+  /** The job whose lease was lost. */
+  readonly jobId: string;
+}
+
 /** The reason a job's signal aborts when its lease is lost. */
 export declare class QueueLeaseLostError extends Error {
-  constructor(jobId: string);
+  /** The job whose lease was lost. */
+  readonly jobId: string;
+  /**
+   * @param message What happened.
+   * @param options The job and the cause.
+   */
+  constructor(message: string, options: QueueLeaseLostErrorOptions);
 }
 
 /** A job of the memory queue, as it holds it. */

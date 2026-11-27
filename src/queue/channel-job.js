@@ -254,8 +254,8 @@ const channelJob = {
     // A channel of a later version waits for its worker.
     if (!CHANNELS.has(data.channel)) {
       throw new QueueError(
-        'queue.unsupported_version',
         `The job is of the channel ${JSON.stringify(data.channel)}, which this worker does not send.`,
+        { code: 'queue.unsupported_version' },
       );
     }
     checkMedia(data.media);

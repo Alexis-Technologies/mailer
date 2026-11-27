@@ -55,8 +55,8 @@ const strategyOf = (data) => {
   if (strategy !== undefined) return strategy;
   if (Number.isInteger(data.v) && data.v > LATEST_VERSION) {
     throw new QueueError(
-      'queue.unsupported_version',
       `The job is of version ${data.v}, which this worker does not read: it reads up to ${LATEST_VERSION}.`,
+      { code: 'queue.unsupported_version' },
     );
   }
   throw invalid(`its version is ${JSON.stringify(data.v)}.`);
@@ -85,10 +85,9 @@ const parseJob = (data, options = {}) => {
     throw invalid('its data inherits fields of another object.');
   }
   if (typeof data.enc === 'string') {
-    throw new QueueError(
-      'queue.codec_missing',
-      'The job is sealed: open it with its codec before it is read.',
-    );
+    throw new QueueError('The job is sealed: open it with its codec before it is read.', {
+      code: 'queue.codec_missing',
+    });
   }
   // Under signing keys the signature comes first: it reads no field by its
   // schema, so a job of a later version verifies here, while one a writer to
@@ -101,8 +100,8 @@ const parseJob = (data, options = {}) => {
   for (const key of Object.keys(data)) {
     if (!strategy.keys.has(key)) {
       throw new QueueError(
-        'queue.unsupported_version',
         `The job holds the field ${JSON.stringify(key)}, which this worker does not read.`,
+        { code: 'queue.unsupported_version' },
       );
     }
   }
@@ -114,10 +113,9 @@ const parseJob = (data, options = {}) => {
   checkRequired(data, REQUIRED);
   if (!isObject(data.metadata)) throw invalid('metadata is no object.');
   if (hashJson(data, UNHASHED) !== data.hash) {
-    throw new QueueError(
-      'queue.hash_mismatch',
-      'The job is not what was enqueued: its hash differs.',
-    );
+    throw new QueueError('The job is not what was enqueued: its hash differs.', {
+      code: 'queue.hash_mismatch',
+    });
   }
   return data;
 };

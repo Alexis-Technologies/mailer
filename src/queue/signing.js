@@ -86,7 +86,7 @@ const signJob = (data, keyring, leaveOut) => {
   data.mac = macJson(keyring.keys.get(keyring.signer), data, leaveOut);
 };
 
-const invalid = (message) => new QueueError('queue.signature_invalid', message);
+const invalid = (message) => new QueueError(message, { code: 'queue.signature_invalid' });
 
 /**
  * Verifies the signature of the data of a job read from its store.
