@@ -1072,3 +1072,7 @@ that fails without it; C for the channels):
   failed for another reason than the stop left the stream closed for good, unheard. A reopen
   that throws is told (`queue.change_stream_failed`) and tried again after a longer wait, and a
   sleep that fails is told (`queue.change_stream_abandoned`), the polling going on alone.
+- C81. callback: `describeThrown` printed a thrown value that is no error with `String()`,
+  which throws for an object of no prototype or whose `toString` throws, so a warning or a log
+  record of such a value threw in its turn, out of the catch that was to tell it (a lane of a
+  queue consumer died so). Such a value is told as one that cannot be printed.

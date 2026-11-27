@@ -759,6 +759,20 @@ describe('Internal', () => {
     assert.doesNotMatch(warnings[0][1], /bob@example\.com/);
   });
 
+  it('should describe a thrown value that cannot be printed rather than throw', () => {
+    const { describeThrown } = require('../../src/internal/callback.js');
+    const unprintable = {
+      toString() {
+        throw new Error('no text');
+      },
+    };
+    for (const value of [Object.create(null), unprintable]) {
+      assert.strictEqual(describeThrown(value), 'a value that cannot be printed');
+    }
+    assert.strictEqual(describeThrown(Symbol('x')), 'Symbol(x)');
+    assert.strictEqual(describeThrown(new Error('mail bob@example.com')), 'mail [REDACTED]');
+  });
+
   it('should keep the work of a logger whose child() or isLevelEnabled() throws', (t) => {
     const { createLog } = require('../../src/internal/log.js');
     const warnings = [];

@@ -7,6 +7,16 @@
 const { redactRecipients } = require('./redact-addresses.js');
 const { warnProcess } = require('./warn.js');
 
+// A thrown value as text: one with no prototype, or whose toString throws,
+// is said to be one.
+const textOf = (value) => {
+  try {
+    return String(value);
+  } catch {
+    return 'a value that cannot be printed';
+  }
+};
+
 /**
  * The text of what was thrown, with the addresses in it redacted: an SMTP
  * rejection or a store's error names a recipient, which no warning should.
@@ -14,7 +24,7 @@ const { warnProcess } = require('./warn.js');
  * @internal
  */
 const describeThrown = (error) =>
-  redactRecipients(error instanceof Error ? error.message : String(error));
+  redactRecipients(error instanceof Error ? error.message : textOf(error));
 
 /**
  * Tells, as {@link warnProcess} does, of a function of the application that

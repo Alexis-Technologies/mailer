@@ -38,7 +38,7 @@
   "./sparkpost": 10,
   "./zeptomail": 9,
   "./smtp2go": 10,
-  "./azure": 10.5,
+  "./azure": 11,
   "./scaleway": 9.5,
   "./cloudflare": 9.5,
   "./pool": 4.5,
@@ -52,7 +52,7 @@
   "./hooks": 9,
   "./tee": 4,
   "./audit": 2.5,
-  "./queue": 28,
+  "./queue": 28.5,
   "./bullmq": 5,
   "./mongodb": 8,
   "./channels": 6.5,
@@ -72,8 +72,8 @@
   "./rbm": 11,
   "./viber": 9,
   "./teams": 11,
-  "./google-chat": 11.5,
-  "./turbosms": 10,
+  "./google-chat": 12,
+  "./turbosms": 10.5,
   "./alphasms": 9.5,
   "./smsclub": 9
 }
