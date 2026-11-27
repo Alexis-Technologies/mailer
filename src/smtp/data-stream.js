@@ -4,6 +4,7 @@
 const { combineSignals } = require('../core/abort-signal.js');
 const { MailerRangeError } = require('../core/errors.js');
 const { Buffer } = require('node:buffer');
+const { StringDecoder } = require('node:string_decoder');
 const { timerMs } = require('../internal/sleep.js');
 
 /** Races preparation against source inactivity and remote socket termination. */
@@ -217,6 +218,8 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
   let replyBytes = 0;
   let buffer = '';
   const lines = [];
+  // A character of UTF-8 split between two chunks is decoded whole.
+  const decoder = new StringDecoder('utf8');
   return (chunk) => {
     replyBytes += chunk.length;
     if (replyBytes > MAX_DATA_REPLY_BYTES) {
@@ -224,7 +227,7 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
         new MailerRangeError('SMTP DATA reply exceeds 64 KiB.', { code: 'ALX_ERR_LIMIT_EXCEEDED' }),
       );
     }
-    buffer += Buffer.from(chunk).toString('utf8');
+    buffer += decoder.write(Buffer.from(chunk));
     let end = -1;
     while ((end = buffer.indexOf('\r\n')) >= 0) {
       const line = buffer.slice(0, end);

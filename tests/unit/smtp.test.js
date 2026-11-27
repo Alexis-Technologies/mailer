@@ -279,6 +279,28 @@ describe('SMTP', () => {
     await batch.return();
   });
 
+  it('should read a reply to DATA whose UTF-8 is split between two packets', async (t) => {
+    // "Отримано" in a rejection, its bytes cut in the middle of a letter.
+    const reply = Buffer.from('554 Не отримано\r\n', 'utf8');
+    const answer = transaction(okReply);
+    let isInData = false;
+    const { server, port } = await scripted((line, socket) => {
+      if (isInData) {
+        if (line !== '.') return;
+        isInData = false;
+        socket.write(reply.subarray(0, 7));
+        return void setTimeout(() => socket.write(reply.subarray(7)), 20);
+      }
+      if (/^DATA$/i.test(line)) isInData = true;
+      answer(line, socket);
+    });
+    t.after(() => stop(server));
+    const transport = new SmtpTransport({ host: '127.0.0.1', port, pool: false });
+    const receipt = await transport.send(message());
+    assert.strictEqual(receipt.successful, false);
+    assert.match(receipt.errorMessages.join(' '), /Не отримано/);
+  });
+
   it('should fail the send on a rejection after DATA', async () => {
     const server = new MockSmtpServer();
     const port = await server.start();

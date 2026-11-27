@@ -354,6 +354,10 @@ fails without it; ported tests that pinned the old behavior say "Changed after t
     so a slot held by a `sendMany()` whose reader stopped reading (neither going on nor
     returning) stranded every send behind it, against the rule that every wait has a deadline.
     The wait ends at `connectionTimeout` (60 s by default) with a retryable `timeout` failure.
+93. smtp: the reply to the end of DATA was decoded chunk by chunk (`toString('utf8')` of each),
+    so a character of UTF-8 split between two packets (a rejection in Ukrainian, an SMTPUTF8
+    server) became two replacement characters in the receipt, where the reader of commands
+    keeps a `StringDecoder`. The reply of DATA is decoded through one too.
 
 ## Code ported from nodemailer, unemail and sently
 
