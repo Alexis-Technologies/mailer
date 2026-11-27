@@ -1,6 +1,7 @@
 // Ported from upyo v0.7.0 (packages/pool/src/pool-transport.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
 const { combineSignals } = require('../core/abort-signal.js');
 const { pinMessageId } = require('../core/message-id.js');
 const { isRawTransport, isVerifiableTransport } = require('../core/transport.js');
@@ -386,7 +387,9 @@ class PoolTransport {
             ),
         });
       default:
-        throw new Error(`Unknown strategy: ${strategy}`);
+        throw new MailerTypeError(`Unknown strategy: ${String(strategy)}`, {
+          code: 'ALX_ERR_INVALID_CONFIG',
+        });
     }
   }
 

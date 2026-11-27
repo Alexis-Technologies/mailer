@@ -200,9 +200,9 @@ const importPrivateKey = async (pem, algorithm) => {
 
     return await crypto.subtle.importKey('pkcs8', bytes, keyAlgorithm, false, ['sign']);
   } catch (error) {
-    throw new Error(
+    throw new MailerTypeError(
       `Failed to import private key: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
+      { code: 'ALX_ERR_INVALID_CONFIG', cause: error },
     );
   }
 };

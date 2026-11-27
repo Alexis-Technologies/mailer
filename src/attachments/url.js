@@ -128,7 +128,11 @@ const fromUrl = async (input, options = {}) => {
       await response.body?.cancel();
       const location = response.headers.get('location');
       if (location === null) throw new Error(`HTTP ${response.status} without a Location.`);
-      if (redirects >= maxRedirects) throw new Error(`More than ${maxRedirects} redirects.`);
+      if (redirects >= maxRedirects) {
+        throw new MailerRangeError(`More than ${maxRedirects} redirects.`, {
+          code: 'ALX_ERR_LIMIT_EXCEEDED',
+        });
+      }
       const next = parseHttpUrl(new URL(location, url));
       // The request that led here was protected by TLS; the next would not be.
       if (url.protocol === 'https:' && next.protocol === 'http:') {

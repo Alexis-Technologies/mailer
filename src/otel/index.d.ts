@@ -222,8 +222,8 @@ interface ResolvedOpenTelemetryConfig {
  *
  * @param config The input configuration options.
  * @returns A resolved configuration with all defaults applied.
- * @throws {Error} When tracing is enabled but no TracerProvider is provided.
- * @throws {Error} When metrics are enabled but no MeterProvider is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When tracing is enabled but no TracerProvider is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When metrics are enabled but no MeterProvider is provided.
  */
 
 /**
@@ -326,7 +326,7 @@ export declare class OpenTelemetryTransport<
    *
    * @param transport The base transport to wrap with observability.
    * @param config OpenTelemetry configuration options.
-   * @throws {Error} When an enabled feature has no provider.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When an enabled feature has no provider.
    * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
    *                     `serviceName`, `serviceVersion` or
    *                     `metrics.samplingRate` is set.

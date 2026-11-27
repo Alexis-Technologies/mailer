@@ -257,15 +257,20 @@ const findCommand = async (command) => {
       if (directory !== '') candidates.push(nodePath.join(directory, command));
     }
   }
+  // Why each candidate failed: not there, or not executable (EACCES).
+  const failures = [];
   for (const candidate of candidates) {
     try {
       await fsp.access(candidate, fsp.constants.X_OK);
       return candidate;
-    } catch {
-      // The next one.
+    } catch (error) {
+      failures.push(error);
     }
   }
-  throw new Error(`sendmail was not found: ${command}`);
+  throw new MailerTypeError(`sendmail was not found: ${command}`, {
+    code: 'ALX_ERR_INVALID_CONFIG',
+    cause: new AggregateError(failures, `None of ${failures.length} paths runs.`),
+  });
 };
 
 /**

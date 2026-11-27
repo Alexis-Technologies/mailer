@@ -81,7 +81,10 @@ const createBullMQBackoffStrategy = (fallback) => {
       return delay ?? 1000 * attemptsMade;
     }
     if (fallback !== undefined) return fallback(attemptsMade, type, error, job);
-    throw new Error(`Unknown backoff strategy ${type}: give the worker's own as the fallback.`);
+    throw new MailerTypeError(
+      `Unknown backoff strategy ${String(type)}: give the worker's own as the fallback.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
   };
 };
 

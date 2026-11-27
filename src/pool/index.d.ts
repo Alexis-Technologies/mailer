@@ -177,7 +177,7 @@ export interface ResolvedTransportEntry<
  * @param config The pool configuration.
  * @returns The resolved configuration with defaults.
  * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is set.
- * @throws {Error} If the configuration is invalid otherwise.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the configuration is invalid otherwise.
  */
 
 /**
@@ -273,7 +273,7 @@ export declare class PoolTransport<
    * @param config Configuration options for the pool transport.
    * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is
    *         set.
-   * @throws {Error} If the configuration is invalid otherwise.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the configuration is invalid otherwise.
    */
   constructor(config: PoolConfig<TProviderId, TMessage>);
   /**

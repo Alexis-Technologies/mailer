@@ -77,16 +77,18 @@ const createOpenTelemetryConfig = (config = {}) => {
 
   // Validate required providers
   if (resolvedConfig.tracing.enabled && !resolvedConfig.tracerProvider) {
-    throw new Error(
+    throw new MailerTypeError(
       'TracerProvider is required when tracing is enabled. ' +
         'Provide tracerProvider in config or use auto-configuration.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
 
   if (resolvedConfig.metrics.enabled && !resolvedConfig.meterProvider) {
-    throw new Error(
+    throw new MailerTypeError(
       'MeterProvider is required when metrics are enabled. ' +
         'Provide meterProvider in config or use auto-configuration.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
 

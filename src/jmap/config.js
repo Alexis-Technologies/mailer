@@ -1,6 +1,7 @@
 // Ported from upyo v0.7.0 (packages/jmap/src/config.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
 /**
@@ -11,7 +12,9 @@ const { checkRequestOptions, checkSecureUrl } = require('../internal/config.js')
  */
 const createJmapConfig = (config) => {
   if (!config.bearerToken && !config.basicAuth) {
-    throw new Error('Either bearerToken or basicAuth must be provided');
+    throw new MailerTypeError('Either bearerToken or basicAuth must be provided', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     sessionUrl: config.sessionUrl,

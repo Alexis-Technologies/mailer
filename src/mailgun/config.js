@@ -1,6 +1,7 @@
 // Ported from upyo v0.7.0 (packages/mailgun/src/config.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
@@ -56,7 +57,9 @@ const getDefaultBaseUrl = (region) => {
     case 'eu':
       return 'https://api.eu.mailgun.net/v3';
     default:
-      throw new Error(`Unsupported region: ${region}`);
+      throw new MailerTypeError(`Unsupported region: ${String(region)}`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
   }
 };
 

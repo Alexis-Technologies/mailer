@@ -112,6 +112,61 @@ describe('Error codes', () => {
     assert.equal(`${rangeError}`, 'MailerRangeError: Too long.');
   });
 
+  it('should refuse the options of the ported entries with the codes of mailer', async (t) => {
+    const config = { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_CONFIG' };
+    const { PoolTransport } = require('../../src/pool/index.js');
+    const { MailgunTransport } = require('../../src/mailgun/index.js');
+    const { JmapTransport } = require('../../src/jmap/index.js');
+    const { OpenTelemetryTransport } = require('../../src/otel/index.js');
+    const { createBullMQBackoffStrategy } = require('../../src/bullmq/index.js');
+    const { SendmailTransport } = require('../../src/sendmail/index.js');
+    const { fromUrl } = require('../../src/attachments/index.js');
+    const transport = { id: 'base', send: async () => ({ successful: true, messageId: 'm' }) };
+    assert.throws(() => new PoolTransport({ transports: [] }), config);
+    assert.throws(() => new PoolTransport({ transports: [{ transport, enabled: false }] }), config);
+    const weightless = { strategy: 'weighted', transports: [{ transport, weight: 0 }] };
+    assert.throws(() => new PoolTransport(weightless), config);
+    assert.throws(() => new PoolTransport({ strategy: 'nearest', transports: [{ transport }] }), {
+      ...config,
+      message: 'Unknown strategy: nearest',
+    });
+    const mailgun = { apiKey: 'k', domain: 'mg.example.com', region: 'mars' };
+    assert.throws(() => new MailgunTransport(mailgun), config);
+    const jmap = { sessionUrl: 'https://jmap.example.com/session' };
+    assert.throws(() => new JmapTransport(jmap), config);
+    assert.throws(() => new OpenTelemetryTransport(transport, { metrics: { enabled: false } }), {
+      ...config,
+      message: /TracerProvider is required/,
+    });
+    assert.throws(() => new OpenTelemetryTransport(transport, { tracing: { enabled: false } }), {
+      ...config,
+      message: /MeterProvider is required/,
+    });
+    assert.throws(() => createBullMQBackoffStrategy()(1, 'custom', new Error('x'), {}), config);
+    const missing = new SendmailTransport({ path: '/nonexistent/sendmail' });
+    await assert.rejects(missing.verify(), (error) => {
+      assert.strictEqual(error.code, 'ALX_ERR_INVALID_CONFIG');
+      assert.ok(error.cause instanceof AggregateError);
+      assert.strictEqual(error.cause.errors[0].code, 'ENOENT');
+      return true;
+    });
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      const next = `${url}`.endsWith('/a')
+        ? 'https://files.example.com/b'
+        : 'https://files.example.com/a';
+      return new Response(null, { status: 302, headers: { location: next } });
+    });
+    const attachment = fromUrl('https://files.example.com/a', {
+      maxRedirects: 2,
+      allowUrl: () => true,
+    });
+    await assert.rejects(attachment, {
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+      message: 'More than 2 redirects.',
+    });
+  });
+
   it('should take the code ALX_ERR_INVALID_ARGUMENT when none is given', () => {
     assert.equal(new MailerTypeError('No code.').code, 'ALX_ERR_INVALID_ARGUMENT');
     assert.equal(new MailerRangeError('No code.', {}).code, 'ALX_ERR_INVALID_ARGUMENT');

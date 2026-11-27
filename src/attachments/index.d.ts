@@ -162,7 +162,7 @@ export declare function fromPath(path: string, options?: FromPathOptions): Promi
  * if an option is.
  * @throws {MailerRangeError} `ALX_ERR_NOT_ALLOWED` If the URL, or one it redirects to, is not
  * allowed, or a redirect downgrades https to http; `ALX_ERR_LIMIT_EXCEEDED` if the body holds
- * more than `maxBytes`.
+ * more than `maxBytes`, or the URL redirects more than `maxRedirects` times.
  */
 export declare function fromUrl(url: string | URL, options?: FromUrlOptions): Promise<Attachment>;
 

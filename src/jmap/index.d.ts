@@ -108,7 +108,7 @@ export type ResolvedJmapConfig = TransportDependencies & {
  * Creates a resolved JMAP configuration with default values applied.
  * @param config The user-provided configuration.
  * @returns The resolved configuration with all fields populated.
- * @throws Error if neither bearerToken nor basicAuth is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if neither bearerToken nor basicAuth is provided.
  */
 export declare function createJmapConfig(config: JmapConfig): ResolvedJmapConfig;
 

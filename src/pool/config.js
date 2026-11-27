@@ -22,7 +22,9 @@ const createPoolConfig = (config) => {
     );
   }
   if (!config.transports || config.transports.length === 0) {
-    throw new Error('Pool must have at least one transport');
+    throw new MailerTypeError('Pool must have at least one transport', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 
   // One pass resolves the entries and counts what the checks need.
@@ -43,12 +45,15 @@ const createPoolConfig = (config) => {
   }
 
   if (enabledCount === 0) {
-    throw new Error('Pool must have at least one enabled transport');
+    throw new MailerTypeError('Pool must have at least one enabled transport', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   // Validate weights for weighted strategy
   if (config.strategy === 'weighted' && !hasValidWeights) {
-    throw new Error(
+    throw new MailerTypeError(
       'Weighted strategy requires at least one enabled transport with positive weight',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
 
