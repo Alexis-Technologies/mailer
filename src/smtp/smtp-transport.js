@@ -773,13 +773,10 @@ class SmtpTransport {
   async closeAllConnections() {
     if (this.closing !== undefined) return this.closing;
 
-    let drained = null;
-    const shutdown = new Promise((resolve) => {
-      drained = resolve;
-    });
-    this.onDrained = drained;
+    const shutdown = Promise.withResolvers();
+    this.onDrained = shutdown.resolve;
     // oxlint-disable-next-line promise/always-return -- upstream
-    this.closing = shutdown.then(() => {
+    this.closing = shutdown.promise.then(() => {
       this.onDrained = undefined;
       this.closing = undefined;
     });

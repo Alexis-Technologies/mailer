@@ -254,8 +254,8 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   const owned = combined.signal;
   let terminated = false;
   let complete = false;
-  let resolveReply = null;
-  const reply = new Promise((resolve) => (resolveReply = resolve));
+  const replied = Promise.withResolvers();
+  const reply = replied.promise;
   // Once the terminating dot is on its way, a failure of the connection can
   // no longer tell whether the server accepted the message.
   const fail = (error) => {
@@ -273,7 +273,7 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   };
   const data = createDataReplyReader(
     () => terminated,
-    (finalReply) => resolveReply(finalReply),
+    (finalReply) => replied.resolve(finalReply),
     fail,
   );
   socket.on('error', fail);
