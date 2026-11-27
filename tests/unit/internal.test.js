@@ -759,6 +759,33 @@ describe('Internal', () => {
     assert.doesNotMatch(warnings[0][1], /bob@example\.com/);
   });
 
+  it('should keep the work of a logger whose child() or isLevelEnabled() throws', (t) => {
+    const { createLog } = require('../../src/internal/log.js');
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (text, options) => warnings.push(options.code));
+    const records = [];
+    const throwingChild = {
+      child: () => {
+        throw new Error('no child');
+      },
+      warn: (properties) => records.push(properties),
+    };
+    const log = createLog(throwingChild, { transport: 'smtp' });
+    log.write('warn', { step: 'connect' }, 'Slow.');
+    assert.deepStrictEqual(records, [{ transport: 'smtp', step: 'connect' }]);
+
+    const throwingLevel = {
+      isLevelEnabled: () => {
+        throw new Error('no levels');
+      },
+      warn: () => assert.fail('not written while its level cannot be read'),
+    };
+    const quiet = createLog(throwingLevel, {});
+    quiet.write('warn', {}, 'Never.');
+    assert.strictEqual(quiet.isEnabled('warn'), false);
+    assert.deepStrictEqual(warnings, ['MAILER_LOGGER_FAILED', 'MAILER_LOGGER_FAILED']);
+  });
+
   it('should write nothing with logger: false, not even the warnings of no logger', (t) => {
     const { createLog, warnDegradation } = require('../../src/internal/log.js');
     const { warnProcess, warnThrown } = require('../../src/internal/callback.js');

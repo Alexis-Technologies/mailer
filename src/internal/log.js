@@ -10,6 +10,18 @@ const failureOf = (error) => {
   return typeof error?.code === 'string' ? `${name} (${error.code})` : name;
 };
 
+// The logger bound to the component, or the logger itself when it has no
+// `child()` or its `child()` throws: the records then carry the bindings.
+const childOf = (logger, bindings, tell) => {
+  if (typeof logger.child !== 'function') return logger;
+  try {
+    return logger.child(bindings) ?? logger;
+  } catch (error) {
+    tell(error);
+    return logger;
+  }
+};
+
 /**
  * Makes the log of a component: the logger bound to `bindings` through
  * `child()` when it has one, or with them merged into each record otherwise.
@@ -26,13 +38,28 @@ const failureOf = (error) => {
 const createLog = (logger, bindings) => {
   if (logger === false) return QUIET;
   if (logger === undefined || logger === null) return SILENT;
-  const bound = typeof logger.child === 'function' ? logger.child(bindings) : logger;
-  const merge = bound === logger;
   // A logger that throws for every record would fill the output: its first
   // failure is told, the others not.
-  let failed = false;
-  const isEnabled = (level) =>
-    typeof bound[level] === 'function' && (bound.isLevelEnabled?.(level) ?? true);
+  let hasFailed = false;
+  const tell = (error) => {
+    if (hasFailed) return;
+    hasFailed = true;
+    process.emitWarning(
+      `A logger passed to the mailer threw ${failureOf(error)}; its later failures are not told.`,
+      { code: 'MAILER_LOGGER_FAILED' },
+    );
+  };
+  const bound = childOf(logger, bindings, tell);
+  const merge = bound === logger;
+  const isEnabled = (level) => {
+    if (typeof bound[level] !== 'function') return false;
+    try {
+      return bound.isLevelEnabled?.(level) ?? true;
+    } catch (error) {
+      tell(error);
+      return false;
+    }
+  };
   return {
     hasLogger: true,
     quiet: false,
@@ -47,12 +74,7 @@ const createLog = (logger, bindings) => {
       try {
         bound[level](merge ? { ...bindings, ...built } : built, message);
       } catch (error) {
-        if (failed) return;
-        failed = true;
-        process.emitWarning(
-          `A logger passed to the mailer threw ${failureOf(error)}; its later failures are not told.`,
-          { code: 'MAILER_LOGGER_FAILED' },
-        );
+        tell(error);
       }
     },
   };

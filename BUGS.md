@@ -1051,3 +1051,9 @@ that fails without it; C for the channels):
   (`queue.handler_threw`) and so sends again, and a tracer that threw stopped the run. Every
   call of the instruments runs under `watch` (`MAILER_OTEL_FAILED`, to the `logger` it now
   takes), and the outcome is the handler's.
+- C77. log: `createLog` called the logger's `child()` and `isLevelEnabled()` outside the guard
+  of its records, so a logger whose `child()` threw failed the constructor of every component
+  given it, and one whose `isLevelEnabled()` threw failed every send that logged. Both are
+  guarded as a record is (`MAILER_LOGGER_FAILED`, told once): a `child()` that throws leaves
+  the logger itself, the bindings merged into each record, and a level that cannot be read is
+  not written.
