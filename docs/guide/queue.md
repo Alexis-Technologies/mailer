@@ -466,6 +466,7 @@ code in step.
 | `queue.reserve_failed` | log | the store failed a reserve |
 | `queue.close_abandoned` | log | jobs still running past twice the timeout of `close()` |
 | `queue.change_stream_failed` | log | the change stream failed, to be opened again |
+| `queue.change_stream_abandoned` | log | the sleep before a reopen failed: the polling goes on alone |
 | `queue.job.lost` | log | BullMQ failed a job itself |
 | `queue.job.stalled` | log | BullMQ found a job stalled |
 | `MAILER_AUDIT_FAILED` | warning | the audit sink failed |

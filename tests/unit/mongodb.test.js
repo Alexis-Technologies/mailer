@@ -623,6 +623,51 @@ describe('MongoDB', () => {
     assert.strictEqual(collection.streams.length, 0);
   });
 
+  it('should open a change stream again while watch() throws, and tell a sleep that fails', async (t) => {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    t.after(() => process.off('unhandledRejection', onUnhandled));
+    const collection = fakeCollection();
+    const watch = collection.watch.bind(collection);
+    // The first watch() of a reopen throws, as one with no primary may.
+    let isReopening = false;
+    let refusals = 1;
+    collection.watch = (...args) => {
+      if (isReopening && refusals-- > 0) throw new Error('no primary');
+      return watch(...args);
+    };
+    const records = [];
+    let sleeps = 0;
+    const outbox = createMongoOutbox({
+      collection,
+      changeStream: true,
+      sleep: async () => {
+        sleeps++;
+        if (sleeps === 3) throw new Error('a broken sleep');
+      },
+      logger: { warn: (record, message) => records.push([message, record.error]) },
+    });
+    const unsubscribe = outbox.source.subscribe(() => {});
+    const settle = () => new Promise(setImmediate);
+    isReopening = true;
+    collection.streams[0].listeners.get('error')(new Error('failover'));
+    for (let i = 0; i < 4; i++) await settle();
+    // The first reopen threw, the second opened the stream.
+    assert.strictEqual(collection.streams.length, 1);
+    collection.streams[0].listeners.get('error')(new Error('again'));
+    for (let i = 0; i < 4; i++) await settle();
+    assert.strictEqual(collection.streams.length, 0);
+    assert.deepStrictEqual(records, [
+      ['queue.change_stream_failed', 'failover'],
+      ['queue.change_stream_failed', 'no primary'],
+      ['queue.change_stream_failed', 'again'],
+      ['queue.change_stream_abandoned', 'a broken sleep'],
+    ]);
+    assert.deepStrictEqual(unhandled, []);
+    unsubscribe();
+  });
+
   it('should write a batch of the audit sink in one bulkWrite, each event once', async () => {
     const collection = fakeCollection();
     const sink = createMongoAuditSink({ collection });

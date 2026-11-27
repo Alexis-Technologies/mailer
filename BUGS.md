@@ -1067,3 +1067,8 @@ that fails without it; C for the channels):
   throw; a mirror that answered no receipt (`{ successful: false }`) made the report throw the
   same way. The send of a mirror is started inside a promise, and every mirror's failure is a
   warning (`MAILER_TEE_MIRROR_FAILED`), never the caller's.
+- C80. mongodb: the outbox reopened a change stream that failed in a promise no one held, so a
+  `watch()` that threw then (no primary yet) was an unhandled rejection, and a `sleep` that
+  failed for another reason than the stop left the stream closed for good, unheard. A reopen
+  that throws is told (`queue.change_stream_failed`) and tried again after a longer wait, and a
+  sleep that fails is told (`queue.change_stream_abandoned`), the polling going on alone.

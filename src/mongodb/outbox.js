@@ -432,43 +432,52 @@ const closeStream = async (stream) => {
 // Wakes the readers on a change of the collection, where MongoDB has change
 // streams (a replica set); the polling goes on without them. A stream that
 // fails (a failover the driver could not resume) is opened again, a second
-// later, then up to every 30 seconds.
+// later, then up to every 30 seconds, and so is one whose watch() threw.
 const subscribe = (collection, listener, config) => {
   const stopped = new AbortController();
   let stream = null;
   let failures = 0;
-  // Closes a stream that failed and opens another after the wait.
-  const reopen = async (current) => {
-    if (stream === current) stream = null;
-    await closeStream(current);
-    const delay = Math.min(MAX_RESUBSCRIBE_MS, 1000 * 2 ** failures);
-    failures += 1;
-    try {
-      await config.sleep(delay, stopped.signal);
-    } catch {
-      return;
-    }
-    open();
-  };
+  const warn = (error, message) =>
+    config.log.write('warn', () => ({ error: describeThrown(error), failures }), message);
   const open = () => {
-    if (stopped.signal.aborted) return;
     const current = collection.watch(READY_CHANGES, { fullDocument: 'default' });
     stream = current;
-    let failed = false;
+    let hasFailed = false;
     current.on('change', () => {
       failures = 0;
       listener();
     });
     current.on('error', (error) => {
-      if (failed) return;
-      failed = true;
-      config.log.write(
-        'warn',
-        () => ({ error: describeThrown(error), failures }),
-        'queue.change_stream_failed',
-      );
-      reopen(current);
+      if (hasFailed) return;
+      hasFailed = true;
+      warn(error, 'queue.change_stream_failed');
+      restart(current);
     });
+  };
+  const restart = (current) =>
+    reopen(current).catch((failure) => warn(failure, 'queue.change_stream_failed'));
+  // Closes a stream that failed and opens another after the wait, again
+  // while watch() throws.
+  const reopen = async (current) => {
+    if (stream === current) stream = null;
+    await closeStream(current);
+    while (!stopped.signal.aborted) {
+      const delayMs = Math.min(MAX_RESUBSCRIBE_MS, 1000 * 2 ** failures);
+      failures += 1;
+      try {
+        await config.sleep(delayMs, stopped.signal);
+      } catch (error) {
+        // Stopped; or a sleep that failed, after which the polling goes on alone.
+        if (!stopped.signal.aborted) warn(error, 'queue.change_stream_abandoned');
+        return;
+      }
+      if (stopped.signal.aborted) return;
+      try {
+        return void open();
+      } catch (error) {
+        warn(error, 'queue.change_stream_failed');
+      }
+    }
   };
   open();
   return () => {
