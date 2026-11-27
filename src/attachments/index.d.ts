@@ -44,9 +44,11 @@ export interface FromPathOptions extends AttachmentOptions {
 /** Options of {@link fromUrl}. */
 export interface FromUrlOptions extends AttachmentOptions {
   /**
-   * The `fetch` to use, such as one that checks the address it connects to
-   * (a `node:https` request whose `lookup` refuses the ranges `isPublicUrl`
-   * refuses), which closes the DNS rebinding the default check leaves.
+   * The `fetch` to use, such as one through a proxy. Without it, and
+   * without `allowUrl`, the request goes over `node:http`/`node:https` on a
+   * socket of its own whose lookup refuses every address that is not public,
+   * so the address checked is the one connected to (no DNS rebinding); with
+   * it, every address the name resolves to is checked before the request.
    */
   readonly fetch?: typeof globalThis.fetch;
   /** Request header fields, sent to the origin of the URL only. */
@@ -73,11 +75,12 @@ export interface FromUrlOptions extends AttachmentOptions {
    * Whether to fetch a URL, the first and each one a redirect leads to.  By
    * default, {@link isPublicUrl} of the host as written, then every address
    * its name resolves to through `lookup`: `localhost` and the loopback,
-   * private, link-local and other ranges it lists are refused.  A name that
-   * answers the fetch with another address than it gave the check (DNS
-   * rebinding) passes, so a sender that fetches URLs from users passes a
-   * `fetch` that checks the address it connects to.  A redirect from https to
-   * http is refused whatever this says.
+   * private, link-local and other ranges it lists are refused, and in IPv6
+   * all but the global unicast space.  Without a `fetch` the addresses are
+   * checked by the socket that connects, so a name that answers otherwise the
+   * second time (DNS rebinding) is refused too.  It replaces the check of the
+   * addresses, which the request then leaves to the global `fetch`.  A
+   * redirect from https to http is refused whatever this says.
    */
   readonly allowUrl?: (url: URL) => boolean | Promise<boolean>;
   /**
@@ -216,8 +219,7 @@ export declare function inlineDataUrls(
  * reads the host of the URL as written: no `localhost`, and no IP literal in a
  * loopback, private, link-local, multicast, reserved or documentation range,
  * or in an IPv6 range that carries an IPv4 address (IPv4-compatible, NAT64,
- * 6to4).  A host name is not resolved, so one that resolves to such an address
- * passes, and so does one that changes its address between the check and the
- * fetch (DNS rebinding).
+ * 6to4), and in IPv6 none outside the global unicast space.  A host name is not
+ * resolved here: `fromUrl` checks what it resolves to where its socket connects.
  */
 export declare function isPublicUrl(url: URL): boolean;

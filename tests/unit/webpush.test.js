@@ -26,11 +26,15 @@ const SUBSCRIPTION = {
   keys: { p256dh: browser.getPublicKey().toString('base64url'), auth: AUTH.toString('base64url') },
 };
 const publicLookup = async () => [{ address: '142.250.0.1', family: 4 }];
+// The fetch of the tests, which stubFetch stubs: given, the endpoint is checked before the
+// request, by the lookup passed in, as a fetch the application gives is.
+const fetch = (...args) => globalThis.fetch(...args);
 const transport = (config = {}) =>
   new WebPushTransport({
     vapid: VAPID,
     retries: 0,
     lookup: publicLookup,
+    fetch,
     now: () => NOW,
     ...config,
   });
@@ -234,6 +238,30 @@ describe('Web Push', () => {
       push({ to: { ...SUBSCRIPTION, endpoint: 'https://127.0.0.1/push' } }),
     );
     assert.strictEqual(requests.length, 1);
+  });
+
+  it('should check where the socket connects when no fetch is given, refusing this machine', async () => {
+    // Before (C90): the name was looked up to check it, then again by fetch, so a name that
+    // answered the check with a public address and the fetch with this machine was sent to.
+    const asked = [];
+    const local = async (hostname) => {
+      asked.push(hostname);
+      return [{ address: '127.0.0.1', family: 4 }];
+    };
+    const guarded = new WebPushTransport({
+      vapid: VAPID,
+      retries: 2,
+      lookup: local,
+      now: () => NOW,
+    });
+    const receipt = await guarded.send(push());
+    assert.strictEqual(receipt.successful, false);
+    assert.strictEqual(receipt.errors[0].category, 'invalid-recipient');
+    assert.strictEqual(receipt.errors[0].retryable, false);
+    assert.strictEqual(receipt.deliveryUnknown, undefined);
+    assert.match(receipt.errorMessages[0], /not a public HTTPS URL/);
+    // Once: by the socket, not retried.
+    assert.deepStrictEqual(asked, ['fcm.googleapis.com']);
   });
 
   it('should fail what a push service would refuse before any request', async (t) => {

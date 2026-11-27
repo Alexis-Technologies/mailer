@@ -14,6 +14,8 @@ const { readBytes } = require('../internal/body.js');
 const { checkMaxBytes, createAttachment, mediaTypeOf } = require('./attachment.js');
 const { DEFAULT_TYPE, extensionOfType, typeOfFilename } = require('./mime-types.js');
 const { isPublicUrl, resolvesPublic } = require('../internal/public-url.js');
+const { createGuardedFetch } = require('../internal/guarded-fetch.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 const { timerMs } = require('../internal/sleep.js');
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
@@ -99,7 +101,6 @@ const filenameOf = (url, contentType) => {
  * @throws {Error} If the server answers with an error or too many redirects.
  */
 const fromUrl = async (input, options = {}) => {
-  const fetch = options.fetch ?? globalThis.fetch;
   const maxBytes = checkMaxBytes(options.maxBytes);
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   if (!Number.isSafeInteger(maxRedirects) || maxRedirects < 0) {
@@ -111,16 +112,28 @@ const fromUrl = async (input, options = {}) => {
   if (typeof lookup !== 'function') {
     throw new MailerTypeError('lookup must be a function.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
-  const allowUrl = options.allowUrl ?? ((url) => resolvesPublic(url, lookup));
   const signal = signalOf(checkTimeout(options.timeout), options.signal);
   const origin = parseHttpUrl(input).origin;
   let url = parseHttpUrl(input);
+  const refusal = () =>
+    new MailerRangeError(`The attachment URL is not allowed: ${url.origin}`, {
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
+  // With neither a fetch nor a check of the application, the address a name
+  // resolves to is checked in the lookup of the socket that connects to it,
+  // which no DNS rebinding passes; the URL itself, an IP literal among them,
+  // before each request.
+  const isGuarded = options.fetch === undefined && options.allowUrl === undefined;
+  const fetch = isGuarded
+    ? createGuardedFetch({ lookup, refusal })
+    : (options.fetch ?? globalThis.fetch);
+  const allowUrl = isGuarded
+    ? isPublicUrl
+    : (options.allowUrl ?? ((target) => resolvesPublic(target, lookup)));
   for (let redirects = 0; ; redirects++) {
-    if (!(await allowUrl(url))) {
-      throw new MailerRangeError(`The attachment URL is not allowed: ${url.origin}`, {
-        code: 'ALX_ERR_NOT_ALLOWED',
-      });
-    }
+    // The check, which may look a name up, ends with the timeout and the
+    // caller's signal, as the request does.
+    if (!(await untilAborted(Promise.resolve(allowUrl(url)), signal))) throw refusal();
     // Headers such as Authorization go to the origin they were given for.
     const headers = url.origin === origin ? options.headers : undefined;
     const response = await fetch(url, { headers, redirect: 'manual', signal });

@@ -121,4 +121,4 @@ const resolvesPublic = async (url, lookup) => {
   return true;
 };
 
-module.exports = { isPublicUrl, resolvesPublic };
+module.exports = { isPrivateAddress, isPublicUrl, resolvesPublic };

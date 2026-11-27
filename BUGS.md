@@ -1138,3 +1138,12 @@ that fails without it; C for the channels):
   key of 1024 bits signed the tokens of FCM, RBM and Google Chat, against node-crypto-auth's
   rule that a key's length is bounded. RS256 takes RSA of 2048 bits or more
   (`ALX_ERR_INVALID_CONFIG`), what Google issues.
+- C90. attachments, webpush: the check of a URL a user gave resolved its name, then `fetch`
+  resolved it again, so a name that answered the check with a public address and the request
+  with this machine or the metadata of a cloud passed (DNS rebinding), a gap SECURITY.md named;
+  and the request went on the pool of the global `fetch`, which unchecked code shares. With
+  neither a `fetch` nor an `allowUrl` (`allowEndpoint`) of the application, the request goes
+  over `node:http`/`node:https` on an agent of its own (`internal/guarded-fetch.js`), whose
+  lookup refuses every address that is not public, so the address checked is the one connected
+  to; an IP literal, which no lookup sees, is checked before. The check of `fromUrl` that may
+  look a name up also ends with its timeout and its caller's signal.

@@ -238,4 +238,22 @@ describe('Runtime attachments', () => {
       'public.example.com',
     ]);
   });
+
+  it('should check the address a name gives in the lookup of the socket, with no fetch given', async (t) => {
+    // Without a fetch or an allowUrl, the name is looked up by the socket that connects, so the
+    // answer it connects to is the answer checked: a server on this machine, named by a lookup
+    // that says so, is refused, and nothing reaches it, on each runtime.
+    const { requests, url } = await server(t, (_request, response) => response.end('secret'));
+    const port = new URL(url).port;
+    const asked = [];
+    const lookup = async (hostname) => {
+      asked.push(hostname);
+      return [{ address: '127.0.0.1', family: 4 }];
+    };
+    await assert.rejects(fromUrl(`http://rebinding.example.com:${port}/a.txt`, { lookup }), {
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
+    assert.deepStrictEqual(asked, ['rebinding.example.com']);
+    assert.strictEqual(requests.length, 0);
+  });
 });

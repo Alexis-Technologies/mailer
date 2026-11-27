@@ -56,15 +56,17 @@ principles all of it is designed around:
   `fromUrl` checks every URL, redirects included, with `allowUrl`; it refuses a redirect from
   https to http, sends its headers to the first origin only and bounds time and bytes. `fromPath`
   with a `root` compares real paths, so a symbolic link cannot lead out of it.
-- **The default check of `fromUrl` refuses local addresses, written or resolved, but not DNS
-  rebinding.** It refuses `localhost`, `*.localhost` and an address in a loopback, private,
-  link-local (the cloud metadata address among them), carrier-grade NAT, multicast, reserved,
-  documentation or benchmarking range, and in the IPv6 forms that carry an IPv4 address
-  (IPv4-compatible `::/96`, NAT64 `64:ff9b::/96` and `64:ff9b:1::/48`, 6to4 `2002::/16`): an IP
-  literal as written (`isPublicUrl`), and every address a host name resolves to. A name that
-  answers the fetch with another address than it gave the check (DNS rebinding) passes: an
-  application that fetches URLs its users give passes a `fetch` that checks the address it
-  connects to. An `allowUrl` of the application replaces the check, resolution included.
+- **The default check of `fromUrl` and of Web Push refuses local addresses where the socket
+  connects, so DNS rebinding does not pass it.** It refuses `localhost`, `*.localhost` and an
+  address in a loopback, private, link-local (the cloud metadata address among them),
+  carrier-grade NAT, multicast, reserved, documentation or benchmarking range, in the IPv6 forms
+  that carry an IPv4 address (IPv4-compatible `::/96`, NAT64 `64:ff9b::/96` and
+  `64:ff9b:1::/48`, 6to4 `2002::/16`), and in IPv6 every address outside the global unicast
+  space `2000::/3`: an IP literal as written (`isPublicUrl`), and every address a host name
+  resolves to, in the lookup of the socket of the request, which goes over `node:https` on an
+  agent of its own. An application that passes its own `fetch` keeps the check before the
+  request, which a name answering the fetch otherwise passes; an `allowUrl` (`allowEndpoint`
+  for Web Push) replaces the check, resolution included.
 - **The sendmail command gets arguments, not a shell line.** The recipients follow `--`, none may
   start with `-`, and Bcc recipients go on the command line, never into the message.
 - **Credentials and personal data stay out of logs.** A transport shows `[REDACTED]` in place of

@@ -7,7 +7,7 @@
 const { Buffer } = require('node:buffer');
 const { lookup: dnsLookup } = require('node:dns').promises;
 const { InvalidMessageError } = require('../internal/channel/failure.js');
-const { resolvesPublic } = require('../internal/public-url.js');
+const { isPublicUrl, resolvesPublic } = require('../internal/public-url.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { timerMs } = require('../internal/sleep.js');
 const { untilAborted } = require('../internal/until-aborted.js');
@@ -68,7 +68,11 @@ const notificationOf = (message) => {
 
 const isAllowed = async (endpoint, config) => {
   if (config.allowEndpoint !== undefined) return (await config.allowEndpoint(endpoint)) === true;
-  return endpoint.protocol === 'https:' && resolvesPublic(endpoint, config.lookup ?? dnsLookup);
+  if (endpoint.protocol !== 'https:') return false;
+  // The guarded fetch checks the address a name gives where it connects; an
+  // IP literal, which no lookup sees, is checked here.
+  if (config.isGuarded) return isPublicUrl(endpoint);
+  return resolvesPublic(endpoint, config.lookup ?? dnsLookup);
 };
 
 // The check of an endpoint, which may look its name up, ends with the

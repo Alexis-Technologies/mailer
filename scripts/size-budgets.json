@@ -1,7 +1,7 @@
 {
   ".": 11,
   "./mime": 7.5,
-  "./attachments": 5,
+  "./attachments": 5.5,
   "./render": 3,
   "./templates": 16.5,
   "./webhooks": 5.5,
@@ -61,7 +61,7 @@
   "./slack": 10.5,
   "./discord": 10.5,
   "./fcm": 11.5,
-  "./webpush": 11,
+  "./webpush": 11.5,
   "./meta": 10.5,
   "./twilio": 10,
   "./aws-sms": 10.5,
