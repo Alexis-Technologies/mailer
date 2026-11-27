@@ -1035,3 +1035,8 @@ that fails without it; C for the channels):
   of a transport takes 0 and Infinity as none (bug 28), and FCM, RBM and a Chat app passed it
   none of theirs. Both are bounded by the timeout of the transport, `tokenSignalOf` of
   `internal/token-failure.js`, 0 and Infinity none.
+- C75. retry, pool, queue: a bug a transport threw was told from a failure of delivery by the
+  words of its message, so `this.config.connect is not a function` read as a failure of the
+  network and was retried or failed over, and `reading 'config'` as one of the configuration
+  and hidden in a receipt. A built-in error is a bug unless it carries a code or a cause
+  (`internal/programmer-error.js`), as `fetch failed`, Bun's fetch and refused input do.

@@ -27,6 +27,28 @@ describe('Internal', () => {
     }
   });
 
+  it('should tell a bug by its type, code and cause, not by the words of its message', () => {
+    const { isProgrammerError } = require('../../src/internal/programmer-error.js');
+    const { MailerTypeError } = require('../../src/core/errors.js');
+    const bun = Object.assign(new TypeError('Unable to connect'), { code: 'ConnectionRefused' });
+    for (const failure of [
+      fetchFailed('ECONNRESET'),
+      bun,
+      new MailerTypeError('The provider does not support it.', { code: 'ALX_ERR_UNSUPPORTED' }),
+      new Error('this.config.connect is not a function'),
+    ]) {
+      assert.strictEqual(isProgrammerError(failure), false, failure.message);
+    }
+    for (const bug of [
+      new TypeError('this.config.connect is not a function'),
+      new TypeError("Cannot read properties of undefined (reading 'config')"),
+      new RangeError('Invalid time value'),
+      new ReferenceError('network is not defined'),
+    ]) {
+      assert.strictEqual(isProgrammerError(bug), true, bug.message);
+    }
+  });
+
   const { isDeliveryUnknown } = require('../../src/internal/delivery-unknown.js');
   const { checkRequestOptions, checkSecureUrl } = require('../../src/internal/config.js');
   const {

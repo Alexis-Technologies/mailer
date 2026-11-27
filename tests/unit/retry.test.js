@@ -210,6 +210,29 @@ describe('Retry', () => {
     assert.strictEqual(calls, 3);
   });
 
+  it('should reject on a bug whose message holds a word of a category, never retry it', async () => {
+    // A bug is told by its type, its code and its cause, not by its words: "connect" is a word
+    // of the network, "config" of the configuration.
+    for (const bug of [
+      new TypeError('this.config.connect is not a function'),
+      new TypeError("Cannot read properties of undefined (reading 'config')"),
+      new RangeError('Invalid time value'),
+    ]) {
+      let calls = 0;
+      const buggy = {
+        id: 'base',
+        send: async () => {
+          calls++;
+          throw bug;
+        },
+        async *sendMany() {},
+      };
+      const transport = new RetryTransport(buggy, { maxAttempts: 3, wait: async () => {} });
+      await assert.rejects(transport.send(message()), (error) => error === bug);
+      assert.strictEqual(calls, 1, bug.message);
+    }
+  });
+
   it('should make the Message-ID pinned for every attempt with generateId', async () => {
     const ids = [];
     const base = sequence(failure(true), success);

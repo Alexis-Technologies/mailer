@@ -2,22 +2,17 @@
 // from a failure of delivery, for the decorators that rethrow the one and
 // report the other.
 
-const { classifyReceiptError } = require('../core/receipt.js');
-
 // The built-in errors of a bug in code, as opposed to a failure of delivery.
-// A network failure is also a TypeError under fetch ("fetch failed"), but its
-// causes classify it.
 const PROGRAMMER_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError];
 
-/**
- * Whether an error is a bug in code rather than a failure of delivery: a
- * built-in error of a bug that `classifyReceiptError` does not recognize.
- *
- * @internal
- */
+// A bug is told by its type and by what it carries, never by the words of its
+// message: "connect" or "config" in the text of a TypeError are as likely in a
+// bug as in a failure.  A failure of I/O carries a code (`ECONNRESET`, Bun's
+// `ConnectionRefused`, mailer's `ALX_ERR_*` of refused input) or a cause
+// (`fetch failed` keeps the socket error behind it); a bug carries neither.
 const isProgrammerError = (error) => {
   for (const type of PROGRAMMER_ERRORS) {
-    if (error instanceof type) return classifyReceiptError(error).category === 'unknown';
+    if (error instanceof type) return error.code === undefined && error.cause === undefined;
   }
   return false;
 };
