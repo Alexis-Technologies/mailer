@@ -48,7 +48,9 @@ const recordsOf = (bytes) => {
   const payload = payloadOf(bytes);
   if (isRecord(payload)) return Array.isArray(payload.events) ? payload.events : [payload];
   if (payload !== undefined) {
-    throw new WebhookVerificationError('payload', 'The body is not a list of Mailtrap events.');
+    throw new WebhookVerificationError('The body is not a list of Mailtrap events.', {
+      reason: 'payload',
+    });
   }
   const records = [];
   for (const line of Buffer.from(bytes).toString('utf8').split('\n')) {

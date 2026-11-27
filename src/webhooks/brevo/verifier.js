@@ -103,7 +103,7 @@ const createBrevoWebhookVerifier = (options = {}) => {
         if (isRecord(record)) events.push(eventOf(record));
       }
       if (events.length === 0) {
-        throw new WebhookVerificationError('payload', 'The body is not a Brevo event.');
+        throw new WebhookVerificationError('The body is not a Brevo event.', { reason: 'payload' });
       }
       return deliveryOf(events);
     }),

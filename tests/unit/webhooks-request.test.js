@@ -135,7 +135,7 @@ describe('Webhooks', () => {
   const refusal = (reason, status) => (error) => {
     assert.ok(error instanceof WebhookVerificationError, String(error));
     assert.strictEqual(error.reason, reason, error.message);
-    assert.strictEqual(error.status, status);
+    assert.strictEqual(error.statusCode, status);
     return true;
   };
   const resendEvent = JSON.stringify({
@@ -441,9 +441,12 @@ describe('Webhooks', () => {
   });
 
   it('should say in a refusal what to answer, a certificate not read asking for a retry', async () => {
-    assert.strictEqual(new WebhookVerificationError('signature', 'x').status, 401);
-    assert.strictEqual(new WebhookVerificationError('payload', 'x').status, 400);
-    assert.strictEqual(new WebhookVerificationError('topic', 'x', { status: 403 }).status, 403);
+    assert.strictEqual(new WebhookVerificationError('x', { reason: 'signature' }).statusCode, 401);
+    assert.strictEqual(new WebhookVerificationError('x', { reason: 'payload' }).statusCode, 400);
+    assert.strictEqual(
+      new WebhookVerificationError('x', { reason: 'topic', statusCode: 403 }).statusCode,
+      403,
+    );
     const offline = createSesWebhookVerifier({
       topicArns: [sns.TOPIC],
       now: () => Date.parse('2027-01-01T12:00:30Z'),
@@ -684,7 +687,7 @@ describe('Webhooks', () => {
         delivery = await resend.verify({ body: Buffer.concat(chunks), headers: req.headers });
       } catch (error) {
         if (!(error instanceof WebhookVerificationError)) throw error;
-        res.statusCode = error.status;
+        res.statusCode = error.statusCode;
         res.end();
         return;
       }

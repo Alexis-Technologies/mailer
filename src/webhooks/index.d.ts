@@ -31,24 +31,26 @@ export type WebhookVerificationReason =
  * The options of a {@link WebhookVerificationError}.
  */
 export interface WebhookVerificationErrorOptions extends ErrorOptions {
+  /** Why the request was refused. */
+  readonly reason: WebhookVerificationReason;
   /** The HTTP status to answer with, when it is not that of the reason. */
-  readonly status?: number;
+  readonly statusCode?: number;
 }
 
 /**
- * A request a verifier refused.  Answer the provider with `status`: 200 for
- * a `replay`, which arrived before; 503 for a `pending` request, and for a
- * signing certificate that could not be read, so that the provider tries
+ * A request a verifier refused.  Answer the provider with `statusCode`: 200
+ * for a `replay`, which arrived before; 503 for a `pending` request, and for
+ * a signing certificate that could not be read, so that the provider tries
  * again; 400 for a `payload` that cannot be read; 401 otherwise.
  */
 export declare class WebhookVerificationError extends Error {
   readonly reason: WebhookVerificationReason;
-  readonly status: number;
-  constructor(
-    reason: WebhookVerificationReason,
-    message: string,
-    options?: WebhookVerificationErrorOptions,
-  );
+  readonly statusCode: number;
+  /**
+   * @param message What failed.
+   * @param options The reason, the status to answer with and the cause.
+   */
+  constructor(message: string, options: WebhookVerificationErrorOptions);
 }
 
 /**

@@ -50,23 +50,23 @@ const STATUSES = new Map([
 ]);
 
 /**
- * A request a verifier refused: `reason` says why, and `status` what to
+ * A request a verifier refused: `reason` says why, and `statusCode` what to
  * answer the provider with.
  */
 class WebhookVerificationError extends Error {
   /**
-   * @param reason `signature`, `timestamp`, `replay`, `pending`, `payload`,
-   * `certificate`, `topic` or `credentials`.
    * @param message What failed.
-   * @param options The cause, and `status` when it is not that of the
-   * reason (200 for `replay`, 503 for `pending`, 400 for `payload`, 401
-   * otherwise).
+   * @param options `reason`: `signature`, `timestamp`, `replay`, `pending`,
+   * `payload`, `certificate`, `topic` or `credentials`; `statusCode` when it
+   * is not that of the reason (200 for `replay`, 503 for `pending`, 400 for
+   * `payload`, 401 otherwise); and `cause`.
    */
-  constructor(reason, message, options) {
+  constructor(message, options = {}) {
+    const { reason, statusCode } = options;
     super(message, options);
     this.name = 'WebhookVerificationError';
     this.reason = reason;
-    this.status = options?.status ?? STATUSES.get(reason) ?? 401;
+    this.statusCode = statusCode ?? STATUSES.get(reason) ?? 401;
   }
 }
 
@@ -453,17 +453,17 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
   const single = entries.length === 1;
   if (pending > 0) {
     throw new WebhookVerificationError(
-      'pending',
       single
         ? `The request ${storeKeyOf(entries[0].key)} is being handled by another delivery.`
         : 'The events of the batch are being handled by another delivery.',
+      { reason: 'pending' },
     );
   }
   throw new WebhookVerificationError(
-    'replay',
     single
       ? `The request ${storeKeyOf(entries[0].key)} was taken before.`
       : 'Every event of the batch was taken before.',
+    { reason: 'replay' },
   );
 };
 
@@ -494,7 +494,9 @@ const bodyBytesOf = (request, common) => {
   }
   const bytes = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
   if (bytes.length > common.maxBodyBytes) {
-    throw new WebhookVerificationError('payload', `The body is over ${common.maxBodyBytes} bytes.`);
+    throw new WebhookVerificationError(`The body is over ${common.maxBodyBytes} bytes.`, {
+      reason: 'payload',
+    });
   }
   return bytes;
 };
@@ -508,7 +510,8 @@ const parseJsonOf = (bytes) => {
   try {
     return JSON.parse(UTF8.decode(bytes));
   } catch (error) {
-    throw new WebhookVerificationError('payload', 'The body is not JSON in UTF-8.', {
+    throw new WebhookVerificationError('The body is not JSON in UTF-8.', {
+      reason: 'payload',
       cause: error,
     });
   }
@@ -543,8 +546,8 @@ const headerOf = (request, name) => {
 const checkTime = (atMs, common) => {
   if (!Number.isFinite(atMs) || Math.abs(common.now() - atMs) > common.toleranceMs) {
     throw new WebhookVerificationError(
-      'timestamp',
       `The request was signed more than ${common.toleranceMs} ms from now.`,
+      { reason: 'timestamp' },
     );
   }
 };
@@ -557,7 +560,9 @@ const checkTime = (atMs, common) => {
  */
 const checkSignedSeconds = (value, common, label) => {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) {
-    throw new WebhookVerificationError('timestamp', `The ${label} timestamp is not a number.`);
+    throw new WebhookVerificationError(`The ${label} timestamp is not a number.`, {
+      reason: 'timestamp',
+    });
   }
   checkTime(Number(value) * 1000, common);
 };
@@ -601,10 +606,14 @@ const hmacOf = (secret, parts) => {
 const checkHexSignature = (expected, given, label) => {
   const hex = given?.trim();
   if (hex === undefined || !HEX.test(hex)) {
-    throw new WebhookVerificationError('signature', `The request has no ${label} signature.`);
+    throw new WebhookVerificationError(`The request has no ${label} signature.`, {
+      reason: 'signature',
+    });
   }
   if (!equalBytes(expected, Buffer.from(hex, 'hex'))) {
-    throw new WebhookVerificationError('signature', `The ${label} signature does not match.`);
+    throw new WebhookVerificationError(`The ${label} signature does not match.`, {
+      reason: 'signature',
+    });
   }
 };
 
@@ -727,11 +736,13 @@ const checkBasicCredentials = (request, expected) => {
   const header = headerOf(request, 'authorization');
   const space = header === undefined ? -1 : header.indexOf(' ');
   if (space < 0 || header.slice(0, space).toLowerCase() !== 'basic') {
-    throw new WebhookVerificationError('credentials', 'The request has no Basic credentials.');
+    throw new WebhookVerificationError('The request has no Basic credentials.', {
+      reason: 'credentials',
+    });
   }
   const given = Buffer.from(header.slice(space + 1).trim(), 'base64');
   if (!equalSecrets(given, expected)) {
-    throw new WebhookVerificationError('credentials', 'The credentials do not match.');
+    throw new WebhookVerificationError('The credentials do not match.', { reason: 'credentials' });
   }
 };
 
@@ -871,7 +882,9 @@ const tokenCheckOf = (options, label) => {
   return (request) => {
     const given = headerOf(request, header);
     if (given === undefined || !equalSecrets(Buffer.from(given.trim(), 'utf8'), expected)) {
-      throw new WebhookVerificationError('credentials', 'The webhook token does not match.');
+      throw new WebhookVerificationError('The webhook token does not match.', {
+        reason: 'credentials',
+      });
     }
   };
 };

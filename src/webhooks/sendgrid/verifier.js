@@ -175,16 +175,22 @@ const createSendGridWebhookVerifier = (options = {}) => {
       const signature = headerOf(request, SIGNATURE);
       const timestamp = headerOf(request, TIMESTAMP);
       if (signature === undefined || timestamp === undefined) {
-        throw new WebhookVerificationError('signature', 'The request has no SendGrid signature.');
+        throw new WebhookVerificationError('The request has no SendGrid signature.', {
+          reason: 'signature',
+        });
       }
       const signed = Buffer.concat([Buffer.from(timestamp, 'utf8'), bytes]);
       if (!verifySignature('sha256', signed, key, Buffer.from(signature, 'base64'))) {
-        throw new WebhookVerificationError('signature', 'The SendGrid signature does not match.');
+        throw new WebhookVerificationError('The SendGrid signature does not match.', {
+          reason: 'signature',
+        });
       }
       checkSignedSeconds(timestamp, common, 'SendGrid');
       const payload = parseJsonOf(bytes);
       if (!Array.isArray(payload)) {
-        throw new WebhookVerificationError('payload', 'The body is not a list of SendGrid events.');
+        throw new WebhookVerificationError('The body is not a list of SendGrid events.', {
+          reason: 'payload',
+        });
       }
       // A batch SendGrid sends again keeps the ids of its events: those taken
       // before are left out, and a batch of nothing new is a replay.

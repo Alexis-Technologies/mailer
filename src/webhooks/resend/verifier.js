@@ -78,7 +78,9 @@ const checkSvixSignature = (request, bytes, key, common) => {
   const timestamp = headerOf(request, 'svix-timestamp') ?? headerOf(request, 'webhook-timestamp');
   const header = headerOf(request, 'svix-signature') ?? headerOf(request, 'webhook-signature');
   if (id === undefined || timestamp === undefined || header === undefined) {
-    throw new WebhookVerificationError('signature', 'The request has no Svix signature.');
+    throw new WebhookVerificationError('The request has no Svix signature.', {
+      reason: 'signature',
+    });
   }
   const expected = hmacOf(key, [`${id}.${timestamp}.`, bytes]);
   let matched = false;
@@ -87,7 +89,9 @@ const checkSvixSignature = (request, bytes, key, common) => {
     if (equalBytes(expected, Buffer.from(part.slice(3), 'base64'))) matched = true;
   }
   if (!matched) {
-    throw new WebhookVerificationError('signature', 'The Svix signature does not match.');
+    throw new WebhookVerificationError('The Svix signature does not match.', {
+      reason: 'signature',
+    });
   }
   checkSignedSeconds(timestamp, common, 'Svix');
   return id;
@@ -149,7 +153,9 @@ const createResendWebhookVerifier = (options = {}) => {
       const id = checkSvixSignature(request, bytes, key, common);
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload)) {
-        throw new WebhookVerificationError('payload', 'The body is not a Resend event.');
+        throw new WebhookVerificationError('The body is not a Resend event.', {
+          reason: 'payload',
+        });
       }
       return claimDelivery(common, [{ key: `resend:${id}`, events: eventsOf(payload, id) }]);
     }),

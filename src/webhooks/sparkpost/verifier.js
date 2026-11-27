@@ -128,10 +128,9 @@ const createSparkPostWebhookVerifier = (options = {}) => {
       checkBasicCredentials(request, expected);
       const payload = parseJsonOf(bytes);
       if (!Array.isArray(payload)) {
-        throw new WebhookVerificationError(
-          'payload',
-          'The body is not a list of SparkPost events.',
-        );
+        throw new WebhookVerificationError('The body is not a list of SparkPost events.', {
+          reason: 'payload',
+        });
       }
       const events = [];
       for (let index = 0; index < payload.length; index++) {

@@ -141,7 +141,7 @@ describe('Webhooks SendGrid', () => {
     const failing = verifier({
       replayStore: {
         reserve: () => {
-          throw new WebhookVerificationError('payload', 'store down');
+          throw new WebhookVerificationError('store down', { reason: 'payload' });
         },
         commit: () => {},
         release: () => {},

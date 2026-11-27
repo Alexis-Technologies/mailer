@@ -34,7 +34,7 @@ app.post('/webhooks/ses', express.raw({ type: '*/*' }), async (req, res) => {
     delivery = await ses.verify({ body: req.body, headers: req.headers });
   } catch (error) {
     if (!(error instanceof WebhookVerificationError)) throw error;
-    return res.sendStatus(error.status);
+    return res.sendStatus(error.statusCode);
   }
   try {
     if (delivery.confirmation) await subscriptions.review(delivery.confirmation);
@@ -50,9 +50,9 @@ app.post('/webhooks/ses', express.raw({ type: '*/*' }), async (req, res) => {
 ```
 
 A refused request throws a `WebhookVerificationError` whose `reason` says why,
-and whose `status` is what to answer the provider with:
+and whose `statusCode` is what to answer the provider with:
 
-| `reason` | `status` | |
+| `reason` | `statusCode` | |
 | --- | --- | --- |
 | `replay` | 200 | Taken before: the provider may stop. |
 | `pending` | 503 | Being handled by another delivery of it: the provider tries again. |

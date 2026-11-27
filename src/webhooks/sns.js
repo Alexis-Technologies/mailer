@@ -77,7 +77,7 @@ const stringToSign = (message, fields) => {
     const value = message[field];
     if (value === undefined && field === 'Subject') continue;
     if (typeof value !== 'string') {
-      throw new WebhookVerificationError('payload', `The SNS message has no ${field}.`);
+      throw new WebhookVerificationError(`The SNS message has no ${field}.`, { reason: 'payload' });
     }
     text += `${field}\n${value}\n`;
   }
@@ -94,8 +94,11 @@ const recordOf = (text) => {
   }
 };
 
-const certificateError = (message, cause, status) =>
-  new WebhookVerificationError('certificate', message, { cause, status });
+const certificateError = (message, cause, statusCode) => {
+  const options = { reason: 'certificate', statusCode };
+  if (cause !== undefined) options.cause = cause;
+  return new WebhookVerificationError(message, options);
+};
 
 // A certificate that could not be read may be read on the provider's next
 // delivery, so the answer asks for one.
@@ -165,17 +168,15 @@ const createCertificateCache = (fetchOption, trust, timeoutMs) => {
 const checkSignature = async (message, certificates, service, algorithms, common) => {
   const fields = SIGNED_FIELDS.get(message.Type);
   if (fields === undefined) {
-    throw new WebhookVerificationError(
-      'payload',
-      `The SNS message type ${message.Type} is unknown.`,
-    );
+    throw new WebhookVerificationError(`The SNS message type ${message.Type} is unknown.`, {
+      reason: 'payload',
+    });
   }
   const algorithm = algorithms.get(message.SignatureVersion);
   if (algorithm === undefined || typeof message.Signature !== 'string') {
-    throw new WebhookVerificationError(
-      'signature',
-      'The SNS signature version is unknown, or not taken.',
-    );
+    throw new WebhookVerificationError('The SNS signature version is unknown, or not taken.', {
+      reason: 'signature',
+    });
   }
   const url = message.SigningCertURL;
   if (typeof url !== 'string' || !service.isCertificateUrl(url)) {
@@ -195,7 +196,9 @@ const checkSignature = async (message, certificates, service, algorithms, common
   }
   const signature = Buffer.from(message.Signature, 'base64');
   if (!verifySignature(algorithm, Buffer.from(text, 'utf8'), certificate.publicKey, signature)) {
-    throw new WebhookVerificationError('signature', 'The SNS signature does not match.');
+    throw new WebhookVerificationError('The SNS signature does not match.', {
+      reason: 'signature',
+    });
   }
   certificates.keep(url, certificate);
 };
@@ -268,20 +271,21 @@ const createSnsVerifier = (options, service) => {
   return observed(common, service.provider, async (request) => {
     const message = parseJsonOf(bodyBytesOf(request, common));
     if (!isRecord(message) || typeof message.TopicArn !== 'string') {
-      throw new WebhookVerificationError('payload', 'The body is not an SNS message.');
+      throw new WebhookVerificationError('The body is not an SNS message.', { reason: 'payload' });
     }
     if (!topics.has(message.TopicArn)) {
-      throw new WebhookVerificationError('topic', `The topic ${message.TopicArn} is not taken.`);
+      throw new WebhookVerificationError(`The topic ${message.TopicArn} is not taken.`, {
+        reason: 'topic',
+      });
     }
     await checkSignature(message, certificates, service, algorithms, common);
     checkTime(Date.parse(message.Timestamp), common);
     const key = `${service.provider}:${message.MessageId}`;
     if (message.Type !== 'Notification') {
       if (!service.isSubscribeUrl(message.SubscribeURL)) {
-        throw new WebhookVerificationError(
-          'payload',
-          'The subscription URL is not of the service.',
-        );
+        throw new WebhookVerificationError('The subscription URL is not of the service.', {
+          reason: 'payload',
+        });
       }
       return claimDelivery(common, [{ key, events: [] }], {
         confirmation: {

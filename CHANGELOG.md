@@ -69,7 +69,10 @@ worker of 1.2 holds reads the same.
   answers, cause }` and `QueueLeaseLostError` `{ jobId }`. The errors of `./templates` take
   the whole message: `new TemplateNotFoundError(message, { template, tried, from })`,
   `new TemplateRenderError(message, { template, phase, engine, cause })` and
-  `new TemplateLoadError(message, { template, from, cause })`.
+  `new TemplateLoadError(message, { template, from, cause })`, and
+  `new WebhookVerificationError(message, { reason, statusCode, cause })`.
+- **Answer a refused webhook with `error.statusCode`:** the status a `WebhookVerificationError`
+  asks for was its `status`, the name an error of an HTTP status has in the Alexis libraries.
 - **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
   `QueueError` an enqueue throws for a key used before for another message.
 - **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
@@ -112,7 +115,9 @@ worker of 1.2 holds reads the same.
   (`QueueErrorOptions`), and `QueueLeaseLostError` its `jobId`, a field it now has. The errors
   of `./templates` take the message they wrote from their name, the names tried or the phase,
   and those in `options` (`TemplateNotFoundErrorOptions` holds `template` and `tried`,
-  `TemplateRenderErrorOptions` `template` and `phase`).
+  `TemplateRenderErrorOptions` `template` and `phase`). `WebhookVerificationError` of
+  `./webhooks` takes its `reason` in `options`, and the status to answer with is its
+  `statusCode`, in place of `status`, as alexiskills 1.2.0 names an HTTP status on an error.
 - **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
   that an invalid option, argument or message threw is a `MailerTypeError` or a
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:

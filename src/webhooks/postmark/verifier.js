@@ -136,7 +136,9 @@ const createPostmarkWebhookVerifier = (options = {}) => {
       checkBasicCredentials(request, expected);
       const record = parseJsonOf(bytes);
       if (!isRecord(record) || typeof record.RecordType !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a Postmark event.');
+        throw new WebhookVerificationError('The body is not a Postmark event.', {
+          reason: 'payload',
+        });
       }
       return deliveryOf([eventOf(record)]);
     }),

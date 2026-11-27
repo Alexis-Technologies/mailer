@@ -116,10 +116,14 @@ const validationOf = (payload) => {
     !isRecord(data) ||
     stringOf(data.validationCode) === undefined
   ) {
-    throw new WebhookVerificationError('payload', 'The body is not a validation event.');
+    throw new WebhookVerificationError('The body is not a validation event.', {
+      reason: 'payload',
+    });
   }
   if (data.validationUrl !== undefined && !isEventGridUrl(data.validationUrl)) {
-    throw new WebhookVerificationError('payload', 'The validation URL is not of Event Grid.');
+    throw new WebhookVerificationError('The validation URL is not of Event Grid.', {
+      reason: 'payload',
+    });
   }
   return { validationCode: data.validationCode, validationUrl: data.validationUrl };
 };
@@ -141,10 +145,9 @@ const createAzureWebhookVerifier = (options = {}) => {
       checkToken(request);
       const payload = parseJsonOf(bytes);
       if (!Array.isArray(payload)) {
-        throw new WebhookVerificationError(
-          'payload',
-          'The body is not a list of Event Grid events.',
-        );
+        throw new WebhookVerificationError('The body is not a list of Event Grid events.', {
+          reason: 'payload',
+        });
       }
       const entries = [];
       for (const record of payload) {

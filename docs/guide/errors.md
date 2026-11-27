@@ -72,7 +72,7 @@ the codes `src/` throws equal.
   `queue.hash_mismatch`, `queue.signature_invalid`, `queue.codec_missing`, `queue.codec_failed`)
   are thrown by `parseJob` and are the codes of a job's failure too, which a store and the audit
   keep: they keep their format until 3.0 (see [the queue](/guide/queue#codes)). A
-  `WebhookVerificationError` (`./webhooks`) has a `reason` and the `status` to answer with.
+  `WebhookVerificationError` (`./webhooks`) has a `reason` and the `statusCode` to answer with.
 - Codes that are data, not thrown, keep their format: the `category` and `code` of a receipt's
   errors, which say why a send failed (the provider's own codes among them), the codes of a job's
   outcome and of its audit events, which stores keep, and the codes of process warnings and log

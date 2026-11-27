@@ -36,13 +36,19 @@ const recordOf = (bytes) => {
   try {
     text = UTF8.decode(bytes);
   } catch (error) {
-    throw new WebhookVerificationError('payload', 'The body is not UTF-8.', { cause: error });
+    throw new WebhookVerificationError('The body is not UTF-8.', {
+      reason: 'payload',
+      cause: error,
+    });
   }
   if (text.trimStart().startsWith('{')) {
     try {
       return JSON.parse(text);
     } catch (error) {
-      throw new WebhookVerificationError('payload', 'The body is not JSON.', { cause: error });
+      throw new WebhookVerificationError('The body is not JSON.', {
+        reason: 'payload',
+        cause: error,
+      });
     }
   }
   const record = Object.create(null);
@@ -98,7 +104,9 @@ const createSmtp2goWebhookVerifier = (options = {}) => {
       checkBasicCredentials(request, expected);
       const record = recordOf(bytes);
       if (!isRecord(record) || typeof record.event !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not an SMTP2GO event.');
+        throw new WebhookVerificationError('The body is not an SMTP2GO event.', {
+          reason: 'payload',
+        });
       }
       return deliveryOf([eventOf(record)]);
     }),

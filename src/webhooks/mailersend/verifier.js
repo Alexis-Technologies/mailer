@@ -99,7 +99,9 @@ const createMailerSendWebhookVerifier = (options = {}) => {
       checkBodyHmac(request, bytes, 'signature', secret, 'MailerSend');
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload) || typeof payload.type !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a MailerSend event.');
+        throw new WebhookVerificationError('The body is not a MailerSend event.', {
+          reason: 'payload',
+        });
       }
       const event = eventOf(payload);
       const entries = [{ key: `mailersend:${event.id}`, events: [event] }];

@@ -44,7 +44,9 @@ const SIGNATURE = /^t=(\d+),v1=([0-9a-f]+)$/i;
 const checkSignature = (request, bytes, secret, common) => {
   const match = SIGNATURE.exec(headerOf(request, 'x-lettermint-signature')?.trim() ?? '');
   if (match === null) {
-    throw new WebhookVerificationError('signature', 'The request has no Lettermint signature.');
+    throw new WebhookVerificationError('The request has no Lettermint signature.', {
+      reason: 'signature',
+    });
   }
   checkHexSignature(hmacOf(secret, [`${match[1]}.`, bytes]), match[2], 'Lettermint');
   checkSignedSeconds(match[1], common, 'Lettermint');
@@ -102,7 +104,9 @@ const createLettermintWebhookVerifier = (options = {}) => {
       checkSignature(request, bytes, secret, common);
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload) || typeof payload.id !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a Lettermint event.');
+        throw new WebhookVerificationError('The body is not a Lettermint event.', {
+          reason: 'payload',
+        });
       }
       return claimDelivery(common, [
         { key: `lettermint:${payload.id}`, events: [eventOf(payload)] },

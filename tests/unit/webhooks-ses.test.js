@@ -485,7 +485,7 @@ describe('Webhooks SES', () => {
     for (let index = 0; index < 4; index++) reads.push(ses.verify(request(message(index))));
     await assert.rejects(ses.verify(request(message(4))), (error) => {
       assert.strictEqual(error.reason, 'certificate');
-      assert.strictEqual(error.status, 503);
+      assert.strictEqual(error.statusCode, 503);
       return true;
     });
     assert.strictEqual(waiting.length, 4);
@@ -533,7 +533,7 @@ describe('Webhooks SES', () => {
     });
     await assert.rejects(
       slow.verify(request(notification({ eventType: 'Send', mail: mail() }))),
-      (error) => error.reason === 'certificate' && error.status === 503,
+      (error) => error.reason === 'certificate' && error.statusCode === 503,
     );
   });
 });

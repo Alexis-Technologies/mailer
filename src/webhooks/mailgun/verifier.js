@@ -105,7 +105,9 @@ const createMailgunWebhookVerifier = (options = {}) => {
       const timestamp = stringOf(signature?.timestamp);
       const token = stringOf(signature?.token);
       if (timestamp === undefined || token === undefined) {
-        throw new WebhookVerificationError('signature', 'The request has no Mailgun signature.');
+        throw new WebhookVerificationError('The request has no Mailgun signature.', {
+          reason: 'signature',
+        });
       }
       checkHexSignature(
         hmacOf(signingKey, [timestamp + token]),
@@ -115,7 +117,7 @@ const createMailgunWebhookVerifier = (options = {}) => {
       checkSignedSeconds(timestamp, common, 'Mailgun');
       const data = payload['event-data'];
       if (!isRecord(data)) {
-        throw new WebhookVerificationError('payload', 'The body has no Mailgun event.');
+        throw new WebhookVerificationError('The body has no Mailgun event.', { reason: 'payload' });
       }
       return claimDelivery(common, [{ key: `mailgun:${token}`, events: [eventOf(data, token)] }]);
     }),

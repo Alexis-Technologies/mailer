@@ -90,7 +90,9 @@ const createMailerooWebhookVerifier = (options = {}) => {
       checkBodyHmac(request, bytes, 'x-maileroo-signature', secret, 'Maileroo');
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload) || typeof payload.event_id !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a Maileroo event.');
+        throw new WebhookVerificationError('The body is not a Maileroo event.', {
+          reason: 'payload',
+        });
       }
       const entries = [{ key: `maileroo:${payload.event_id}`, events: eventsOf(payload) }];
       return claimDelivery(common, entries, {}, DAY_REPLAY_TTL_MS);
