@@ -339,9 +339,9 @@ const since = (start) => Math.round((performance.now() - start) * 1000) / 1000;
 // comes first: what it waits for goes on, for the renders that share it, and
 // is not kept if it hangs.  The timer keeps the process, as its caller waits.
 const inTime = (config, checked, rendering) => {
-  const timeout = config.renderTimeoutMilliseconds;
+  const timeoutMs = config.renderTimeoutMilliseconds;
   const { signal } = checked;
-  if (!hasTimeout(timeout) && signal === undefined) return rendering;
+  if (!hasTimeout(timeoutMs) && signal === undefined) return rendering;
   return new Promise((resolve, reject) => {
     let timer = null;
     const onAbort = () => {
@@ -352,16 +352,16 @@ const inTime = (config, checked, rendering) => {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
     };
-    if (hasTimeout(timeout)) {
+    if (hasTimeout(timeoutMs)) {
       timer = setTimeout(() => {
         settle();
         reject(
-          renderError(checked.template, 'timeout', `It took over ${timeout} ms.`, {
+          renderError(checked.template, 'timeout', `It took over ${timeoutMs} ms.`, {
             requested: checked.template,
             locale: checked.locale,
           }),
         );
-      }, timerMs(timeout));
+      }, timerMs(timeoutMs));
     }
     signal?.addEventListener('abort', onAbort, { once: true });
     rendering.then(resolve, reject).finally(settle);

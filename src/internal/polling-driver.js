@@ -284,14 +284,14 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
   return {
     async close(closeOptions = {}) {
       stopping.abort();
-      const timeout = closeOptions.timeoutMilliseconds ?? 30_000;
+      const timeoutMs = closeOptions.timeoutMilliseconds ?? 30_000;
       // The jobs still running past the timeout are told to stop: one not
       // yet sent goes back. One that does not hear it is left, its lease to
       // run out, after as long again.
-      if ((await settledWithin(all, timeout)) === 'timeout') {
+      if ((await settledWithin(all, timeoutMs)) === 'timeout') {
         jobs.abort(new DOMException('The consumer closed.', 'AbortError'));
-        if ((await settledWithin(all, timeout)) === 'timeout') {
-          log.write('warn', () => ({ timeoutMilliseconds: timeout }), 'queue.close_abandoned');
+        if ((await settledWithin(all, timeoutMs)) === 'timeout') {
+          log.write('warn', () => ({ timeoutMilliseconds: timeoutMs }), 'queue.close_abandoned');
         }
       }
       outerSignal?.removeEventListener('abort', onOuterAbort);

@@ -52,9 +52,9 @@ const createGoogleAuth = (options) => {
   const scope = options.scopes.join(' ');
   const tokenUrl = options.tokenUrl ?? TOKEN_URL;
   checkSecureUrl(tokenUrl, 'tokenUrl');
-  const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = options.timeout ?? DEFAULT_TIMEOUT_MS;
   // 0 and Infinity mean none, as for the requests of the transport.
-  if (typeof timeout !== 'number' || !(timeout >= 0)) {
+  if (typeof timeoutMs !== 'number' || !(timeoutMs >= 0)) {
     throw new MailerRangeError(
       'The timeout of a token request must be a number of milliseconds, 0 for none.',
       { code: 'ALX_ERR_INVALID_CONFIG' },
@@ -83,7 +83,7 @@ const createGoogleAuth = (options) => {
         },
         body: new URLSearchParams({ grant_type: GRANT_TYPE, assertion }).toString(),
         redirect: 'manual',
-        signal: tokenSignalOf(timeout),
+        signal: tokenSignalOf(timeoutMs),
       });
     } catch (error) {
       throw markUnsent(error);

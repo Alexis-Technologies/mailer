@@ -259,8 +259,8 @@ const settleFailure = async (run, receipt, code) => {
     message: data,
   });
   let { outcome } = decided;
-  const generic = outcome.code === 'queue.attempts_exhausted' || outcome.code === 'queue.expired';
-  if (code !== undefined && !generic) outcome = { ...outcome, code };
+  const isGeneric = outcome.code === 'queue.attempts_exhausted' || outcome.code === 'queue.expired';
+  if (code !== undefined && !isGeneric) outcome = { ...outcome, code };
   if (outcome.type === 'retry') {
     const retryAt = new Date(config.now() + outcome.delayMilliseconds).toISOString();
     await emit(run, 'queued', { error: decided.error, retryAt }, job.attempt + 1);

@@ -522,15 +522,15 @@ class SmtpConnection {
   // Opens the connection through the `connect` of the caller, within the
   // connection timeout, and over it the TLS of `secure: true`.
   async connectThrough(signal) {
-    const timeout = new AbortController();
+    const timeoutController = new AbortController();
     const timer = setTimeout(
-      () => timeout.abort(new TypeError('Connection timeout.')),
+      () => timeoutController.abort(new TypeError('Connection timeout.')),
       timerMs(this.config.connectionTimeout),
     );
     const combined =
       signal === undefined || signal === null
-        ? timeout.signal
-        : AbortSignal.any([timeout.signal, signal]);
+        ? timeoutController.signal
+        : AbortSignal.any([timeoutController.signal, signal]);
     let tunnel = undefined;
     try {
       tunnel = await this.config.connect({

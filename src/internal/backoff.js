@@ -19,8 +19,8 @@ const retryAfterOf = (failure) => {
   if (isReceiptError(failure)) return failure.retryAfterMilliseconds;
   if (failure.errors === undefined || failure.errors === null) return undefined;
   for (const error of failure.errors) {
-    const delay = error.retryAfterMilliseconds;
-    if (delay !== undefined && delay !== null) return delay;
+    const delayMs = error.retryAfterMilliseconds;
+    if (delayMs !== undefined && delayMs !== null) return delayMs;
   }
   return undefined;
 };

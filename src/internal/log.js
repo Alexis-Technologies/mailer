@@ -58,7 +58,7 @@ const createLog = (logger, bindings) => {
     );
   };
   const bound = childOf(logger, bindings, tell);
-  const merge = bound === logger;
+  const shouldMerge = bound === logger;
   const isEnabled = (level) => {
     if (typeof bound[level] !== 'function') return false;
     try {
@@ -78,7 +78,7 @@ const createLog = (logger, bindings) => {
       if (!isEnabled(level)) return;
       const built = typeof properties === 'function' ? properties() : properties;
       try {
-        bound[level](merge ? { ...bindings, ...built } : built, message);
+        bound[level](shouldMerge ? { ...bindings, ...built } : built, message);
       } catch (error) {
         tell(error);
       }

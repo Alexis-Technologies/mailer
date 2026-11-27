@@ -54,9 +54,9 @@ const createBullMQBackoffStrategy = (fallback) => {
   }
   return (attemptsMade, type, error, job) => {
     if (type === MAILER_BACKOFF_TYPE) {
-      const delay = typeof error === 'object' && error !== null ? delays.get(error) : undefined;
+      const delayMs = typeof error === 'object' && error !== null ? delays.get(error) : undefined;
       // A failure the processor did not decide, such as an error BullMQ made.
-      return delay ?? 1000 * attemptsMade;
+      return delayMs ?? 1000 * attemptsMade;
     }
     if (fallback !== undefined) return fallback(attemptsMade, type, error, job);
     throw new MailerTypeError(

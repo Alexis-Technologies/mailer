@@ -46,11 +46,11 @@ const write = (writer, value) => {
     return void writer.write(']');
   }
   writer.write('{');
-  let first = true;
+  let isFirst = true;
   for (const key of Object.keys(value).toSorted()) {
     if (value[key] === undefined) continue;
-    writer.write(`${first ? '' : ','}${JSON.stringify(key)}:`);
-    first = false;
+    writer.write(`${isFirst ? '' : ','}${JSON.stringify(key)}:`);
+    isFirst = false;
     write(writer, value[key]);
   }
   writer.write('}');

@@ -24,14 +24,14 @@ const jobOf = (job) => ({
 
 // A job given back, by the means its version of BullMQ has.
 const release = async (job, token, outcome, now) => {
-  const delay = outcome.delayMilliseconds;
+  const delayMs = outcome.delayMilliseconds;
   if (
     token !== undefined &&
-    delay !== undefined &&
-    delay > 0 &&
+    delayMs !== undefined &&
+    delayMs > 0 &&
     typeof job.moveToDelayed === 'function'
   ) {
-    await job.moveToDelayed(now() + delay, token);
+    await job.moveToDelayed(now() + delayMs, token);
     throw namedError('DelayedError', 'Released to the queue.');
   }
   if (token !== undefined && typeof job.moveToWait === 'function') {
@@ -40,7 +40,7 @@ const release = async (job, token, outcome, now) => {
   }
   // Without a token, a retry, which spends the attempt.
   throw retryError({
-    delayMilliseconds: Math.max(1000, delay ?? 0),
+    delayMilliseconds: Math.max(1000, delayMs ?? 0),
     code: 'queue.released',
     reason: 'released to the queue',
   });

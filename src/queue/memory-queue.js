@@ -208,10 +208,12 @@ class MemorySource {
     this.#active -= 1;
     this.#open -= 1;
     entry.finishedSeq = this.#finishedSeq++;
-    const completed = state === 'completed';
-    const seconds = completed ? this.#config.dedupeWindowSeconds : this.#config.retainFailedSeconds;
+    const isCompleted = state === 'completed';
+    const seconds = isCompleted
+      ? this.#config.dedupeWindowSeconds
+      : this.#config.retainFailedSeconds;
     entry.expireAt = now + seconds * 1000;
-    (completed ? this.#completed : this.#failed).ids.push(entry.id);
+    (isCompleted ? this.#completed : this.#failed).ids.push(entry.id);
     this.#sweep(now);
     this.#notify();
   }
@@ -301,8 +303,8 @@ class MemorySource {
 
   #holds(lease) {
     const entry = this.jobs.get(lease?.job?.id);
-    const held = entry !== undefined && entry.state === 'active' && entry.token === lease.token;
-    return held ? entry : undefined;
+    const isHeld = entry !== undefined && entry.state === 'active' && entry.token === lease.token;
+    return isHeld ? entry : undefined;
   }
 
   // A job whose lease ran out comes back, its attempt run again.

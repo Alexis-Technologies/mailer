@@ -121,7 +121,7 @@ const convertMessage = async (message, config, signal) => {
       `the transport sends messages of discord, not of ${message.channel ?? 'email'}.`,
     );
   }
-  const toWebhook = message.to === undefined;
+  const isToWebhook = message.to === undefined;
   for (const id of [message.to, message.thread]) {
     if (id !== undefined && !SNOWFLAKE.test(id)) {
       throw invalid('a channel or a thread is named by its id, of decimal digits.');
@@ -148,10 +148,10 @@ const convertMessage = async (message, config, signal) => {
     if (message.payload?.components !== undefined) {
       throw invalid('give the buttons in the components of the payload, or neither.');
     }
-    fields.components = componentsOf(message.buttons, toWebhook);
+    fields.components = componentsOf(message.buttons, isToWebhook);
   }
   if (message.priority === 'low') fields.flags = SUPPRESS_NOTIFICATIONS;
-  if (!toWebhook) {
+  if (!isToWebhook) {
     fields.nonce = nonceOf(message, config);
     fields.enforce_nonce = true;
   }
@@ -170,7 +170,7 @@ const convertMessage = async (message, config, signal) => {
     media.files.length > 0;
   if (!hasBody) throw invalid('a message needs a text, embeds, components or files.');
   return {
-    toWebhook,
+    toWebhook: isToWebhook,
     channelId: message.thread ?? message.to,
     thread: message.thread,
     hasButtons: fields.components !== undefined,

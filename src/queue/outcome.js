@@ -68,8 +68,9 @@ const outcomeOfFailure = (receipt, job, config) => {
   if (receipt.deliveryUnknown === true || decided === 'delivery_unknown') {
     return { outcome: { type: 'fail', code, reason }, state: 'delivery_unknown', error };
   }
-  const operator = OPERATOR.has(error.category);
-  const retryable = decided === undefined ? operator || isRetryable(receipt) : decided === 'retry';
+  const isOperator = OPERATOR.has(error.category);
+  const retryable =
+    decided === undefined ? isOperator || isRetryable(receipt) : decided === 'retry';
   if (!retryable) return { outcome: { type: 'fail', code, reason }, state: 'failed', error };
   if (job.attempt >= job.maxAttempts) {
     return {
@@ -78,10 +79,10 @@ const outcomeOfFailure = (receipt, job, config) => {
       error,
     };
   }
-  const delay = operator
+  const delayMs = isOperator
     ? config.operatorDelayMilliseconds
     : retryDelayOf(job.attempt, receipt, config);
-  if (config.expiresAt !== undefined && config.now() + delay > config.expiresAt) {
+  if (config.expiresAt !== undefined && config.now() + delayMs > config.expiresAt) {
     return {
       outcome: { type: 'fail', code: 'queue.expired', reason: `${code}: ${reason}` },
       state: expiredStateOf(config.message),
@@ -100,7 +101,7 @@ const outcomeOfFailure = (receipt, job, config) => {
     scope = 'tenant';
   }
   return {
-    outcome: { type: 'retry', delayMilliseconds: delay, code, reason, scope },
+    outcome: { type: 'retry', delayMilliseconds: delayMs, code, reason, scope },
     state: 'queued',
     error,
   };

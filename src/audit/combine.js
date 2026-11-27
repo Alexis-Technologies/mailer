@@ -11,8 +11,8 @@ const combineAuditSinks = (...sinks) => {
     }
   }
   // `has`, when a sink can tell: an event any of them holds was written.
-  let readable = false;
-  for (const sink of sinks) readable ||= typeof sink.has === 'function';
+  let isReadable = false;
+  for (const sink of sinks) isReadable ||= typeof sink.has === 'function';
   // Tells each sink, whatever another threw, then throws what they threw.
   const tellEach = async (tell) => {
     const errors = [];
@@ -37,7 +37,7 @@ const combineAuditSinks = (...sinks) => {
         for (const event of events) await sink.append(event, context);
       }),
   };
-  if (readable) {
+  if (isReadable) {
     combined.has = async (id) => {
       for (const sink of sinks) {
         if (typeof sink.has === 'function' && (await sink.has(id))) return true;

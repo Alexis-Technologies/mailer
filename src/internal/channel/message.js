@@ -357,8 +357,8 @@ const buildChannelMessage = (input, options, strict) => {
   const keys = Object.keys(input);
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
-    const known = COMMON.has(key) || own?.has(key) === true;
-    if (input[key] !== undefined && !known) {
+    const isKnown = COMMON.has(key) || own?.has(key) === true;
+    if (input[key] !== undefined && !isKnown) {
       throwTypeError(`A message of ${channel} takes no ${key}.`);
     }
   }

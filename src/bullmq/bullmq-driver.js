@@ -184,10 +184,10 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
   const workerOptions = config.workerOptions;
   // A retry of the whole queue needs BullMQ's limiter, which the manual
   // rate limit takes effect through.
-  const limited = workerOptions.limiter !== undefined;
+  const isLimited = workerOptions.limiter !== undefined;
   // The queue's rateLimit, or the worker's in a BullMQ that has it there.
   const holder = {};
-  const rateLimit = limited
+  const rateLimit = isLimited
     ? (milliseconds) =>
         typeof queue.rateLimit === 'function'
           ? queue.rateLimit(milliseconds)
@@ -237,14 +237,14 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
     worker,
     async close(closeOptions = {}) {
       consumeOptions.signal?.removeEventListener('abort', onAbort);
-      const timeout = closeOptions.timeoutMilliseconds ?? 30_000;
+      const timeoutMs = closeOptions.timeoutMilliseconds ?? 30_000;
       const closing = worker.close();
-      if ((await settledWithin(closing, timeout)) === 'timeout') {
+      if ((await settledWithin(closing, timeoutMs)) === 'timeout') {
         // The jobs in flight are told to stop: one not yet sent goes back.
         processor.shutdown(new DOMException('The worker closed.', 'AbortError'));
         worker.cancelAllJobs?.('The worker closed.');
-        if ((await settledWithin(closing, timeout)) === 'timeout') {
-          log.write('warn', () => ({ timeoutMilliseconds: timeout }), 'queue.close_abandoned');
+        if ((await settledWithin(closing, timeoutMs)) === 'timeout') {
+          log.write('warn', () => ({ timeoutMilliseconds: timeoutMs }), 'queue.close_abandoned');
         }
       }
     },

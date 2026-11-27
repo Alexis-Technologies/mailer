@@ -91,7 +91,7 @@ const drainAdmitted = async (run, each, unsent) => {
 };
 
 const sendRun = async function* (transport, run, options, gate) {
-  let failed = false;
+  let hasFailed = false;
   try {
     for await (const receipt of transport.sendMany(feedRun(run, gate), options)) {
       // The answers in place before the message this receipt is for go first.
@@ -103,14 +103,14 @@ const sendRun = async function* (transport, run, options, gate) {
       yield gate.settle === undefined ? receipt : await gate.settle(receipt, slot?.admitted);
     }
   } catch (error) {
-    failed = true;
+    hasFailed = true;
     const fail = gate.fail === undefined ? undefined : (admitted) => gate.fail(error, admitted);
     await drainAdmitted(run, fail, gate.unsent);
     throw error;
   } finally {
     // The caller stopped reading, or the transport answered fewer messages
     // than it was handed: those it was handed are neither settled nor failed.
-    if (!failed) await drainAdmitted(run, gate.abandon, gate.unsent);
+    if (!hasFailed) await drainAdmitted(run, gate.abandon, gate.unsent);
   }
 };
 

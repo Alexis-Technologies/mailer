@@ -27,13 +27,13 @@ const sendConcurrently = async function* (messages, limit, send, signal) {
   const iterator = readItems(messages);
   const pending = [];
   let head = 0;
-  let done = false;
+  let isDone = false;
   try {
     while (true) {
-      while (!done && pending.length - head < limit) {
+      while (!isDone && pending.length - head < limit) {
         const item = await iterator.next();
         if (item.done) {
-          done = true;
+          isDone = true;
         } else {
           signal?.throwIfAborted();
           const sending = send(item.value);

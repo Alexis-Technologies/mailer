@@ -150,9 +150,9 @@ class TeeTransport {
       });
     }
     // A detached mirror outlives the caller's signal; an awaited one follows it.
-    const timeout = AbortSignal.timeout(timerMs(this.config.timeout));
+    const timeoutSignal = AbortSignal.timeout(timerMs(this.config.timeout));
     const mirrorSignal =
-      detached || signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+      detached || signal === undefined ? timeoutSignal : AbortSignal.any([signal, timeoutSignal]);
     if (detached) this.#pending++;
     // A mirror whose send throws rather than rejects fails as one that rejects.
     let started = null;

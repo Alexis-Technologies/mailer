@@ -199,13 +199,13 @@ const observed = (common, provider, verify) => {
     try {
       delivery = await verify(request);
     } catch (error) {
-      const refused = error instanceof WebhookVerificationError;
+      const isRefused = error instanceof WebhookVerificationError;
       tell(
         listener,
         {
           provider,
-          status: refused ? 'refused' : 'error',
-          reason: refused ? error.reason : undefined,
+          status: isRefused ? 'refused' : 'error',
+          reason: isRefused ? error.reason : undefined,
           events: 0,
           durationMs: performance.now() - started,
         },
@@ -323,17 +323,17 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
     );
   }
   if (delivery.reserved > 0 || done + pending === 0) return delivery;
-  const single = entries.length === 1;
+  const isSingle = entries.length === 1;
   if (pending > 0) {
     throw new WebhookVerificationError(
-      single
+      isSingle
         ? `The request ${storeKeyOf(entries[0].key)} is being handled by another delivery.`
         : 'The events of the batch are being handled by another delivery.',
       { reason: 'pending' },
     );
   }
   throw new WebhookVerificationError(
-    single
+    isSingle
       ? `The request ${storeKeyOf(entries[0].key)} was taken before.`
       : 'Every event of the batch was taken before.',
     { reason: 'replay' },

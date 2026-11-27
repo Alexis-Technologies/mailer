@@ -100,10 +100,10 @@ const normalizePhone = (input, options = {}) => {
   }
   if (typeof input !== 'string') return undefined;
   const text = input.trim();
-  const plus = text.startsWith('+');
-  let digits = digitsOf(plus ? text.slice(1) : text);
+  const hasPlus = text.startsWith('+');
+  let digits = digitsOf(hasPlus ? text.slice(1) : text);
   if (digits === undefined || digits === '') return undefined;
-  let international = plus;
+  let international = hasPlus;
   if (!international) {
     const prefix = prefixOf(digits, country);
     if (prefix !== undefined) {

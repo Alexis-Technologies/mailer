@@ -61,12 +61,12 @@ const namesOf = function* (base, extensions) {
     yield base;
     return;
   }
-  let empty = false;
+  let isEmpty = false;
   for (const extension of extensions) {
-    if (extension === '') empty = true;
+    if (extension === '') isEmpty = true;
     yield base + extension;
   }
-  if (!empty) yield base;
+  if (!isEmpty) yield base;
 };
 
 // The names an include may be, in the order they are tried: as joined, then
