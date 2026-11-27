@@ -232,6 +232,33 @@ describe('SMTP', () => {
     }
   });
 
+  it('should refuse a timeout that is no number above 0, and wait out an infinite one', async (t) => {
+    for (const timeout of [0, -1, Number.NaN, '60000']) {
+      for (const name of ['connectionTimeout', 'socketTimeout']) {
+        assert.throws(() => new SmtpTransport({ host: 'localhost', [name]: timeout }), {
+          name: 'MailerTypeError',
+          code: 'ALX_ERR_INVALID_CONFIG',
+          message: new RegExp(`^${name} must be a number of milliseconds above 0`),
+        });
+      }
+    }
+    // An Infinity past the longest timer of Node is waited out, not fired at once.
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (warning) => warnings.push(`${warning}`));
+    const server = new MockSmtpServer();
+    const port = await server.start();
+    t.after(() => server.stop());
+    const transport = new SmtpTransport({
+      host: 'localhost',
+      port,
+      pool: false,
+      socketTimeout: Infinity,
+    });
+    const receipt = await transport.send(message());
+    assert.strictEqual(receipt.successful, true, receipt.errorMessages?.join());
+    assert.deepStrictEqual(warnings, []);
+  });
+
   it('should fail the send on a rejection after DATA', async () => {
     const server = new MockSmtpServer();
     const port = await server.start();

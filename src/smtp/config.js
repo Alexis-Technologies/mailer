@@ -9,6 +9,20 @@ const os = require('node:os');
 const { MailerTypeError } = require('../core/errors.js');
 const { checkDkimConfig } = require('../mime/dkim/types.js');
 
+// A timeout in milliseconds above zero; Infinity is the longest a timer of
+// Node waits (timerMs), not none.
+const checkTimeout = (value, name) => {
+  if (typeof value !== 'number' || !(value > 0)) {
+    throw new MailerTypeError(
+      `${name} must be a number of milliseconds above 0: ${String(value)}`,
+      {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      },
+    );
+  }
+  return value;
+};
+
 /**
  * Creates a resolved SMTP configuration by applying default values to optional fields.
  *
@@ -32,8 +46,8 @@ const createSmtpConfig = (config) => {
     requireTls: config.requireTls ?? false,
     auth: config.auth,
     tls: config.tls,
-    connectionTimeout: config.connectionTimeout ?? 60000,
-    socketTimeout: config.socketTimeout ?? 60000,
+    connectionTimeout: checkTimeout(config.connectionTimeout ?? 60000, 'connectionTimeout'),
+    socketTimeout: checkTimeout(config.socketTimeout ?? 60000, 'socketTimeout'),
     localName:
       config.localName === undefined || config.localName === null
         ? defaultLocalName()
@@ -145,6 +159,7 @@ module.exports = {
   checkLocalAddress,
   checkLocalName,
   checkMaxMessages,
+  checkTimeout,
   createSmtpConfig,
   defaultLocalName,
 };

@@ -30,6 +30,7 @@ const {
   checkLocalAddress,
   checkLocalName,
   checkMaxMessages,
+  checkTimeout,
 } = require('./config.js');
 const { parseEnhancedSmtpStatusCode } = require('./smtp-status-code.js');
 const { TLSSocket } = require('node:tls');
@@ -144,6 +145,10 @@ class SmtpTransport {
     }
     checkMaxMessages(config.maxMessages);
     checkConnect(config.connect);
+    if (config.connectionTimeout !== undefined) {
+      checkTimeout(config.connectionTimeout, 'connectionTimeout');
+    }
+    if (config.socketTimeout !== undefined) checkTimeout(config.socketTimeout, 'socketTimeout');
     this.config = config;
     const poolSize = config.poolSize ?? 5;
     if (

@@ -344,6 +344,12 @@ fails without it; ported tests that pinned the old behavior say "Changed after t
     stopped the send. Every call of the instruments runs under `watch`, which tells its failure
     (`MAILER_OTEL_FAILED`, to the `logger` the decorator now takes, or as a process warning)
     and leaves the receipt and what the wrapped transport threw to the caller.
+91. smtp: `connectionTimeout` and `socketTimeout` were taken unchecked, so `0`, a negative
+    number or a string made every timer fire at once, and the timer of a command was the one
+    not bounded by `timerMs`: a `socketTimeout` past 2^31 − 1 ms, such as `Infinity`, fired
+    after 1 ms with a `TimeoutOverflowWarning` and failed each send as a command timeout. Both
+    are numbers above 0 (`ALX_ERR_INVALID_CONFIG`, checked when the transport is made), and
+    every timer of the connection waits `timerMs` of its timeout.
 
 ## Code ported from nodemailer, unemail and sently
 

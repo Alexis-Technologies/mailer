@@ -672,7 +672,7 @@ class SmtpConnection {
         setTimeout(() => {
           cleanup();
           reject(new Error('Command timeout'));
-        }, this.config.socketTimeout);
+        }, timerMs(this.config.socketTimeout));
       let timer = startTimer();
 
       const finish = (moreLines) => {

@@ -78,12 +78,14 @@ export interface SmtpConfig extends TransportDependencies {
    */
   readonly tls?: SmtpTlsOptions;
   /**
-   * Connection timeout in milliseconds.
+   * Connection timeout in milliseconds, above 0; `Infinity` waits as long as
+   * a timer of Node can (about 24 days).
    * @default 60000
    */
   readonly connectionTimeout?: number;
   /**
-   * Socket timeout in milliseconds.
+   * Socket timeout in milliseconds, above 0; `Infinity` waits as long as a
+   * timer of Node can (about 24 days).
    * @default 60000
    */
   readonly socketTimeout?: number;
