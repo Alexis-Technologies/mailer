@@ -744,7 +744,7 @@ does otherwise, and it wins.
 
 ## Skills
 
-The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.1.2, a
+The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.2.0, a
 devDependency: the skills of the Alexis libraries, forked from
 [metarhia/metaskills](https://github.com/metarhia/metaskills). All 37 of them are linked, from
 the seven packs (`core`, `design`, `library`, `runtime`, `backend`, `security`, `realtime`).
@@ -932,4 +932,7 @@ What mailer adds to the steps of the skill:
 - **Publishing (its step 8).** `pnpm run release` rather than a bare `pnpm publish`, on purpose:
   the check of the live runs is what holds a provider of a channel to its e2e suite, and it is
   not in `prepublishOnly`, which is also the gate of a merge (see "Commands") and would fail
-  there until every provider has run. It ends in `pnpm publish`, never `npm publish`.
+  there until every provider has run. It ends in `pnpm publish`, never `npm publish`. The
+  check of `scripts` the skill makes since alexiskills 1.2.0, which asks to remove a `release`
+  script that publishes, does not apply here: `release` stays, as the one way to publish that
+  runs the check of the live runs.

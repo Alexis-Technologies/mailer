@@ -404,6 +404,10 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   array to skip its holes as the method did: the `Object.keys` loops of `src/` stay, and the
   loops over the caller's arrays, none of which replaced a method in 2.0, read a sparse array as
   1.x did.
+- **alexiskills 1.2.0,** whose error classes take `(message, options = {})`, as `Error` does,
+  with `cause` and the class's own fields in `options` (see "Changed (breaking)"). Its
+  `npm-publish` asks to remove a `release` script that publishes; mailer keeps its own, which
+  checks the live runs of the providers before `pnpm publish`.
 - **The code of the rules of alexiskills 1.1, with no change of behavior:** strict
   comparisons, `null` included (`eqeqeq` without its `null` option, `no-void` off for
   `return void fn()`); no array destructuring in `src/`; every `let` with a value of its kind;
