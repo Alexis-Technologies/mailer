@@ -533,6 +533,31 @@ process.stdin.on('end', () => {
     assert.match(receipt.errorMessages[0], /before it read the whole message/);
   });
 
+  it('should end the wait for a place among maxConcurrent at the timeout', async () => {
+    // A process that does not exit holds the one place until it is killed at its timeout and
+    // closes a little later; the send waiting behind it fails first, retryable.
+    const spawn = () => {
+      const child = new EventEmitter();
+      child.stdin = new PassThrough();
+      child.stderr = new PassThrough();
+      child.kill = (signal) => {
+        setTimeout(() => child.emit('close', null, signal), 150);
+        return true;
+      };
+      child.stdin.resume();
+      return child;
+    };
+    const transport = new SendmailTransport({ spawn, maxConcurrent: 1, timeout: 100 });
+    const hung = transport.send(message());
+    const waiting = await transport.send(message());
+    assert.strictEqual(waiting.successful, false);
+    assert.strictEqual(waiting.errors[0].category, 'timeout');
+    assert.strictEqual(waiting.errors[0].retryable, true);
+    assert.match(waiting.errorMessages[0], /No sendmail process came free within 100 ms/);
+    // The hung one ends at its own timeout.
+    assert.strictEqual((await hung).errors[0].category, 'timeout');
+  });
+
   it('should run no more than maxConcurrent processes at once', async () => {
     // Before: every concurrent send spawned its process.
     let running = 0;

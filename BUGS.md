@@ -1116,3 +1116,7 @@ that fails without it; C for the channels):
   the decorator, against the rule that every wait has a deadline. The decorators stop waiting
   at the signal (`untilAborted`) and pass it to `take` and `reserve` (`{ signal }`, an
   argument the stores may read); a key reserved after it is freed when its lease runs out.
+- C86. sendmail: a send waited for a place among `maxConcurrent` processes with no bound when
+  its caller gave no signal, so one process that never exited held the queue behind it until
+  it did. The wait ends at the `timeout` of the transport, a retryable `timeout` failure, and
+  `timeout: 0` (none) keeps it unbounded, as it does the process.

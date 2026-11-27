@@ -372,7 +372,13 @@ class SendmailTransport {
     } catch (error) {
       return failureOf(error);
     }
-    await this.#acquire(signal);
+    if (!(await this.#acquire(signal))) {
+      return createFailedReceipt(
+        `No sendmail process came free within ${this.config.timeout} ms: maxConcurrent ` +
+          `(${this.config.maxConcurrent}) are running.`,
+        { provider: 'sendmail', category: 'timeout', retryable: true },
+      );
+    }
     let child = undefined;
     try {
       const spawn = this.config.spawn ?? childProcess.spawn;
@@ -405,21 +411,33 @@ class SendmailTransport {
   }
 
   // Waits for a place among the `maxConcurrent` processes, first come first
-  // served; an abort leaves the queue.
+  // served, no longer than `timeout`: true once it has one, false when the
+  // time ran out; an abort leaves the queue.
   #acquire(signal) {
     if (this.#running < this.config.maxConcurrent) {
       this.#running++;
-      return undefined;
+      return true;
     }
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return void reject(abortReason(signal));
-      const waiter = { resolve, cancelled: false, signal, onAbort: undefined };
+      const waiter = { resolve, cancelled: false, signal, onAbort: undefined, timer: null };
+      const leave = () => {
+        waiter.cancelled = true;
+        clearTimeout(waiter.timer);
+        signal?.removeEventListener('abort', waiter.onAbort);
+      };
       if (signal !== undefined) {
         waiter.onAbort = () => {
-          waiter.cancelled = true;
+          leave();
           reject(abortReason(signal));
         };
         signal.addEventListener('abort', waiter.onAbort, { once: true });
+      }
+      if (Number.isFinite(this.config.timeout)) {
+        waiter.timer = setTimeout(() => {
+          leave();
+          resolve(false);
+        }, timerMs(this.config.timeout));
       }
       this.#waiting.push(waiter);
     });
@@ -431,7 +449,8 @@ class SendmailTransport {
       const next = this.#waiting.shift();
       if (next.cancelled) continue;
       next.signal?.removeEventListener('abort', next.onAbort);
-      return void next.resolve();
+      clearTimeout(next.timer);
+      return void next.resolve(true);
     }
     this.#running--;
   }
