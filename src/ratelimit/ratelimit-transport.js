@@ -18,6 +18,7 @@ const { warnProcess } = require('../internal/warn.js');
 const { createLog } = require('../internal/log.js');
 const { abortReason, sleep, timerMs } = require('../internal/sleep.js');
 const { createRateLimitConfig } = require('./config.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 
 /**
  * A transport that sends through the one it wraps at most `limit` messages
@@ -174,7 +175,15 @@ class RateLimitTransport {
       signal === undefined ? this.#closing.signal : AbortSignal.any([signal, this.#closing.signal]);
     let waited = 0;
     for (;;) {
-      const answer = await this.config.store.take(key, cost, { limit, intervalMs, burst });
+      // A store that does not answer ends no later than the caller's signal
+      // or the close of the decorator.
+      const taking = this.config.store.take(
+        key,
+        cost,
+        { limit, intervalMs, burst },
+        { signal: waits },
+      );
+      const answer = await untilAborted(taking, waits);
       if (answer?.taken === true) {
         if (waited > 0) this.#logWaited(waited);
         return undefined;

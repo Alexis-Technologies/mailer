@@ -29,6 +29,11 @@ export interface RateLimitStore {
     key: string,
     cost: number,
     bucket: { readonly limit: number; readonly intervalMs: number; readonly burst: number },
+    /**
+     * The signal of the send, which the decorator stops waiting at, and of
+     * its close: a store may pass it to its client.
+     */
+    options?: { readonly signal?: AbortSignal },
   ):
     | { readonly taken: boolean; readonly waitMs?: number }
     | Promise<{ readonly taken: boolean; readonly waitMs?: number }>;

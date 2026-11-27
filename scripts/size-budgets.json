@@ -48,7 +48,7 @@
   "./logger": 3.5,
   "./breaker": 4,
   "./ratelimit": 4,
-  "./idempotency": 5,
+  "./idempotency": 5.5,
   "./hooks": 9,
   "./tee": 4,
   "./audit": 2.5,

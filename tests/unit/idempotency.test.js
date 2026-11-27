@@ -641,3 +641,26 @@ describe('Idempotency', () => {
     assert.strictEqual(mailer.calls.length, 1, 'answered by the receipt of the first');
   });
 });
+
+describe('IdempotencyTransport with a store that hangs', () => {
+  it('should stop waiting for a reserve at the caller signal, and give the store the signal', async () => {
+    let given = null;
+    const store = {
+      reserve: (_key, _fingerprint, _leaseMs, options) => {
+        given = options?.signal;
+        return new Promise(() => {});
+      },
+      complete: async () => {},
+      release: async () => {},
+    };
+    const transport = new IdempotencyTransport(fakeTransport(), { store });
+    const controller = new AbortController();
+    const sending = transport.send(message({ idempotencyKey: 'k1' }), {
+      signal: controller.signal,
+    });
+    await new Promise(setImmediate);
+    controller.abort(new Error('the caller gave up'));
+    await assert.rejects(sending, /the caller gave up/);
+    assert.strictEqual(given, controller.signal);
+  });
+});

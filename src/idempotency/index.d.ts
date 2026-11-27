@@ -59,6 +59,12 @@ export interface IdempotencyStore {
     key: string,
     fingerprint: string,
     leaseMs: number,
+    /**
+     * The signal of the send, which the decorator stops waiting at: a store
+     * may pass it to its client. A key reserved after it aborted is freed
+     * when its lease runs out.
+     */
+    options?: { readonly signal?: AbortSignal },
   ): IdempotencyReservation | Promise<IdempotencyReservation>;
   /**
    * Keeps a key `done` with the receipt of its send, for `ttlMs`, when

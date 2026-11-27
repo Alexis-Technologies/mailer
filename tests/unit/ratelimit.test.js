@@ -460,3 +460,27 @@ describe('RateLimit', () => {
     );
   });
 });
+
+describe('RateLimitTransport with a store that hangs', () => {
+  it('should stop waiting for the store at the caller signal, and give it the signal', async () => {
+    let given = null;
+    const store = {
+      take: (_key, _cost, _bucket, options) => {
+        given = options?.signal;
+        return new Promise(() => {});
+      },
+    };
+    const transport = new RateLimitTransport(fakeTransport(), {
+      limit: 1,
+      intervalMs: 1000,
+      store,
+    });
+    const controller = new AbortController();
+    const sending = transport.send(message(), { signal: controller.signal });
+    await new Promise(setImmediate);
+    controller.abort(new Error('the caller gave up'));
+    await assert.rejects(sending, /the caller gave up/);
+    assert.ok(given instanceof AbortSignal);
+    assert.strictEqual(given.aborted, true);
+  });
+});

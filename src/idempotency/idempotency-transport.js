@@ -27,6 +27,7 @@ const { gatedSendMany } = require('../internal/gate.js');
 const { createIdempotencyConfig } = require('./config.js');
 const { fingerprintOf } = require('../internal/fingerprint.js');
 const { MailerTypeError } = require('../core/errors.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 
 const STORE_FAILED = 'MAILER_IDEMPOTENCY_STORE_FAILED';
 
@@ -79,7 +80,7 @@ class IdempotencyTransport {
    */
   async send(message, options) {
     options?.signal?.throwIfAborted();
-    const entry = await this.#reserve(message);
+    const entry = await this.#reserve(message, options?.signal);
     if (entry.receipt !== undefined) return entry.receipt;
     return this.#sendReserved(entry, options, (sendOptions) =>
       this.wrappedTransport.send(message, sendOptions),
@@ -93,7 +94,7 @@ class IdempotencyTransport {
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
-    const entry = await this.#reserve(message);
+    const entry = await this.#reserve(message, options?.signal);
     if (entry.receipt !== undefined) return entry.receipt;
     return this.#sendReserved(entry, options, (sendOptions) =>
       this.wrappedTransport.sendRaw(message, sendOptions),
@@ -107,7 +108,7 @@ class IdempotencyTransport {
   sendMany(messages, options) {
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: async (message) => {
-        const entry = await this.#reserve(message);
+        const entry = await this.#reserve(message, options?.signal);
         return entry.receipt === undefined ? { message, entry } : { receipt: entry.receipt };
       },
       settle: async (receipt, admitted) => {
@@ -151,7 +152,7 @@ class IdempotencyTransport {
 
   // Reserves the key of a message: `{ key, fingerprint, token }` to send
   // under it, `{}` for a message without one, or `{ receipt }` to answer with.
-  async #reserve(message) {
+  async #reserve(message, signal) {
     const ownKey = this.config.key === undefined;
     const key = ownKey ? message.idempotencyKey : this.config.key(message);
     if (key === undefined || key === null || key === '') return {};
@@ -159,8 +160,15 @@ class IdempotencyTransport {
     const fingerprint = fingerprintOf(message);
     let reservation = undefined;
     try {
-      reservation = await this.config.store.reserve(storeKey, fingerprint, this.config.leaseMs);
+      // A store that does not answer ends no later than the caller's signal;
+      // a key it reserved then is freed when its lease runs out.
+      const reserving = this.config.store.reserve(storeKey, fingerprint, this.config.leaseMs, {
+        signal,
+      });
+      reservation = await untilAborted(reserving, signal);
     } catch (error) {
+      // Cancellation rejects rather than producing a receipt.
+      signal?.throwIfAborted();
       return { receipt: this.#storeFailure(error) };
     }
     const token = reservation?.token;

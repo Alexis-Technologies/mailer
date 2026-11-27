@@ -1106,3 +1106,9 @@ that fails without it; C for the channels):
   of `verify()` is a `ProviderApiError` with `statusCode` and `receiptCode` (`refusedCheck` of
   `internal/verify.js`), and a failure that carries its classification a `DeliveryFailure`
   (`internal/delivery-failure.js`), every field set in its constructor.
+- C85. ratelimit, idempotency: a send waited for the shared store of buckets and for the
+  reserve of its key with no bound, and never gave the store its signal, so a store that did
+  not answer (a Redis of a partition) held the send past its caller's abort and the close of
+  the decorator, against the rule that every wait has a deadline. The decorators stop waiting
+  at the signal (`untilAborted`) and pass it to `take` and `reserve` (`{ signal }`, an
+  argument the stores may read); a key reserved after it is freed when its lease runs out.
