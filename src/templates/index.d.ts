@@ -391,6 +391,10 @@ export interface TemplateErrorOptions extends ErrorOptions, TemplateErrorFields 
 
 /** The options of {@link TemplateNotFoundError}. */
 export interface TemplateNotFoundErrorOptions extends TemplateErrorOptions {
+  /** The name looked up. */
+  readonly template: string;
+  /** The names looked up, in order; none unless given. */
+  readonly tried?: readonly string[];
   /** The template that included it, for an include, a partial or a layout. */
   readonly from?: string;
 }
@@ -408,11 +412,18 @@ export declare class TemplateNotFoundError extends Error implements TemplateErro
   readonly engine?: string;
   readonly requested?: string;
   readonly locale?: string;
-  constructor(template: string, tried: readonly string[], options?: TemplateNotFoundErrorOptions);
+  /**
+   * @param message What failed: `No template "welcome": tried welcome.hbs.`
+   * @param options The name, the names tried, the template that included it,
+   * the fields of the render and the cause.
+   */
+  constructor(message: string, options: TemplateNotFoundErrorOptions);
 }
 
 /** The options of {@link TemplateLoadError}. */
 export interface TemplateLoadErrorOptions extends TemplateErrorOptions {
+  /** The name the loader was asked for. */
+  readonly template: string;
   /** The template that included it, for an include, a partial or a layout. */
   readonly from?: string;
 }
@@ -434,14 +445,20 @@ export declare class TemplateLoadError extends Error implements TemplateErrorFie
   readonly engine?: string;
   readonly requested?: string;
   readonly locale?: string;
-  constructor(template: string, options?: TemplateLoadErrorOptions);
+  /**
+   * @param message What failed: `The template "welcome.hbs" failed to load: EMFILE`.
+   * @param options The name, the template that included it, the fields of
+   * the render, and the loader's error as `cause`.
+   */
+  constructor(message: string, options: TemplateLoadErrorOptions);
 }
 
 /** The options of {@link TemplateRenderError}. */
-export interface TemplateRenderErrorOptions extends ErrorOptions {
-  readonly engine?: string;
-  readonly requested?: string;
-  readonly locale?: string;
+export interface TemplateRenderErrorOptions extends TemplateErrorOptions {
+  /** The template that failed. */
+  readonly template: string;
+  /** Where it failed; `timeout` makes the error retryable. */
+  readonly phase: TemplateRenderPhase;
 }
 
 /**
@@ -461,12 +478,12 @@ export declare class TemplateRenderError extends Error implements TemplateErrorF
   readonly engine?: string;
   readonly requested?: string;
   readonly locale?: string;
-  constructor(
-    template: string,
-    phase: TemplateRenderPhase,
-    message: string,
-    options?: TemplateRenderErrorOptions,
-  );
+  /**
+   * @param message What failed: `The template "welcome" failed to compile: …`.
+   * @param options The template, the phase, the engine, the fields of the
+   * render and the engine's error as `cause`.
+   */
+  constructor(message: string, options: TemplateRenderErrorOptions);
 }
 
 // ---- Engines: each module typed by the members the adapter calls ----

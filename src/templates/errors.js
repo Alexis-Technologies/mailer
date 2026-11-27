@@ -32,24 +32,38 @@ const listOf = (names) => {
  */
 class TemplateNotFoundError extends Error {
   /**
-   * @param template The name looked up.
-   * @param tried The names looked up, in order.
-   * @param options `from`, the template that included it; `phase`, `engine`,
-   * `requested` and `locale`; and `cause`.
+   * @param message What failed.
+   * @param options `template`, the name looked up; `tried`, the names looked
+   * up, in order (none unless given); `from`, the template that included it;
+   * `phase`, `engine`, `requested` and `locale`; and `cause`.
    */
-  constructor(template, tried, options = {}) {
-    const from = options.from === undefined ? '' : ` (included by ${options.from})`;
-    const looked = tried.length === 0 ? '' : `: tried ${listOf(tried)}`;
-    super(`No template ${JSON.stringify(template)}${from}${looked}.`, options);
+  constructor(message, options = {}) {
+    const { tried = [] } = options;
+    super(message, options);
     this.name = 'TemplateNotFoundError';
     this.code = 'ALX_ERR_TEMPLATE_NOT_FOUND';
     this.retryable = false;
-    this.template = template;
+    this.template = options.template;
     if (options.from !== undefined) this.from = options.from;
     this.tried = Object.freeze([...tried]);
     describe(this, options);
   }
 }
+
+/**
+ * The error of a name not found, with its message.
+ *
+ * @param template The name looked up.
+ * @param tried The names looked up, in order.
+ * @param options The other options of TemplateNotFoundError.
+ * @internal
+ */
+const notFoundError = (template, tried, options = {}) => {
+  const from = options.from === undefined ? '' : ` (included by ${options.from})`;
+  const looked = tried.length === 0 ? '' : `: tried ${listOf(tried)}`;
+  const message = `No template ${JSON.stringify(template)}${from}${looked}.`;
+  return new TemplateNotFoundError(message, { ...options, template, tried });
+};
 
 /**
  * A template that does not render: its syntax, a value it cannot read, a
@@ -59,23 +73,36 @@ class TemplateNotFoundError extends Error {
  */
 class TemplateRenderError extends Error {
   /**
-   * @param template The template that failed.
-   * @param phase Where: `front-matter`, `compile`, `render`, `layout`,
-   * `finish`, `inline-css`, or `timeout` for a render that ran out of time.
-   * @param message What happened.
-   * @param options `engine`, the name of the engine; `requested` and
-   * `locale`; and `cause`.
+   * @param message What failed.
+   * @param options `template`, the template that failed; `phase`, where:
+   * `front-matter`, `compile`, `render`, `layout`, `finish`, `inline-css`,
+   * or `timeout` for a render that ran out of time; `engine`, the name of the
+   * engine; `requested` and `locale`; and `cause`.
    */
-  constructor(template, phase, message, options = {}) {
-    const failed = phase === 'timeout' ? 'did not render in time' : `failed to ${phase}`;
-    super(`The template ${JSON.stringify(template)} ${failed}: ${message}`, options);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'TemplateRenderError';
     this.code = 'ALX_ERR_TEMPLATE_RENDER';
-    this.retryable = phase === 'timeout';
-    this.template = template;
-    describe(this, { ...options, phase });
+    this.retryable = options.phase === 'timeout';
+    this.template = options.template;
+    describe(this, options);
   }
 }
+
+/**
+ * The error of a template that did not render, with its message.
+ *
+ * @param template The template that failed.
+ * @param phase Where it failed.
+ * @param what What happened.
+ * @param options The other options of TemplateRenderError.
+ * @internal
+ */
+const renderError = (template, phase, what, options = {}) => {
+  const failed = phase === 'timeout' ? 'did not render in time' : `failed to ${phase}`;
+  const message = `The template ${JSON.stringify(template)} ${failed}: ${what}`;
+  return new TemplateRenderError(message, { ...options, template, phase });
+};
 
 // The errors a loader throws for a bug of its own, or of its caller.
 const BUGS = [TypeError, RangeError, ReferenceError, SyntaxError];
@@ -96,22 +123,37 @@ const isBug = (error) => {
  */
 class TemplateLoadError extends Error {
   /**
-   * @param template The name the loader was asked for.
-   * @param options `from`, the template that included it; `phase`,
-   * `engine`, `requested` and `locale`; and `cause`, the loader's error.
+   * @param message What failed.
+   * @param options `template`, the name the loader was asked for; `from`,
+   * the template that included it; `phase`, `engine`, `requested` and
+   * `locale`; and `cause`, the loader's error.
    */
-  constructor(template, options = {}) {
+  constructor(message, options = {}) {
     const { cause } = options;
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    super(`The template ${JSON.stringify(template)} failed to load: ${reason}`, options);
+    super(message, options);
     this.name = 'TemplateLoadError';
     this.code = 'ALX_ERR_TEMPLATE_LOAD';
     if (cause?.retryable !== false && !isBug(cause)) this.retryable = true;
-    this.template = template;
+    this.template = options.template;
     if (options.from !== undefined) this.from = options.from;
     describe(this, options);
   }
 }
+
+/**
+ * The error of a loader that failed, with its message.
+ *
+ * @param template The name the loader was asked for.
+ * @param options The other options of TemplateLoadError, `cause` the
+ * loader's error.
+ * @internal
+ */
+const loadError = (template, options = {}) => {
+  const { cause } = options;
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  const message = `The template ${JSON.stringify(template)} failed to load: ${reason}`;
+  return new TemplateLoadError(message, { ...options, template });
+};
 
 /**
  * The missing template or the failed load an engine wrapped in its own
@@ -178,6 +220,9 @@ module.exports = {
   forRender,
   inPhase,
   isTemplateError,
+  loadError,
+  notFoundError,
+  renderError,
   TemplateLoadError,
   TemplateNotFoundError,
   TemplateRenderError,

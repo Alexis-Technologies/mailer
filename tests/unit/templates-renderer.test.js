@@ -12,6 +12,7 @@ const {
   TemplateRenderError,
 } = require('../../src/templates/index.js');
 const { fakeEngine } = require('../helpers/templates/fake-engine.js');
+const { notFoundError } = require('../../src/templates/errors.js');
 
 const rendererOf = (templates, options = {}) => {
   const engine = options.engine ?? fakeEngine();
@@ -171,18 +172,10 @@ describe('Templates', () => {
       'nope.en.text.tpl',
       'nope.text.tpl',
     ]);
-    const many = new TemplateNotFoundError('x', [
-      '1',
-      '2',
-      '3',
-      '4',
-      '5',
-      '6',
-      '7',
-      '8',
-      '9',
-      '10',
-    ]);
+    const names = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+    const many = notFoundError('x', names);
+    assert.ok(many instanceof TemplateNotFoundError);
+    assert.deepStrictEqual([many.template, many.tried], ['x', names]);
     assert.match(many.message, /8, and 2 more|8 and 2 more/);
   });
 
@@ -577,7 +570,7 @@ describe('Templates', () => {
       assert.ok(!('retryable' in error));
     }
     // A loader that throws an error of ./templates throws it as it is.
-    const refusal = new TemplateNotFoundError('x', []);
+    const refusal = new TemplateNotFoundError('No template "x".', { template: 'x' });
     const own = createTemplateRenderer({
       engine: fakeEngine(),
       loader: {

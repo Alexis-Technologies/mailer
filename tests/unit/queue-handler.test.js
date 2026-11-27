@@ -289,7 +289,10 @@ describe('Queue', () => {
     const { handler: busy } = handlerOf({ renderer: { render: () => Promise.reject(flagged) } });
     assert.strictEqual((await run(busy, jobOf())).type, 'retry');
     const { handler: thrown } = handlerOf({
-      renderer: { render: () => Promise.reject(new TemplateNotFoundError('x', [])) },
+      renderer: {
+        render: () =>
+          Promise.reject(new TemplateNotFoundError('No template "x".', { template: 'x' })),
+      },
     });
     assert.strictEqual((await run(thrown, jobOf())).type, 'fail');
     const { handler: unknownFailure } = handlerOf({
@@ -648,7 +651,10 @@ describe('Queue', () => {
     const renderer = {
       render(input) {
         inputs.push(input);
-        throw new TemplateNotFoundError('welcome', ['welcome.hbs']);
+        throw new TemplateNotFoundError('No template "welcome".', {
+          template: 'welcome',
+          tried: ['welcome.hbs'],
+        });
       },
     };
     const leaky = {
@@ -761,18 +767,32 @@ describe('Queue', () => {
       assert.strictEqual(transport.calls.length, 0);
       return outcome;
     };
-    const timedOut = await outcomeOf(new TemplateRenderError('welcome', 'timeout', 'slow'), 't');
+    const slow = new TemplateRenderError('The template "welcome" did not render in time.', {
+      template: 'welcome',
+      phase: 'timeout',
+    });
+    const timedOut = await outcomeOf(slow, 't');
     assert.deepStrictEqual([timedOut.type, timedOut.code], ['retry', 'render.failed']);
     const unreachable = await outcomeOf(
-      new TemplateLoadError('welcome', { cause: new Error('connect ECONNREFUSED') }),
+      new TemplateLoadError('The template "welcome" failed to load.', {
+        template: 'welcome',
+        cause: new Error('connect ECONNREFUSED'),
+      }),
       'l',
     );
     assert.strictEqual(unreachable.type, 'retry');
-    const broken = await outcomeOf(new TemplateRenderError('welcome', 'compile', 'bad tag'), 'b');
+    const badTag = new TemplateRenderError('The template "welcome" failed to compile: bad tag', {
+      template: 'welcome',
+      phase: 'compile',
+    });
+    const broken = await outcomeOf(badTag, 'b');
     assert.deepStrictEqual([broken.type, broken.code], ['fail', 'render.failed']);
     // A bug of the loader fails the job.
     const bug = await outcomeOf(
-      new TemplateLoadError('welcome', { cause: new TypeError('x is undefined') }),
+      new TemplateLoadError('The template "welcome" failed to load.', {
+        template: 'welcome',
+        cause: new TypeError('x is undefined'),
+      }),
       'g',
     );
     assert.strictEqual(bug.type, 'fail');

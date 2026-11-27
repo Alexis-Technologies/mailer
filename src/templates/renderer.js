@@ -16,6 +16,8 @@ const { createCache, hasTimeout, memoize } = require('./cache.js');
 const {
   forRender,
   inPhase,
+  notFoundError,
+  renderError,
   TemplateNotFoundError,
   TemplateRenderError,
   templateErrorOf,
@@ -296,7 +298,7 @@ const wrapError = (error, template, phase, engine) => {
   // and a loader's failure stays the loader's, which may pass on another try.
   const found = templateErrorOf(error);
   if (found !== undefined) return inPhase(found, phase, engine?.name);
-  return new TemplateRenderError(template, phase, messageOf(error), {
+  return renderError(template, phase, messageOf(error), {
     cause: error,
     engine: engine?.name,
   });
@@ -317,12 +319,9 @@ const run = async (phase, template, engine, step, bounds) => {
 const checkOutput = (config, phase, name, engine, value) => {
   const max = config.maxOutputBytes;
   if (value.length * 3 <= max || Buffer.byteLength(value) <= max) return value;
-  throw new TemplateRenderError(
-    name,
-    phase,
-    `The template gave more than ${max} bytes (maxOutputBytes).`,
-    { engine: engine?.name },
-  );
+  throw renderError(name, phase, `The template gave more than ${max} bytes (maxOutputBytes).`, {
+    engine: engine?.name,
+  });
 };
 
 const normalizeSubject = (subject) => {
@@ -357,7 +356,7 @@ const inTime = (config, checked, rendering) => {
       timer = setTimeout(() => {
         settle();
         reject(
-          new TemplateRenderError(checked.template, 'timeout', `It took over ${timeout} ms.`, {
+          renderError(checked.template, 'timeout', `It took over ${timeout} ms.`, {
             requested: checked.template,
             locale: checked.locale,
           }),
@@ -492,7 +491,7 @@ const resolveTemplate = async (state, template, locale) => {
       };
     }
   }
-  throw new TemplateNotFoundError(template, tried, { phase: 'resolve' });
+  throw notFoundError(template, tried, { phase: 'resolve' });
 };
 
 const resolvedFor = (state, template, locale, bounds) =>
@@ -514,7 +513,7 @@ const compileEntry = async (state, found, part, bounds) => {
     try {
       ({ body, fields } = parseFrontMatter(body));
     } catch (error) {
-      throw new TemplateRenderError(name, 'front-matter', error.message, {
+      throw renderError(name, 'front-matter', error.message, {
         cause: error,
         engine: engine.name,
       });
@@ -531,7 +530,7 @@ const compileEntry = async (state, found, part, bounds) => {
   const start = performance.now();
   const render = await run('compile', name, engine, () => engine.compile(body, context), bounds);
   if (typeof render !== 'function') {
-    throw new TemplateRenderError(name, 'compile', 'The engine gave no function.', {
+    throw renderError(name, 'compile', 'The engine gave no function.', {
       engine: engine.name,
     });
   }
@@ -567,7 +566,7 @@ const compiledFor = (state, found, part, bounds) =>
 const renderString = async (state, phase, entry, render, scope, bounds) => {
   const output = await run(phase, entry.name, entry.engine, () => render(scope), bounds);
   if (typeof output !== 'string') {
-    throw new TemplateRenderError(entry.name, phase, 'The template gave no string.', {
+    throw renderError(entry.name, phase, 'The template gave no string.', {
       engine: entry.engine.name,
     });
   }
@@ -601,20 +600,20 @@ const applyLayout = async (state, entry, html, scope, locale, bounds) => {
     resolution = await resolvedFor(state, name, locale, bounds);
   } catch (error) {
     if (!(error instanceof TemplateNotFoundError)) throw inPhase(error, 'layout');
-    throw new TemplateNotFoundError(name, error.tried, {
+    throw notFoundError(name, error.tried, {
       from: entry.name,
       cause: error,
       phase: 'layout',
     });
   }
   if (resolution.html === undefined) {
-    throw new TemplateRenderError(entry.name, 'layout', `The layout ${name} has no HTML.`, {
+    throw renderError(entry.name, 'layout', `The layout ${name} has no HTML.`, {
       engine: entry.engine.name,
     });
   }
   const layout = await compiledFor(state, resolution.html, 'html', bounds);
   if (layout.fields?.layout !== undefined) {
-    throw new TemplateRenderError(layout.name, 'layout', 'A layout has no layout of its own.', {
+    throw renderError(layout.name, 'layout', 'A layout has no layout of its own.', {
       engine: layout.engine.name,
     });
   }
@@ -663,18 +662,13 @@ const renderTemplate = async (state, checked, input, bounds) => {
     else html = output;
   } else if (isParts(output)) {
     if (layoutNameOf(config, main) !== undefined) {
-      throw new TemplateRenderError(
-        main.name,
-        'layout',
-        'It gave its parts, which no layout wraps.',
-        {
-          engine: main.engine.name,
-        },
-      );
+      throw renderError(main.name, 'layout', 'It gave its parts, which no layout wraps.', {
+        engine: main.engine.name,
+      });
     }
     ({ html, text, subject } = output);
   } else {
-    throw new TemplateRenderError(main.name, 'render', 'The template gave no string.', {
+    throw renderError(main.name, 'render', 'The template gave no string.', {
       engine: main.engine.name,
     });
   }
@@ -711,18 +705,15 @@ const outputOf = (config, main, resolution, parts) => {
   for (const key of PARTS) {
     if (parts[key] === undefined) continue;
     if (typeof parts[key] !== 'string') {
-      throw new TemplateRenderError(
-        main.name,
-        'render',
-        `The template gave its ${key} as no string.`,
-        { engine: main.engine.name },
-      );
+      throw renderError(main.name, 'render', `The template gave its ${key} as no string.`, {
+        engine: main.engine.name,
+      });
     }
     checkOutput(config, 'render', main.name, main.engine, parts[key]);
   }
   const text = parts.text ?? (config.autoText && html !== undefined ? htmlToText(html) : undefined);
   if (html === undefined && text === undefined) {
-    throw new TemplateRenderError(main.name, 'render', 'The template gave neither html nor text.', {
+    throw renderError(main.name, 'render', 'The template gave neither html nor text.', {
       engine: main.engine.name,
     });
   }

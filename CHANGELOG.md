@@ -66,7 +66,10 @@ worker of 1.2 holds reads the same.
   attempts, cause }`, `RawMessageValidationError` (the root) `{ field, byteOffset,
   lineNumber }`, `SmtpResponseError` and `SmtpAuthResponseError` (`./smtp`)
   `{ code, command, response, rejectedRecipients }`, `QueueError` (`./queue`) `{ code, jobIds,
-  answers, cause }` and `QueueLeaseLostError` `{ jobId }`.
+  answers, cause }` and `QueueLeaseLostError` `{ jobId }`. The errors of `./templates` take
+  the whole message: `new TemplateNotFoundError(message, { template, tried, from })`,
+  `new TemplateRenderError(message, { template, phase, engine, cause })` and
+  `new TemplateLoadError(message, { template, from, cause })`.
 - **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
   `QueueError` an enqueue throws for a key used before for another message.
 - **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
@@ -106,7 +109,10 @@ worker of 1.2 holds reads the same.
   their message, which is optional where the class had one of its own
   (`SmtpDsnUnsupportedError`, `SmtpAttachmentReplayError`, `Smtp8BitMimeUnsupportedError`).
   `QueueError` of `./queue` takes its code in `options` with `jobIds` and `answers`
-  (`QueueErrorOptions`), and `QueueLeaseLostError` its `jobId`, a field it now has.
+  (`QueueErrorOptions`), and `QueueLeaseLostError` its `jobId`, a field it now has. The errors
+  of `./templates` take the message they wrote from their name, the names tried or the phase,
+  and those in `options` (`TemplateNotFoundErrorOptions` holds `template` and `tried`,
+  `TemplateRenderErrorOptions` `template` and `phase`).
 - **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
   that an invalid option, argument or message threw is a `MailerTypeError` or a
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:

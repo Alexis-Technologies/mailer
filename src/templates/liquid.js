@@ -3,7 +3,7 @@
 // place of liquidjs's disk, for `include`, `render` and `layout`; and output
 // is escaped by default, where liquidjs escapes nothing unless told.
 
-const { TemplateNotFoundError } = require('./errors.js');
+const { notFoundError } = require('./errors.js');
 const {
   checkEngineExtensions,
   checkEngineOptions,
@@ -74,7 +74,7 @@ const fileSystemOf = (includes, roots, extname) => {
       const candidate = resolve(root, file, extname);
       if (candidate !== NOWHERE) tried.push(candidate);
     }
-    return new TemplateNotFoundError(file, tried);
+    return notFoundError(file, tried);
   };
   return {
     sep: '/',

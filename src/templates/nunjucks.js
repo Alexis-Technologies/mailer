@@ -4,7 +4,7 @@
 // escaped, as Nunjucks does by default.
 
 const { createCache } = require('./cache.js');
-const { TemplateNotFoundError } = require('./errors.js');
+const { notFoundError, TemplateNotFoundError } = require('./errors.js');
 const {
   checkEngineExtensions,
   checkEngineOptions,
@@ -39,7 +39,7 @@ const missingOf = (error, failures) => {
       const end = message.indexOf('\n', start);
       const name = message.slice(start, end === -1 ? message.length : end);
       const failure = failures.get(name);
-      return new TemplateNotFoundError(name, failure?.tried ?? [name], { cause: error });
+      return notFoundError(name, failure?.tried ?? [name], { cause: error });
     }
     current = current.cause;
   }

@@ -138,15 +138,31 @@ const typed: TemplateRenderer<Inputs> = createTemplateRenderer<Inputs>({
 typed.render({ template: 'welcome', context: { name: 'Ada' } });
 expectError(typed.render({ template: 'welcome', context: { url: 'x' } }));
 
-const missing = new TemplateNotFoundError('welcome', ['welcome.hbs'], { from: 'layout' });
+const missing = new TemplateNotFoundError('No template "welcome".', {
+  template: 'welcome',
+  tried: ['welcome.hbs'],
+  from: 'layout',
+});
 expectType<'ALX_ERR_TEMPLATE_NOT_FOUND'>(missing.code);
 expectType<false>(missing.retryable);
 expectType<readonly string[]>(missing.tried);
-const broken = new TemplateRenderError('welcome', 'compile', 'x', { engine: 'handlebars' });
+const broken = new TemplateRenderError('The template "welcome" failed to compile: x', {
+  template: 'welcome',
+  phase: 'compile',
+  engine: 'handlebars',
+});
 expectType<'ALX_ERR_TEMPLATE_RENDER'>(broken.code);
 expectType<string | undefined>(broken.requested);
 expectType<TemplateRenderPhase | undefined>(missing.phase);
 expectType<string | undefined>(missing.locale);
-const failed = new TemplateLoadError('welcome.hbs', { from: 'layout', cause: new Error('EMFILE') });
+const failed = new TemplateLoadError('The template "welcome.hbs" failed to load: EMFILE', {
+  template: 'welcome.hbs',
+  from: 'layout',
+  cause: new Error('EMFILE'),
+});
 expectType<'ALX_ERR_TEMPLATE_LOAD'>(failed.code);
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new TemplateNotFoundError('welcome', ['welcome.hbs']));
+expectError(new TemplateRenderError('welcome', 'compile', 'x'));
+expectError(new TemplateLoadError('No template.', { from: 'layout' }));
 expectType<true | undefined>(failed.retryable);

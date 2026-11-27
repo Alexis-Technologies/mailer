@@ -2,7 +2,7 @@
 // each renderer, the template it found missing by name, and the extensions
 // templates are found by.
 
-const { TemplateNotFoundError } = require('./errors.js');
+const { notFoundError } = require('./errors.js');
 const { MailerTypeError } = require('../core/errors.js');
 
 /**
@@ -54,7 +54,7 @@ const boundedRecord = (cache) =>
  * @internal
  */
 const missingTemplate = (name, from) =>
-  new TemplateNotFoundError(name, [name], from === undefined ? undefined : { from });
+  notFoundError(name, [name], from === undefined ? undefined : { from });
 
 /**
  * Whether a name ends with one of the extensions, the empty one aside.
