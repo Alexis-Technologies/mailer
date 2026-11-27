@@ -70,23 +70,15 @@ class SesHttpClient {
   async getCredentials() {
     const auth = this.config.authentication;
 
-    switch (auth.type) {
-      case 'credentials':
-        return {
-          accessKeyId: auth.accessKeyId,
-          secretAccessKey: auth.secretAccessKey,
-        };
-
-      case 'session':
-        return {
-          accessKeyId: auth.accessKeyId,
-          secretAccessKey: auth.secretAccessKey,
-          sessionToken: auth.sessionToken,
-        };
-
-      default:
-        throw new Error(`Unsupported authentication type: ${auth.type}`);
+    // The type was checked by createSesConfig: credentials or a session.
+    if (auth.type === 'credentials') {
+      return { accessKeyId: auth.accessKeyId, secretAccessKey: auth.secretAccessKey };
     }
+    return {
+      accessKeyId: auth.accessKeyId,
+      secretAccessKey: auth.secretAccessKey,
+      sessionToken: auth.sessionToken,
+    };
   }
 
   /**
