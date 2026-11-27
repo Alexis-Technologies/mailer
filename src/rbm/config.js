@@ -23,22 +23,21 @@ const createRbmConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account === null || typeof account !== 'object') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'RbmTransport needs serviceAccount, the parsed JSON of a service account.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (typeof config.agentId !== 'string' || config.agentId === '') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'RbmTransport needs agentId, the id of the agent.',
-    );
+    throw new MailerTypeError('RbmTransport needs agentId, the id of the agent.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const region = config.region ?? 'global';
   const host = HOSTS.get(region);
   if (host === undefined) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `RbmTransport: region must be global, europe or asia: ${String(region)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {

@@ -19,16 +19,15 @@ const createFcmConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account === null || typeof account !== 'object') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'FcmTransport needs serviceAccount, the parsed JSON of a service account.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const projectId = config.projectId ?? account.project_id;
   if (typeof projectId !== 'string' || !PROJECT_ID.test(projectId)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'FcmTransport needs projectId, the id of its Firebase project.',
-    );
+    throw new MailerTypeError('FcmTransport needs projectId, the id of its Firebase project.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     serviceAccount: account,

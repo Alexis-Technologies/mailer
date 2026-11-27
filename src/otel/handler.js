@@ -39,24 +39,24 @@ const spanContextOf = (traceparent) => {
 
 const checkOptions = (handler, options) => {
   if (typeof handler !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'instrumentHandler needs a handler.');
+    throw new MailerTypeError('instrumentHandler needs a handler.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const tracing = options.tracing ?? true;
   const metrics = options.metrics ?? true;
   if (tracing && typeof options.tracerProvider?.getTracer !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'instrumentHandler needs a tracerProvider while tracing is on.',
-    );
+    throw new MailerTypeError('instrumentHandler needs a tracerProvider while tracing is on.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (metrics && typeof options.meterProvider?.getMeter !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'instrumentHandler needs a meterProvider while metrics are on.',
-    );
+    throw new MailerTypeError('instrumentHandler needs a meterProvider while metrics are on.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (options.withSpan !== undefined && typeof options.withSpan !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'withSpan must be a function.');
+    throw new MailerTypeError('withSpan must be a function.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return { tracing, metrics };
 };

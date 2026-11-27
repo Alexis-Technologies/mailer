@@ -42,9 +42,9 @@ const createOpenTelemetryConfig = (config = {}) => {
   for (const option of SDK_OPTIONS) {
     if (config[option] !== undefined) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `${option} is not supported: exporters and resource attributes are set up ` +
           'with the OpenTelemetry SDK of the application, whose providers are passed in.',
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }
@@ -53,9 +53,9 @@ const createOpenTelemetryConfig = (config = {}) => {
   // and only spans are sampled.
   if (config.metrics?.samplingRate !== undefined) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'metrics.samplingRate is not supported: metrics are recorded for every ' +
         'operation, and only spans are sampled (tracing.samplingRate).',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolvedConfig = {

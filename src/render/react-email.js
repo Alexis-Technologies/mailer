@@ -24,21 +24,20 @@ const createReactEmailRenderer = (options = {}) => {
   const { render, renderOptions } = options;
   if (typeof render !== 'function') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'createReactEmailRenderer needs render, the render function of @react-email/render.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const plainText = options.plainText ?? true;
   if (typeof plainText !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'plainText must be a boolean.');
+    throw new MailerTypeError('plainText must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return {
     async render(element) {
       if (element === undefined || element === null) {
-        throw new MailerTypeError(
-          'ALX_ERR_INVALID_ARGUMENT',
-          'The React Email renderer needs an element.',
-        );
+        throw new MailerTypeError('The React Email renderer needs an element.', {
+          code: 'ALX_ERR_INVALID_ARGUMENT',
+        });
       }
       const html = await render(element, renderOptions);
       if (!plainText) return { html };

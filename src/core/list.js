@@ -27,7 +27,7 @@ const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 const BARE_ADDRESS = /^[^@]+@[^@]+$/;
 
 const throwTypeError = (message) => {
-  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
 // Printable ASCII only: a value beyond it would make the MIME writer encode

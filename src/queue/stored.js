@@ -31,9 +31,9 @@ const storeBytes = (content, counter, config, what) => {
   counter.bytes += content.byteLength;
   if (counter.bytes > config.maxInlineAttachmentBytes) {
     throw new MailerRangeError(
-      'ALX_ERR_LIMIT_EXCEEDED',
       `The ${what} of a job hold more than ${config.maxInlineAttachmentBytes} bytes; ` +
         'give larger ones as { ref }, resolved by the worker.',
+      { code: 'ALX_ERR_LIMIT_EXCEEDED' },
     );
   }
   return toBase64(content);

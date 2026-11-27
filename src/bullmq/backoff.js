@@ -70,10 +70,9 @@ const isSettledError = (error) => typeof error === 'object' && error !== null &&
  */
 const createBullMQBackoffStrategy = (fallback) => {
   if (fallback !== undefined && typeof fallback !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'The fallback backoff strategy must be a function.',
-    );
+    throw new MailerTypeError('The fallback backoff strategy must be a function.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return (attemptsMade, type, error, job) => {
     if (type === MAILER_BACKOFF_TYPE) {

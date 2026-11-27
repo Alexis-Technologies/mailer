@@ -23,9 +23,9 @@ const createViberConfig = (config = {}) => {
     sender.name.length > MAX_SENDER_NAME
   ) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `ViberTransport needs sender.name, the name a message shows, of ${MAX_SENDER_NAME} ` +
         'characters at most.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (sender.avatar !== undefined) checkSecureUrl(sender.avatar, 'sender.avatar');

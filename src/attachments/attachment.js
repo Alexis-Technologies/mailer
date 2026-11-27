@@ -42,10 +42,9 @@ const mediaTypeOf = (value) => {
 const checkMaxBytes = (value) => {
   if (value === undefined) return DEFAULT_MAX_BYTES;
   if (!Number.isSafeInteger(value) || value <= 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `maxBytes must be a positive whole number: ${value}`,
-    );
+    throw new MailerTypeError(`maxBytes must be a positive whole number: ${value}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -64,33 +63,30 @@ const checkMaxBytes = (value) => {
 const createAttachment = (options, content, defaults) => {
   const filename = options.filename ?? defaults.filename;
   if (typeof filename !== 'string' || filename === '' || hasControl(filename)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      `Invalid attachment filename: ${JSON.stringify(filename)}`,
-    );
+    throw new MailerTypeError(`Invalid attachment filename: ${JSON.stringify(filename)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   const contentType = options.contentType ?? defaults.contentType;
   if (typeof contentType !== 'string' || !MEDIA_TYPE.test(contentType)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      `Invalid attachment content type: ${JSON.stringify(contentType)}`,
-    );
+    throw new MailerTypeError(`Invalid attachment content type: ${JSON.stringify(contentType)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   const inline = options.inline ?? false;
   if (typeof inline !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'inline must be a boolean.');
+    throw new MailerTypeError('inline must be a boolean.', { code: 'ALX_ERR_INVALID_MESSAGE' });
   }
   const contentId = options.contentId ?? '';
   if (typeof contentId !== 'string' || hasControl(contentId) || /[\s<>]/.test(contentId)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      `Invalid attachment content ID: ${JSON.stringify(contentId)}`,
-    );
+    throw new MailerTypeError(`Invalid attachment content ID: ${JSON.stringify(contentId)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   if (inline && contentId === '') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
       'An inline attachment needs the contentId its HTML refers to as cid:.',
+      { code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   }
   return checkAttachment({ inline, filename, content, contentType, contentId });

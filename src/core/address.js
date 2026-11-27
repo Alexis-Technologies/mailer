@@ -66,10 +66,9 @@ const checkDisplayName = (name) => {
   for (let i = 0; i < name.length; i++) {
     const code = name.charCodeAt(i);
     if ((code < 0x20 && code !== 0x09) || code === 0x7f) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
-        'A display name must not contain a control character.',
-      );
+      throw new MailerTypeError('A display name must not contain a control character.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
   }
 };

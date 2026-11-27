@@ -16,9 +16,9 @@ const createPoolConfig = (config) => {
   // that went out through one transport again through the others.
   if (config.continueOnSuccess) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       '`continueOnSuccess` is not supported: it would deliver a sent message again through ' +
         'the other transports.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (!config.transports || config.transports.length === 0) {

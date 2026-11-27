@@ -38,9 +38,9 @@ const MAX_REPLY_LINES = 1000;
 
 const createReplyLimitError = () =>
   new MailerRangeError(
-    'ALX_ERR_LIMIT_EXCEEDED',
     `SMTP reply exceeds ${MAX_REPLY_LINE_LENGTH} characters in a line ` +
       `or ${MAX_REPLY_LINES} lines.`,
+    { code: 'ALX_ERR_LIMIT_EXCEEDED' },
   );
 
 // RFC 5321 §4.2: the last line of a reply is its code, alone or followed by a
@@ -603,10 +603,9 @@ class SmtpConnection {
         typeof tunnel.write !== 'function' ||
         typeof tunnel.setTimeout !== 'function'
       ) {
-        throw new MailerTypeError(
-          'ALX_ERR_INVALID_CONFIG',
-          'connect must resolve to a connected net.Socket.',
-        );
+        throw new MailerTypeError('connect must resolve to a connected net.Socket.', {
+          code: 'ALX_ERR_INVALID_CONFIG',
+        });
       }
       combined.throwIfAborted();
       this.tunneled = true;
@@ -1220,10 +1219,9 @@ class SmtpConnection {
         : ` ${dsn.mailParameters.join(' ')}`;
     const checkSize = (size, phase = 'preflight') => {
       if (!Number.isSafeInteger(size)) {
-        throw new MailerRangeError(
-          'ALX_ERR_LIMIT_EXCEEDED',
-          'Message size exceeds the safe integer range.',
-        );
+        throw new MailerRangeError('Message size exceeds the safe integer range.', {
+          code: 'ALX_ERR_LIMIT_EXCEEDED',
+        });
       }
       if (
         sizeCapability !== null &&

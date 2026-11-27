@@ -214,7 +214,7 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
     replyBytes += chunk.length;
     if (replyBytes > MAX_DATA_REPLY_BYTES) {
       return void fail(
-        new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', 'SMTP DATA reply exceeds 64 KiB.'),
+        new MailerRangeError('SMTP DATA reply exceeds 64 KiB.', { code: 'ALX_ERR_LIMIT_EXCEEDED' }),
       );
     }
     buffer += Buffer.from(chunk).toString('utf8');

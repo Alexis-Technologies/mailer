@@ -15,8 +15,8 @@ const { MailerRangeError } = require('../core/errors.js');
  * @internal
  */
 class RefusalError extends MailerRangeError {
-  constructor(message, options) {
-    super('ALX_ERR_UNSUPPORTED', message, options);
+  constructor(message, options = {}) {
+    super(message, { ...options, code: 'ALX_ERR_UNSUPPORTED' });
   }
 }
 

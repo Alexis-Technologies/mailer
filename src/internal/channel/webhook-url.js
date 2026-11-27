@@ -20,24 +20,23 @@ const checkWebhookUrl = (value, name) => {
   try {
     url = new URL(value);
   } catch {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `\`${name}\` must be a URL; it is a credential, not shown here.`,
-    );
+    throw new MailerTypeError(`\`${name}\` must be a URL; it is a credential, not shown here.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   // fetch refuses a URL with credentials, and its error prints the URL whole.
   if (url.username !== '' || url.password !== '') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `\`${name}\` must carry no user or password; it is a credential, not shown here.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (url.protocol === 'https:') return url;
   if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) return url;
   throw new MailerTypeError(
-    'ALX_ERR_INVALID_CONFIG',
     `\`${name}\` must use HTTPS, or plain HTTP only to a loopback host; it is a credential, ` +
       'not shown here.',
+    { code: 'ALX_ERR_INVALID_CONFIG' },
   );
 };
 

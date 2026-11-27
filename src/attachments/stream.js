@@ -26,10 +26,9 @@ const fromStream = async (source, options = {}) => {
     source === null ||
     typeof source[Symbol.asyncIterator] !== 'function'
   ) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      'fromStream() needs an async iterable of bytes.',
-    );
+    throw new MailerTypeError('fromStream() needs an async iterable of bytes.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   options.signal?.throwIfAborted();
   const chunks = [];
@@ -38,16 +37,15 @@ const fromStream = async (source, options = {}) => {
     options.signal?.throwIfAborted();
     if (!(chunk instanceof Uint8Array)) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_ARGUMENT',
         'fromStream() reads bytes; a stream of text needs no encoding set.',
+        { code: 'ALX_ERR_INVALID_ARGUMENT' },
       );
     }
     sizeBytes += chunk.byteLength;
     if (sizeBytes > maxBytes) {
-      throw new MailerRangeError(
-        'ALX_ERR_LIMIT_EXCEEDED',
-        `The stream gives more than ${maxBytes} bytes.`,
-      );
+      throw new MailerRangeError(`The stream gives more than ${maxBytes} bytes.`, {
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+      });
     }
     chunks.push(chunk);
   }

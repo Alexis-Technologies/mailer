@@ -126,8 +126,8 @@ const spend = () => {
   current.includes++;
   if (current.includes > current.maxIncludes) {
     throw new MailerRangeError(
-      'ALX_ERR_LIMIT_EXCEEDED',
       `The render reads more than ${current.maxIncludes} includes (maxIncludes).`,
+      { code: 'ALX_ERR_LIMIT_EXCEEDED' },
     );
   }
 };
@@ -165,8 +165,8 @@ const readsOf = (loader, options) => {
     checkTemplateName(name, READ, 'ALX_ERR_INVALID_ARGUMENT');
     if (typeof loader.loadSync !== 'function') {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         'This engine reads its includes synchronously, and the loader has no loadSync.',
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
     const kept = syncSources.get(name);
@@ -194,9 +194,9 @@ const depthsOf = (options) => {
       const depth = (from === undefined ? 0 : (depths.get(from) ?? 0)) + 1;
       if (depth > maxIncludeDepth) {
         throw new MailerRangeError(
-          'ALX_ERR_LIMIT_EXCEEDED',
           `The include ${JSON.stringify(include)} of ${from} is more than ${maxIncludeDepth} ` +
             'includes deep (maxIncludeDepth).',
+          { code: 'ALX_ERR_LIMIT_EXCEEDED' },
         );
       }
       return depth;

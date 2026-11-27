@@ -28,10 +28,9 @@ const prepareMimeStream = async (plan, options = {}) => {
   const progress = options.progress ?? (() => {});
   const checkSize = (size) => {
     if (!Number.isSafeInteger(size)) {
-      throw new MailerRangeError(
-        'ALX_ERR_LIMIT_EXCEEDED',
-        'Message size exceeds the safe integer range.',
-      );
+      throw new MailerRangeError('Message size exceeds the safe integer range.', {
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+      });
     }
     options.checkSize?.(size);
   };
@@ -54,10 +53,9 @@ const prepareMimeStream = async (plan, options = {}) => {
   const headers = await signHeaders(plan, signatures, body.hashes, signal);
   signal?.throwIfAborted();
   if (hasLineLongerThan(headers, 998)) {
-    throw new MailerRangeError(
-      'ALX_ERR_LIMIT_EXCEEDED',
-      'Signed MIME header exceeds the RFC 5322 line limit.',
-    );
+    throw new MailerRangeError('Signed MIME header exceeds the RFC 5322 line limit.', {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   }
   const size = Buffer.byteLength(headers) + body.length;
   checkSize(size);

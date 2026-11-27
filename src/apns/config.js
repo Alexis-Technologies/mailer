@@ -18,10 +18,9 @@ const APPLE_ID = /^[A-Z0-9]{10}$/;
 const checkMilliseconds = (value, name) => {
   if (value === undefined) return undefined;
   if (typeof value !== 'number' || !(value > 0) || value > 2 ** 31 - 1) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `ApnsTransport: ${name} must be a positive number of milliseconds.`,
-    );
+    throw new MailerTypeError(`ApnsTransport: ${name} must be a positive number of milliseconds.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -30,20 +29,18 @@ const checkMilliseconds = (value, name) => {
 const checkSessions = (value) => {
   if (value === undefined) return undefined;
   if (!Number.isInteger(value) || value < 1 || value > 64) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'ApnsTransport: maxSessions must be a whole number of 1 to 64.',
-    );
+    throw new MailerTypeError('ApnsTransport: maxSessions must be a whole number of 1 to 64.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
 
 const checkAppleId = (value, name) => {
   if (typeof value !== 'string' || !APPLE_ID.test(value)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `ApnsTransport: ${name} must be the ten characters Apple gives it.`,
-    );
+    throw new MailerTypeError(`ApnsTransport: ${name} must be the ten characters Apple gives it.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -60,16 +57,15 @@ const createApnsConfig = (config = {}) => {
   const host = HOSTS.get(config.environment);
   if (host === undefined) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'ApnsTransport: environment must be production or sandbox, as the token of a ' +
         'device is of one of them.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (typeof config.topic !== 'string' || config.topic === '') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'ApnsTransport needs topic, the bundle id of the app.',
-    );
+    throw new MailerTypeError('ApnsTransport needs topic, the bundle id of the app.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     teamId: checkAppleId(config.teamId, 'teamId'),

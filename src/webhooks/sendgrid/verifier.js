@@ -85,17 +85,17 @@ const OWN_FIELDS = new Set([
 
 const publicKeyOf = (value) => {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'publicKey is the verification key of the Signed Event Webhook.',
-    );
+    throw new MailerTypeError('publicKey is the verification key of the Signed Event Webhook.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   try {
     return value.includes('-----BEGIN')
       ? createPublicKey(value)
       : createPublicKey({ key: Buffer.from(value, 'base64'), format: 'der', type: 'spki' });
   } catch (error) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'publicKey is not a public key.', {
+    throw new MailerTypeError('publicKey is not a public key.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
       cause: error,
     });
   }

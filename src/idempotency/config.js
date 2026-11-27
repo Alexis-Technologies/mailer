@@ -26,15 +26,16 @@ const createIdempotencyConfig = (config = {}, transportId) => {
   const store = config.store ?? createMemoryIdempotencyStore();
   for (const method of STORE_METHODS) {
     if (typeof store?.[method] !== 'function') {
-      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `store must have a ${method} method.`);
+      throw new MailerTypeError(`store must have a ${method} method.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   const namespace = config.namespace ?? transportId;
   if (typeof namespace !== 'string') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `namespace must be a string: ${String(namespace)}`,
-    );
+    throw new MailerTypeError(`namespace must be a string: ${String(namespace)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return {
     store,

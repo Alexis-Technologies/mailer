@@ -53,14 +53,15 @@ const TYPES = new Map([
  */
 const svixKeyOf = (secret, name) => {
   if (typeof secret !== 'string') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} is the signing secret, whsec_….`);
+    throw new MailerTypeError(`${name} is the signing secret, whsec_….`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const encoded = secret.startsWith('whsec_') ? secret.slice(6) : secret;
   if (encoded.length === 0 || encoded.length % 4 !== 0 || !BASE64.test(encoded)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${name} must be the signing secret, whsec_ and base64.`,
-    );
+    throw new MailerTypeError(`${name} must be the signing secret, whsec_ and base64.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return Buffer.from(encoded, 'base64');
 };

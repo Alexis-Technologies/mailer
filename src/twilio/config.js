@@ -38,13 +38,14 @@ const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/;
  */
 const hostOf = (region = 'us1', edge) => {
   if (!REGIONS.has(region)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `region of TwilioTransport is us1, ie1 or au1, not ${region}.`,
-    );
+    throw new MailerTypeError(`region of TwilioTransport is us1, ie1 or au1, not ${region}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (edge !== undefined && !EDGES.has(edge)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Unknown edge of Twilio: ${edge}.`);
+    throw new MailerTypeError(`Unknown edge of Twilio: ${edge}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (region === 'us1') return edge === undefined ? 'api.twilio.com' : `api.${edge}.us1.twilio.com`;
   return `api.${edge ?? DEFAULT_EDGES.get(region)}.${region}.twilio.com`;
@@ -60,10 +61,9 @@ const credentialsOf = (config, accountSid) => {
     };
   }
   if (typeof config.apiKey?.sid !== 'string' || !API_KEY_SID.test(config.apiKey.sid)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'apiKey.sid of TwilioTransport is SK and 32 hex digits.',
-    );
+    throw new MailerTypeError('apiKey.sid of TwilioTransport is SK and 32 hex digits.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return {
     username: config.apiKey.sid,
@@ -82,18 +82,16 @@ const credentialsOf = (config, accountSid) => {
 const createTwilioConfig = (config = {}) => {
   const accountSid = checkCredential(config.accountSid, 'accountSid', 'TwilioTransport');
   if (!ACCOUNT_SID.test(accountSid)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'accountSid of TwilioTransport is AC and 32 hex digits.',
-    );
+    throw new MailerTypeError('accountSid of TwilioTransport is AC and 32 hex digits.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const { username, password } = credentialsOf(config, accountSid);
   const messagingServiceSid = config.messagingServiceSid;
   if (messagingServiceSid !== undefined && !MESSAGING_SERVICE_SID.test(messagingServiceSid)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'messagingServiceSid of TwilioTransport is MG and 32 hex digits.',
-    );
+    throw new MailerTypeError('messagingServiceSid of TwilioTransport is MG and 32 hex digits.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     accountSid,

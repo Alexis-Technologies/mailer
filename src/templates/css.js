@@ -22,22 +22,23 @@ const createCssInliner = (options = {}) => {
   const { inline } = options;
   if (typeof inline !== 'function') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'createCssInliner needs inline: juice, or the inline of @css-inline/css-inline.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const given = options.options;
   if (given !== undefined && (typeof given !== 'object' || given === null)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'The options of the CSS inliner must be an object.',
-    );
+    throw new MailerTypeError('The options of the CSS inliner must be an object.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const settings = { ...DEFAULTS, ...given };
   return async (html) => {
     const inlined = await inline(html, settings);
     if (typeof inlined !== 'string') {
-      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'The CSS inliner gave no string.');
+      throw new MailerTypeError('The CSS inliner gave no string.', {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     return inlined;
   };

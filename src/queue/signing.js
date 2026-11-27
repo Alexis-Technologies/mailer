@@ -25,8 +25,8 @@ const checkKey = (key, keys) => {
   const secret = key?.secret;
   if (typeof id !== 'string' || !KEY_ID.test(id)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'The id of a signing key is 1 to 64 of A-Z, a-z, 0-9, ".", "_" and "-".',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (
@@ -34,12 +34,14 @@ const checkKey = (key, keys) => {
     secretBytes(secret) < MIN_SECRET_BYTES
   ) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `The secret of the signing key ${id} must hold ${MIN_SECRET_BYTES} bytes at least.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (keys.has(id)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `The signing key ${id} is given twice.`);
+    throw new MailerTypeError(`The signing key ${id} is given twice.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   keys.set(id, secret);
 };
@@ -58,10 +60,9 @@ const checkKey = (key, keys) => {
 const keyringOf = (signingKeys) => {
   if (signingKeys === undefined) return undefined;
   if (!Array.isArray(signingKeys) || signingKeys.length === 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'signingKeys must be a non-empty array of { id, secret }.',
-    );
+    throw new MailerTypeError('signingKeys must be a non-empty array of { id, secret }.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const known = keyrings.get(signingKeys);
   if (known !== undefined) return known;

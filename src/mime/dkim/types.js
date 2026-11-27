@@ -15,10 +15,9 @@ const validateDkimBodyMode = (config) => {
     config.bodyMode !== 'buffered' &&
     config.bodyMode !== 'streaming'
   ) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'Expected DKIM bodyMode to be buffered or streaming.',
-    );
+    throw new MailerTypeError('Expected DKIM bodyMode to be buffered or streaming.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
@@ -85,10 +84,9 @@ const checkDkimConfig = (config) => {
 };
 
 const refuse = (what, value) => {
-  throw new MailerTypeError(
-    'ALX_ERR_INVALID_CONFIG',
-    `Invalid DKIM ${what}: ${JSON.stringify(value)}.`,
-  );
+  throw new MailerTypeError(`Invalid DKIM ${what}: ${JSON.stringify(value)}.`, {
+    code: 'ALX_ERR_INVALID_CONFIG',
+  });
 };
 
 /**

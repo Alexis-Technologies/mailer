@@ -49,16 +49,17 @@ const defaultVariantName = (template, variant) => {
 
 const checkEngine = (engine, what) => {
   if (typeof engine !== 'object' || engine === null || typeof engine.compile !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${what} must be a template engine, with compile().`,
-    );
+    throw new MailerTypeError(`${what} must be a template engine, with compile().`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (typeof engine.name !== 'string' || engine.name === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must have a name.`);
+    throw new MailerTypeError(`${what} must have a name.`, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   if (!Array.isArray(engine.extensions)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must list its extensions.`);
+    throw new MailerTypeError(`${what} must list its extensions.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return engine;
 };
@@ -67,14 +68,15 @@ const checkEngine = (engine, what) => {
 // longest first, so that `.mjml.hbs` wins over `.hbs`.
 const enginesOf = (options) => {
   if (options.engine !== undefined && options.engines !== undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'A template renderer takes engine or engines, not both.',
-    );
+    throw new MailerTypeError('A template renderer takes engine or engines, not both.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const given = options.engines ?? (options.engine === undefined ? [] : [options.engine]);
   if (!Array.isArray(given) || given.length === 0) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A template renderer needs an engine.');
+    throw new MailerTypeError('A template renderer needs an engine.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const engines = [];
   const suffixes = [];
@@ -85,7 +87,9 @@ const enginesOf = (options) => {
     if (engine.extensions.length === 0) bare++;
     for (const extension of engine.extensions) {
       if (seen.has(extension)) {
-        throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Two engines take ${extension}.`);
+        throw new MailerTypeError(`Two engines take ${extension}.`, {
+          code: 'ALX_ERR_INVALID_CONFIG',
+        });
       }
       seen.add(extension);
       suffixes.push({ extension, engine });
@@ -94,8 +98,8 @@ const enginesOf = (options) => {
   }
   if (bare > 0 && engines.length > 1) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'An engine without extensions must be the only one of its renderer.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   suffixes.sort((a, b) => b.extension.length - a.extension.length);
@@ -107,8 +111,8 @@ const checkBound = (value, name, fallback) => {
   if (value === undefined) return fallback;
   if (value !== Number.POSITIVE_INFINITY && (!Number.isSafeInteger(value) || value < 1)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `${name} must be a positive whole number or Infinity: ${String(value)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return value;
@@ -118,17 +122,16 @@ const checkBound = (value, name, fallback) => {
 const checkTimeout = (value) => {
   if (value === undefined) return DEFAULT_RENDER_TIMEOUT_MS;
   if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `renderTimeoutMilliseconds must be a non-negative number: ${value}`,
-    );
+    throw new MailerTypeError(`renderTimeoutMilliseconds must be a non-negative number: ${value}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
 
 const checkLocale = (locale, what, code) => {
   if (locale === undefined) return undefined;
-  if (typeof locale !== 'string') throw new MailerTypeError(code, `${what} must be a string.`);
+  if (typeof locale !== 'string') throw new MailerTypeError(`${what} must be a string.`, { code });
   return Intl.getCanonicalLocales(locale)[0];
 };
 
@@ -138,7 +141,9 @@ const checkLocale = (locale, what, code) => {
 const checkLocales = (locales) => {
   if (locales === undefined) return undefined;
   if (!Array.isArray(locales)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'locales must be an array of BCP 47 tags.');
+    throw new MailerTypeError('locales must be an array of BCP 47 tags.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const set = new Set();
   for (const locale of locales) {
@@ -162,14 +167,15 @@ const createRendererConfig = (options) => {
   const { engines, suffixes } = enginesOf(options);
   const loader = options.loader ?? (engines.length === 1 ? engines[0].loader : undefined);
   if (typeof loader?.load !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'A template renderer needs a loader, such as createFileLoader().',
-    );
+    throw new MailerTypeError('A template renderer needs a loader, such as createFileLoader().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const partials = options.partials ?? [];
   if (!Array.isArray(partials)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'partials must be an array of names.');
+    throw new MailerTypeError('partials must be an array of names.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   for (const directory of partials) {
     checkTemplateName(directory, 'A directory of partials', 'ALX_ERR_INVALID_CONFIG');
@@ -181,28 +187,29 @@ const createRendererConfig = (options) => {
     for (const engine of engines) {
       if (engine.parts === true) {
         throw new MailerTypeError(
-          'ALX_ERR_INVALID_CONFIG',
           `The ${engine.name} engine gives its parts at once, which no layout wraps: ` +
             'give it a renderer without one.',
+          { code: 'ALX_ERR_INVALID_CONFIG' },
         );
       }
     }
   }
   const globals = options.globals;
   if (globals !== undefined && typeof globals !== 'function' && typeof globals !== 'object') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'globals must be an object or a function.');
+    throw new MailerTypeError('globals must be an object or a function.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   for (const name of BOOLEANS) {
     if (options[name] !== undefined && typeof options[name] !== 'boolean') {
-      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} must be a boolean.`);
+      throw new MailerTypeError(`${name} must be a boolean.`, { code: 'ALX_ERR_INVALID_CONFIG' });
     }
   }
   const cache = options.cache ?? true;
   if (typeof cache !== 'boolean' && (typeof cache !== 'object' || cache === null)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'cache must be a boolean or { maxEntries }.',
-    );
+    throw new MailerTypeError('cache must be a boolean or { maxEntries }.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const maxEntries = checkPositiveInteger(
     (typeof cache === 'object' ? cache.maxEntries : undefined) ?? DEFAULT_MAX_ENTRIES,
@@ -260,19 +267,20 @@ const localeChain = (locale, defaultLocale) => {
 
 const checkInput = (input) => {
   if (typeof input !== 'object' || input === null) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      'A template renderer renders { template, context, locale }.',
-    );
+    throw new MailerTypeError('A template renderer renders { template, context, locale }.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const template = checkTemplateName(input.template, 'template', 'ALX_ERR_INVALID_ARGUMENT');
   const context = input.context ?? {};
   if (typeof context !== 'object' || context === null || Array.isArray(context)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'context must be an object.');
+    throw new MailerTypeError('context must be an object.', { code: 'ALX_ERR_INVALID_ARGUMENT' });
   }
   const { signal } = input;
   if (signal !== undefined && typeof signal?.addEventListener !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'signal must be an AbortSignal.');
+    throw new MailerTypeError('signal must be an AbortSignal.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   return {
     template,
@@ -571,7 +579,7 @@ const globalsOf = async (config, input) => {
   if (globals === undefined) return undefined;
   const values = typeof globals === 'function' ? await globals(input) : globals;
   if (values !== undefined && (typeof values !== 'object' || values === null)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'globals must give an object.');
+    throw new MailerTypeError('globals must give an object.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return values;
 };

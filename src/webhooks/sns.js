@@ -205,19 +205,17 @@ const checkSignature = async (message, certificates, service, algorithms, common
 const algorithmsOf = (versions) => {
   if (versions === undefined) return ALGORITHMS;
   if (!Array.isArray(versions) || versions.length === 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      "signatureVersions lists the versions taken, '1' or '2'.",
-    );
+    throw new MailerTypeError("signatureVersions lists the versions taken, '1' or '2'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const algorithms = new Map();
   for (const version of versions) {
     const algorithm = ALGORITHMS.get(version);
     if (algorithm === undefined) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `signatureVersions takes '1' or '2': ${String(version)}`,
-      );
+      throw new MailerTypeError(`signatureVersions takes '1' or '2': ${String(version)}`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     algorithms.set(version, algorithm);
   }
@@ -226,15 +224,14 @@ const algorithmsOf = (versions) => {
 
 const topicsOf = (topicArns) => {
   if (!Array.isArray(topicArns) || topicArns.length === 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'topicArns must list the topics the verifier takes.',
-    );
+    throw new MailerTypeError('topicArns must list the topics the verifier takes.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const topics = new Set();
   for (const arn of topicArns) {
     if (typeof arn !== 'string' || arn === '') {
-      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A topic ARN is a string.');
+      throw new MailerTypeError('A topic ARN is a string.', { code: 'ALX_ERR_INVALID_CONFIG' });
     }
     topics.add(arn);
   }

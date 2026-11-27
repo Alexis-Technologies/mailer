@@ -26,16 +26,14 @@ const parseHttpUrl = (value) => {
   try {
     url = value instanceof URL ? new URL(value.href) : new URL(value);
   } catch {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      `Invalid attachment URL: ${JSON.stringify(String(value))}`,
-    );
+    throw new MailerTypeError(`Invalid attachment URL: ${JSON.stringify(String(value))}`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new MailerTypeError(
-      'ALX_ERR_NOT_ALLOWED',
-      `An attachment URL must be http or https: ${url.protocol}`,
-    );
+    throw new MailerTypeError(`An attachment URL must be http or https: ${url.protocol}`, {
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
   }
   return url;
 };
@@ -44,10 +42,9 @@ const parseHttpUrl = (value) => {
 const checkTimeout = (value) => {
   if (value === undefined) return DEFAULT_TIMEOUT_MS;
   if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `timeout must be a non-negative number: ${value}`,
-    );
+    throw new MailerTypeError(`timeout must be a non-negative number: ${value}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -106,14 +103,13 @@ const fromUrl = async (input, options = {}) => {
   const maxBytes = checkMaxBytes(options.maxBytes);
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   if (!Number.isSafeInteger(maxRedirects) || maxRedirects < 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `maxRedirects must be a whole number: ${maxRedirects}`,
-    );
+    throw new MailerTypeError(`maxRedirects must be a whole number: ${maxRedirects}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const lookup = options.lookup ?? dns.promises.lookup;
   if (typeof lookup !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'lookup must be a function.');
+    throw new MailerTypeError('lookup must be a function.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   const allowUrl = options.allowUrl ?? ((url) => resolvesPublic(url, lookup));
   const signal = signalOf(checkTimeout(options.timeout), options.signal);
@@ -121,10 +117,9 @@ const fromUrl = async (input, options = {}) => {
   let url = parseHttpUrl(input);
   for (let redirects = 0; ; redirects++) {
     if (!(await allowUrl(url))) {
-      throw new MailerRangeError(
-        'ALX_ERR_NOT_ALLOWED',
-        `The attachment URL is not allowed: ${url.origin}`,
-      );
+      throw new MailerRangeError(`The attachment URL is not allowed: ${url.origin}`, {
+        code: 'ALX_ERR_NOT_ALLOWED',
+      });
     }
     // Headers such as Authorization go to the origin they were given for.
     const headers = url.origin === origin ? options.headers : undefined;
@@ -138,8 +133,8 @@ const fromUrl = async (input, options = {}) => {
       // The request that led here was protected by TLS; the next would not be.
       if (url.protocol === 'https:' && next.protocol === 'http:') {
         throw new MailerRangeError(
-          'ALX_ERR_NOT_ALLOWED',
           `The attachment URL is not allowed: a redirect must not downgrade https to ${next.origin}`,
+          { code: 'ALX_ERR_NOT_ALLOWED' },
         );
       }
       url = next;

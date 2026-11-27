@@ -25,18 +25,17 @@ const credentialsOf = (config) => {
         : undefined;
     if (parsed === undefined) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         'connectionString must be `endpoint=https://…;accesskey=…`, as the Keys of the ' +
           'resource show it.',
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
     return parsed;
   }
   if (typeof config.endpoint !== 'string' || config.endpoint === '') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'AzureTransport needs connectionString, or endpoint and accessKey.',
-    );
+    throw new MailerTypeError('AzureTransport needs connectionString, or endpoint and accessKey.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return { endpoint: config.endpoint, accessKey: config.accessKey };
 };
@@ -53,16 +52,16 @@ const createAzureConfig = (config = {}) => {
   const credentials = credentialsOf(config);
   if (!isAccessKey(credentials.accessKey)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'accessKey must be the base64 key of the resource, as its Keys show it.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   checkSecureUrl(credentials.endpoint, 'endpoint');
   const apiVersion = config.apiVersion ?? '2025-09-01';
   if (typeof apiVersion !== 'string' || !API_VERSION.test(apiVersion)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `apiVersion must be a date such as 2025-09-01: ${String(apiVersion)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {

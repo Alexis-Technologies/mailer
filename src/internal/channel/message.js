@@ -13,7 +13,7 @@ const { isE164, normalizePhone } = require('./phone.js');
 const { MailerTypeError } = require('../../core/errors.js');
 
 const throwTypeError = (message) => {
-  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
 const PHONE = new Set(['sms', 'rcs', 'whatsapp']);

@@ -50,7 +50,7 @@ const prepareMimeMessage = (message, dkimConfig, options = {}) => {
   const parts = buildMimeParts(message, options.generateId);
   const first = parts[0];
   if (typeof first !== 'string') {
-    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'Missing MIME headers.');
+    throw new MailerTypeError('Missing MIME headers.', { code: 'ALX_ERR_INVALID_MESSAGE' });
   }
   const separator = first.indexOf('\r\n\r\n') + 4;
   const headers = first.slice(0, separator);
@@ -95,10 +95,9 @@ const prepareMimeMessage = (message, dkimConfig, options = {}) => {
           }
         }
         if (!Number.isSafeInteger(size)) {
-          throw new MailerRangeError(
-            'ALX_ERR_LIMIT_EXCEEDED',
-            'Message size exceeds the safe integer range.',
-          );
+          throw new MailerRangeError('Message size exceeds the safe integer range.', {
+            code: 'ALX_ERR_LIMIT_EXCEEDED',
+          });
         }
       }
       checkSize?.(size);
@@ -470,8 +469,8 @@ const overridden = (message, name) => {
   if (value === undefined || value === null) return undefined;
   if (/[\r\n]/.test(value)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
       `Header field ${name} must not contain a carriage return or line feed.`,
+      { code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   }
   return value;
@@ -592,7 +591,9 @@ const formatDate = (date) => {
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   const year = Number.isNaN(time) ? Number.NaN : date.getUTCFullYear();
   if (Number.isNaN(time) || year < 1900) {
-    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', `Invalid date: ${JSON.stringify(date)}`);
+    throw new MailerTypeError(`Invalid date: ${JSON.stringify(date)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return (
     `${dayNames[date.getUTCDay()]}, ${pad(date.getUTCDate())} ` +
@@ -604,10 +605,9 @@ const formatDate = (date) => {
 
 const encodeAddress = (address) => {
   if (/[\r\n]/.test(address.address)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      'Address must not contain a carriage return or line feed.',
-    );
+    throw new MailerTypeError('Address must not contain a carriage return or line feed.', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   const email = toAsciiAddress(address.address);
   if (address.name === undefined || address.name === null) {
@@ -719,8 +719,8 @@ const encodeMimeParameter = (name, value) => {
 const foldHeader = (name, value) => {
   if (!/^[\x21-\x39\x3b-\x7e]+$/.test(name)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
       'Header field name must contain printable ASCII characters other than colon.',
+      { code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   }
   // RFC 2047 §2 holds a line with an encoded word to 76 characters.
@@ -776,10 +776,9 @@ const foldHeader = (name, value) => {
   lines.push(prefix + remaining);
   const folded = lines.join('\r\n');
   if (hasLineLongerThan(folded, 998)) {
-    throw new MailerRangeError(
-      'ALX_ERR_LIMIT_EXCEEDED',
-      `Header field ${name} contains a token too long to fold.`,
-    );
+    throw new MailerRangeError(`Header field ${name} contains a token too long to fold.`, {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   }
   return folded;
 };

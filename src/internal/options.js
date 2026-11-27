@@ -10,7 +10,7 @@ const { MailerTypeError } = require('../core/errors.js');
  */
 const checkOptionalFunction = (value, name) => {
   if (value !== undefined && typeof value !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} must be a function.`);
+    throw new MailerTypeError(`${name} must be a function.`, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return value;
 };
@@ -22,10 +22,9 @@ const checkOptionalFunction = (value, name) => {
  */
 const checkPositiveNumber = (value, name) => {
   if (typeof value !== 'number' || !(value > 0) || value === Infinity) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${name} must be a positive number: ${String(value)}`,
-    );
+    throw new MailerTypeError(`${name} must be a positive number: ${String(value)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -37,10 +36,9 @@ const checkPositiveNumber = (value, name) => {
  */
 const checkPositiveInteger = (value, name) => {
   if (!Number.isInteger(value) || value < 1) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${name} must be a positive integer: ${String(value)}`,
-    );
+    throw new MailerTypeError(`${name} must be a positive integer: ${String(value)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };

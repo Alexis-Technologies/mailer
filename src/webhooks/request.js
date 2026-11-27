@@ -150,19 +150,18 @@ const createMemoryReplayStore = (options = {}) => {
 const checkReplayStore = (store) => {
   if (store === undefined) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'replayStore is required: createMemoryReplayStore() for one process, a store the ' +
         'processes share for several, or null for an application that deduplicates the ' +
         'events by their id itself.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (store === null) return null;
   for (const method of REPLAY_METHODS) {
     if (typeof store?.[method] !== 'function') {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `replayStore must have a ${method} method, or be null.`,
-      );
+      throw new MailerTypeError(`replayStore must have a ${method} method, or be null.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   return store;
@@ -255,10 +254,9 @@ const UNTIMED = ['toleranceMs', 'now'];
 const resolveUntimedOptions = (options) => {
   for (const name of UNTIMED) {
     if (options[name] !== undefined) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `${name} is not read: the provider signs no time.`,
-      );
+      throw new MailerTypeError(`${name} is not read: the provider signs no time.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   return resolveCommonOptions(options, DAY_REPLAY_TTL_MS);
@@ -271,10 +269,9 @@ const STORELESS = ['replayStore', 'leaseMs'];
 const resolveCredentialOptions = (options) => {
   for (const name of STORELESS) {
     if (options[name] !== undefined) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `${name} is not read: the provider signs no id to keep.`,
-      );
+      throw new MailerTypeError(`${name} is not read: the provider signs no id to keep.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   return resolveUntimedOptions({ ...options, replayStore: null });
@@ -447,10 +444,9 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
     await delivery.release();
     throw (
       failure?.error ??
-      new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `replayStore.reserve answered ${String(invalid.state)}.`,
-      )
+      new MailerTypeError(`replayStore.reserve answered ${String(invalid.state)}.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      })
     );
   }
   if (delivery.reserved > 0 || done + pending === 0) return delivery;
@@ -492,10 +488,9 @@ const deliveryOf = (events, fields = {}) => {
 const bodyBytesOf = (request, common) => {
   const body = request?.body;
   if (typeof body !== 'string' && !(body instanceof Uint8Array)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      'body must be the raw body of the request, a string or bytes.',
-    );
+    throw new MailerTypeError('body must be the raw body of the request, a string or bytes.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const bytes = typeof body === 'string' ? Buffer.from(body, 'utf8') : body;
   if (bytes.length > common.maxBodyBytes) {
@@ -620,7 +615,7 @@ const checkHexSignature = (expected, given, label) => {
  */
 const requireSecret = (value, message) => {
   if (typeof value !== 'string' || value === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
+    throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return value;
 };
@@ -715,8 +710,8 @@ const basicCredentialsOf = (options, label) => {
   for (const name of ['username', 'password']) {
     if (typeof options[name] !== 'string' || options[name] === '') {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `${name} is required: ${label} signs nothing, so its webhook URL carries credentials.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }
@@ -861,13 +856,13 @@ const metadataFromHeaders = (headers) => {
 const tokenCheckOf = (options, label) => {
   if (typeof options.token !== 'string' || options.token === '') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `token is required: ${label} signs nothing, so its webhook carries a token.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const header = options.header ?? 'authorization';
   if (typeof header !== 'string' || header === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'header is a field name.');
+    throw new MailerTypeError('header is a field name.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   const expected = Buffer.from(
     header.toLowerCase() === 'authorization' ? `Bearer ${options.token}` : options.token,

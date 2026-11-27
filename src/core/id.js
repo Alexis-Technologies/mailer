@@ -45,8 +45,8 @@ const generateId = (kind, generator = defaultIdGenerator) => {
     ((kind === 'message-id' || kind === 'content-id') && !isDotAtomText(value))
   ) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `Invalid ${kind} from generateId: ${JSON.stringify(String(value).slice(0, 100))}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return value;

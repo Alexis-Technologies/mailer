@@ -19,8 +19,8 @@ const checkCredentials = (credentials) => {
     credentials.secretAccessKey === ''
   ) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'AwsSmsTransport needs credentials: { accessKeyId, secretAccessKey, sessionToken }, or a function that gives them.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return credentials;
@@ -37,13 +37,15 @@ const checkCredentials = (credentials) => {
 const createAwsSmsConfig = (config = {}) => {
   const region = config.region ?? 'us-east-1';
   if (typeof region !== 'string' || !AWS_REGION.test(region)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Invalid AWS region: ${String(region)}`);
+    throw new MailerTypeError(`Invalid AWS region: ${String(region)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const messageType = config.messageType ?? 'TRANSACTIONAL';
   if (!MESSAGE_TYPES.has(messageType)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       "messageType of AwsSmsTransport is 'TRANSACTIONAL' or 'PROMOTIONAL'.",
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {

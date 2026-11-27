@@ -86,8 +86,8 @@ const extractCustomHeaders = (message) => {
     }
     if (/[\r\n]/.test(value)) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
         `Header field ${name} must not contain a carriage return or line feed.`,
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
       );
     }
     headers.push({ name, value });
@@ -368,10 +368,9 @@ const resolveIdentity = (message) => {
 const checkMessageId = (id) => {
   const parsed = parseMessageId(id);
   if (parsed === undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      `Invalid message ID: ${JSON.stringify(id)}`,
-    );
+    throw new MailerTypeError(`Invalid message ID: ${JSON.stringify(id)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return parsed;
 };
@@ -392,14 +391,15 @@ const checkMessageId = (id) => {
 const formatSentAt = (date) => {
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   if (Number.isNaN(time)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', `Invalid date: ${JSON.stringify(date)}`);
+    throw new MailerTypeError(`Invalid date: ${JSON.stringify(date)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   const year = date.getUTCFullYear();
   if (year < 1 || year > 9999) {
-    throw new MailerRangeError(
-      'ALX_ERR_UNSUPPORTED',
-      `Year out of range for an RFC 3339 date: ${year}`,
-    );
+    throw new MailerRangeError(`Year out of range for an RFC 3339 date: ${year}`, {
+      code: 'ALX_ERR_UNSUPPORTED',
+    });
   }
   return date.toISOString().replace('.000Z', 'Z');
 };

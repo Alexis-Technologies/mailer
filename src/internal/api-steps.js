@@ -30,7 +30,7 @@ const mergeBatch = function* (slots, receiptOf) {
  */
 const checkCredential = (value, name, label) => {
   if (typeof value !== 'string' || value === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${label} needs ${name}.`);
+    throw new MailerTypeError(`${label} needs ${name}.`, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return value;
 };

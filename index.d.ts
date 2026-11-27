@@ -2100,6 +2100,11 @@ export type ErrorCode =
   | 'ALX_ERR_UNSUPPORTED'
   | 'ALX_ERR_LIMIT_EXCEEDED'
   | 'ALX_ERR_NOT_ALLOWED';
+/** The options of `MailerTypeError` and `MailerRangeError`. */
+export interface MailerErrorOptions extends ErrorOptions {
+  /** What failed: `ALX_ERR_INVALID_ARGUMENT` unless given. */
+  readonly code?: ErrorCode;
+}
 /**
  * An option, an argument or a message of the wrong type or shape. It
  * replaces the plain `TypeError` of 1.x, so `instanceof TypeError` holds.
@@ -2108,11 +2113,10 @@ export declare class MailerTypeError extends TypeError {
   /** What failed. */
   readonly code: ErrorCode;
   /**
-   * @param code What failed.
    * @param message What is wrong.
-   * @param options The cause.
+   * @param options `code`, what failed, and `cause`.
    */
-  constructor(code: ErrorCode, message: string, options?: ErrorOptions);
+  constructor(message: string, options?: MailerErrorOptions);
 }
 /**
  * A value out of its range: an option, a size over its limit, a message a
@@ -2124,11 +2128,10 @@ export declare class MailerRangeError extends RangeError {
   /** What failed. */
   readonly code: ErrorCode;
   /**
-   * @param code What failed.
    * @param message What is wrong.
-   * @param options The cause.
+   * @param options `code`, what failed, and `cause`.
    */
-  constructor(code: ErrorCode, message: string, options?: ErrorOptions);
+  constructor(message: string, options?: MailerErrorOptions);
 }
 /** Invalid raw-message metadata or wire structure. @since 0.6.0 */
 export declare class RawMessageValidationError extends TypeError {

@@ -94,10 +94,9 @@ const ofName = (filter, name) => (name === undefined ? filter : { ...filter, nam
 
 const checkName = (name) => {
   if (name !== undefined && (typeof name !== 'string' || name === '')) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      'name must be the name of a job, such as its channel.',
-    );
+    throw new MailerTypeError('name must be the name of a job, such as its channel.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   return name;
 };
@@ -172,10 +171,9 @@ class MongoOutboxSource {
 
   async enqueue(request, options = {}) {
     if (!isRequest(request)) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_ARGUMENT',
-        'The MongoDB outbox takes a job request.',
-      );
+      throw new MailerTypeError('The MongoDB outbox takes a job request.', {
+        code: 'ALX_ERR_INVALID_ARGUMENT',
+      });
     }
     // An upsert, not an insert: a duplicate key would abort the transaction
     // of the application.
@@ -483,24 +481,26 @@ const subscribe = (collection, listener, config) => {
 const createOutboxConfig = (options) => {
   const fairness = options.fairness ?? 'none';
   if (!FAIRNESS.has(fairness)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', "fairness must be 'none' or 'tenant'.");
+    throw new MailerTypeError("fairness must be 'none' or 'tenant'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const collection = checkCollection(options.collection, 'createMongoOutbox');
   if (fairness === 'tenant' && typeof collection.distinct !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      "fairness 'tenant' needs a collection with distinct().",
-    );
+    throw new MailerTypeError("fairness 'tenant' needs a collection with distinct().", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const changeStream = options.changeStream ?? false;
   if (typeof changeStream !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'changeStream must be a boolean.');
+    throw new MailerTypeError('changeStream must be a boolean.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (changeStream && typeof collection.watch !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'changeStream needs a collection with watch().',
-    );
+    throw new MailerTypeError('changeStream needs a collection with watch().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const clockSkewToleranceMilliseconds = checkNonNegativeInteger(
     options.clockSkewToleranceMilliseconds ?? DEFAULT_CLOCK_SKEW_MS,
@@ -509,8 +509,8 @@ const createOutboxConfig = (options) => {
   // A lease shorter than the skew would be extended within the skew.
   if ((options.leaseMilliseconds ?? DEFAULT_LEASE_MS) <= 3 * clockSkewToleranceMilliseconds) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'leaseMilliseconds must be more than 3 times clockSkewToleranceMilliseconds.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return {
@@ -565,8 +565,8 @@ const readersOf = (collection, source, config) => ({
     if (held?.state !== 'failed') return false;
     if (held.data === undefined) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_ARGUMENT',
         `The job ${id} keeps no data to send again: retainData dropped it.`,
+        { code: 'ALX_ERR_INVALID_ARGUMENT' },
       );
     }
     const now = new Date(config.now());

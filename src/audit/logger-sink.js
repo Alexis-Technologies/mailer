@@ -35,17 +35,16 @@ const LEVELS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
  */
 const createLoggerAuditSink = (logger, options = {}) => {
   if (logger === null || typeof logger !== 'object') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'createLoggerAuditSink needs a logger, such as pino().',
-    );
+    throw new MailerTypeError('createLoggerAuditSink needs a logger, such as pino().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const levels = { ...DEFAULT_LEVELS, ...options.levels };
   for (const state of Object.keys(levels)) {
     if (!LEVELS.has(levels[state])) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `The level of ${state} must be one of a logger's: ${levels[state]}`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }

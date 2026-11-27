@@ -74,10 +74,9 @@ const failureOf = (error) => {
 // keeps the recipients from being read as one too.
 const checkArgument = (address) => {
   if (address.startsWith('-') || address.startsWith('"-')) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      'A sendmail envelope address must not start with "-".',
-    );
+    throw new MailerTypeError('A sendmail envelope address must not start with "-".', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return address;
 };

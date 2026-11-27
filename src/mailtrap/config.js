@@ -23,10 +23,9 @@ const createMailtrapConfig = (config) => {
   const sandbox = config.sandbox ?? false;
 
   if (sandbox && !isValidInboxId(config.inboxId)) {
-    throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
-      '`inboxId` is required when Mailtrap sandbox mode is enabled.',
-    );
+    throw new MailerRangeError('`inboxId` is required when Mailtrap sandbox mode is enabled.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 
   const resolved = {

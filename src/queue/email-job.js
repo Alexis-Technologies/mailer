@@ -74,7 +74,7 @@ const domainOf = (address) => address.slice(address.lastIndexOf('@') + 1) || 'lo
 const prepareAttachments = (given, sender, config, idOf) => {
   if (given === undefined) return { attachments: undefined, probes: [] };
   if (!Array.isArray(given)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'attachments must be an array.');
+    throw new MailerTypeError('attachments must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
   }
   const attachments = [];
   const probes = [];
@@ -82,16 +82,15 @@ const prepareAttachments = (given, sender, config, idOf) => {
   for (const attachment of given) {
     if (typeof attachment !== 'object' || attachment === null) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
         'An attachment of a job is { filename, content } or { filename, ref }.',
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
       );
     }
     const { filename, content, ref } = attachment;
     if (!isText(filename, 1024)) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
-        'An attachment of a job needs its filename.',
-      );
+      throw new MailerTypeError('An attachment of a job needs its filename.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     const contentType = attachment.contentType ?? 'application/octet-stream';
     const inline = attachment.inline ?? false;
@@ -104,8 +103,8 @@ const prepareAttachments = (given, sender, config, idOf) => {
       typeof contentId !== 'string'
     ) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
         `The attachment ${filename} has an invalid contentType, inline or contentId.`,
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
       );
     }
     const stored = { filename, contentType, inline, contentId };
@@ -114,10 +113,9 @@ const prepareAttachments = (given, sender, config, idOf) => {
     } else if (typeof ref === 'string' && ref !== '' && content === undefined) {
       stored.ref = ref;
     } else {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
-        `The attachment ${filename} needs content as bytes, or a ref.`,
-      );
+      throw new MailerTypeError(`The attachment ${filename} needs content as bytes, or a ref.`, {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     attachments.push(stored);
     probes.push({ filename, contentType, inline, contentId, content: new Uint8Array(0) });
@@ -133,10 +131,9 @@ const checkContent = (content) => {
     (text !== undefined && typeof text !== 'string') ||
     (html === undefined && text === undefined)
   ) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      'The content of a job is { html, text }, one of them at least.',
-    );
+    throw new MailerTypeError('The content of a job is { html, text }, one of them at least.', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   if (html === undefined) return { text };
   return text === undefined ? { html } : { html, text };
@@ -220,7 +217,9 @@ const emailJob = {
   /** The fields a job of content adds to its kind, checked. */
   contentBodyOf(input) {
     if (typeof input.subject !== 'string') {
-      throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'A job of content needs its subject.');
+      throw new MailerTypeError('A job of content needs its subject.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     return { kind: 'content', content: checkContent(input.content) };
   },
@@ -251,10 +250,9 @@ const emailJob = {
       metadata: { ...input.metadata, correlationId },
     });
     if (probe.headers.has('message-id')) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
-        'A job takes its Message-ID as messageId, not as a header field.',
-      );
+      throw new MailerTypeError('A job takes its Message-ID as messageId, not as a header field.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     const messageId =
       probe.messageId ??

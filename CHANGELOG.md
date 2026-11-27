@@ -85,7 +85,8 @@ worker of 1.2 holds reads the same.
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:
   `ALX_ERR_INVALID_CONFIG`, `ALX_ERR_INVALID_ARGUMENT`, `ALX_ERR_INVALID_MESSAGE`,
   `ALX_ERR_UNSUPPORTED`, `ALX_ERR_LIMIT_EXCEEDED` or `ALX_ERR_NOT_ALLOWED` (`ErrorCode`). The
-  messages are the same; `name` is the class's.
+  messages are the same; `name` is the class's. Each takes `(message, { code, cause })`, as
+  `Error` does, its code `ALX_ERR_INVALID_ARGUMENT` unless given (`MailerErrorOptions`).
 - **One model of messages for every channel.** `Message` has `channel: 'email'`,
   which `createMessage` sets; a message without one, built by hand for 1.x, is still read as
   email. The root gains the types of the twelve other channels (`SmsMessage` to

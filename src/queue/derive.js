@@ -63,15 +63,15 @@ const deriveJobId = (kind, text, config) => {
   const value = config.deriveId(kind, seed);
   if (!isValid(kind, value)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `Invalid ${kind} from deriveId: ${JSON.stringify(String(value).slice(0, 100))}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   // A generator of new identifiers given by mistake breaks every duplicate.
   if (config.deriveId(kind, seed) !== value) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `deriveId gave another ${kind} for the same seed: it must derive, not generate.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return value;

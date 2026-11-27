@@ -11,6 +11,7 @@ const { MailerRangeError, MailerTypeError } = require('../../index.js');
 const ROOT = path.join(__dirname, '../..');
 const QUOTED_CODE = /'(ALX_ERR_[A-Z_]+)'/g;
 const CODE = /ALX_ERR_[A-Z_]+/g;
+const DEFAULT_CODE = /\{ code = '(ALX_ERR_[A-Z_]+)' \}/g;
 
 const codesOfSource = () => {
   const codes = new Set();
@@ -74,15 +75,17 @@ describe('Error codes', () => {
   });
 
   it('should keep in ErrorCode the codes of MailerTypeError and MailerRangeError alone', () => {
+    // The `code` of the options of a call of either class, or of the super
+    // call of a subclass, up to the end of its statement; and the default.
+    const call =
+      /(?:new Mailer(?:Type|Range)Error|super)\((?:(?!new |;)[\s\S])*?code: '(ALX_ERR_[A-Z_]+)'/g;
     const ofClasses = new Set();
     const src = path.join(ROOT, 'src');
     for (const name of fs.readdirSync(src, { recursive: true })) {
       if (!name.endsWith('.js')) continue;
       const text = fs.readFileSync(path.join(src, name), 'utf8');
-      for (const match of text.matchAll(/new Mailer(?:Type|Range)Error\(\s*'(ALX_ERR_[A-Z_]+)'/g)) {
-        ofClasses.add(match[1]);
-      }
-      for (const match of text.matchAll(/super\('(ALX_ERR_[A-Z_]+)'/g)) ofClasses.add(match[1]);
+      for (const match of text.matchAll(call)) ofClasses.add(match[1]);
+      for (const match of text.matchAll(DEFAULT_CODE)) ofClasses.add(match[1]);
     }
     assert.deepEqual(sorted(codesOfUnion()), sorted(ofClasses));
   });
@@ -93,7 +96,8 @@ describe('Error codes', () => {
 
   it('should keep the built-in an error extends, with the name of its class and its code', () => {
     const cause = new Error('the cause');
-    const typeError = new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'retries is no number.', {
+    const typeError = new MailerTypeError('retries is no number.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
       cause,
     });
     assert.ok(typeError instanceof TypeError);
@@ -101,10 +105,22 @@ describe('Error codes', () => {
     assert.equal(typeError.code, 'ALX_ERR_INVALID_CONFIG');
     assert.equal(typeError.message, 'retries is no number.');
     assert.equal(typeError.cause, cause);
-    const rangeError = new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', 'Too long.');
+    const rangeError = new MailerRangeError('Too long.', { code: 'ALX_ERR_LIMIT_EXCEEDED' });
     assert.ok(rangeError instanceof RangeError);
     assert.equal(rangeError.name, 'MailerRangeError');
     assert.equal(rangeError.code, 'ALX_ERR_LIMIT_EXCEEDED');
     assert.equal(`${rangeError}`, 'MailerRangeError: Too long.');
+  });
+
+  it('should take the code ALX_ERR_INVALID_ARGUMENT when none is given', () => {
+    assert.equal(new MailerTypeError('No code.').code, 'ALX_ERR_INVALID_ARGUMENT');
+    assert.equal(new MailerRangeError('No code.', {}).code, 'ALX_ERR_INVALID_ARGUMENT');
+  });
+
+  it('should set a cause only when one is given', () => {
+    assert.equal(Object.hasOwn(new MailerTypeError('No cause.'), 'cause'), false);
+    const options = { code: 'ALX_ERR_LIMIT_EXCEEDED' };
+    assert.equal(Object.hasOwn(new MailerRangeError('No cause.', options), 'cause'), false);
+    assert.equal(new MailerRangeError('A cause.', { cause: null }).cause, null);
   });
 });

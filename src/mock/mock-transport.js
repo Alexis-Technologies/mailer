@@ -199,10 +199,9 @@ class MockTransport {
    */
   setFailureRate(rate) {
     if (rate < 0 || rate > 1) {
-      throw new MailerRangeError(
-        'ALX_ERR_INVALID_CONFIG',
-        'Failure rate must be between 0.0 and 1.0',
-      );
+      throw new MailerRangeError('Failure rate must be between 0.0 and 1.0', {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     this.config = {
       ...this.config,
@@ -221,7 +220,7 @@ class MockTransport {
    */
   setDelay(milliseconds) {
     if (milliseconds < 0) {
-      throw new MailerRangeError('ALX_ERR_INVALID_CONFIG', 'Delay must be non-negative');
+      throw new MailerRangeError('Delay must be non-negative', { code: 'ALX_ERR_INVALID_CONFIG' });
     }
     this.config = {
       ...this.config,
@@ -242,7 +241,7 @@ class MockTransport {
    */
   setRandomDelay(min, max) {
     if (min < 0 || max < 0 || min > max) {
-      throw new MailerRangeError('ALX_ERR_INVALID_CONFIG', 'Invalid delay range');
+      throw new MailerRangeError('Invalid delay range', { code: 'ALX_ERR_INVALID_CONFIG' });
     }
     this.config = {
       ...this.config,

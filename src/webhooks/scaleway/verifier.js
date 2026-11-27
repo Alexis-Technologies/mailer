@@ -32,10 +32,9 @@ const TYPES = new Map([
 // asks a certificate to be checked against it rather than trusted.
 const trustChainOf = (pem) => {
   if (typeof pem !== 'string') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      "trustChain is the PEM of Scaleway's SNS trust chain.",
-    );
+    throw new MailerTypeError("trustChain is the PEM of Scaleway's SNS trust chain.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const authorities = [];
   for (const match of pem.matchAll(PEM_CERTIFICATE)) {
@@ -44,14 +43,16 @@ const trustChainOf = (pem) => {
     // any certificate it signed, one served from any Scaleway host, through.
     if (!authority.ca) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `trustChain holds a certificate that is no CA: ${authority.subject}`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
     authorities.push(authority);
   }
   if (authorities.length === 0) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'trustChain holds no certificate.');
+    throw new MailerTypeError('trustChain holds no certificate.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return authorities;
 };

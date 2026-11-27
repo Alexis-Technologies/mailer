@@ -43,14 +43,13 @@ const DUPLICATE_READS = 32;
 const checkReserved = (options, reserved, what) => {
   if (options === undefined) return {};
   if (typeof options !== 'object' || options === null) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must be an object.`);
+    throw new MailerTypeError(`${what} must be an object.`, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   for (const name of Object.keys(options)) {
     if (reserved.has(name)) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `${what}.${name} is set by the BullMQ driver.`,
-      );
+      throw new MailerTypeError(`${what}.${name} is set by the BullMQ driver.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   return options;
@@ -62,8 +61,8 @@ const checkPriorities = (given) => {
     const value = priorities[name];
     if (!Number.isInteger(value) || value < 1 || value > MAX_PRIORITY) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `priorities.${name} must be an integer from 1 to ${MAX_PRIORITY}.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }
@@ -76,23 +75,24 @@ const createDriverConfig = (options) => {
   const owned = typeof QueueOrInstance === 'function';
   if (!owned && typeof QueueOrInstance?.add !== 'function') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'createBullMQDriver needs bullmq: { Queue, Worker } of the bullmq package.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (bullmq.Worker !== undefined && typeof bullmq.Worker !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'bullmq.Worker must be the Worker class.');
+    throw new MailerTypeError('bullmq.Worker must be the Worker class.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const detectDuplicates = options.detectDuplicates ?? true;
   if (detectDuplicates !== true && detectDuplicates !== false && detectDuplicates !== 'bulk') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      "detectDuplicates must be true, false or 'bulk'.",
-    );
+    throw new MailerTypeError("detectDuplicates must be true, false or 'bulk'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const queueName = options.queueName ?? (owned ? 'mail' : QueueOrInstance.name);
   if (typeof queueName !== 'string' || queueName === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'queueName must be a name.');
+    throw new MailerTypeError('queueName must be a name.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return {
     bullmq,
@@ -176,8 +176,8 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
   const { Worker } = config.bullmq;
   if (typeof Worker !== 'function') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'A BullMQ driver consumes with bullmq.Worker, which it was not given.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const concurrency = checkPositiveInteger(consumeOptions.concurrency ?? 1, 'concurrency');

@@ -38,8 +38,8 @@ const createVonageConfig = (config = {}) => {
     // The longest callback the SMS API takes.
     if (resolved.callback.length > MAX_CALLBACK) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `VonageTransport: callback is more than ${MAX_CALLBACK} characters.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }

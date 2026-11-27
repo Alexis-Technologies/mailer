@@ -22,10 +22,9 @@ const bytesOf = (value, length, name) => {
       ? Buffer.from(value, 'base64url')
       : undefined;
   if (bytes === undefined || bytes.length !== length) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `vapid.${name} must be ${length} bytes in base64url.`,
-    );
+    throw new MailerTypeError(`vapid.${name} must be ${length} bytes in base64url.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return bytes;
 };
@@ -40,10 +39,9 @@ const scalarOf = (value) => {
       ? Buffer.from(value, 'base64url')
       : undefined;
   if (bytes === undefined || bytes.length === 0 || bytes.length > 32) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'vapid.privateKey must be 32 bytes in base64url.',
-    );
+    throw new MailerTypeError('vapid.privateKey must be 32 bytes in base64url.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (bytes.length === 32) return bytes;
   const padded = Buffer.alloc(32);
@@ -63,17 +61,15 @@ const scalarOf = (value) => {
  */
 const checkVapid = (vapid) => {
   if (vapid === null || typeof vapid !== 'object') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'WebPushTransport needs vapid: { subject, publicKey, privateKey }.',
-    );
+    throw new MailerTypeError('WebPushTransport needs vapid: { subject, publicKey, privateKey }.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const subject = vapid.subject;
   if (typeof subject !== 'string' || !/^(?:mailto:\S+|https:\/\/\S+)$/.test(subject)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'vapid.subject must be a mailto: or an https: URL.',
-    );
+    throw new MailerTypeError('vapid.subject must be a mailto: or an https: URL.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const publicKey = bytesOf(vapid.publicKey, 65, 'publicKey');
   const privateKey = scalarOf(vapid.privateKey);
@@ -81,15 +77,15 @@ const checkVapid = (vapid) => {
   try {
     ecdh.setPrivateKey(privateKey);
   } catch (error) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'vapid.privateKey is no key of P-256.', {
+    throw new MailerTypeError('vapid.privateKey is no key of P-256.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
       cause: error,
     });
   }
   if (!ecdh.getPublicKey().equals(publicKey)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'vapid.publicKey is not the public key of vapid.privateKey.',
-    );
+    throw new MailerTypeError('vapid.publicKey is not the public key of vapid.privateKey.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const key = privateKeyOf(
     createPrivateKey({

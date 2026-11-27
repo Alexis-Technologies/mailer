@@ -24,10 +24,9 @@ const GLOBAL_HOST = 'https://api.smtp2go.com';
 const hostOf = (region) => {
   if (region === undefined) return GLOBAL_HOST;
   if (!Object.hasOwn(HOSTS, region)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `region must be 'us', 'eu' or 'au': ${String(region)}`,
-    );
+    throw new MailerTypeError(`region must be 'us', 'eu' or 'au': ${String(region)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return HOSTS[region];
 };

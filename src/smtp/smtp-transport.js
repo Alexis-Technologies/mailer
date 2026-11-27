@@ -151,10 +151,9 @@ class SmtpTransport {
       poolSize < 1 ||
       (Number.isFinite(poolSize) && !Number.isInteger(poolSize))
     ) {
-      throw new MailerRangeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `poolSize must be a positive integer or Infinity: ${poolSize}`,
-      );
+      throw new MailerRangeError(`poolSize must be a positive integer or Infinity: ${poolSize}`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     this.poolSize = poolSize;
     const auth = config.auth;

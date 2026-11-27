@@ -34,7 +34,9 @@ const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
  */
 const countSegments = (text) => {
   if (typeof text !== 'string') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'countSegments needs a string.');
+    throw new MailerTypeError('countSegments needs a string.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   // Both counts in one pass, GSM-7 until a character it has not: a text is
   // GSM-7 only when every character is. The parts of a concatenated message

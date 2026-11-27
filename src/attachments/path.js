@@ -19,10 +19,9 @@ const { typeOfFilename } = require('./mime-types.js');
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 const tooLong = (filePath, maxBytes) =>
-  new MailerRangeError(
-    'ALX_ERR_LIMIT_EXCEEDED',
-    `${JSON.stringify(filePath)} holds more than ${maxBytes} bytes.`,
-  );
+  new MailerRangeError(`${JSON.stringify(filePath)} holds more than ${maxBytes} bytes.`, {
+    code: 'ALX_ERR_LIMIT_EXCEEDED',
+  });
 
 // Opens the file for each reading, so the content can be read again (for
 // DKIM, a retry, another transport of a pool) without holding it.  A reading
@@ -35,10 +34,9 @@ const readFile = (file, filePath, checked, maxBytes) =>
     try {
       const stats = await handle.stat();
       if (stats.dev !== checked.dev || stats.ino !== checked.ino) {
-        throw new MailerRangeError(
-          'ALX_ERR_NOT_ALLOWED',
-          `${JSON.stringify(filePath)} is no longer the file it was.`,
-        );
+        throw new MailerRangeError(`${JSON.stringify(filePath)} is no longer the file it was.`, {
+          code: 'ALX_ERR_NOT_ALLOWED',
+        });
       }
       let size = 0;
       for await (const chunk of handle.createReadStream({ signal, autoClose: false })) {
@@ -65,7 +63,9 @@ const readFile = (file, filePath, checked, maxBytes) =>
  */
 const fromPath = async (filePath, options = {}) => {
   if (typeof filePath !== 'string' || filePath === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'fromPath() needs the path of a file.');
+    throw new MailerTypeError('fromPath() needs the path of a file.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const maxBytes = checkMaxBytes(options.maxBytes);
   const file = await fsp.realpath(filePath);
@@ -73,17 +73,16 @@ const fromPath = async (filePath, options = {}) => {
     const root = await fsp.realpath(options.root);
     if (!isWithin(file, root)) {
       throw new MailerRangeError(
-        'ALX_ERR_NOT_ALLOWED',
         `${JSON.stringify(filePath)} is outside ${JSON.stringify(options.root)}.`,
+        { code: 'ALX_ERR_NOT_ALLOWED' },
       );
     }
   }
   const stats = await fsp.stat(file);
   if (!stats.isFile()) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      `${JSON.stringify(filePath)} is not a file.`,
-    );
+    throw new MailerTypeError(`${JSON.stringify(filePath)} is not a file.`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   if (stats.size > maxBytes) throw tooLong(filePath, maxBytes);
   const filename = path.basename(filePath);

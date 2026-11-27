@@ -273,19 +273,19 @@ const isFilled = (value) => typeof value === 'string' && value !== '';
 const checkAuthentication = (authentication) => {
   const type = authentication?.type;
   if (type !== 'credentials' && type !== 'session') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `Unsupported authentication type: ${type}`);
+    throw new MailerTypeError(`Unsupported authentication type: ${type}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (!isFilled(authentication.accessKeyId) || !isFilled(authentication.secretAccessKey)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'SES authentication needs an accessKeyId and a secretAccessKey.',
-    );
+    throw new MailerTypeError('SES authentication needs an accessKeyId and a secretAccessKey.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (type === 'session' && !isFilled(authentication.sessionToken)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'SES session authentication needs its sessionToken.',
-    );
+    throw new MailerTypeError('SES session authentication needs its sessionToken.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 

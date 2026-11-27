@@ -20,8 +20,8 @@ const botOf = (bot) => {
   };
   if (resolved.tenantId !== undefined && !TENANT.test(resolved.tenantId)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'TeamsTransport: bot.tenantId must be the id or the domain of a tenant.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return resolved;
@@ -61,10 +61,9 @@ const createTeamsConfig = (config = {}) => {
       : checkCredential(config.webhookUrl, 'webhookUrl', 'TeamsTransport');
   const bot = botOf(config.bot);
   if (webhookUrl === undefined && bot === undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'TeamsTransport needs webhookUrl, bot or both.',
-    );
+    throw new MailerTypeError('TeamsTransport needs webhookUrl, bot or both.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const tenant = bot?.tenantId ?? 'botframework.com';
   const tokenUrl =

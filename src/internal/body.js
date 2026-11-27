@@ -19,7 +19,9 @@ const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
  */
 const readText = async (response, maxBytes = MAX_RESPONSE_BYTES) => {
   const tooLong = () =>
-    new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', `The response body exceeds ${maxBytes} bytes.`);
+    new MailerRangeError(`The response body exceeds ${maxBytes} bytes.`, {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
     throw tooLong();
@@ -65,7 +67,9 @@ const readJson = async (response) => JSON.parse(await readText(response));
  */
 const readBytes = async (response, maxBytes) => {
   const tooLong = () =>
-    new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', `The response body exceeds ${maxBytes} bytes.`);
+    new MailerRangeError(`The response body exceeds ${maxBytes} bytes.`, {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   if (Number(response.headers.get('content-length')) > maxBytes) {
     await response.body?.cancel();
     throw tooLong();

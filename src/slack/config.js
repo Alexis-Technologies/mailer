@@ -27,16 +27,14 @@ const createSlackConfig = (config = {}) => {
       ? undefined
       : checkCredential(config.webhookUrl, 'webhookUrl', 'SlackTransport');
   if (botToken === undefined && webhookUrl === undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'SlackTransport needs botToken, webhookUrl or both.',
-    );
+    throw new MailerTypeError('SlackTransport needs botToken, webhookUrl or both.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (botToken !== undefined && !NO_SPACE.test(botToken)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'botToken of SlackTransport is no token: it holds a space.',
-    );
+    throw new MailerTypeError('botToken of SlackTransport is no token: it holds a space.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     botToken,

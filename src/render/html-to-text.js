@@ -249,7 +249,7 @@ class TextWriter {
  */
 const htmlToText = (html) => {
   if (typeof html !== 'string') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'htmlToText takes a string.');
+    throw new MailerTypeError('htmlToText takes a string.', { code: 'ALX_ERR_INVALID_ARGUMENT' });
   }
   const lower = html.toLowerCase();
   const writer = new TextWriter();

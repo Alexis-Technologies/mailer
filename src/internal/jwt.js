@@ -29,13 +29,16 @@ const base64url = (text) => Buffer.from(text).toString('base64url');
 const privateKeyOf = (key, algorithm, name) => {
   const spec = ALGORITHMS.get(algorithm);
   if (spec === undefined) {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', `No JWT algorithm ${algorithm}.`);
+    throw new MailerTypeError(`No JWT algorithm ${algorithm}.`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   let object = null;
   try {
     object = typeof key === 'string' ? createPrivateKey(key) : key;
   } catch (error) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} is no private key in PEM.`, {
+    throw new MailerTypeError(`${name} is no private key in PEM.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
       cause: error,
     });
   }
@@ -46,8 +49,8 @@ const privateKeyOf = (key, algorithm, name) => {
     (spec.curve !== undefined && details?.namedCurve !== spec.curve)
   ) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `${name} must be a private key of ${algorithm === 'ES256' ? 'P-256' : 'RSA'}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return object;
@@ -66,7 +69,9 @@ const privateKeyOf = (key, algorithm, name) => {
 const signJwt = (header, claims, key) => {
   const spec = ALGORITHMS.get(header.alg);
   if (spec === undefined) {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', `No JWT algorithm ${header.alg}.`);
+    throw new MailerTypeError(`No JWT algorithm ${header.alg}.`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const input = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(claims))}`;
   const signature = sign(

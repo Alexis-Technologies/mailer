@@ -20,10 +20,9 @@ const BLOCKS = [
 
 const checkToken = (value, name) => {
   if (typeof value !== 'string' || !TOKEN.test(value)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `MetaTransport needs ${name}, a token without spaces.`,
-    );
+    throw new MailerTypeError(`MetaTransport needs ${name}, a token without spaces.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -48,10 +47,9 @@ const createMetaConfig = (config = {}) => {
     if (block === undefined) continue;
     const id = block?.[idName];
     if (typeof id !== 'string' || !NUMERIC_ID.test(id)) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `MetaTransport needs ${channel}.${idName}, a numeric id.`,
-      );
+      throw new MailerTypeError(`MetaTransport needs ${channel}.${idName}, a numeric id.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     const token = block.accessToken ?? config.accessToken;
     channels[channel] = {
@@ -61,16 +59,15 @@ const createMetaConfig = (config = {}) => {
     count++;
   }
   if (count === 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'MetaTransport needs whatsapp, messenger or instagram.',
-    );
+    throw new MailerTypeError('MetaTransport needs whatsapp, messenger or instagram.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const graphVersion = config.graphVersion ?? DEFAULT_GRAPH_VERSION;
   if (typeof graphVersion !== 'string' || !VERSION.test(graphVersion)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `graphVersion of MetaTransport is a version of Graph, such as ${DEFAULT_GRAPH_VERSION}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {

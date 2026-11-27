@@ -44,9 +44,9 @@ const isTemplateName = (name) => {
  */
 const notTemplateName = (name, what, code) =>
   new MailerTypeError(
-    code,
     `${what} must be a template name such as "welcome" or "auth/reset-password", ` +
       `not a path: ${JSON.stringify(name)}`,
+    { code },
   );
 
 /**
@@ -124,17 +124,16 @@ const isNoFile = (error) => isMissing(error) || error?.code === 'EISDIR';
 // A real path under the root of the files, or a refusal.
 const checkWithin = (files, name, real) => {
   if (!isWithin(real, files.root)) {
-    throw new MailerRangeError(
-      'ALX_ERR_NOT_ALLOWED',
-      `The template ${JSON.stringify(name)} leads out of ${files.dir}.`,
-    );
+    throw new MailerRangeError(`The template ${JSON.stringify(name)} leads out of ${files.dir}.`, {
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
   }
 };
 
 const tooLong = (files, name) =>
   new MailerRangeError(
-    'ALX_ERR_LIMIT_EXCEEDED',
     `The template ${JSON.stringify(name)} holds more than ${files.maxBytes} bytes.`,
+    { code: 'ALX_ERR_LIMIT_EXCEEDED' },
   );
 
 const sourceOf = (files, name, real, bytes) => {
@@ -217,10 +216,9 @@ const loadFileSync = (files, name) => {
 const createFileLoader = (options = {}) => {
   const { dir } = options;
   if (typeof dir !== 'string' || dir === '') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'createFileLoader needs dir, the directory of the templates.',
-    );
+    throw new MailerTypeError('createFileLoader needs dir, the directory of the templates.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const files = {
     dir,
@@ -249,10 +247,9 @@ const createFileLoader = (options = {}) => {
  */
 const createMemoryLoader = (templates) => {
   if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'createMemoryLoader needs the templates by name.',
-    );
+    throw new MailerTypeError('createMemoryLoader needs the templates by name.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const sources = new Map();
   for (const name of Object.keys(templates)) {

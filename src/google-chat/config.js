@@ -23,15 +23,14 @@ const createGoogleChatConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account !== undefined && (account === null || typeof account !== 'object')) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'serviceAccount of GoogleChatTransport is the parsed JSON of an account.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (webhookUrl === undefined && account === undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'GoogleChatTransport needs webhookUrl, serviceAccount or both.',
-    );
+    throw new MailerTypeError('GoogleChatTransport needs webhookUrl, serviceAccount or both.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     webhookUrl,

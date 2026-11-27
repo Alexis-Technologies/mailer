@@ -52,10 +52,9 @@ const createSesConfig = (config) => {
   checkRequestOptions(resolved.timeout, resolved.retries);
   // The region goes into the host name of every request, with the signature.
   if (!AWS_REGION.test(resolved.region)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `Invalid AWS region: ${String(resolved.region)}`,
-    );
+    throw new MailerTypeError(`Invalid AWS region: ${String(resolved.region)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return resolved;
 };

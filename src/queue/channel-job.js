@@ -77,10 +77,9 @@ const EMPTY = new Uint8Array(0);
  */
 const checkDefaultCountry = (country) => {
   if (country !== undefined && callingCodeOf(country) === undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `defaultCountry is no country: ${JSON.stringify(country)}.`,
-    );
+    throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
@@ -89,24 +88,22 @@ const checkDefaultCountry = (country) => {
 const prepareMedia = (given, config) => {
   if (given === undefined) return { kept: undefined, probes: undefined };
   if (!Array.isArray(given)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', 'media must be an array.');
+    throw new MailerTypeError('media must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
   }
   const kept = [];
   const probes = [];
   const counter = { bytes: 0 };
   for (const medium of given) {
     if (!isObject(medium)) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
-        'A medium of a job is { url }, { id }, { content } or { ref }.',
-      );
+      throw new MailerTypeError('A medium of a job is { url }, { id }, { content } or { ref }.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     if (medium.ref !== undefined) {
       if (!isText(medium.ref, MAX_REF_LENGTH) || medium.content !== undefined) {
-        throw new MailerTypeError(
-          'ALX_ERR_INVALID_MESSAGE',
-          'The ref of a medium of a job is a string, without content.',
-        );
+        throw new MailerTypeError('The ref of a medium of a job is a string, without content.', {
+          code: 'ALX_ERR_INVALID_MESSAGE',
+        });
       }
       const { ref, ...probe } = medium;
       probe.content = EMPTY;
@@ -115,8 +112,8 @@ const prepareMedia = (given, config) => {
     } else if (medium.content !== undefined) {
       if (!(medium.content instanceof Uint8Array)) {
         throw new MailerTypeError(
-          'ALX_ERR_INVALID_MESSAGE',
           'A medium of a job holds bytes; give a Blob or a stream as { ref }.',
+          { code: 'ALX_ERR_INVALID_MESSAGE' },
         );
       }
       kept.push({ data: storeBytes(medium.content, counter, config, 'media') });
@@ -212,10 +209,9 @@ const channelJob = {
   prepare(input, context) {
     const { config, correlationId } = context;
     if (input.providerTemplate !== undefined && input.channel !== 'whatsapp') {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_MESSAGE',
-        `A job of ${input.channel} takes no providerTemplate.`,
-      );
+      throw new MailerTypeError(`A job of ${input.channel} takes no providerTemplate.`, {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     const probeInput = {};
     const keys = Object.keys(input);
@@ -225,10 +221,9 @@ const channelJob = {
     }
     if (input.kind === 'template') {
       if (input.text !== undefined) {
-        throw new MailerTypeError(
-          'ALX_ERR_INVALID_MESSAGE',
-          'A template job renders its text: it takes none.',
-        );
+        throw new MailerTypeError('A template job renders its text: it takes none.', {
+          code: 'ALX_ERR_INVALID_MESSAGE',
+        });
       }
       // A text to come, for the check of the rest: an empty one says nothing.
       probeInput.text = ' ';

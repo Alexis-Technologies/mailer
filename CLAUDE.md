@@ -697,7 +697,9 @@ does otherwise, and it wins.
     transport cannot express, `LIMIT_EXCEEDED` and `NOT_ALLOWED`. A class keeps the built-in of
     the plain error it replaced (`TypeError` → `MailerTypeError`, `RangeError` →
     `MailerRangeError`), so that `instanceof` holds; the text of the message is not part of
-    the contract, the code is. A new code goes into the union, the table of
+    the contract, the code is. A throw writes its code, though `INVALID_ARGUMENT` is the
+    default: `new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG', cause })`. A new
+    code goes into the union, the table of
     `docs/guide/errors.md` and the source together (`tests/unit/error-codes.test.js`), and a
     test asserts every code a subpath throws. `InvalidMessageError` and `RefusalError` of
     `src/internal/` are subclasses that tell a converter's refusal from another throw;

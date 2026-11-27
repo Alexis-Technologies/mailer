@@ -79,10 +79,9 @@ const convertMessage = async (message, config, signal) => {
   }
 
   if (!emailData.text && !emailData.html) {
-    throw new MailerRangeError(
-      'ALX_ERR_UNSUPPORTED',
-      'Mailtrap requires at least one of text or HTML content.',
-    );
+    throw new MailerRangeError('Mailtrap requires at least one of text or HTML content.', {
+      code: 'ALX_ERR_UNSUPPORTED',
+    });
   }
 
   const customVariables = buildCustomVariables(message.tags, config.metadata, message.metadata);

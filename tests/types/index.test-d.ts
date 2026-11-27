@@ -257,12 +257,14 @@ expectAssignable<TypeError>(new RawMessageValidationError('Bad line.', 'content'
 
 // The errors of refused input keep the built-in they replace, with a code of
 // the union.
-const configError = new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'retries must be a number.');
+const configError = new MailerTypeError('retries must be a number.', {
+  code: 'ALX_ERR_INVALID_CONFIG',
+});
 expectAssignable<TypeError>(configError);
 expectType<ErrorCode>(configError.code);
-expectAssignable<RangeError>(new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', 'Too long.'));
+expectAssignable<RangeError>(new MailerRangeError('Too long.', { code: 'ALX_ERR_LIMIT_EXCEEDED' }));
 expectAssignable<ErrorCode>('ALX_ERR_NOT_ALLOWED');
-expectError(new MailerTypeError('ERR_INVALID_ARG_TYPE', 'Not ours.'));
+expectError(new MailerTypeError('Not ours.', { code: 'ERR_INVALID_ARG_TYPE' }));
 
 // onRetry hears each retry of a transport and of the decorators around it.
 declare const retried: Transport;

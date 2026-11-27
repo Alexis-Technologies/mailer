@@ -8,7 +8,7 @@
 const { MailerTypeError } = require('../core/errors.js');
 
 const throwTypeError = (message) => {
-  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
 /**
@@ -108,10 +108,9 @@ const checkKey = (value, name, code = 'ALX_ERR_INVALID_MESSAGE') => {
     value.length > MAX_KEY_LENGTH ||
     hasControl(value)
   ) {
-    throw new MailerTypeError(
+    throw new MailerTypeError(`${name} must be a string of 1 to ${MAX_KEY_LENGTH} characters.`, {
       code,
-      `${name} must be a string of 1 to ${MAX_KEY_LENGTH} characters.`,
-    );
+    });
   }
   return value;
 };

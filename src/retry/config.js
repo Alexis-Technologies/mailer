@@ -55,19 +55,17 @@ const defaultWait = async (context, signal) => {
 
 const assertIntegerAtLeast = (value, minimum, name) => {
   if (!Number.isInteger(value) || value < minimum) {
-    throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${name} must be an integer greater than or equal to ${minimum}.`,
-    );
+    throw new MailerRangeError(`${name} must be an integer greater than or equal to ${minimum}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
 const assertFiniteAtLeast = (value, minimum, name) => {
   if (!Number.isFinite(value) || value < minimum) {
-    throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${name} must be greater than or equal to ${minimum}.`,
-    );
+    throw new MailerRangeError(`${name} must be greater than or equal to ${minimum}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 

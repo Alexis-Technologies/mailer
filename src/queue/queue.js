@@ -20,10 +20,9 @@ const TRACEPARENT = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/;
 
 const checkDriver = (driver) => {
   if (typeof driver?.enqueue !== 'function' || typeof driver?.consume !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'A queue needs a driver, with enqueue() and consume().',
-    );
+    throw new MailerTypeError('A queue needs a driver, with enqueue() and consume().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return driver;
 };
@@ -89,8 +88,8 @@ const transactionOf = (driver, enqueueOptions) => {
   if (transaction === undefined || transaction === null) return undefined;
   if (driver.transactional !== true) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
       `The ${driver.id} driver writes no transaction: the job would not go with yours.`,
+      { code: 'ALX_ERR_INVALID_ARGUMENT' },
     );
   }
   return transaction;
@@ -142,14 +141,13 @@ const createQueueConfig = (options) => {
   const driver = checkDriver(options.driver);
   const { audit } = options;
   if (audit !== undefined && typeof audit?.append !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'The audit sink of a queue must have append().',
-    );
+    throw new MailerTypeError('The audit sink of a queue must have append().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const auditStrict = options.auditStrict ?? false;
   if (typeof auditStrict !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'auditStrict must be a boolean.');
+    throw new MailerTypeError('auditStrict must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   keyringOf(options.signingKeys);
   checkIdSecret(options.idSecret);

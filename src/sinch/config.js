@@ -30,8 +30,8 @@ const createSinchConfig = (config = {}) => {
   const region = config.region ?? 'us';
   if (!REGIONS.has(region)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `SinchTransport: region must be one of us, eu, au, br and ca: ${String(region)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {
@@ -58,9 +58,9 @@ const createSinchConfig = (config = {}) => {
   if (resolved.callbackUrl !== undefined) checkWebhookUrl(resolved.callbackUrl, 'callbackUrl');
   if (resolved.deliveryReport !== undefined && !DELIVERY_REPORTS.has(resolved.deliveryReport)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'SinchTransport: deliveryReport must be none, summary, full, per_recipient or ' +
         `per_recipient_final: ${String(resolved.deliveryReport)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   checkConcurrency(resolved.concurrency);

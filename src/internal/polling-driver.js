@@ -31,14 +31,13 @@ class QueueLeaseLostError extends Error {
 const checkSource = (source) => {
   for (const name of ['enqueue', 'reserve', 'extend', 'ack', 'retry', 'fail', 'release']) {
     if (typeof source?.[name] !== 'function') {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `A queue source has ${name}(): ${String(source?.id ?? source)}`,
-      );
+      throw new MailerTypeError(`A queue source has ${name}(): ${String(source?.id ?? source)}`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   if (typeof source.id !== 'string') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A queue source has an id.');
+    throw new MailerTypeError('A queue source has an id.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return source;
 };
@@ -149,7 +148,9 @@ const createPollingDriver = (source, options = {}) => {
     enqueue: (request, enqueueOptions) => source.enqueue(request, enqueueOptions),
     consume(handler, consumeOptions = {}) {
       if (typeof handler !== 'function') {
-        throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'consume() needs a handler.');
+        throw new MailerTypeError('consume() needs a handler.', {
+          code: 'ALX_ERR_INVALID_ARGUMENT',
+        });
       }
       const concurrency = checkPositiveInteger(consumeOptions.concurrency ?? 1, 'concurrency');
       return startConsumer(source, handler, concurrency, consumeOptions.signal, config, log);

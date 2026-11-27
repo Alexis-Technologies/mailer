@@ -37,8 +37,8 @@ const withoutDetails = (errors) => {
  * @internal
  */
 class InvalidMessageError extends MailerTypeError {
-  constructor(message, options) {
-    super('ALX_ERR_INVALID_MESSAGE', message, options);
+  constructor(message, options = {}) {
+    super(message, { ...options, code: 'ALX_ERR_INVALID_MESSAGE' });
   }
 }
 

@@ -11,15 +11,15 @@ const entryOf = (name, value) => {
   if (typeof value === 'function') return { component: value };
   if (typeof value?.component !== 'function') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `The React Email template ${name} must be a component or { component }.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const { subject } = value;
   if (subject !== undefined && typeof subject !== 'string' && typeof subject !== 'function') {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `The subject of ${name} must be a string or a function of its props.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return { component: value.component, subject };
@@ -39,16 +39,14 @@ const createReactEmailEngine = (options = {}) => {
   const renderer = createReactEmailRenderer(options);
   const { createElement, components } = options;
   if (typeof createElement !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'createReactEmailEngine needs createElement: React.createElement.',
-    );
+    throw new MailerTypeError('createReactEmailEngine needs createElement: React.createElement.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (typeof components !== 'object' || components === null || Array.isArray(components)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'createReactEmailEngine needs its components by template name.',
-    );
+    throw new MailerTypeError('createReactEmailEngine needs its components by template name.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const entries = Object.create(null);
   for (const name of Object.keys(components)) entries[name] = entryOf(name, components[name]);
@@ -61,8 +59,8 @@ const createReactEmailEngine = (options = {}) => {
     compile(entry, context) {
       if (context.part !== 'html') {
         throw new MailerTypeError(
-          'ALX_ERR_INVALID_CONFIG',
           `${context.name}: a React Email template gives its text and subject itself.`,
+          { code: 'ALX_ERR_INVALID_CONFIG' },
         );
       }
       return async (scope) => {

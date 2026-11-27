@@ -88,10 +88,9 @@ const parseMessageId = (value) => {
  */
 const formatMessageId = (id) => {
   if (!isMessageId(id)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      `Invalid message ID: ${JSON.stringify(id)}`,
-    );
+    throw new MailerTypeError(`Invalid message ID: ${JSON.stringify(id)}`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return `<${id}>`;
 };
@@ -127,10 +126,9 @@ const isMessageId = (id) => {
  */
 const normalizeIdRight = (domain) => {
   if (typeof domain !== 'string' || !isIdRight(domain)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_ARGUMENT',
-      `Invalid message ID domain: ${JSON.stringify(domain)}`,
-    );
+    throw new MailerTypeError(`Invalid message ID domain: ${JSON.stringify(domain)}`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   if (!hasNonAscii(domain) || !dnsNamePattern.test(domain)) return domain;
   // `URL` applies IDNA, which is the only Punycode implementation available on

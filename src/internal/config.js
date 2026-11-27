@@ -16,15 +16,14 @@ const { isLoopbackHost } = require('./loopback.js');
 const checkRequestOptions = (timeoutMs, retries) => {
   if (typeof timeoutMs !== 'number' || !(timeoutMs >= 0)) {
     throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
       '`timeout` must be a number of milliseconds, 0 or Infinity for none: ' + String(timeoutMs),
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (!Number.isInteger(retries) || retries < 0) {
-    throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
-      '`retries` must be a non-negative integer: ' + String(retries),
-    );
+    throw new MailerRangeError('`retries` must be a non-negative integer: ' + String(retries), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
@@ -42,24 +41,22 @@ const checkSecureUrl = (value, name) => {
   try {
     url = new URL(value);
   } catch {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `\`${name}\` must be a URL: ${String(value)}`,
-    );
+    throw new MailerTypeError(`\`${name}\` must be a URL: ${String(value)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   // fetch refuses a URL with credentials, and its error prints the URL whole.
   if (url.username !== '' || url.password !== '') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `\`${name}\` must carry no user or password; it is not shown here.`,
-    );
+    throw new MailerTypeError(`\`${name}\` must carry no user or password; it is not shown here.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (url.protocol === 'https:') return;
   if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) return;
   throw new MailerTypeError(
-    'ALX_ERR_INVALID_CONFIG',
     `\`${name}\` must use HTTPS, or plain HTTP only to a loopback host, ` +
       `so that credentials are not sent in clear: ${value}`,
+    { code: 'ALX_ERR_INVALID_CONFIG' },
   );
 };
 
@@ -72,10 +69,9 @@ const checkSecureUrl = (value, name) => {
  */
 const checkConcurrency = (concurrency) => {
   if (!Number.isInteger(concurrency) || concurrency < 1) {
-    throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
-      '`concurrency` must be a positive integer: ' + String(concurrency),
-    );
+    throw new MailerRangeError('`concurrency` must be a positive integer: ' + String(concurrency), {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
@@ -86,7 +82,9 @@ const checkConcurrency = (concurrency) => {
  */
 const checkOptionalString = (value, name) => {
   if (value !== undefined && (typeof value !== 'string' || value === '')) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} must be a non-empty string.`);
+    throw new MailerTypeError(`${name} must be a non-empty string.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
@@ -98,7 +96,7 @@ const checkOptionalString = (value, name) => {
  */
 const checkOptionalBoolean = (value, name) => {
   if (value !== undefined && typeof value !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${name} must be a boolean.`);
+    throw new MailerTypeError(`${name} must be a boolean.`, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return value;
 };

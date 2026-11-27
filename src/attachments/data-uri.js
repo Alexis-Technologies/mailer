@@ -21,13 +21,14 @@ const ASCII_WHITESPACE = /[\t\n\f\r ]+/g;
 const HEX = /^[0-9A-Fa-f]{2}$/;
 
 const invalid = (uri) =>
-  new MailerTypeError(
-    'ALX_ERR_INVALID_ARGUMENT',
-    `Invalid data URI: ${JSON.stringify(String(uri).slice(0, 64))}`,
-  );
+  new MailerTypeError(`Invalid data URI: ${JSON.stringify(String(uri).slice(0, 64))}`, {
+    code: 'ALX_ERR_INVALID_ARGUMENT',
+  });
 
 const tooLong = (maxBytes) =>
-  new MailerRangeError('ALX_ERR_LIMIT_EXCEEDED', `The data URI holds more than ${maxBytes} bytes.`);
+  new MailerRangeError(`The data URI holds more than ${maxBytes} bytes.`, {
+    code: 'ALX_ERR_LIMIT_EXCEEDED',
+  });
 
 const decodeBase64 = (uri, data, maxBytes) => {
   const text = data.replace(ASCII_WHITESPACE, '');
@@ -127,27 +128,25 @@ const DATA_IMAGE =
  */
 const inlineDataUrls = (html, options = {}) => {
   if (typeof html !== 'string') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'inlineDataUrls() needs HTML.');
+    throw new MailerTypeError('inlineDataUrls() needs HTML.', { code: 'ALX_ERR_INVALID_ARGUMENT' });
   }
   const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH;
   if (typeof maxLength !== 'number' || !(maxLength >= 0)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `maxLength must be a non-negative number: ${String(maxLength)}`,
-    );
+    throw new MailerTypeError(`maxLength must be a non-negative number: ${String(maxLength)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (html.length > maxLength) {
     throw new MailerRangeError(
-      'ALX_ERR_LIMIT_EXCEEDED',
       `inlineDataUrls() takes HTML of at most ${maxLength} characters: ${html.length}`,
+      { code: 'ALX_ERR_LIMIT_EXCEEDED' },
     );
   }
   const domain = options.domain ?? 'localhost';
   if (typeof domain !== 'string' || !isDotAtomText(domain)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `Invalid Content-ID domain: ${JSON.stringify(domain)}`,
-    );
+    throw new MailerTypeError(`Invalid Content-ID domain: ${JSON.stringify(domain)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const attachments = [];
   const replaced = html.replace(DATA_IMAGE, (match, prefix, uri, declared) => {

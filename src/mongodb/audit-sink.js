@@ -73,7 +73,9 @@ const createMongoAuditSink = (options = {}) => {
     },
     async append(event, context) {
       if (typeof event?.id !== 'string') {
-        throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'An audit event has an id.');
+        throw new MailerTypeError('An audit event has an id.', {
+          code: 'ALX_ERR_INVALID_ARGUMENT',
+        });
       }
       await collection.updateOne(
         { _id: event.id },
@@ -86,7 +88,9 @@ const createMongoAuditSink = (options = {}) => {
       const operations = [];
       for (const event of events) {
         if (typeof event?.id !== 'string') {
-          throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'An audit event has an id.');
+          throw new MailerTypeError('An audit event has an id.', {
+            code: 'ALX_ERR_INVALID_ARGUMENT',
+          });
         }
         operations.push({
           updateOne: {

@@ -22,15 +22,14 @@ const createTelegramConfig = (config = {}) => {
   const botToken = checkCredential(config.botToken, 'botToken', 'TelegramTransport');
   if (!BOT_TOKEN.test(botToken)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'botToken of TelegramTransport is no token of a bot: <id>:<secret>.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (config.parseMode !== undefined && !PARSE_MODES.has(config.parseMode)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      "parseMode of TelegramTransport is 'HTML' or 'MarkdownV2'.",
-    );
+    throw new MailerTypeError("parseMode of TelegramTransport is 'HTML' or 'MarkdownV2'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     botToken,

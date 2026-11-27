@@ -17,10 +17,9 @@ const isTransport = (value) =>
 
 const checkRoutes = (routes) => {
   if (typeof routes !== 'object' || routes === null || Array.isArray(routes)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'A router needs its routes: { email, sms, telegram, … }.',
-    );
+    throw new MailerTypeError('A router needs its routes: { email, sms, telegram, … }.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const map = new Map();
   const channels = Object.keys(routes);
@@ -28,21 +27,22 @@ const checkRoutes = (routes) => {
     const channel = channels[i];
     if (routes[channel] === undefined) continue;
     if (channel !== 'email' && !CHANNELS.has(channel)) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        `A router routes no channel ${JSON.stringify(channel)}.`,
-      );
+      throw new MailerTypeError(`A router routes no channel ${JSON.stringify(channel)}.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     if (!isTransport(routes[channel])) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `The route of ${channel} must be a transport, with send and sendMany.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
     map.set(channel, routes[channel]);
   }
   if (map.size === 0) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A router needs a route at least.');
+    throw new MailerTypeError('A router needs a route at least.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return map;
 };

@@ -18,17 +18,16 @@ const { MailerTypeError } = require('../core/errors.js');
 const checkEngineOptions = (options, reserved, engine) => {
   if (options === undefined) return {};
   if (typeof options !== 'object' || options === null || Array.isArray(options)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `The options of the ${engine} engine must be an object.`,
-    );
+    throw new MailerTypeError(`The options of the ${engine} engine must be an object.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   for (const name of Object.keys(options)) {
     if (reserved.has(name)) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `${name} is set by the ${engine} engine of ./templates, which reads templates ` +
           'through its loader.',
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }
@@ -52,16 +51,18 @@ const checkEngineOptions = (options, reserved, engine) => {
 const checkEscaping = (options, given, switches, engine) => {
   const allowed = options.allowUnescaped ?? false;
   if (typeof allowed !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'allowUnescaped must be a boolean.');
+    throw new MailerTypeError('allowUnescaped must be a boolean.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (allowed) return;
   for (const name of Object.keys(given)) {
     const turnsOff = switches.get(name);
     if (turnsOff !== undefined && turnsOff(given[name])) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `${name} turns off the escaping of the ${engine} engine: pass it allowUnescaped: true ` +
           'to allow that.',
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }
@@ -76,7 +77,9 @@ const checkEngineExtensions = (extensions, defaults) => {
   if (extensions === undefined) return Object.freeze([...defaults]);
   const checked = checkExtensions(extensions, 'extensions');
   if (checked.length === 0) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'extensions must name one at least.');
+    throw new MailerTypeError('extensions must name one at least.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return checked;
 };
@@ -89,11 +92,15 @@ const checkEngineExtensions = (extensions, defaults) => {
 const checkFunctions = (record, what) => {
   if (record === undefined) return {};
   if (typeof record !== 'object' || record === null || Array.isArray(record)) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what} must be an object of functions.`);
+    throw new MailerTypeError(`${what} must be an object of functions.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   for (const name of Object.keys(record)) {
     if (typeof record[name] !== 'function') {
-      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', `${what}.${name} must be a function.`);
+      throw new MailerTypeError(`${what}.${name} must be a function.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   return record;
@@ -107,7 +114,7 @@ const checkFunctions = (record, what) => {
 const checkModule = (value, member, message) => {
   const ok =
     member === undefined ? typeof value === 'function' : typeof value?.[member] === 'function';
-  if (!ok) throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
+  if (!ok) throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG' });
   return value;
 };
 

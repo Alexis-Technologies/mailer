@@ -26,7 +26,7 @@ const createMemoryAuditSink = (options = {}) => {
   };
   const append = (event) => {
     if (typeof event?.id !== 'string') {
-      throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'An audit event has an id.');
+      throw new MailerTypeError('An audit event has an id.', { code: 'ALX_ERR_INVALID_ARGUMENT' });
     }
     // An event told again is written once, where it was first.
     if (events.has(event.id)) return;

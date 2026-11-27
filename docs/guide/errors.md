@@ -30,6 +30,16 @@ Both are exported by the root entry. Each replaces a plain `TypeError` or `Range
 of the same built-in, so a check with `instanceof TypeError` or `instanceof RangeError` holds as
 before; `name` is the name of the class, and `code` tells what failed.
 
+Each takes `(message, options = {})`, as `Error` does: `options` holds the `code`
+(`ALX_ERR_INVALID_ARGUMENT` unless given) and the `cause`, which is set only when given. A
+custom transport that refuses its options throws them the same way:
+
+```js
+const { MailerTypeError } = require('@alexify/mailer');
+
+throw new MailerTypeError('apiKey must be a string.', { code: 'ALX_ERR_INVALID_CONFIG' });
+```
+
 ## Codes
 
 `tests/unit/error-codes.test.js` keeps this table, the unions of codes of the declarations

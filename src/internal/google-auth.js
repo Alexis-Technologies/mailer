@@ -27,16 +27,14 @@ const checkServiceAccount = (account) => {
     typeof account.client_email !== 'string' ||
     account.client_email === ''
   ) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'serviceAccount must be the JSON of a service account of Google.',
-    );
+    throw new MailerTypeError('serviceAccount must be the JSON of a service account of Google.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (account.type !== undefined && account.type !== 'service_account') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `serviceAccount is of type ${account.type}, not service_account.`,
-    );
+    throw new MailerTypeError(`serviceAccount is of type ${account.type}, not service_account.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return privateKeyOf(account.private_key, 'RS256', 'The private_key of serviceAccount');
 };
@@ -58,7 +56,9 @@ const createGoogleAuth = (options) => {
   const email = options.serviceAccount.client_email;
   const keyId = options.serviceAccount.private_key_id;
   if (!Array.isArray(options.scopes) || options.scopes.length === 0) {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'A token of Google needs its scopes.');
+    throw new MailerTypeError('A token of Google needs its scopes.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const scope = options.scopes.join(' ');
   const tokenUrl = options.tokenUrl ?? TOKEN_URL;
@@ -67,8 +67,8 @@ const createGoogleAuth = (options) => {
   // 0 and Infinity mean none, as for the requests of the transport.
   if (typeof timeout !== 'number' || !(timeout >= 0)) {
     throw new MailerRangeError(
-      'ALX_ERR_INVALID_CONFIG',
       'The timeout of a token request must be a number of milliseconds, 0 for none.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const now = options.now ?? Date.now;

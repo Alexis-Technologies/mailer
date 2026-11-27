@@ -58,10 +58,9 @@ const createTokenCache = (make, options = {}) => {
           typeof made.expiresAt !== 'number' ||
           Number.isNaN(made.expiresAt)
         ) {
-          throw new MailerTypeError(
-            'ALX_ERR_INVALID_CONFIG',
-            'A token was made without its expiry.',
-          );
+          throw new MailerTypeError('A token was made without its expiry.', {
+            code: 'ALX_ERR_INVALID_CONFIG',
+          });
         }
         // A token that lives no longer than the time before its end it is
         // made anew in is made anew from the middle of its life, not at every

@@ -108,10 +108,9 @@ const normalizePhone = (input, options = {}) => {
   const country = options.defaultCountry;
   const countryCode = country === undefined ? undefined : callingCodeOf(country);
   if (country !== undefined && countryCode === undefined) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `defaultCountry is no country: ${JSON.stringify(country)}.`,
-    );
+    throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (typeof input !== 'string') return undefined;
   const text = input.trim();

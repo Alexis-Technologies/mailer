@@ -29,7 +29,7 @@ const TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 // Every error here is of an option of the connector, or of the host and port
 // of the transport it is given.
 const throwTypeError = (message) => {
-  throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG' });
 };
 
 const decodeCredential = (text) => {

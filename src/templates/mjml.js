@@ -49,15 +49,14 @@ const createMjmlEngine = (options = {}) => {
   );
   const inner = options.engine;
   if (inner !== undefined && typeof inner?.compile !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'The engine of the MJML engine must be a template engine.',
-    );
+    throw new MailerTypeError('The engine of the MJML engine must be a template engine.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const given = checkEngineOptions(options.options, RESERVED, 'mjml');
   const includes = options.includes ?? false;
   if (typeof includes !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'includes must be a boolean.');
+    throw new MailerTypeError('includes must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   const onErrors = checkOptionalFunction(options.onErrors, 'onErrors');
   const log = createLog(options.logger, { component: 'templates', engine: 'mjml' });
@@ -86,7 +85,7 @@ const createMjmlEngine = (options = {}) => {
       }
     }
     if (typeof result?.html !== 'string') {
-      throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'mjml2html gave no html.');
+      throw new MailerTypeError('mjml2html gave no html.', { code: 'ALX_ERR_INVALID_CONFIG' });
     }
     return result.html;
   };

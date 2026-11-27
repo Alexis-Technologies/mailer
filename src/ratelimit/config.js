@@ -13,7 +13,7 @@ const {
 const checkStore = (store) => {
   if (store === undefined) return undefined;
   if (typeof store?.take !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'store must have a take method.');
+    throw new MailerTypeError('store must have a take method.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return store;
 };
@@ -33,17 +33,15 @@ const createRateLimitConfig = (config = {}) => {
   const limit = checkPositiveNumber(config.limit, 'limit');
   const mode = config.mode ?? 'wait';
   if (mode !== 'wait' && mode !== 'reject') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `mode must be 'wait' or 'reject': ${String(mode)}`,
-    );
+    throw new MailerTypeError(`mode must be 'wait' or 'reject': ${String(mode)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const maxWaitMs = config.maxWaitMs ?? 30000;
   if (typeof maxWaitMs !== 'number' || !(maxWaitMs >= 0)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `maxWaitMs must be a non-negative number: ${String(maxWaitMs)}`,
-    );
+    throw new MailerTypeError(`maxWaitMs must be a non-negative number: ${String(maxWaitMs)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return {
     limit,

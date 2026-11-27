@@ -50,7 +50,7 @@ const createEtaEngine = (options = {}) => {
   checkEscaping(options, given, UNESCAPED, 'eta');
   const async = options.async ?? false;
   if (typeof async !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'async must be a boolean.');
+    throw new MailerTypeError('async must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   const extensions = checkEngineExtensions(options.extensions, ['.eta']);
   const instanceOf = perIncludes((includes) => {

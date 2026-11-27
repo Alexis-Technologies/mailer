@@ -84,7 +84,7 @@ const createMessage = (constructor, options) => {
 };
 
 const throwTypeError = (message) => {
-  throw new MailerTypeError('ALX_ERR_INVALID_MESSAGE', message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
 /**

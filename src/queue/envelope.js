@@ -25,10 +25,9 @@ const ENVELOPE = new Set(['v', 'hash', 'enqueuedAt', 'correlationId', 'mac', 'ki
 const checkCodec = (codec) => {
   if (codec === undefined) return undefined;
   if (typeof codec?.encode !== 'function' || typeof codec?.decode !== 'function') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'codec must have encode(text) and decode(text).',
-    );
+    throw new MailerTypeError('codec must have encode(text) and decode(text).', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return codec;
 };
@@ -60,7 +59,9 @@ const sealJob = async (data, codec) => {
   }
   const enc = await codec.encode(JSON.stringify(fields));
   if (typeof enc !== 'string' || enc === '') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'codec.encode must give a string.');
+    throw new MailerTypeError('codec.encode must give a string.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   envelope.enc = enc;
   return envelope;

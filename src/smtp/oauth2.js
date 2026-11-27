@@ -127,16 +127,15 @@ const assertSecureTokenEndpoint = (endpoint) => {
   try {
     url = new URL(endpoint);
   } catch {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `Invalid OAuth 2.0 token endpoint URL: ${endpoint}`,
-    );
+    throw new MailerTypeError(`Invalid OAuth 2.0 token endpoint URL: ${endpoint}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (url.protocol === 'https:') return;
   if (url.protocol === 'http:' && isLoopbackHost(url.hostname)) return;
   throw new MailerTypeError(
-    'ALX_ERR_INVALID_CONFIG',
     'OAuth 2.0 token endpoint must use HTTPS to protect client credentials: ' + endpoint,
+    { code: 'ALX_ERR_INVALID_CONFIG' },
   );
 };
 

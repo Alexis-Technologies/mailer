@@ -17,10 +17,9 @@ const strategyOfInput = (input) => {
   const { channel } = input;
   if (channel === undefined || channel === 'email') return emailJob;
   if (!CHANNELS.has(channel)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_MESSAGE',
-      `Unknown channel: ${JSON.stringify(channel)}.`,
-    );
+    throw new MailerTypeError(`Unknown channel: ${JSON.stringify(channel)}.`, {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return channelJob;
 };

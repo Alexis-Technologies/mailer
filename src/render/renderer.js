@@ -43,10 +43,9 @@ const renderFields = async (renderer, input, options = {}) => {
   const output = await renderer.render(input);
   const subject = output?.subject;
   if (subject !== undefined && typeof subject !== 'string') {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'A renderer gives the subject as a string.',
-    );
+    throw new MailerTypeError('A renderer gives the subject as a string.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const content = toContent(output, autoText);
   return subject === undefined ? { content } : { subject, content };
@@ -55,11 +54,13 @@ const renderFields = async (renderer, input, options = {}) => {
 // Checks the renderer and the options of a render, and gives `autoText`.
 const checkRender = (renderer, options) => {
   if (typeof renderer?.render !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'renderer must have a render method.');
+    throw new MailerTypeError('renderer must have a render method.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const autoText = options.autoText ?? true;
   if (typeof autoText !== 'boolean') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'autoText must be a boolean.');
+    throw new MailerTypeError('autoText must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return autoText;
 };
@@ -81,17 +82,15 @@ const toContent = (output, autoText) => {
     (html !== undefined && typeof html !== 'string') ||
     (text !== undefined && typeof text !== 'string')
   ) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'A renderer gives html and text as strings.',
-    );
+    throw new MailerTypeError('A renderer gives html and text as strings.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (html === undefined) {
     if (text === undefined) {
-      throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        'The renderer gave neither html nor text.',
-      );
+      throw new MailerTypeError('The renderer gave neither html nor text.', {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     return { text };
   }

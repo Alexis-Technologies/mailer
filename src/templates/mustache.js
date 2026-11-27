@@ -26,10 +26,9 @@ const checkTags = (tags) => {
     typeof tags[0] !== 'string' ||
     typeof tags[1] !== 'string'
   ) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'tags must be two strings, such as ["<%", "%>"].',
-    );
+    throw new MailerTypeError('tags must be two strings, such as ["<%", "%>"].', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return Object.freeze([...tags]);
 };

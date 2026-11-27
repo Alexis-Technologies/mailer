@@ -34,10 +34,9 @@ const createWebPushConfig = (config = {}) => {
     now: checkOptionalFunction(config.now, 'now') ?? Date.now,
   };
   if (!Number.isInteger(resolved.ttl) || resolved.ttl < 0) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      'ttl of WebPushTransport is a whole number of seconds.',
-    );
+    throw new MailerTypeError('ttl of WebPushTransport is a whole number of seconds.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   checkRequestOptions(resolved.timeout, resolved.retries);
   checkConcurrency(resolved.concurrency);

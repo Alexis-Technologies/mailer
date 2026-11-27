@@ -77,11 +77,13 @@ const dropData = async (job, log) => {
  */
 const createBullMQProcessor = (handler, options = {}) => {
   if (typeof handler !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_ARGUMENT', 'createBullMQProcessor needs a handler.');
+    throw new MailerTypeError('createBullMQProcessor needs a handler.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const { rateLimit } = options;
   if (rateLimit !== undefined && typeof rateLimit !== 'function') {
-    throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', 'rateLimit must be a function.');
+    throw new MailerTypeError('rateLimit must be a function.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   const retainData = checkRetainData(options.retainData);
   const log = createLog(options.logger, { component: 'queue' });

@@ -8,11 +8,12 @@
  */
 class MailerTypeError extends TypeError {
   /**
-   * @param code What failed, such as `ALX_ERR_INVALID_CONFIG`.
    * @param message What is wrong.
-   * @param options `cause`.
+   * @param options `code`, what failed (`ALX_ERR_INVALID_ARGUMENT` unless
+   * given), and `cause`.
    */
-  constructor(code, message, options) {
+  constructor(message, options = {}) {
+    const { code = 'ALX_ERR_INVALID_ARGUMENT' } = options;
     super(message, options);
     this.name = 'MailerTypeError';
     this.code = code;
@@ -25,11 +26,12 @@ class MailerTypeError extends TypeError {
  */
 class MailerRangeError extends RangeError {
   /**
-   * @param code What failed, such as `ALX_ERR_LIMIT_EXCEEDED`.
    * @param message What is wrong.
-   * @param options `cause`.
+   * @param options `code`, what failed (`ALX_ERR_INVALID_ARGUMENT` unless
+   * given), and `cause`.
    */
-  constructor(code, message, options) {
+  constructor(message, options = {}) {
+    const { code = 'ALX_ERR_INVALID_ARGUMENT' } = options;
     super(message, options);
     this.name = 'MailerRangeError';
     this.code = code;

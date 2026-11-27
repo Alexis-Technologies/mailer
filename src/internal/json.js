@@ -21,18 +21,18 @@ const copyJson = (value, path, ancestors, code) => {
       return value;
     case 'number':
       if (!Number.isFinite(value)) {
-        throw new MailerTypeError(code, `${path} is ${value}, which JSON has not.`);
+        throw new MailerTypeError(`${path} is ${value}, which JSON has not.`, { code });
       }
       return value;
     case 'object':
       break;
     default:
-      throw new MailerTypeError(code, `${path} is a ${typeof value}, which JSON has not.`);
+      throw new MailerTypeError(`${path} is a ${typeof value}, which JSON has not.`, { code });
   }
   if (value === null) return null;
-  if (ancestors.has(value)) throw new MailerTypeError(code, `${path} refers to itself.`);
+  if (ancestors.has(value)) throw new MailerTypeError(`${path} refers to itself.`, { code });
   if (ancestors.size >= MAX_DEPTH) {
-    throw new MailerTypeError(code, `${path} is nested more than ${MAX_DEPTH} deep.`);
+    throw new MailerTypeError(`${path} is nested more than ${MAX_DEPTH} deep.`, { code });
   }
   ancestors.add(value);
   const copy = Array.isArray(value)
@@ -46,7 +46,7 @@ const copyArray = (value, path, ancestors, code) => {
   const copy = [];
   for (let index = 0; index < value.length; index++) {
     if (value[index] === undefined) {
-      throw new MailerTypeError(code, `${path}[${index}] is undefined.`);
+      throw new MailerTypeError(`${path}[${index}] is undefined.`, { code });
     }
     copy.push(copyJson(value[index], `${path}[${index}]`, ancestors, code));
   }
@@ -56,13 +56,13 @@ const copyArray = (value, path, ancestors, code) => {
 const copyObject = (value, path, ancestors, code) => {
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) {
-    throw new MailerTypeError(code, `${path} is ${kindOf(value)}, which JSON has not.`);
+    throw new MailerTypeError(`${path} is ${kindOf(value)}, which JSON has not.`, { code });
   }
   const copy = {};
   for (const key of Object.keys(value)) {
     // Assigned, it would set the prototype of the copy rather than a key,
     // which a JSON round trip drops: a message would differ in the queue.
-    if (key === '__proto__') throw new MailerTypeError(code, `${path} holds a key __proto__.`);
+    if (key === '__proto__') throw new MailerTypeError(`${path} holds a key __proto__.`, { code });
     if (value[key] !== undefined) {
       copy[key] = copyJson(value[key], `${path}.${key}`, ancestors, code);
     }

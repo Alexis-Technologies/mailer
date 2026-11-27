@@ -77,16 +77,15 @@ const hasExtension = (name, extensions) => {
  */
 const checkExtensions = (extensions, what) => {
   if (!Array.isArray(extensions)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `${what} must be an array of extensions, such as [".hbs"].`,
-    );
+    throw new MailerTypeError(`${what} must be an array of extensions, such as [".hbs"].`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   for (const extension of extensions) {
     if (typeof extension !== 'string' || extension.length < 2 || extension[0] !== '.') {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `An extension starts with its dot, such as ".hbs": ${String(extension)}`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }

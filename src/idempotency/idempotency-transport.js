@@ -168,10 +168,9 @@ class IdempotencyTransport {
     // Neither or both is a store that does not keep the contract; sending
     // could send twice, so the message fails as when the store is down.
     if (isToken(token) === isRecord(record)) {
-      const error = new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
-        'reserve must resolve to { token } or { record }.',
-      );
+      const error = new MailerTypeError('reserve must resolve to { token } or { record }.', {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
       return { receipt: this.#storeFailure(error) };
     }
     if (isToken(token)) return { key: storeKey, fingerprint, token };

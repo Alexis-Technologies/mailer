@@ -11,7 +11,7 @@ const { checkDkimConfig } = require('../mime/dkim/types.js');
 const NEWLINES = new Set(['lf', 'crlf']);
 
 const throwTypeError = (message) => {
-  throw new MailerTypeError('ALX_ERR_INVALID_CONFIG', message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG' });
 };
 
 // 0 and Infinity mean none, as for the other transports.

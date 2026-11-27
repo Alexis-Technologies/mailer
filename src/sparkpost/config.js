@@ -25,10 +25,9 @@ const BASE_URLS = { us: 'https://api.sparkpost.com', eu: 'https://api.eu.sparkpo
 const createSparkPostConfig = (config = {}) => {
   const region = config.region ?? 'us';
   if (!Object.hasOwn(BASE_URLS, region)) {
-    throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
-      `region must be 'us' or 'eu': ${String(region)}`,
-    );
+    throw new MailerTypeError(`region must be 'us' or 'eu': ${String(region)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'SparkPostTransport'),

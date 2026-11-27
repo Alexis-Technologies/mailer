@@ -20,9 +20,9 @@ const baseUrlOf = (value) => {
   }
   if (value.length > 253 || !HOST.test(value)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'InfobipTransport: baseUrl must be the host of the account, such as ' +
         '"xyz123.api.infobip.com", or an https URL.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return `https://${value}`;

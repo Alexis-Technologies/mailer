@@ -165,9 +165,8 @@ const checkDkimKeys = (config) => {
       createPrivateKey(signature.privateKey);
     } catch (error) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `Invalid DKIM private key for ${signature.signingDomain}: ${error.message}`,
-        { cause: error },
+        { code: 'ALX_ERR_INVALID_CONFIG', cause: error },
       );
     }
   }

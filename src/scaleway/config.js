@@ -22,8 +22,8 @@ const createScalewayConfig = (config = {}) => {
   const region = config.region ?? 'fr-par';
   if (typeof region !== 'string' || !REGION.test(region)) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       `region must be a Scaleway region such as fr-par: ${String(region)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {

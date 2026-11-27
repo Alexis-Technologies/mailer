@@ -25,8 +25,8 @@ const resolveLoggerTransportOptions = (options) => {
     (typeof logger !== 'object' && typeof logger !== 'function')
   ) {
     throw new MailerTypeError(
-      'ALX_ERR_INVALID_CONFIG',
       'Expected a logger: an object with a method per level, such as a pino logger.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const levels = {
@@ -45,14 +45,14 @@ const resolveLoggerTransportOptions = (options) => {
     if (event === 'retrying' && !wrapped) continue;
     if (!LEVEL_NAMES.has(level)) {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `Expected levels.${event} to be one of ${LEVELS.join(', ')}: ${JSON.stringify(level)}`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
     if (typeof logger[level] !== 'function') {
       throw new MailerTypeError(
-        'ALX_ERR_INVALID_CONFIG',
         `Expected the logger to have a ${level}() method for levels.${event}.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
   }

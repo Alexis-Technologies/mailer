@@ -14,10 +14,10 @@ const { MailerTypeError } = require('../core/errors.js');
 const checkValidateSsl = (validateSsl) => {
   if (validateSsl === undefined || validateSsl === true) return;
   throw new MailerTypeError(
-    'ALX_ERR_INVALID_CONFIG',
     '`validateSsl: false` cannot be honored, as fetch checks every certificate; for a test ' +
       'server, pass a `fetch` of your own whose undici dispatcher does not, such as an Agent ' +
       'with `connect: { rejectUnauthorized: false }`.',
+    { code: 'ALX_ERR_INVALID_CONFIG' },
   );
 };
 
