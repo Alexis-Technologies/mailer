@@ -43,4 +43,19 @@ const checkPositiveInteger = (value, name) => {
   return value;
 };
 
-module.exports = { checkOptionalFunction, checkPositiveInteger, checkPositiveNumber };
+/**
+ * Checks an argument that is a string, such as the id of a job: a store
+ * puts it in a query, where an object would be an operator.
+ *
+ * @internal
+ */
+const checkString = (value, name) => {
+  if (typeof value !== 'string') {
+    throw new MailerTypeError(`${name} must be a string: ${String(value)}`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+  }
+  return value;
+};
+
+module.exports = { checkOptionalFunction, checkPositiveInteger, checkPositiveNumber, checkString };

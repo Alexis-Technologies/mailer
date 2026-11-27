@@ -8,7 +8,11 @@
 const { randomUUID } = require('node:crypto');
 const { Heap } = require('../internal/heap.js');
 const { createPollingDriver } = require('../internal/polling-driver.js');
-const { checkOptionalFunction, checkPositiveInteger } = require('../internal/options.js');
+const {
+  checkOptionalFunction,
+  checkPositiveInteger,
+  checkString,
+} = require('../internal/options.js');
 const { checkRetainData, retentionOf } = require('../internal/queue-options.js');
 const { isJobRequest, rankOf } = require('../internal/priority.js');
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
@@ -565,6 +569,7 @@ const createMemoryQueue = (options = {}) => {
       return views;
     },
     get(id) {
+      checkString(id, 'id');
       source.prune();
       const entry = source.jobs.get(id);
       return entry === undefined ? undefined : viewOf(entry, config.now());
@@ -594,6 +599,7 @@ const createMemoryQueue = (options = {}) => {
     },
     failed(failedOptions = {}) {
       const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
+      if (failedOptions.after !== undefined) checkString(failedOptions.after, 'after');
       source.prune();
       const ids = [];
       for (const entry of source.jobs.values()) {
@@ -607,7 +613,7 @@ const createMemoryQueue = (options = {}) => {
       }
       return jobs;
     },
-    retryFailed: (id) => source.retryFailed(id),
+    retryFailed: (id) => source.retryFailed(checkString(id, 'id')),
     wake: () => source.wake(),
   };
 };

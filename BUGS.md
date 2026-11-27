@@ -1086,3 +1086,9 @@ that fails without it; C for the channels):
   waits its own interval after a sleep that fails (`queue.sleep_failed`), tells a lane that
   throws (`MAILER_QUEUE_WORKER_THREW`), sets each keep once the last answered, and
   unsubscribes, once, when its lanes end.
+- C83. mongodb, queue: the readers of the outbox (`get`, `retryFailed`, `failed({ after })`) and
+  of its audit sink (`has`, `eventsOf`, `stateOf`, `eventsOfProviderMessage`) put the id they
+  were given in a filter as it came, so an object of an HTTP body (`{ $gt: '' }`) was an
+  operator: the first job, failed or not, was read, and the first failed one sent again. Each
+  id is checked to be a string (`ALX_ERR_INVALID_ARGUMENT`) and matched with `$eq`, and the
+  memory queue refuses the same ids.

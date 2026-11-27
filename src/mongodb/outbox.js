@@ -10,7 +10,11 @@ const { randomUUID } = require('node:crypto');
 const { describeThrown } = require('../internal/callback.js');
 const { createPollingDriver } = require('../internal/polling-driver.js');
 const { createLog } = require('../internal/log.js');
-const { checkOptionalFunction, checkPositiveInteger } = require('../internal/options.js');
+const {
+  checkOptionalFunction,
+  checkPositiveInteger,
+  checkString,
+} = require('../internal/options.js');
 const { sleep } = require('../internal/sleep.js');
 const {
   checkNonNegativeInteger,
@@ -543,7 +547,7 @@ const createOutboxConfig = (options) => {
 // and a retry of one by hand.
 const readersOf = (collection, source, config) => ({
   async get(id) {
-    const document = await collection.findOne({ _id: id });
+    const document = await collection.findOne({ _id: { $eq: checkString(id, 'id') } });
     // The pauses of the queue are no jobs.
     if (document === null || document === undefined || id.startsWith(PAUSE_ID)) return undefined;
     return viewOf(document);
@@ -556,7 +560,7 @@ const readersOf = (collection, source, config) => ({
     const filter = ofName(
       failedOptions.after === undefined
         ? { state: 'failed' }
-        : { state: 'failed', _id: { $gt: failedOptions.after } },
+        : { state: 'failed', _id: { $gt: checkString(failedOptions.after, 'after') } },
       name,
     );
     const documents = await collection
@@ -570,7 +574,11 @@ const readersOf = (collection, source, config) => ({
     return jobs;
   },
   async retryFailed(id) {
-    const held = await collection.findOne({ _id: id }, { projection: { state: 1, data: 1 } });
+    checkString(id, 'id');
+    const held = await collection.findOne(
+      { _id: { $eq: id } },
+      { projection: { state: 1, data: 1 } },
+    );
     if (held?.state !== 'failed') return false;
     if (held.data === undefined) {
       throw new MailerTypeError(
@@ -580,7 +588,7 @@ const readersOf = (collection, source, config) => ({
     }
     const now = new Date(config.now());
     const result = await collection.updateOne(
-      { _id: id, state: 'failed' },
+      { _id: { $eq: id }, state: 'failed' },
       {
         $set: {
           state: 'ready',

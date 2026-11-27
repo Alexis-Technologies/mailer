@@ -555,7 +555,7 @@ describe('MongoDB', () => {
     assert.deepStrictEqual([await sink.has('e1'), await sink.has('e2')], [true, false]);
     assert.deepStrictEqual(collection.calls.at(-1), [
       'findOne',
-      { _id: 'e2' },
+      { _id: { $eq: 'e2' } },
       { projection: { _id: 1 } },
     ]);
   });
@@ -766,5 +766,55 @@ describe('MongoDB', () => {
       ['submitted', 'accepted', 'delivered'],
     );
     assert.deepStrictEqual(await sink.eventsOfProviderMessage('unknown'), []);
+  });
+});
+
+describe('MongoDB stores and the ids they are given', () => {
+  // An id is a value in a query, never an operator: an object such as { $gt: '' } would match
+  // the first document of the collection.
+  const operator = { $gt: '' };
+
+  it('should refuse an id of the outbox that is no string, before any query', async () => {
+    const collection = fakeCollection();
+    const outbox = createMongoOutbox({ collection });
+    const { id } = await outbox.source.enqueue(requestOf('a'));
+    await collection.updateOne({ _id: id }, { $set: { state: 'failed' } });
+    for (const call of [
+      () => outbox.get(operator),
+      () => outbox.retryFailed(operator),
+      () => outbox.failed({ after: operator }),
+    ]) {
+      await assert.rejects(call(), { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_ARGUMENT' });
+    }
+    // The failed job was not sent again.
+    assert.strictEqual((await outbox.get(id)).state, 'failed');
+  });
+
+  it('should refuse an id of the audit sink that is no string, before any query', async () => {
+    const sink = createMongoAuditSink({ collection: fakeCollection() });
+    const at = '2026-11-27T00:00:00.000Z';
+    await sink.append({ id: 'e1', state: 'queued', correlationId: 'c1', attempt: 0, at });
+    for (const call of [
+      () => sink.has(operator),
+      () => sink.eventsOf(operator),
+      () => sink.stateOf(operator),
+      () => sink.eventsOfProviderMessage(operator),
+    ]) {
+      await assert.rejects(call(), { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_ARGUMENT' });
+    }
+    assert.strictEqual(await sink.has('e1'), true);
+    assert.strictEqual((await sink.eventsOf('c1')).length, 1);
+  });
+
+  it('should refuse an id of the memory queue that is no string, as the outbox does', () => {
+    const { createMemoryQueue } = require('../../src/queue/index.js');
+    const queue = createMemoryQueue();
+    for (const call of [
+      () => queue.get(operator),
+      () => queue.retryFailed(operator),
+      () => queue.failed({ after: operator }),
+    ]) {
+      assert.throws(call, { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_ARGUMENT' });
+    }
   });
 });
