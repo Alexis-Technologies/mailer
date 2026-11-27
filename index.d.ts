@@ -1593,9 +1593,12 @@ export interface TransportOptions {
    * Called before a request is sent again after a failure: by an HTTP
    * provider that retries its own requests (`retries`), and by the `./retry`
    * decorator.  The decorators pass it on to the transport they wrap, so one
-   * callback hears the retries of every level.  An error it throws rejects
-   * the send.  The JMAP transport calls it for the reads it retries, such as
-   * its discovery; it never sends a submission again.
+   * callback hears the retries of every level.  It watches and decides
+   * nothing: what it throws, or the rejection of a promise it returns, is
+   * told (`MAILER_RETRY_LISTENER_FAILED`, to the transport's logger or as a
+   * process warning) and the retry goes on.  The JMAP transport calls it for
+   * the reads it retries, such as its discovery; it never sends a submission
+   * again.
    */
   readonly onRetry?: (event: RetryEvent) => void;
 }

@@ -228,7 +228,9 @@ const receipt = await transport.send(message, {
 ```
 
 A `logger` in the configuration hears each retry the decorator schedules, at
-`debug`. An error thrown by the callback rejects the send. `./otel` records these retries
+`debug`. The callback watches and decides nothing: an error it throws is told
+(`MAILER_RETRY_LISTENER_FAILED`, to that logger or as a process warning) and the
+retry goes on; the `signal` is what stops a send. `./otel` records these retries
 on its span and in its metrics, and the JMAP transport does not report its own
 yet.
 

@@ -8,6 +8,8 @@ const { markDeliveryUnknown } = require('./delivery-unknown.js');
 const { isUnsentRequestError, markUnsent } = require('./unsent.js');
 const { abortReason, isAbortError, sleep, timerMs } = require('./sleep.js');
 const { redactRecipients } = require('./redact-addresses.js');
+const { callListener } = require('./callback.js');
+const { createLog } = require('./log.js');
 
 /**
  * The delay before retry `attempt` (from 0): one second, doubled each time.
@@ -54,6 +56,16 @@ const MAX_RETRY_AFTER_WAIT_MS = 30_000;
 // message, cannot tell from the recipient a provider wrote so (a number of an
 // SMS without its +, a chat id of Telegram): redacted in the log of a retry.
 const BARE_NUMBER = /(?<![\d+])\d{7,15}(?!\d)/g;
+// The log of a request made without one: a listener that throws is a process
+// warning.
+const NO_LOG = createLog(undefined, {});
+
+// `onRetry` hears a retry and decides nothing: what it throws is told, and the
+// retry goes on.
+const tellRetry = (request, event) =>
+  callListener(request.log ?? NO_LOG, 'The onRetry of a send', 'MAILER_RETRY_LISTENER_FAILED', () =>
+    request.onRetry?.(event),
+  );
 
 // The deadline of one attempt, combined with the caller's signal.  A timeout
 // of 0 or Infinity sets none: setTimeout() would fire at once for either.
@@ -212,7 +224,7 @@ const requestWithRetry = async (request) => {
       }),
       'Retrying request',
     );
-    request.onRetry?.({ attempt: attempt + 1, delayMilliseconds: waitMs, error: failure });
+    tellRetry(request, { attempt: attempt + 1, delayMilliseconds: waitMs, error: failure });
     await wait(waitMs, signal);
   }
 };

@@ -11,6 +11,7 @@ const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decor
 const { iteratorOf } = require('../internal/iterate.js');
 const { computeBackoff, isReceiptError, retryAfterOf } = require('../internal/backoff.js');
 const { isProgrammerError, receiptOfThrown } = require('../internal/thrown.js');
+const { callListener } = require('../internal/callback.js');
 
 /**
  * Transport decorator that retries transient delivery failures.
@@ -301,11 +302,14 @@ class RetryTransport {
       () => ({ attempt: context.attempt, delayMilliseconds: context.delayMilliseconds }),
       'Retrying send',
     );
-    onRetry?.({
+    const event = {
       attempt: context.attempt,
       delayMilliseconds: context.delayMilliseconds,
       error: context.error ?? context.receipt?.errors?.[0],
-    });
+    };
+    callListener(this.log, 'The onRetry of a send', 'MAILER_RETRY_LISTENER_FAILED', () =>
+      onRetry?.(event),
+    );
     const wait = this.config.wait;
     return wait(context, signal);
   }

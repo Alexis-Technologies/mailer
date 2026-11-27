@@ -210,6 +210,29 @@ describe('Retry', () => {
     assert.strictEqual(calls, 3);
   });
 
+  it('should retry on when onRetry throws or rejects, and tell it', async (t) => {
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warnings.push(options.code));
+    for (const onRetry of [
+      () => {
+        throw new Error('metrics down');
+      },
+      async () => {
+        throw new Error('metrics down');
+      },
+    ]) {
+      const base = sequence(failure(true), success);
+      const transport = new RetryTransport(base, { maxAttempts: 2, wait: async () => {} });
+      assert.strictEqual((await transport.send(message(), { onRetry })).successful, true);
+      assert.strictEqual(base.calls, 2);
+    }
+    await new Promise(setImmediate);
+    assert.deepStrictEqual(warnings, [
+      'MAILER_RETRY_LISTENER_FAILED',
+      'MAILER_RETRY_LISTENER_FAILED',
+    ]);
+  });
+
   it('should reject on a bug whose message holds a word of a category, never retry it', async () => {
     // A bug is told by its type, its code and its cause, not by its words: "connect" is a word
     // of the network, "config" of the configuration.

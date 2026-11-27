@@ -381,6 +381,30 @@ describe('Delivery', () => {
     );
   });
 
+  it('should make every HTTP provider go on with its retry when onRetry throws', async (t) => {
+    // A 503, then a 200: the retry is made though the listener threw.
+    t.mock.method(process, 'emitWarning', () => {});
+    const requests = new Map();
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      const key = `${url}`;
+      const count = (requests.get(key) ?? 0) + 1;
+      requests.set(key, count);
+      return new Response('{"message":"Busy"}', { status: count === 1 ? 503 : 400 });
+    });
+    await Promise.all(
+      providers.map(async ([name, , create]) => {
+        const onRetry = () => {
+          throw new Error('metrics down');
+        };
+        const receipt = await create().send(message(), { onRetry });
+        assert.strictEqual(receipt.successful, false, name);
+        assert.doesNotMatch(receipt.errorMessages.join(' '), /metrics down/, name);
+      }),
+    );
+    // Each provider asked twice: the listener stopped no retry.
+    for (const entry of requests) assert.strictEqual(entry[1], 2, entry[0]);
+  });
+
   it('should make every HTTP transport request through the fetch it is given', async (t) => {
     const global = t.mock.method(globalThis, 'fetch', async () => {
       throw new Error('The global fetch was used.');
