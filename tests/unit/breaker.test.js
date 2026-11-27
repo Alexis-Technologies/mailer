@@ -236,6 +236,22 @@ describe('Breaker', () => {
         'MAILER_BREAKER_LISTENER_FAILED',
       ],
     ]);
+    // An async listener that rejects is told too, rather than left unhandled.
+    const rejecting = new CircuitBreakerTransport(
+      fakeTransport(() => failed('network')),
+      {
+        failureThreshold: 1,
+        onStateChange: async () => {
+          throw new Error('async listener broke');
+        },
+      },
+    );
+    await rejecting.send(message());
+    await new Promise(setImmediate);
+    assert.deepStrictEqual(warnings.at(-1), [
+      'The onStateChange of CircuitBreakerTransport threw: async listener broke',
+      'MAILER_BREAKER_LISTENER_FAILED',
+    ]);
     const inner = fakeTransport();
     assert.throws(
       () => new CircuitBreakerTransport(inner, { failureThreshold: 0 }),

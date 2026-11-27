@@ -559,6 +559,20 @@ describe('Webhooks', () => {
     });
     await assert.rejects(postmark.verify({ body: '{}' }), WebhookVerificationError);
     assert.deepStrictEqual(warnings, ['MAILER_WEBHOOK_LISTENER_FAILED']);
+    // An async listener that rejects is told too, rather than left unhandled.
+    const rejecting = createPostmarkWebhookVerifier({
+      username: 'u',
+      password: 'p',
+      onVerify: async () => {
+        throw new Error('metrics down');
+      },
+    });
+    await assert.rejects(rejecting.verify({ body: '{}' }), WebhookVerificationError);
+    await new Promise(setImmediate);
+    assert.deepStrictEqual(warnings, [
+      'MAILER_WEBHOOK_LISTENER_FAILED',
+      'MAILER_WEBHOOK_LISTENER_FAILED',
+    ]);
     assert.throws(
       () => createMailtrapWebhookVerifier({ secret: 's', replayStore: null, onVerify: 1 }),
       /onVerify must be a function/,

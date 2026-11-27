@@ -29,4 +29,26 @@ const describeThrown = (error) =>
 const warnThrown = (log, what, error, code) =>
   warnProcess(log, code, `${what} threw: ${describeThrown(error)}`);
 
-module.exports = { describeThrown, warnProcess, warnThrown };
+/**
+ * Calls a listener of the application, which watches and decides nothing:
+ * what it throws, and the rejection of a promise it returns, are told, never
+ * the failure of what it watches.
+ *
+ * @param log The log of the component (internal/log.js).
+ * @param what What is called, such as "The onMirror of TeeTransport".
+ * @param code The code of the warning.
+ * @param call The call of the listener.
+ * @internal
+ */
+const callListener = (log, what, code, call) => {
+  try {
+    const result = call();
+    if (typeof result?.then === 'function') {
+      result.then(undefined, (error) => warnThrown(log, what, error, code));
+    }
+  } catch (error) {
+    warnThrown(log, what, error, code);
+  }
+};
+
+module.exports = { callListener, describeThrown, warnProcess, warnThrown };

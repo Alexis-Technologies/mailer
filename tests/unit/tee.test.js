@@ -132,6 +132,20 @@ describe('Tee', () => {
       'The onMirror of TeeTransport threw: listener broke',
       'MAILER_TEE_LISTENER_FAILED',
     ]);
+    // An async listener that rejects is told too, rather than left unhandled.
+    const rejecting = new TeeTransport(primary, {
+      mirrors: [failing],
+      awaitMirrors: true,
+      onMirror: async () => {
+        throw new Error('async listener broke');
+      },
+    });
+    await rejecting.send(message());
+    await new Promise(setImmediate);
+    assert.deepStrictEqual(warnings.at(-1), [
+      'The onMirror of TeeTransport threw: async listener broke',
+      'MAILER_TEE_LISTENER_FAILED',
+    ]);
   });
 
   it('should write nothing of a failed copy with logger: false, and tell a listener that throws to its logger', async (t) => {

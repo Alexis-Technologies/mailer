@@ -7,7 +7,7 @@
 // its events.
 
 const { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } = require('node:crypto');
-const { warnProcess, warnThrown } = require('../internal/callback.js');
+const { callListener, warnProcess } = require('../internal/callback.js');
 const { createLog } = require('../internal/log.js');
 const {
   checkOptionalFunction,
@@ -182,13 +182,10 @@ const resolveCommonOptions = (options, defaultToleranceMs) => ({
   log: createLog(options.logger, { component: 'webhooks' }),
 });
 
-const tell = (listener, report, log) => {
-  try {
-    listener(report);
-  } catch (error) {
-    warnThrown(log, 'The onVerify of a webhook verifier', error, 'MAILER_WEBHOOK_LISTENER_FAILED');
-  }
-};
+const tell = (listener, report, log) =>
+  callListener(log, 'The onVerify of a webhook verifier', 'MAILER_WEBHOOK_LISTENER_FAILED', () =>
+    listener(report),
+  );
 
 /**
  * Tells `onVerify` of each request a verifier takes or refuses: the

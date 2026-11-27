@@ -1057,3 +1057,7 @@ that fails without it; C for the channels):
   guarded as a record is (`MAILER_LOGGER_FAILED`, told once): a `child()` that throws leaves
   the logger itself, the bindings merged into each record, and a level that cannot be read is
   not written.
+- C78. tee, breaker, webhooks: `onMirror`, `onStateChange` and `onVerify` were guarded only
+  against a synchronous throw, so an `async` listener that rejected left an unhandled
+  rejection, which ends the process, where `./hooks` told it. `callListener`
+  (`internal/callback.js`) tells a throw and the rejection of a promise alike.

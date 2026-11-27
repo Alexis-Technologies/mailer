@@ -13,7 +13,7 @@
 // batch that throws counts once.
 
 const { classifyReceiptError, createFailedReceipt } = require('../core/receipt.js');
-const { warnThrown } = require('../internal/callback.js');
+const { callListener, warnThrown } = require('../internal/callback.js');
 const {
   disposeOf,
   isCallerAbort,
@@ -305,16 +305,12 @@ class CircuitBreakerTransport {
       () => ({ code: `breaker.${state}`, previous }),
       `The circuit of ${this.id} is ${state}.`,
     );
-    try {
-      this.config.onStateChange?.(state, previous);
-    } catch (error) {
-      warnThrown(
-        this.#log,
-        'The onStateChange of CircuitBreakerTransport',
-        error,
-        'MAILER_BREAKER_LISTENER_FAILED',
-      );
-    }
+    callListener(
+      this.#log,
+      'The onStateChange of CircuitBreakerTransport',
+      'MAILER_BREAKER_LISTENER_FAILED',
+      () => this.config.onStateChange?.(state, previous),
+    );
   }
 }
 
