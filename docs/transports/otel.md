@@ -371,6 +371,11 @@ email job, the channel of a job of another channel, read from its name when it
 is sealed. A job of no channel this package knows has none, so that no value of
 a store becomes an attribute.
 
+A tracer or a meter that throws is told (`MAILER_OTEL_FAILED`, to the `logger`
+of `instrumentHandler` or as a process warning; `logger: false` silences it),
+and the run keeps its outcome: an `ack` stays an `ack`, never a throw that the
+driver would retry and so send again.
+
 The `trace` of a job is outside its hash and its signature, and stays in clear
 in a sealed job.
 

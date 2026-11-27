@@ -9,6 +9,8 @@ const { channelOfJob: channelOf } = require('../internal/job-channel.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 const { codeAttribute } = require('./metrics.js');
 const { MailerTypeError } = require('../core/errors.js');
+const { warnThrown } = require('../internal/callback.js');
+const { createLog } = require('../internal/log.js');
 
 // SpanKind.CONSUMER and the SpanStatusCode values of the OpenTelemetry API.
 const CONSUMER = 4;
@@ -81,6 +83,43 @@ const instrumentsOf = (meterProvider) => {
   };
 };
 
+const startSpan = (tracer, job, of) => {
+  const link = spanContextOf(job?.data?.trace);
+  return tracer?.startSpan('mailer.queue.process', {
+    kind: CONSUMER,
+    attributes: {
+      'messaging.system': 'mailer',
+      'messaging.message.id': job.id,
+      'mailer.job.attempt': job.attempt,
+      'mailer.job.redelivered': job.redelivered === true,
+      ...of,
+    },
+    links: link === undefined ? [] : [{ context: link }],
+  });
+};
+
+// Named as the attributes of the span, as those of a transport are
+// namespaced.
+const recordOutcome = (span, instruments, outcome, of, durationMs) => {
+  const attributes = { 'mailer.job.outcome': outcome?.type ?? 'none', ...of };
+  if (typeof outcome?.code === 'string') {
+    attributes['mailer.job.code'] = codeAttribute(outcome.code);
+  }
+  instruments?.jobs.add(1, attributes);
+  instruments?.duration.record(durationMs, attributes);
+  if (span === undefined) return;
+  span.setAttributes({
+    'mailer.job.outcome': attributes['mailer.job.outcome'],
+    'mailer.job.code': attributes['mailer.job.code'] ?? '',
+  });
+  span.setStatus(
+    outcome?.type === 'fail'
+      ? { code: STATUS_ERROR, message: attributes['mailer.job.code'] }
+      : { code: STATUS_OK },
+  );
+  span.end();
+};
+
 /**
  * Wraps a queue handler, such as `createJobHandler()`, with OpenTelemetry:
  * a span `mailer.queue.process` per run, linked to the producer's trace (the
@@ -107,24 +146,26 @@ const instrumentHandler = (handler, options = {}) => {
     : undefined;
   const instruments = metrics ? instrumentsOf(options.meterProvider) : undefined;
   const now = checkOptionalFunction(options.now, 'now') ?? Date.now;
+  const log = createLog(options.logger, { component: 'queue', instrument: 'otel' });
+  // The instruments watch a run: one that throws is told, and the outcome of
+  // the run is the handler's, never a throw the driver would retry.
+  const watch = (step) => {
+    try {
+      return step();
+    } catch (error) {
+      warnThrown(log, 'The OpenTelemetry instruments of a run', error, 'MAILER_OTEL_FAILED');
+      return undefined;
+    }
+  };
   return async (job, signal) => {
     const started = now();
-    const link = spanContextOf(job?.data?.trace);
     const channel = channelOf(job);
     const of = channel === undefined ? {} : { 'mailer.channel': channel };
-    const span = tracer?.startSpan('mailer.queue.process', {
-      kind: CONSUMER,
-      attributes: {
-        'messaging.system': 'mailer',
-        'messaging.message.id': job.id,
-        'mailer.job.attempt': job.attempt,
-        'mailer.job.redelivered': job.redelivered === true,
-        ...of,
-      },
-      links: link === undefined ? [] : [{ context: link }],
+    const span = watch(() => startSpan(tracer, job, of));
+    watch(() => {
+      if (job.redelivered) instruments?.redeliveries.add(1, of);
+      if (typeof job.enqueuedAt === 'number') instruments?.lag.record(started - job.enqueuedAt, of);
     });
-    if (job.redelivered) instruments?.redeliveries.add(1, of);
-    if (typeof job.enqueuedAt === 'number') instruments?.lag.record(started - job.enqueuedAt, of);
     let outcome = undefined;
     try {
       outcome =
@@ -132,31 +173,14 @@ const instrumentHandler = (handler, options = {}) => {
           ? await options.withSpan(span, () => handler(job, signal))
           : await handler(job, signal);
     } catch (error) {
-      instruments?.jobs.add(1, { 'mailer.job.outcome': 'thrown', ...of });
-      span?.setStatus({ code: STATUS_ERROR, message: 'The handler threw.' });
-      span?.end();
+      watch(() => {
+        instruments?.jobs.add(1, { 'mailer.job.outcome': 'thrown', ...of });
+        span?.setStatus({ code: STATUS_ERROR, message: 'The handler threw.' });
+        span?.end();
+      });
       throw error;
     }
-    // Named as the attributes of the span, as those of a transport are
-    // namespaced.
-    const attributes = { 'mailer.job.outcome': outcome?.type ?? 'none', ...of };
-    if (typeof outcome?.code === 'string') {
-      attributes['mailer.job.code'] = codeAttribute(outcome.code);
-    }
-    instruments?.jobs.add(1, attributes);
-    instruments?.duration.record(now() - started, attributes);
-    if (span !== undefined) {
-      span.setAttributes({
-        'mailer.job.outcome': attributes['mailer.job.outcome'],
-        'mailer.job.code': attributes['mailer.job.code'] ?? '',
-      });
-      span.setStatus(
-        outcome?.type === 'fail'
-          ? { code: STATUS_ERROR, message: attributes['mailer.job.code'] }
-          : { code: STATUS_OK },
-      );
-      span.end();
-    }
+    watch(() => recordOutcome(span, instruments, outcome, of, now() - started));
     return outcome;
   };
 };

@@ -584,6 +584,12 @@ export interface InstrumentHandlerOptions {
    */
   readonly withSpan?: <T>(span: Span, run: () => Promise<T>) => Promise<T>;
   readonly now?: () => number;
+  /**
+   * A pino-like logger: it hears, at `warn`, a tracer or a meter that throws
+   * (`MAILER_OTEL_FAILED`), which is a process warning without one. The
+   * outcome of the run is the handler's. `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 
 /**

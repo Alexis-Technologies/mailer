@@ -1046,3 +1046,8 @@ that fails without it; C for the channels):
   network and was retried or failed over, and `reading 'config'` as one of the configuration
   and hidden in a receipt. A built-in error is a bug unless it carries a code or a cause
   (`internal/programmer-error.js`), as `fetch failed`, Bun's fetch and refused input do.
+- C76. otel: `instrumentHandler` recorded the metrics and the span of a run after the handler
+  returned, unguarded, so a meter that threw made an `ack` a throw, which the driver retries
+  (`queue.handler_threw`) and so sends again, and a tracer that threw stopped the run. Every
+  call of the instruments runs under `watch` (`MAILER_OTEL_FAILED`, to the `logger` it now
+  takes), and the outcome is the handler's.

@@ -235,3 +235,37 @@ describe('OTel handler', () => {
     );
   });
 });
+
+describe('instrumentHandler with instruments that throw', () => {
+  const throwing = () => {
+    throw new Error('exporter down');
+  };
+  const instrument = { add: throwing, record: throwing };
+  const breaking = {
+    tracerProvider: { getTracer: () => ({ startSpan: throwing }) },
+    meterProvider: {
+      getMeter: () => ({ createCounter: () => instrument, createHistogram: () => instrument }),
+    },
+  };
+  const job = { id: 'j1', attempt: 1, redelivered: true, enqueuedAt: 1, data: {} };
+
+  it('should give the outcome of the run, never a throw the driver would retry', async () => {
+    const records = [];
+    const logger = { warn: (properties, text) => records.push({ ...properties, text }) };
+    const handler = instrumentHandler(async () => ({ type: 'ack' }), { ...breaking, logger });
+    assert.deepStrictEqual(await handler(job, new AbortController().signal), { type: 'ack' });
+    assert.ok(records.length > 0);
+    assert.strictEqual(records[0].code, 'MAILER_OTEL_FAILED');
+  });
+
+  it('should rethrow what the handler threw, not what an instrument threw', async () => {
+    const thrown = new Error('the handler failed');
+    const handler = instrumentHandler(
+      async () => {
+        throw thrown;
+      },
+      { ...breaking, logger: false },
+    );
+    await assert.rejects(handler(job, new AbortController().signal), (error) => error === thrown);
+  });
+});
