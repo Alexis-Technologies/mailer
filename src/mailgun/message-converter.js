@@ -32,25 +32,20 @@ const convertMessage = async (message, config, signal) => {
   const formData = new FormData();
   const attachments = withCalendarAttachment(message);
 
-  // Required fields
   formData.append('from', formatAddress(message.sender));
 
-  // Recipients
   for (const recipient of message.recipients) {
     formData.append('to', formatAddress(recipient));
   }
 
-  // CC recipients
   for (const ccRecipient of message.ccRecipients) {
     formData.append('cc', formatAddress(ccRecipient));
   }
 
-  // BCC recipients
   for (const bccRecipient of message.bccRecipients) {
     formData.append('bcc', formatAddress(bccRecipient));
   }
 
-  // Reply-to
   if (message.replyRecipients.length > 0) {
     let replyTo = '';
     for (const recipient of message.replyRecipients) {
@@ -59,10 +54,8 @@ const convertMessage = async (message, config, signal) => {
     formData.append('h:Reply-To', replyTo);
   }
 
-  // Subject
   formData.append('subject', message.subject);
 
-  // Content
   if ('html' in message.content) {
     formData.append('html', message.content.html);
     if (message.content.text) {
@@ -72,12 +65,10 @@ const convertMessage = async (message, config, signal) => {
     formData.append('text', message.content.text);
   }
 
-  // Priority
   if (message.priority !== 'normal') {
     formData.append('h:X-Priority', PRIORITIES[message.priority]);
   }
 
-  // Tags
   for (const tag of message.tags) {
     formData.append('o:tag', tag);
   }
@@ -86,7 +77,6 @@ const convertMessage = async (message, config, signal) => {
     formData.append(`h:${name}`, value);
   });
 
-  // Attachments
   for (const attachment of attachments) {
     await appendAttachment(formData, attachment, signal);
   }
@@ -140,7 +130,6 @@ const appendAttachment = async (formData, attachment, signal) => {
     // Content-ID, so it goes under the ID the HTML refers to by cid:.
     formData.append('inline', blob, attachment.contentId);
   } else {
-    // Regular attachment
     formData.append('attachment', blob, attachment.filename);
   }
 };

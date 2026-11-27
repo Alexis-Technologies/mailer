@@ -57,7 +57,6 @@ class PlunkTransport {
         options?.onRetry,
       );
 
-      // Extract message ID from response
       const messageId = this.extractMessageId(response, message);
 
       return {

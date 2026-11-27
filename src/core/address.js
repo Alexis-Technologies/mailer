@@ -184,7 +184,6 @@ const isValidLocalPart = (localPart) => {
     return false;
   }
 
-  // Check for quoted string format
   if (localPart.startsWith('"') && localPart.endsWith('"')) {
     const quotedContent = localPart.slice(1, -1);
     for (let i = 0; i < quotedContent.length;) {

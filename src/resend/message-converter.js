@@ -78,23 +78,19 @@ const convertMessage = async (message, _config, options = {}) => {
     subject: message.subject,
   };
 
-  // CC recipients
   if (message.ccRecipients.length > 0) {
     emailData.cc = formatAddresses(message.ccRecipients, formatAddress);
   }
 
-  // BCC recipients
   if (message.bccRecipients.length > 0) {
     emailData.bcc = formatAddresses(message.bccRecipients, formatAddress);
   }
 
-  // Reply-to
   if (message.replyRecipients.length > 0) {
     // Resend supports only one reply-to address, so we take the first one
     emailData.reply_to = formatAddress(message.replyRecipients[0]);
   }
 
-  // Content
   if ('html' in message.content) {
     emailData.html = message.content.html;
     if (message.content.text) {
@@ -104,7 +100,6 @@ const convertMessage = async (message, _config, options = {}) => {
     emailData.text = message.content.text;
   }
 
-  // Attachments
   if (attachments.length > 0) {
     emailData.attachments = await convertAttachments(
       attachments,
@@ -125,7 +120,6 @@ const convertMessage = async (message, _config, options = {}) => {
   });
   if (headers !== null) emailData.headers = headers;
 
-  // Scheduled sending
   if (message.scheduledAt !== undefined) {
     emailData.scheduled_at = message.scheduledAt.toISOString();
   }
@@ -138,7 +132,6 @@ const convertMessage = async (message, _config, options = {}) => {
 // This function handles the batch conversion with proper validation
 // for Resend's batch API limitations.
 const convertMessagesBatch = async (messages, _config) => {
-  // Resend batch API limitations
   if (messages.length > 100) {
     throw new Error('Resend batch API supports maximum 100 emails per request');
   }

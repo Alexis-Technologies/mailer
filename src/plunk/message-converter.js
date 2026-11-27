@@ -40,7 +40,6 @@ const convertMessage = async (message, _config, signal) => {
       ? toAsciiAddress(message.recipients[0].address)
       : addressesOf(message);
 
-  // Convert sender information
   const senderName = message.sender.name;
   const senderEmail = toAsciiAddress(message.sender.address);
 
@@ -83,14 +82,12 @@ const convertMessage = async (message, _config, signal) => {
     attachments.push(await convertAttachment(sourceAttachments[i], signal));
   }
 
-  // Build Plunk email object
   const plunkEmail = {
     to,
     subject: message.subject,
     body,
   };
 
-  // Add optional fields if present
   if (senderName) {
     plunkEmail.name = senderName;
   }

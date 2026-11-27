@@ -41,12 +41,10 @@ class MetricsCollector {
   meter;
   config;
 
-  // Counters
   attemptCounter;
   messageCounter;
   retryCounter;
 
-  // Histograms
   durationHistogram;
   messageSizeHistogram;
   attachmentCountHistogram;
@@ -60,7 +58,6 @@ class MetricsCollector {
     this.meter = meterProvider.getMeter(metadata.name, metadata.version);
     const prefix = `${config.prefix}.message`;
 
-    // Initialize counters
     this.attemptCounter = this.meter.createCounter(`${prefix}.attempts`, {
       description: 'Send operations, of one message or a batch, by outcome',
       unit: '{attempt}',
@@ -76,7 +73,6 @@ class MetricsCollector {
       unit: '{retry}',
     });
 
-    // Initialize histograms
     this.durationHistogram = this.meter.createHistogram(`${prefix}.duration`, {
       description: 'Duration of send operations',
       unit: 's',
@@ -98,7 +94,6 @@ class MetricsCollector {
       unit: '{segment}',
     });
 
-    // Initialize gauge
     this.activeSendsGauge = this.meter.createUpDownCounter(`${prefix}.active_sends`, {
       description: 'Send operations in progress',
       unit: '{send}',

@@ -45,16 +45,13 @@ class MockTransport {
   // The message is stored in memory and can be retrieved for testing verification.
   // Respects configured delays, failure rates, and response overrides.
   async send(message, options) {
-    // Check for cancellation
     options?.signal?.throwIfAborted();
 
     // Apply delay if configured; an abort ends it with the signal's reason.
     await this.applyDelay(options?.signal);
 
-    // Store the message
     this.sentMessages.push(message);
 
-    // Determine response
     const response = this.getResponse();
 
     return response;
@@ -291,7 +288,6 @@ class MockTransport {
   }
 
   getResponse() {
-    // Check for random failure first
     if (
       this.config.failureRate > 0 &&
       (this.config.random ?? Math.random)() < this.config.failureRate
@@ -305,7 +301,6 @@ class MockTransport {
       });
     }
 
-    // Use next response if set
     if (this.nextResponse) {
       const response = this.nextResponse;
       this.nextResponse = null;

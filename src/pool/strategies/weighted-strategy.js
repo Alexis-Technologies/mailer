@@ -27,7 +27,6 @@ class WeightedStrategy {
 
     if (lastIndex === -1 || totalWeight <= 0) return undefined;
 
-    // Random selection based on weights
     const random = (this.random ?? Math.random)() * totalWeight;
     let cumulativeWeight = 0;
 

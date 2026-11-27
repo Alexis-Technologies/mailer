@@ -42,7 +42,6 @@ const createPoolConfig = (config) => {
       code: 'ALX_ERR_INVALID_CONFIG',
     });
   }
-  // Validate weights for weighted strategy
   if (config.strategy === 'weighted' && !hasValidWeights) {
     throw new MailerTypeError(
       'Weighted strategy requires at least one enabled transport with positive weight',

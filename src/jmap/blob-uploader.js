@@ -28,7 +28,6 @@ const uploadBlob = async (config, uploadUrl, accountId, blob, signal) => {
     'Content-Type': blob.type || 'application/octet-stream',
   };
 
-  // Add custom headers from config
   const names = Object.keys(config.headers);
   for (let i = 0; i < names.length; i++) headers[names[i]] = config.headers[names[i]];
 

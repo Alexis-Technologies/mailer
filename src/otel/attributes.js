@@ -54,26 +54,21 @@ class EmailAttributeExtractor {
       'mailer.batch.size': 1,
     };
 
-    // Add transport version if available
     if (this.transportVersion) {
       attributes['mailer.transport.version'] = this.transportVersion;
     }
     if (message.tenantId !== undefined) attributes['mailer.tenant.id'] = message.tenantId;
 
-    // Conditionally add sensitive data
     if (this.recordSensitiveData) {
       attributes['mailer.email.from.address'] = message.sender.address;
       attributes['mailer.email.subject.length'] = message.subject.length;
     } else {
-      // Redacted versions
       attributes['mailer.email.from.domain'] = this.extractDomain(message.sender.address);
       attributes['mailer.email.subject.length'] = message.subject.length;
     }
 
-    // Content type detection
     attributes['mailer.email.content.type'] = this.detectContentType(message);
 
-    // Calculate message size estimate
     attributes['mailer.email.message.size'] = messageSize;
 
     return attributes;
@@ -154,23 +149,19 @@ class EmailAttributeExtractor {
       return attributes;
     }
     const attributes = {
-      // General operation attributes
       'mailer.operation.name': 'email.send_batch',
       'mailer.operation.type': 'email',
 
-      // Batch-specific attributes
       'mailer.email.batch.size': totals.count,
       'mailer.email.batch.total_recipients': totals.recipients,
       'mailer.email.batch.total_attachments': totals.attachments,
       'mailer.email.batch.total_size': totals.size,
 
-      // Upyo-specific attributes
       'mailer.channel': 'email',
       'mailer.transport.name': this.transportName,
       'mailer.batch.size': totals.count,
     };
 
-    // Add transport version if available
     if (this.transportVersion) {
       attributes['mailer.transport.version'] = this.transportVersion;
     }
@@ -238,7 +229,6 @@ class EmailAttributeExtractor {
       return 'multipart';
     }
 
-    // For content without attachments
     if ('html' in message.content) {
       return 'html';
     }

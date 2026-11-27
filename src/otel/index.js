@@ -38,7 +38,6 @@ const createEmailAttributeExtractor = (_transportName, options = {}) => {
       'mailer.transport.name': transport,
     };
 
-    // Add transport version if available
     if (options.transportVersion) {
       baseAttributes['mailer.transport.version'] = options.transportVersion;
     }
@@ -77,7 +76,6 @@ const createErrorClassifier = (options = {}) => {
     if (error instanceof Error) {
       const message = error.message.toLowerCase();
 
-      // Check custom patterns first
       const categories = Object.keys(patterns);
       for (let i = 0; i < categories.length; i++) {
         if (patterns[categories[i]].test(message)) {

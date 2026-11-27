@@ -100,7 +100,6 @@ class JmapHttpClient {
       headers.set('Authorization', `Basic ${credentials}`);
     }
 
-    // Add custom headers from config
     const custom = this.config.headers;
     const names = Object.keys(custom);
     for (let i = 0; i < names.length; i++) headers.set(names[i], custom[names[i]]);

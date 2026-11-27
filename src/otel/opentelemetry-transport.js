@@ -104,11 +104,9 @@ class OpenTelemetryTransport {
     this.config = createOpenTelemetryConfig(config);
     this.#log = createLog(this.config.logger, { transport: transport.id, decorator: 'otel' });
 
-    // Extract transport information
     this.transportName = this.extractTransportName(transport);
     this.transportVersion = this.extractTransportVersion(transport);
 
-    // Initialize collectors based on configuration
     if (this.config.metrics.enabled && this.config.meterProvider) {
       this.metricsCollector = new MetricsCollector(this.config.meterProvider, this.config.metrics);
     }
@@ -137,7 +135,6 @@ class OpenTelemetryTransport {
       this.tracingCollector?.createSendSpan(message, this.extractNetworkAttributes(), messageSize),
     );
 
-    // Record metrics start
     this.watch(() => {
       this.metricsCollector?.recordSendStart(this.transportName, channel);
       this.metricsCollector?.recordMessage(message, this.transportName, messageSize);
@@ -183,7 +180,6 @@ class OpenTelemetryTransport {
   // outcome, the error and the end.
   async observe(context, deliver, options) {
     const { span } = context;
-    // Apply custom attributes if configured
     if (this.config.attributeExtractor && span) {
       this.watch(() =>
         span.setAttributes(
@@ -193,7 +189,6 @@ class OpenTelemetryTransport {
     }
     let receipt = undefined;
     try {
-      // Delegate to wrapped transport
       receipt = await deliver(this.withRetryRecording(options, span, context.channel));
     } catch (error) {
       this.watch(() => this.recordThrown(context, error));
@@ -283,7 +278,6 @@ class OpenTelemetryTransport {
       this.tracingCollector?.createBatchSpan(this.extractNetworkAttributes()),
     );
 
-    // Record batch start
     this.watch(() => metrics?.recordSendStart(transportName));
 
     // The messages are observed as the wrapped transport reads them rather
@@ -374,7 +368,6 @@ class OpenTelemetryTransport {
   #recordBatch(span, startTime, counts, totals) {
     const duration = (performance.now() - startTime) / 1000;
 
-    // Record batch completion
     this.metricsCollector?.recordBatch(
       this.transportName,
       duration,
@@ -383,7 +376,6 @@ class OpenTelemetryTransport {
       totals.channel,
     );
 
-    // Update span based on results
     span?.setBatchChannel(totals.channel);
     if (counts.failureCount === 0) {
       span?.recordSuccess();

@@ -393,7 +393,6 @@ class PoolTransport {
       return strategy;
     }
 
-    // Handle built-in strategy names
     switch (strategy) {
       case 'round-robin':
         return new RoundRobinStrategy();
@@ -430,7 +429,6 @@ class PoolTransport {
       };
     }
 
-    // Create AbortController for timeout
     const timeoutController = new AbortController();
     let abortSource = '';
     const timeoutId = setTimeout(() => {
@@ -461,7 +459,6 @@ class PoolTransport {
       cleanupCombinedSignal = combinedSignal.cleanup;
     }
 
-    // Clean up timeout when done
     timeoutController.signal.addEventListener('abort', () => {
       clearTimeout(timeoutId);
     });

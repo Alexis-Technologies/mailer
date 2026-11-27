@@ -63,7 +63,6 @@ const createOpenTelemetryConfig = (config = {}) => {
     logger: config.logger,
   };
 
-  // Validate required providers
   if (resolvedConfig.tracing.enabled && !resolvedConfig.tracerProvider) {
     throw new MailerTypeError(
       'TracerProvider is required when tracing is enabled. ' +

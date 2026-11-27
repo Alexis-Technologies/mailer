@@ -98,7 +98,6 @@ const buildBodyStructure = (message, uploadedBlobs) => {
     parts.push({ partId: 'text', type: 'text/plain; charset=utf-8' });
   }
 
-  // HTML part
   if ('html' in message.content && message.content.html !== undefined) {
     bodyValues['html'] = { value: message.content.html };
     parts.push({ partId: 'html', type: 'text/html; charset=utf-8' });
@@ -127,7 +126,6 @@ const buildBodyStructure = (message, uploadedBlobs) => {
 
   const contentPart = buildContentPart(parts, bodyValues);
 
-  // Separate inline and regular attachments
   const inlineParts = buildInlineAttachmentParts(message.attachments, uploadedBlobs);
   const attachmentParts = buildAttachmentParts(message.attachments, uploadedBlobs);
 
@@ -148,9 +146,7 @@ const buildBodyStructure = (message, uploadedBlobs) => {
 
 // Builds the part of the bodies of a message.
 const buildContentPart = (parts, bodyValues) => {
-  // Simple single-part message
   if (parts.length === 1) return parts[0];
-  // multipart/alternative for text + HTML
   if (parts.length > 1) return { type: 'multipart/alternative', subParts: parts };
   // Fallback to empty text
   bodyValues['text'] = { value: '' };

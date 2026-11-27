@@ -169,7 +169,6 @@ class ResendTransport {
         options?.onRetry,
       );
 
-      // Yield receipt for each message
       for (const result of response.data) {
         yield {
           successful: true,

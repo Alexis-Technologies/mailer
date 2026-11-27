@@ -29,7 +29,6 @@ const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
 
   const headers = parseHeaders(headerSectionOf(rawHeaders));
 
-  // Determine canonicalization methods
   const headerCanon = canonicalization.split('/')[0];
 
   // Get or import the private key
@@ -47,13 +46,11 @@ const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
     bodyHash,
   });
 
-  // Compute the signature
   const signatureData = buildSignatureData(headers, headerFields, headerCanon, dkimHeaderValue);
 
   const signature = await signData(signatureData, privateKey, algorithm);
   signal?.throwIfAborted();
 
-  // Return the complete DKIM-Signature header
   return {
     headerName: 'DKIM-Signature',
     signature: `${dkimHeaderValue} b=${signature}`,
@@ -99,7 +96,6 @@ const parseHeaders = (headerSection) => {
     }
   }
 
-  // Save the last header
   if (currentName) save();
 
   return headers;

@@ -578,11 +578,9 @@ class JmapTransport {
     if (refused !== undefined) return refused;
 
     try {
-      // Get or refresh session
       const session = await this.getSession(signal);
       signal?.throwIfAborted();
 
-      // Get account ID
       const accountId = this.config.accountId ?? findMailAccount(session);
       if (!accountId) {
         return createJmapFailure('No mail-capable account found in JMAP session', undefined, {
@@ -592,7 +590,6 @@ class JmapTransport {
         });
       }
 
-      // Get drafts mailbox ID
       const onRetry = options?.onRetry;
       const draftsMailboxId = await this.getDraftsMailboxId(
         session,
@@ -603,7 +600,6 @@ class JmapTransport {
       );
       signal?.throwIfAborted();
 
-      // Get identity ID
       const identityId = await this.getIdentityId(
         session,
         accountId,
@@ -614,7 +610,6 @@ class JmapTransport {
       );
       signal?.throwIfAborted();
 
-      // Upload attachments
       const uploadedBlobs = await this.uploadAttachments(
         session,
         accountId,
@@ -623,7 +618,6 @@ class JmapTransport {
       );
       signal?.throwIfAborted();
 
-      // Convert message and send
       const emailCreate = convertMessage(message, draftsMailboxId, uploadedBlobs);
 
       // Execute Email/set + EmailSubmission/set batch request, unless it is
@@ -641,7 +635,6 @@ class JmapTransport {
         signal,
       );
 
-      // Parse response
       return this.parseResponse(response);
     } catch (error) {
       this.forgetSessionAfter(error);
@@ -856,7 +849,6 @@ class JmapTransport {
       for (let i = 0; i < batch.length; i++) {
         const message = batch[i];
         emailCreates.push(convertMessage(message, draftsMailboxId, allUploadedBlobs[i]));
-        // Find identity for this sender
         const senderEmail = message.sender.address.toLowerCase();
         const identityId = identityMap.get(senderEmail) ?? identityMap.values().next().value;
         submissionCreates.push({ identityId, emailId: `#draft${i}` });
@@ -935,12 +927,10 @@ class JmapTransport {
   async getSession(signal) {
     const now = Date.now();
 
-    // Check cache
     if (this.cachedSession && now - this.cachedSession.fetchedAt < this.config.sessionCacheTtl) {
       return this.cachedSession.session;
     }
 
-    // Fetch new session
     let session = await this.httpClient.fetchSession(signal);
 
     // Rewrite URLs if baseUrl is configured
@@ -952,7 +942,6 @@ class JmapTransport {
     // receive the credentials for as long as it stays cached.
     checkSessionUrls(session, this.config);
 
-    // Cache it
     this.cachedSession = {
       session,
       fetchedAt: now,

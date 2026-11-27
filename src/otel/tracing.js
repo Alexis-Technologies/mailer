@@ -55,14 +55,12 @@ class TracingCollector {
       kind: SPAN_KIND_CLIENT,
     });
 
-    // Set message attributes
     const messageAttributes = this.attributeExtractor.extractMessageAttributes(
       message,
       messageSize,
     );
     span.setAttributes(messageAttributes);
 
-    // Set network attributes if provided
     if (networkAttributes) {
       span.setAttributes(networkAttributes);
     }
@@ -101,7 +99,6 @@ class TracingCollector {
       kind: SPAN_KIND_CLIENT,
     });
 
-    // Set network attributes if provided
     if (networkAttributes) {
       span.setAttributes(networkAttributes);
     }
@@ -159,7 +156,6 @@ class LiveEmailSpan {
   }
 
   recordError(error, errorCategory) {
-    // Set span status to error
     const extractor = this.attributeExtractor;
     const sent = this.message;
     this.span.setStatus({
@@ -168,11 +164,9 @@ class LiveEmailSpan {
         error instanceof Error ? extractor.describeError(error.message, sent) : 'Unknown error',
     });
 
-    // Record error attributes
     const errorAttributes = extractor.extractErrorAttributes(error, errorCategory, sent);
     this.span.setAttributes(errorAttributes);
 
-    // Add error event
     const stacktrace = error instanceof Error ? describeStack(error, extractor, sent) : undefined;
     this.span.addEvent('exception', {
       'exception.type': error instanceof Error ? error.constructor.name : 'unknown',

@@ -72,7 +72,6 @@ const createSesFailure = (message, error) => {
 class SesTransport {
   id = 'ses';
 
-  // Resolved configuration with defaults applied
   config;
 
   // HTTP client for SES API requests

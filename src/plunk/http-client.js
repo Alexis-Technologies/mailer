@@ -18,7 +18,6 @@ const invalidJson = (error) => new Error('Invalid JSON response from Plunk API',
 const parseResponse = (response, text) => {
   const data = parseAnswer(text, invalidJson);
 
-  // Validate response structure
   if (typeof data !== 'object' || data === null) {
     throw new Error('Invalid response format: expected object');
   }

@@ -667,7 +667,6 @@ class SmtpTransport {
 
     signal?.throwIfAborted();
 
-    // Wait for server greeting
     const greeting = await connection.greeting(signal);
     if (greeting.code !== 220) {
       throw new SmtpResponseError(`Server greeting failed: ${greeting.message}`, {
@@ -679,7 +678,6 @@ class SmtpTransport {
 
     signal?.throwIfAborted();
 
-    // Send EHLO
     await connection.ehlo(signal);
 
     signal?.throwIfAborted();
@@ -713,7 +711,6 @@ class SmtpTransport {
       );
     }
 
-    // Authenticate if needed
     await connection.authenticate(signal);
   }
 

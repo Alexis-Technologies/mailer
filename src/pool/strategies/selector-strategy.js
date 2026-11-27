@@ -24,7 +24,6 @@ class SelectorStrategy {
       const entry = transports[index];
       if (!entry.enabled || attemptedIndices.has(index)) continue;
       if (entry.selector) {
-        // Evaluate selector function
         try {
           if (entry.selector(message)) {
             withSelectors.push({ entry, index });
@@ -44,7 +43,6 @@ class SelectorStrategy {
 
     if (candidates.length < 1) return undefined;
 
-    // Select randomly from candidates
     const randomIndex = Math.floor((this.random ?? Math.random)() * candidates.length);
     return candidates[randomIndex];
   }

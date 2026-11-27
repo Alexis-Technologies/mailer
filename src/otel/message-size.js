@@ -44,10 +44,8 @@ const estimateMessageSize = (message) => {
   // Headers estimate (rough)
   size += 500;
 
-  // Subject
   size += utf8Length(message.subject);
 
-  // Content
   if ('html' in message.content) {
     size += utf8Length(message.content.html);
     if (message.content.text) {

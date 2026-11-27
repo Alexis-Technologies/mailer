@@ -17,7 +17,6 @@ class RoundRobinStrategy {
 
     // Try up to the number of enabled transports
     for (let attempts = 0; attempts < enabledCount; attempts++) {
-      // Find the next enabled transport
       while (!transports[this.currentIndex].enabled) {
         this.currentIndex = (this.currentIndex + 1) % transports.length;
       }

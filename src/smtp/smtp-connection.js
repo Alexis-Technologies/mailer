@@ -804,7 +804,6 @@ class SmtpConnection {
 
     signal?.throwIfAborted();
 
-    // Send STARTTLS command
     const response = await this.sendCommand('STARTTLS', signal);
     if (response.code !== 220) {
       throw new SmtpResponseError(`STARTTLS failed: ${response.message}`, {
