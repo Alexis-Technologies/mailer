@@ -36,7 +36,7 @@ const transportAttributes = (transport, channel) =>
  * dotted names under the prefix (`mailer.message.*`; `mailer.email.*` in 1.x),
  * units in `unit` rather than in the name, and namespaced attributes
  * (`mailer.transport.name`, `mailer.channel`, `mailer.operation.name`,
- * `mailer.status`, `mailer.priority`, `email.content.type`, `error.type`).
+ * `mailer.status`, `mailer.priority`, `mailer.email.content.type`, `error.type`).
  */
 class MetricsCollector {
   meter;
@@ -189,7 +189,7 @@ class MetricsCollector {
     const attributes = {
       ...transportAttributes(transport, channel),
       'mailer.priority': message.priority,
-      ...(email && { 'email.content.type': this.getContentType(message) }),
+      ...(email && { 'mailer.email.content.type': this.getContentType(message) }),
     };
 
     this.messageSizeHistogram.record(messageSize, attributes);

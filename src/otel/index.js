@@ -111,7 +111,7 @@ const createOpenTelemetryTransport = (baseTransport, config = {}) => {
  *   transportVersion: "2.1.0",
  *   customAttributes: (operation, transportName, messageCount, totalSize) => ({
  *     "service.environment": process.env.NODE_ENV || "development",
- *     "email.batch.size": messageCount || 1,
+ *     "mailer.email.batch.size": messageCount || 1,
  *     "email.total.bytes": totalSize || 0,
  *     "transport.type": transportName,
  *   }),
@@ -126,8 +126,8 @@ const createEmailAttributeExtractor = (_transportName, options = {}) => {
   return (operation, transport, messageCount, totalSize) => {
     // Use the EmailAttributeExtractor for base attributes
     const baseAttributes = {
-      'operation.name': operation === 'send' ? 'email.send' : 'email.send_batch',
-      'operation.type': 'email',
+      'mailer.operation.name': operation === 'send' ? 'email.send' : 'email.send_batch',
+      'mailer.operation.type': 'email',
       'mailer.transport.name': transport,
     };
 
@@ -140,7 +140,7 @@ const createEmailAttributeExtractor = (_transportName, options = {}) => {
     if (operation === 'send_batch') {
       baseAttributes['mailer.batch.size'] = messageCount;
       if (totalSize !== undefined) {
-        baseAttributes['email.batch.total_size'] = totalSize;
+        baseAttributes['mailer.email.batch.total_size'] = totalSize;
       }
     }
 

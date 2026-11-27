@@ -180,11 +180,11 @@ describe('Raw', () => {
     assert.strictEqual(receipt.successful, true);
     const span = tracerProvider.getAllSpans().at(-1);
     assert.strictEqual(span.name, 'email send_raw');
-    assert.strictEqual(span.attributes['operation.name'], 'email.send_raw');
-    assert.strictEqual(span.attributes['email.to.count'], 2);
-    assert.strictEqual(span.attributes['email.from.domain'], 'bücher.de');
-    assert.strictEqual(span.attributes['email.from.address'], undefined);
-    assert.ok(span.attributes['email.message.size'] > 0);
+    assert.strictEqual(span.attributes['mailer.operation.name'], 'email.send_raw');
+    assert.strictEqual(span.attributes['mailer.email.to.count'], 2);
+    assert.strictEqual(span.attributes['mailer.email.from.domain'], 'bücher.de');
+    assert.strictEqual(span.attributes['mailer.email.from.address'], undefined);
+    assert.ok(span.attributes['mailer.email.message.size'] > 0);
     assertRefused(await new OpenTelemetryTransport(plain(), off).sendRaw(raw()), 'plain');
     await otel.verify();
     await new OpenTelemetryTransport(plain(), off).verify();

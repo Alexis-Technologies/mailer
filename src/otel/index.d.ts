@@ -478,7 +478,7 @@ export declare function createOpenTelemetryTransport<
  *   transportVersion: "2.1.0",
  *   customAttributes: (operation, transportName, messageCount, totalSize) => ({
  *     "service.environment": process.env.NODE_ENV || "development",
- *     "email.batch.size": messageCount || 1,
+ *     "mailer.email.batch.size": messageCount || 1,
  *     "email.total.bytes": totalSize || 0,
  *     "transport.type": transportName,
  *   }),

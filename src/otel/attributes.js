@@ -60,16 +60,16 @@ class EmailAttributeExtractor {
     }
     const attributes = {
       // General operation attributes (following OTel patterns)
-      'operation.name': 'email.send',
-      'operation.type': 'email',
+      'mailer.operation.name': 'email.send',
+      'mailer.operation.type': 'email',
 
       // Email-specific attributes (new namespace)
-      'email.to.count': message.recipients.length,
-      'email.cc.count': message.ccRecipients.length,
-      'email.bcc.count': message.bccRecipients.length,
-      'email.attachments.count': message.attachments.length,
-      'email.priority': message.priority,
-      'email.tags': JSON.stringify(message.tags),
+      'mailer.email.to.count': message.recipients.length,
+      'mailer.email.cc.count': message.ccRecipients.length,
+      'mailer.email.bcc.count': message.bccRecipients.length,
+      'mailer.email.attachments.count': message.attachments.length,
+      'mailer.email.priority': message.priority,
+      'mailer.email.tags': JSON.stringify(message.tags),
 
       // Upyo-specific attributes (vendor namespace)
       'mailer.channel': 'email',
@@ -86,19 +86,19 @@ class EmailAttributeExtractor {
 
     // Conditionally add sensitive data
     if (this.recordSensitiveData) {
-      attributes['email.from.address'] = message.sender.address;
-      attributes['email.subject.length'] = message.subject.length;
+      attributes['mailer.email.from.address'] = message.sender.address;
+      attributes['mailer.email.subject.length'] = message.subject.length;
     } else {
       // Redacted versions
-      attributes['email.from.domain'] = this.extractDomain(message.sender.address);
-      attributes['email.subject.length'] = message.subject.length;
+      attributes['mailer.email.from.domain'] = this.extractDomain(message.sender.address);
+      attributes['mailer.email.subject.length'] = message.subject.length;
     }
 
     // Content type detection
-    attributes['email.content.type'] = this.detectContentType(message);
+    attributes['mailer.email.content.type'] = this.detectContentType(message);
 
     // Calculate message size estimate
-    attributes['email.message.size'] = messageSize;
+    attributes['mailer.email.message.size'] = messageSize;
 
     return attributes;
   }
@@ -112,8 +112,8 @@ class EmailAttributeExtractor {
   extractChannelAttributes(message, messageSize) {
     const channel = message.channel;
     const attributes = {
-      'operation.name': `${channel}.send`,
-      'operation.type': channel,
+      'mailer.operation.name': `${channel}.send`,
+      'mailer.operation.type': channel,
       'mailer.channel': channel,
       'mailer.priority': message.priority,
       'mailer.message.tags': JSON.stringify(message.tags),
@@ -144,19 +144,19 @@ class EmailAttributeExtractor {
   extractRawMessageAttributes(message, messageSize) {
     const from = message?.envelope?.from;
     const attributes = {
-      'operation.name': 'email.send_raw',
-      'operation.type': 'email',
+      'mailer.operation.name': 'email.send_raw',
+      'mailer.operation.type': 'email',
       'mailer.channel': 'email',
-      'email.to.count': message?.envelope?.to?.length ?? 0,
+      'mailer.email.to.count': message?.envelope?.to?.length ?? 0,
       'mailer.transport.name': this.transportName,
       'mailer.retry.count': 0,
       'mailer.batch.size': 1,
-      'email.message.size': messageSize,
+      'mailer.email.message.size': messageSize,
     };
     if (this.transportVersion) attributes['mailer.transport.version'] = this.transportVersion;
     if (typeof from === 'string') {
-      if (this.recordSensitiveData) attributes['email.from.address'] = from;
-      else attributes['email.from.domain'] = this.extractDomain(from);
+      if (this.recordSensitiveData) attributes['mailer.email.from.address'] = from;
+      else attributes['mailer.email.from.domain'] = this.extractDomain(from);
     }
     return attributes;
   }
@@ -171,8 +171,8 @@ class EmailAttributeExtractor {
     const channel = totals.channel;
     if (channel !== undefined && channel !== 'email') {
       const attributes = {
-        'operation.name': `${channel ?? 'message'}.send_batch`,
-        'operation.type': channel ?? 'message',
+        'mailer.operation.name': `${channel ?? 'message'}.send_batch`,
+        'mailer.operation.type': channel ?? 'message',
         'mailer.batch.size': totals.count,
         'mailer.batch.total_recipients': totals.recipients,
         'mailer.batch.total_media': totals.attachments,
@@ -185,14 +185,14 @@ class EmailAttributeExtractor {
     }
     const attributes = {
       // General operation attributes
-      'operation.name': 'email.send_batch',
-      'operation.type': 'email',
+      'mailer.operation.name': 'email.send_batch',
+      'mailer.operation.type': 'email',
 
       // Batch-specific attributes
-      'email.batch.size': totals.count,
-      'email.batch.total_recipients': totals.recipients,
-      'email.batch.total_attachments': totals.attachments,
-      'email.batch.total_size': totals.size,
+      'mailer.email.batch.size': totals.count,
+      'mailer.email.batch.total_recipients': totals.recipients,
+      'mailer.email.batch.total_attachments': totals.attachments,
+      'mailer.email.batch.total_size': totals.size,
 
       // Upyo-specific attributes
       'mailer.channel': 'email',
@@ -239,12 +239,12 @@ class EmailAttributeExtractor {
     };
 
     if (error instanceof Error) {
-      attributes['error.name'] = error.name;
+      attributes['mailer.error.name'] = error.name;
 
       // Only record error message if not sensitive data mode or if it's a safe error,
       // and then without the addresses a safe-looking message may still name.
       if (this.recordSensitiveData || this.isSafeErrorMessage(error.message)) {
-        attributes['error.message'] = this.describeError(error.message, message);
+        attributes['mailer.error.message'] = this.describeError(error.message, message);
       }
     }
 

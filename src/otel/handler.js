@@ -67,17 +67,21 @@ const instrumentsOf = (meterProvider) => {
   const meter = meterProvider.getMeter(metadata.name, metadata.version);
   return {
     jobs: meter.createCounter('mailer.queue.jobs', {
+      unit: '{job}',
       description: 'The runs of jobs, by outcome, code and channel.',
     }),
+    // Durations in seconds, as the semantic conventions and ./otel's own
+    // mailer.message.duration have them.
     lag: meter.createHistogram('mailer.queue.lag', {
-      unit: 'ms',
+      unit: 's',
       description: 'How long a job waited from its enqueue to the start of a run.',
     }),
     duration: meter.createHistogram('mailer.queue.job.duration', {
-      unit: 'ms',
+      unit: 's',
       description: 'How long a run of a job took.',
     }),
     redeliveries: meter.createCounter('mailer.queue.redeliveries', {
+      unit: '{run}',
       description: 'The runs again of jobs whose run before did not settle.',
     }),
   };
@@ -89,6 +93,8 @@ const startSpan = (tracer, job, of) => {
     kind: CONSUMER,
     attributes: {
       'messaging.system': 'mailer',
+      'messaging.operation.type': 'process',
+      'messaging.operation.name': 'process',
       'messaging.message.id': job.id,
       'mailer.job.attempt': job.attempt,
       'mailer.job.redelivered': job.redelivered === true,
@@ -100,13 +106,13 @@ const startSpan = (tracer, job, of) => {
 
 // Named as the attributes of the span, as those of a transport are
 // namespaced.
-const recordOutcome = (span, instruments, outcome, of, durationMs) => {
+const recordOutcome = (span, instruments, outcome, of, durationSeconds) => {
   const attributes = { 'mailer.job.outcome': outcome?.type ?? 'none', ...of };
   if (typeof outcome?.code === 'string') {
     attributes['mailer.job.code'] = codeAttribute(outcome.code);
   }
   instruments?.jobs.add(1, attributes);
-  instruments?.duration.record(durationMs, attributes);
+  instruments?.duration.record(durationSeconds, attributes);
   if (span === undefined) return;
   span.setAttributes({
     'mailer.job.outcome': attributes['mailer.job.outcome'],
@@ -164,7 +170,9 @@ const instrumentHandler = (handler, options = {}) => {
     const span = watch(() => startSpan(tracer, job, of));
     watch(() => {
       if (job.redelivered) instruments?.redeliveries.add(1, of);
-      if (typeof job.enqueuedAt === 'number') instruments?.lag.record(started - job.enqueuedAt, of);
+      if (typeof job.enqueuedAt === 'number') {
+        instruments?.lag.record((started - job.enqueuedAt) / 1000, of);
+      }
     });
     let outcome = undefined;
     try {
@@ -180,7 +188,7 @@ const instrumentHandler = (handler, options = {}) => {
       });
       throw error;
     }
-    watch(() => recordOutcome(span, instruments, outcome, of, now() - started));
+    watch(() => recordOutcome(span, instruments, outcome, of, (now() - started) / 1000));
     return outcome;
   };
 };

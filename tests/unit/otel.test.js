@@ -344,8 +344,8 @@ describe('OTel', () => {
     }
     assert.ok(produced <= 4, `read ${produced} messages for 3 receipts`);
     const [span] = tracerProvider.getAllSpans();
-    assert.strictEqual(span.attributes['email.batch.size'], 3);
-    assert.strictEqual(span.attributes['email.batch.total_recipients'], 3);
+    assert.strictEqual(span.attributes['mailer.email.batch.size'], 3);
+    assert.strictEqual(span.attributes['mailer.email.batch.total_recipients'], 3);
     assert.strictEqual(span.ended, true);
   });
 
@@ -361,9 +361,9 @@ describe('OTel', () => {
     await collect(transport.sendMany(batch));
     const [span] = tracerProvider.getAllSpans();
     const failed = span.events.find((event) => event.name === 'email.send_failed');
-    assert.strictEqual(failed.attributes['error.count'], 25);
-    assert.strictEqual(JSON.parse(failed.attributes['error.messages']).length, 10);
-    assert.strictEqual(span.attributes['email.error.count'], 25);
+    assert.strictEqual(failed.attributes['mailer.error.count'], 25);
+    assert.strictEqual(JSON.parse(failed.attributes['mailer.error.messages']).length, 10);
+    assert.strictEqual(span.attributes['mailer.error.count'], 25);
   });
 
   it('should redact the errors of a failed batch of the recipient of their message', async () => {
@@ -387,7 +387,7 @@ describe('OTel', () => {
     );
     const [span] = tracerProvider.getAllSpans();
     const failed = span.events.find((event) => event.name === 'message.send_failed');
-    assert.deepStrictEqual(JSON.parse(failed.attributes['error.messages']), [
+    assert.deepStrictEqual(JSON.parse(failed.attributes['mailer.error.messages']), [
       'Telegram refused chat [REDACTED]',
       'Telegram refused chat [REDACTED]',
     ]);
@@ -418,8 +418,8 @@ describe('OTel', () => {
       assert.deepStrictEqual(
         retries.map((event) => event.attributes),
         [
-          { 'retry.attempt': 1, 'retry.reason': 'service-unavailable' },
-          { 'retry.attempt': 2, 'retry.reason': 'service-unavailable' },
+          { 'mailer.retry.attempt': 1, 'mailer.retry.reason': 'service-unavailable' },
+          { 'mailer.retry.attempt': 2, 'mailer.retry.reason': 'service-unavailable' },
         ],
       );
     }
@@ -459,7 +459,7 @@ describe('OTel', () => {
       await assert.rejects(transport.send(createTestMessage()));
       const [span] = tracerProvider.getAllSpans();
       assert.strictEqual(
-        span.attributes['error.message'],
+        span.attributes['mailer.error.message'],
         recordSensitiveData
           ? 'Connection refused by mx for bob@example.com'
           : 'Connection refused by mx for [REDACTED]',
@@ -612,8 +612,8 @@ describe('OTel', () => {
       const { 'span.name': name, 'span.kind': _kind, ...attributes } = sent.attributes;
       assert.strictEqual(name, 'sms send');
       assert.deepStrictEqual(attributes, {
-        'operation.name': 'sms.send',
-        'operation.type': 'sms',
+        'mailer.operation.name': 'sms.send',
+        'mailer.operation.type': 'sms',
         'mailer.channel': 'sms',
         'mailer.priority': 'high',
         'mailer.message.tags': '[]',
@@ -712,7 +712,7 @@ describe('OTel', () => {
     };
     const shared = await run([sms('a'), sms('b')]);
     assert.strictEqual(shared.span.attributes['span.name'], 'sms send_batch');
-    assert.strictEqual(shared.span.attributes['operation.name'], 'sms.send_batch');
+    assert.strictEqual(shared.span.attributes['mailer.operation.name'], 'sms.send_batch');
     assert.strictEqual(shared.span.attributes['mailer.channel'], 'sms');
     assert.strictEqual(shared.span.attributes['mailer.batch.total_recipients'], 2);
     assert.deepStrictEqual(
@@ -723,7 +723,7 @@ describe('OTel', () => {
 
     const mixed = await run([sms('a'), telegram, createTestMessage()]);
     assert.strictEqual(mixed.span.attributes['span.name'], 'message send_batch');
-    assert.strictEqual(mixed.span.attributes['operation.name'], 'message.send_batch');
+    assert.strictEqual(mixed.span.attributes['mailer.operation.name'], 'message.send_batch');
     assert.strictEqual('mailer.channel' in mixed.span.attributes, false);
     assert.strictEqual('mailer.channel' in mixed.attempt.attributes, false);
 

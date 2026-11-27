@@ -91,12 +91,14 @@ describe('OTel handler', () => {
     assert.deepStrictEqual(recordsOf(meterProvider, 'mailer.queue.jobs'), [
       { value: 1, attributes: { 'mailer.job.outcome': 'ack', 'mailer.channel': 'email' } },
     ]);
+    // In seconds, as the semantic conventions measure durations (milliseconds in 1.2).
     assert.deepStrictEqual(recordsOf(meterProvider, 'mailer.queue.lag'), [
-      { value: 4000, attributes: { 'mailer.channel': 'email' } },
+      { value: 4, attributes: { 'mailer.channel': 'email' } },
     ]);
     assert.deepStrictEqual(recordsOf(meterProvider, 'mailer.queue.job.duration'), [
-      { value: 250, attributes: { 'mailer.job.outcome': 'ack', 'mailer.channel': 'email' } },
+      { value: 0.25, attributes: { 'mailer.job.outcome': 'ack', 'mailer.channel': 'email' } },
     ]);
+    assert.strictEqual(span.options.attributes['messaging.operation.type'], 'process');
   });
 
   it('should tell a failure, a run again and a throw', async () => {

@@ -92,8 +92,8 @@ describe('OpenTelemetryTransport Integration Tests', () => {
 
         const span = spans[0];
         assert.equal(span.name, 'email send');
-        assert.equal(span.attributes['operation.name'], 'email.send');
-        assert.equal(span.attributes['operation.type'], 'email');
+        assert.equal(span.attributes['mailer.operation.name'], 'email.send');
+        assert.equal(span.attributes['mailer.operation.type'], 'email');
         assert.equal(span.attributes['mailer.transport.name'], 'mock');
       } finally {
         await setup.cleanup();
@@ -150,7 +150,7 @@ describe('OpenTelemetryTransport Integration Tests', () => {
 
         const span = spans[0];
         assert.equal(span.name, 'email send_batch');
-        assert.equal(span.attributes['operation.name'], 'email.send_batch');
+        assert.equal(span.attributes['mailer.operation.name'], 'email.send_batch');
         assert.equal(span.attributes['mailer.batch.size'], 3);
       } finally {
         await setup.cleanup();
@@ -213,7 +213,7 @@ describe('OpenTelemetryTransport Integration Tests', () => {
 
         // All spans should be for email send operations
         assert.ok(spans.every((span) => span.name === 'email send'));
-        assert.ok(spans.every((span) => span.attributes['operation.name'] === 'email.send'));
+        assert.ok(spans.every((span) => span.attributes['mailer.operation.name'] === 'email.send'));
       } finally {
         await setup.cleanup();
       }
@@ -281,7 +281,7 @@ describe('OpenTelemetryTransport Integration Tests', () => {
         assert.ok(typeof span.attributes['custom.timestamp'] === 'number');
 
         // Check sensitive data recording
-        assert.equal(span.attributes['email.from.address'], 'sender@example.com');
+        assert.equal(span.attributes['mailer.email.from.address'], 'sender@example.com');
 
         await customTransport[Symbol.asyncDispose]();
       } finally {

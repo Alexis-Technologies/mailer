@@ -203,8 +203,8 @@ class LiveEmailSpan {
     });
 
     this.span.addEvent('retry', {
-      'retry.attempt': attempt,
-      ...(reason && { 'retry.reason': reason }),
+      'mailer.retry.attempt': attempt,
+      ...(reason && { 'mailer.retry.reason': reason }),
     });
   }
 
@@ -224,7 +224,7 @@ class LiveEmailSpan {
     }
 
     this.span.addEvent(this.isEmail ? 'email.sent' : 'message.sent', {
-      ...(messageId && { 'message.id': messageId }),
+      ...(messageId && { 'mailer.message.id': messageId }),
     });
   }
 
@@ -244,12 +244,12 @@ class LiveEmailSpan {
     });
 
     this.span.setAttributes({
-      [this.isEmail ? 'email.error.count' : 'mailer.error.count']: errorCount,
+      'mailer.error.count': errorCount,
     });
 
     this.span.addEvent(this.isEmail ? 'email.send_failed' : 'message.send_failed', {
-      'error.count': errorCount,
-      'error.messages': JSON.stringify(described),
+      'mailer.error.count': errorCount,
+      'mailer.error.messages': JSON.stringify(described),
     });
   }
 
