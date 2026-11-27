@@ -14,9 +14,13 @@ const { signWithBodyHash } = require('./dkim/sign.js');
  * A replayable attachment changed between DKIM body reads.
  */
 class MimeAttachmentReplayError extends RawMessageValidationError {
-  /** Creates a replay validation failure. */
-  constructor() {
-    super('Attachment content changed between DKIM body reads.', 'content');
+  /**
+   * Creates a replay validation failure.
+   * @param message Description of the failure.
+   * @param options `cause`.
+   */
+  constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
+    super(message, { ...options, field: 'content' });
     this.name = 'MimeAttachmentReplayError';
   }
 }

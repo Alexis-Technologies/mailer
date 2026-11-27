@@ -63,8 +63,13 @@ export declare function composeMessage(
  * A replayable attachment changed between DKIM body reads.
  */
 export declare class MimeAttachmentReplayError extends RawMessageValidationError {
-  /** Creates a replay validation failure. */
-  constructor();
+  /**
+   * Creates a replay validation failure.
+   * @param message Description of the failure, `Attachment content changed
+   * between DKIM body reads.` unless given.
+   * @param options The cause.
+   */
+  constructor(message?: string, options?: ErrorOptions);
 }
 
 /**

@@ -2133,6 +2133,15 @@ export declare class MailerRangeError extends RangeError {
    */
   constructor(message: string, options?: MailerErrorOptions);
 }
+/** The options of `RawMessageValidationError`. */
+export interface RawMessageValidationErrorOptions extends ErrorOptions {
+  /** The invalid message field. */
+  readonly field: 'envelope' | 'content' | 'encoding';
+  /** Zero-based byte offset, when the error refers to content. */
+  readonly byteOffset?: number;
+  /** One-based line number, when the error refers to content. */
+  readonly lineNumber?: number;
+}
 /** Invalid raw-message metadata or wire structure. @since 0.6.0 */
 export declare class RawMessageValidationError extends TypeError {
   /** The invalid message field. */
@@ -2144,16 +2153,9 @@ export declare class RawMessageValidationError extends TypeError {
   /**
    * Creates a raw-message validation error.
    * @param message Description of the failure.
-   * @param field The invalid field.
-   * @param byteOffset Optional zero-based content offset.
-   * @param lineNumber Optional one-based line number.
+   * @param options The field, the byte offset, the line number and the cause.
    */
-  constructor(
-    message: string,
-    field: 'envelope' | 'content' | 'encoding',
-    byteOffset?: number,
-    lineNumber?: number,
-  );
+  constructor(message: string, options: RawMessageValidationErrorOptions);
 }
 /** @internal */
 export interface RawMessagePlan extends RawMessage {

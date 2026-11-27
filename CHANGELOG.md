@@ -63,7 +63,8 @@ worker of 1.2 holds reads the same.
   `LettermintApiError` and `MailtrapApiError`; a timeout error takes its message and
   `{ timeout, attempts }`, and `MailtrapResponseError` its message and `{ cause, attempts }`.
   `JmapApiError` takes `{ statusCode, responseBody, jmapErrorType, retryAfterMilliseconds,
-  attempts, cause }`.
+  attempts, cause }`, and `RawMessageValidationError` (the root) `{ field, byteOffset,
+  lineNumber }`.
 - **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
   `QueueError` an enqueue throws for a key used before for another message.
 - **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
@@ -95,7 +96,9 @@ worker of 1.2 holds reads the same.
   positional arguments, as upstream did; they take them in `options` with the `cause`, which is
   set only when given, as alexiskills 1.2.0 asks of every error class. Their names and fields
   are those of 1.x, and each subpath declares the type of its options
-  (`SendGridApiErrorOptions`…). So does `JmapApiError` (`JmapApiErrorOptions`).
+  (`SendGridApiErrorOptions`…). So do `JmapApiError` (`JmapApiErrorOptions`) and
+  `RawMessageValidationError` of the root (`RawMessageValidationErrorOptions`), whose
+  `MimeAttachmentReplayError` (`./mime`) takes an optional message and a cause.
 - **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
   that an invalid option, argument or message threw is a `MailerTypeError` or a
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:

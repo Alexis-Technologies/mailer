@@ -14,18 +14,20 @@ class RawMessageValidationError extends TypeError {
   lineNumber;
 
   /**
-   * Creates a raw-message validation error.
+   * Creates a raw-message validation error.  Its fields are its options, as
+   * of every error class of mailer, where upstream took them as positional
+   * arguments.
    * @param message Description of the failure.
-   * @param field The invalid field.
-   * @param byteOffset Optional zero-based content offset.
-   * @param lineNumber Optional one-based line number.
+   * @param options `field`, the invalid field; `byteOffset`, an optional
+   * zero-based content offset; `lineNumber`, an optional one-based line
+   * number; and `cause`.
    */
-  constructor(message, field, byteOffset, lineNumber) {
-    super(message);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'RawMessageValidationError';
-    this.field = field;
-    this.byteOffset = byteOffset;
-    this.lineNumber = lineNumber;
+    this.field = options.field;
+    this.byteOffset = options.byteOffset;
+    this.lineNumber = options.lineNumber;
   }
 }
 
@@ -62,7 +64,7 @@ const createRawMessagePlan = (message) => {
     envelope.to.length === 0 ||
     !areEmailAddresses(envelope.to)
   ) {
-    throw new RawMessageValidationError('Invalid raw message envelope.', 'envelope');
+    throw new RawMessageValidationError('Invalid raw message envelope.', { field: 'envelope' });
   }
   if (
     message.encoding !== undefined &&
@@ -70,7 +72,7 @@ const createRawMessagePlan = (message) => {
     message.encoding !== '8bit' &&
     message.encoding !== 'utf8'
   ) {
-    throw new RawMessageValidationError('Invalid raw message encoding.', 'encoding');
+    throw new RawMessageValidationError('Invalid raw message encoding.', { field: 'encoding' });
   }
   if (
     !(content instanceof Uint8Array) &&
@@ -78,7 +80,9 @@ const createRawMessagePlan = (message) => {
     !(content instanceof Blob) &&
     typeof content !== 'function'
   ) {
-    throw new RawMessageValidationError('Expected replayable raw message bytes.', 'content');
+    throw new RawMessageValidationError('Expected replayable raw message bytes.', {
+      field: 'content',
+    });
   }
   const size = sizeOf(content);
   return {
@@ -144,7 +148,7 @@ const RAW_WINDOW_BYTES = 32768;
 const RAW_YIELD_BYTES = 1024 * 1024;
 
 const rawError = (message, offset, line, field = 'content') =>
-  new RawMessageValidationError(message, field, offset, line);
+  new RawMessageValidationError(message, { field, byteOffset: offset, lineNumber: line });
 
 /**
  * Checks the bytes of one window against the wire rules and the declared

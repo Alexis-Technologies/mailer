@@ -253,7 +253,10 @@ declare const router: Transport<'router', AnyMessage>;
 expectType<Promise<Receipt<'router'>>>(router.send(sms));
 expectType<Promise<Receipt<'router'>>>(router.send(message));
 
-expectAssignable<TypeError>(new RawMessageValidationError('Bad line.', 'content', 12, 2));
+expectAssignable<TypeError>(
+  new RawMessageValidationError('Bad line.', { field: 'content', byteOffset: 12, lineNumber: 2 }),
+);
+expectError(new RawMessageValidationError('Bad line.', 'content', 12, 2));
 
 // The errors of refused input keep the built-in they replace, with a code of
 // the union.
