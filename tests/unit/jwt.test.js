@@ -23,6 +23,18 @@ const partsOf = (jwt) => {
 };
 
 describe('JWT', () => {
+  it('should refuse for RS256 an RSA key shorter than 2048 bits', () => {
+    const short = generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey;
+    const pem = short.export({ type: 'pkcs8', format: 'pem' });
+    assert.throws(() => privateKeyOf(pem, 'RS256', 'private_key'), {
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_CONFIG',
+      message: 'private_key must be a private key of RSA of 2048 bits or more.',
+    });
+    const pem2048 = rsa.privateKey.export({ type: 'pkcs8', format: 'pem' });
+    assert.ok(privateKeyOf(pem2048, 'RS256', 'private_key'));
+  });
+
   it('should sign RS256 and ES256 as JWS takes them', async () => {
     const pem = rsa.privateKey.export({ type: 'pkcs8', format: 'pem' });
     const rs = partsOf(

@@ -8,7 +8,8 @@ const { createPrivateKey, sign } = require('node:crypto');
 const { MailerTypeError } = require('../core/errors.js');
 
 const ALGORITHMS = new Map([
-  ['RS256', { type: 'rsa', options: undefined }],
+  // RSA of 2048 bits at least, as Google issues and NIST asks of RS256.
+  ['RS256', { type: 'rsa', minBits: 2048, options: undefined }],
   ['ES256', { type: 'ec', curve: 'prime256v1', options: { dsaEncoding: 'ieee-p1363' } }],
 ]);
 
@@ -43,13 +44,15 @@ const privateKeyOf = (key, algorithm, name) => {
     });
   }
   const details = object?.asymmetricKeyDetails;
+  const isTooShort = spec.minBits !== undefined && !(details?.modulusLength >= spec.minBits);
   if (
     object?.type !== 'private' ||
     object.asymmetricKeyType !== spec.type ||
-    (spec.curve !== undefined && details?.namedCurve !== spec.curve)
+    (spec.curve !== undefined && details?.namedCurve !== spec.curve) ||
+    isTooShort
   ) {
     throw new MailerTypeError(
-      `${name} must be a private key of ${algorithm === 'ES256' ? 'P-256' : 'RSA'}.`,
+      `${name} must be a private key of ${algorithm === 'ES256' ? 'P-256' : 'RSA of 2048 bits or more'}.`,
       { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }

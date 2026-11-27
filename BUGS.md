@@ -1134,3 +1134,7 @@ that fails without it; C for the channels):
   2000::/3, against node-security's rule of an allow-list. An IPv6 address is public only in
   the global unicast space, 2000::/3, less the IETF protocol assignments of 2001::/23 and the
   ranges listed before; an IPv4-mapped one is judged by its IPv4 address.
+- C89. jwt: the key of RS256 was checked to be a private RSA key, never for its length, so a
+  key of 1024 bits signed the tokens of FCM, RBM and Google Chat, against node-crypto-auth's
+  rule that a key's length is bounded. RS256 takes RSA of 2048 bits or more
+  (`ALX_ERR_INVALID_CONFIG`), what Google issues.
