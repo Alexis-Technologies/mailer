@@ -484,7 +484,10 @@ const sentBefore = async (run) => {
     let submitted = undefined;
     try {
       submitted = await audit.has(eventIdOf(run.job, run.job.attempt, 'submitted'));
-    } catch {
+    } catch (error) {
+      // A sink that cannot tell is taken to say it was submitted: the job is
+      // not sent blindly again, and the failure is told.
+      warnThrown(run.config.log, 'The has() of the audit sink', error, 'MAILER_AUDIT_FAILED');
       submitted = true;
     }
     if (!submitted) return undefined;

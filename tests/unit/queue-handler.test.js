@@ -608,7 +608,9 @@ describe('Queue', () => {
     }
   });
 
-  it('should not send a run again after a submit under redelivered: delivery_unknown', async () => {
+  it('should not send a run again after a submit under redelivered: delivery_unknown', async (t) => {
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (text, options) => warnings.push([options.code, text]));
     const { toUuid } = require('../../src/internal/uuid.js');
     const job = jobOf({}, { redelivered: true });
     const submittedId = toUuid(`${job.id}\u00001\u0000submitted`);
@@ -631,6 +633,11 @@ describe('Queue', () => {
     const failing = { append: () => {}, has: () => Promise.reject(new Error('down')) };
     const { handler: down } = handlerOf({ audit: failing, redelivered: 'delivery_unknown' });
     assert.strictEqual((await run(down, job)).code, 'queue.redelivered');
+    // A sink that cannot tell is told of.
+    assert.deepStrictEqual(warnings.at(-1), [
+      'MAILER_AUDIT_FAILED',
+      'The has() of the audit sink threw: down',
+    ]);
     // By default a run again is sent, for IdempotencyTransport to dedupe.
     const { handler: plain, transport: again } = handlerOf({ audit });
     assert.strictEqual((await run(plain, job)).type, 'ack');
