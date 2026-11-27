@@ -141,7 +141,9 @@ class TeeTransport {
   }
 
   // Starts the sends of the mirrors: awaited by the caller with
-  // `awaitMirrors`, otherwise a promise already settled.
+  // `awaitMirrors`, otherwise a promise already settled.  #mirrorOne never
+  // rejects: no failure of a mirror reaches the caller, nor goes unhandled
+  // when no one awaits it.
   #mirror(message, signal, operation) {
     const sends = [];
     for (const mirror of this.config.mirrors) {
@@ -171,17 +173,20 @@ class TeeTransport {
     const mirrorSignal =
       detached || signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
     if (detached) this.#pending++;
-    const sending = withDeadline(
-      operation === 'sendRaw'
-        ? mirror.sendRaw(message, { signal: mirrorSignal })
-        : mirror.send(message, { signal: mirrorSignal }),
-      this.config.timeout,
-      mirror.id,
-      detached,
-    );
+    // A mirror whose send throws rather than rejects fails as one that rejects.
+    let started = null;
+    try {
+      started =
+        operation === 'sendRaw'
+          ? mirror.sendRaw(message, { signal: mirrorSignal })
+          : mirror.send(message, { signal: mirrorSignal });
+    } catch (error) {
+      started = Promise.reject(error);
+    }
+    const sending = withDeadline(started, this.config.timeout, mirror.id, detached);
     const settled = sending.then(
-      (receipt) => this.#report({ mirror: mirror.id, message, receipt }),
-      (error) => this.#report({ mirror: mirror.id, message, error }),
+      (receipt) => this.#reportSafely({ mirror: mirror.id, message, receipt }),
+      (error) => this.#reportSafely({ mirror: mirror.id, message, error }),
     );
     if (!detached) {
       await settled;
@@ -193,6 +198,20 @@ class TeeTransport {
     } finally {
       this.#detached.delete(settled);
       this.#pending--;
+    }
+  }
+
+  // A report that cannot be made, of a mirror that answered no receipt, is a
+  // warning of its own rather than a rejection of the mirrored send.
+  #reportSafely(outcome) {
+    try {
+      this.#report(outcome);
+    } catch (error) {
+      warnProcess(
+        this.#log,
+        'MAILER_TEE_MIRROR_FAILED',
+        `The mirror ${outcome.mirror} failed: ${describeThrown(error)}`,
+      );
     }
   }
 

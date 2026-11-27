@@ -414,3 +414,41 @@ describe('Tee', () => {
     assert.deepStrictEqual(order, []);
   });
 });
+
+describe('Tee with mirrors that break', () => {
+  // A mirror whose send throws rather than rejects, and one whose receipt is not one: neither
+  // reaches the caller nor goes unhandled, and the count of sends in flight comes back down.
+  const throwing = {
+    id: 'throwing',
+    send: () => {
+      throw new Error('mirror broke');
+    },
+    async *sendMany() {},
+  };
+  const malformed = { id: 'malformed', send: async () => ({ successful: false }) };
+
+  it('should keep a detached mirror that throws from failing anything, its place freed', async (t) => {
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (text, options) => warnings.push([options.code, text]));
+    const primary = fakeTransport(() => sent('p'));
+    const tee = new TeeTransport(primary, { mirrors: [throwing], maxPending: 1 });
+    for (let i = 0; i < 2; i++) {
+      assert.strictEqual((await tee.send(message())).messageId, 'p');
+      await settle();
+    }
+    // Both were sent and failed: the first freed its place for the second.
+    assert.deepStrictEqual(warnings, [
+      ['MAILER_TEE_MIRROR_FAILED', 'The mirror throwing failed: mirror broke'],
+      ['MAILER_TEE_MIRROR_FAILED', 'The mirror throwing failed: mirror broke'],
+    ]);
+  });
+
+  it('should answer with the primary when an awaited mirror throws or answers nonsense', async (t) => {
+    const warnings = [];
+    t.mock.method(process, 'emitWarning', (_text, options) => warnings.push(options.code));
+    const primary = fakeTransport(() => sent('p'));
+    const tee = new TeeTransport(primary, { mirrors: [throwing, malformed], awaitMirrors: true });
+    assert.strictEqual((await tee.send(message())).messageId, 'p');
+    assert.deepStrictEqual(warnings, ['MAILER_TEE_MIRROR_FAILED', 'MAILER_TEE_MIRROR_FAILED']);
+  });
+});

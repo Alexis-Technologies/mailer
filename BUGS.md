@@ -1061,3 +1061,9 @@ that fails without it; C for the channels):
   against a synchronous throw, so an `async` listener that rejected left an unhandled
   rejection, which ends the process, where `./hooks` told it. `callListener`
   (`internal/callback.js`) tells a throw and the rejection of a promise alike.
+- C79. tee: a mirror whose `send` threw rather than rejected threw out of `#mirrorOne` after it
+  had counted the send in flight, so a detached one left an unhandled rejection and a place of
+  `maxPending` never freed, and with `awaitMirrors` the primary's receipt was lost to the
+  throw; a mirror that answered no receipt (`{ successful: false }`) made the report throw the
+  same way. The send of a mirror is started inside a promise, and every mirror's failure is a
+  warning (`MAILER_TEE_MIRROR_FAILED`), never the caller's.
