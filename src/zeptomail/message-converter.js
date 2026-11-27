@@ -67,16 +67,7 @@ const headersOf = (message) => {
   return hasHeaders ? headers : undefined;
 };
 
-/**
- * Converts a message to a request of `/v1.1/email`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message is over a limit of ZeptoMail.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to a request of `/v1.1/email`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'ZeptoMail');
   checkLimits(message);

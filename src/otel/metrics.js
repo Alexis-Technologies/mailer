@@ -28,16 +28,14 @@ const transportAttributes = (transport, channel) =>
     ? { 'mailer.transport.name': transport }
     : { 'mailer.transport.name': transport, 'mailer.channel': channel };
 
-/**
- * Manages OpenTelemetry metrics collection for the sends of messages, of
- * email and of the channels.
- *
- * The instruments are named after the OpenTelemetry semantic conventions:
- * dotted names under the prefix (`mailer.message.*`; `mailer.email.*` in 1.x),
- * units in `unit` rather than in the name, and namespaced attributes
- * (`mailer.transport.name`, `mailer.channel`, `mailer.operation.name`,
- * `mailer.status`, `mailer.priority`, `mailer.email.content.type`, `error.type`).
- */
+// Manages OpenTelemetry metrics collection for the sends of messages, of
+// email and of the channels.
+//
+// The instruments are named after the OpenTelemetry semantic conventions:
+// dotted names under the prefix (`mailer.message.*`; `mailer.email.*` in 1.x),
+// units in `unit` rather than in the name, and namespaced attributes
+// (`mailer.transport.name`, `mailer.channel`, `mailer.operation.name`,
+// `mailer.status`, `mailer.priority`, `mailer.email.content.type`, `error.type`).
 class MetricsCollector {
   meter;
   config;
@@ -106,32 +104,26 @@ class MetricsCollector {
     });
   }
 
-  /**
-   * Records the start of a send operation, with the channel of its message
-   * (none for a batch, whose messages are read later).
-   */
+  // Records the start of a send operation, with the channel of its message
+  // (none for a batch, whose messages are read later).
   recordSendStart(transport, channel) {
     this.activeSendsGauge.add(1, transportAttributes(transport, channel));
   }
 
-  /**
-   * Records the end of a send operation, however it ended, with the
-   * attributes of its start.
-   */
+  // Records the end of a send operation, however it ended, with the
+  // attributes of its start.
   recordSendEnd(transport, channel) {
     this.activeSendsGauge.add(-1, transportAttributes(transport, channel));
   }
 
-  /**
-   * Records the receipt of one message, once, with the channel and the
-   * priority of the message, whether it was sent, and, for a failure, the
-   * category and the code of its first error (`error.type`,
-   * `mailer.error.code`, such as `rate-limit` and `http.429`) and, when the
-   * provider may have taken it, `mailer.delivery_unknown`: the messages to
-   * reconcile; for a channel, the state the provider took it in
-   * (`mailer.message.state`, `accepted` or `sent`).  The segments a receipt
-   * counts go to their histogram.
-   */
+  // Records the receipt of one message, once, with the channel and the
+  // priority of the message, whether it was sent, and, for a failure, the
+  // category and the code of its first error (`error.type`,
+  // `mailer.error.code`, such as `rate-limit` and `http.429`) and, when the
+  // provider may have taken it, `mailer.delivery_unknown`: the messages to
+  // reconcile; for a channel, the state the provider took it in
+  // (`mailer.message.state`, `accepted` or `sent`).  The segments a receipt
+  // counts go to their histogram.
   recordMessageOutcome(transport, channel, priority, receipt) {
     const first = receipt.successful ? undefined : receipt.errors?.[0];
     this.messageCounter.add(1, {
@@ -148,12 +140,10 @@ class MetricsCollector {
     }
   }
 
-  /**
-   * Records a finished send operation: `send` or `send_batch`, its duration
-   * in seconds, its status (`success`, `failure` or, for a batch,
-   * `partial_failure`), the category of its failure, if any, and the channel
-   * of its messages, when they have one.
-   */
+  // Records a finished send operation: `send` or `send_batch`, its duration
+  // in seconds, its status (`success`, `failure` or, for a batch,
+  // `partial_failure`), the category of its failure, if any, and the channel
+  // of its messages, when they have one.
   recordAttempt(transport, operation, duration, status, errorType, channel) {
     const attributes = {
       ...transportAttributes(transport, channel),
@@ -166,9 +156,7 @@ class MetricsCollector {
     this.durationHistogram.record(duration, attributes);
   }
 
-  /**
-   * Records a finished batch from the counts of its receipts.
-   */
+  // Records a finished batch from the counts of its receipts.
   recordBatch(transport, duration, successCount, failureCount, channel) {
     this.recordAttempt(
       transport,
@@ -180,9 +168,7 @@ class MetricsCollector {
     );
   }
 
-  /**
-   * Records metrics for individual messages.
-   */
+  // Records metrics for individual messages.
   recordMessage(message, transport, messageSize = estimateMessageSize(message)) {
     const channel = message.channel ?? 'email';
     const email = channel === 'email';
@@ -199,10 +185,8 @@ class MetricsCollector {
     );
   }
 
-  /**
-   * Records a retry of the wrapped transport, with the category of the
-   * failure it retries, and the channel of its message (none in a batch).
-   */
+  // Records a retry of the wrapped transport, with the category of the
+  // failure it retries, and the channel of its message (none in a batch).
   recordRetry(transport, errorType, channel) {
     this.retryCounter.add(1, {
       ...transportAttributes(transport, channel),

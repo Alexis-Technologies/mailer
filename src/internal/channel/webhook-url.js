@@ -6,15 +6,7 @@
 const { isLoopbackHost } = require('../loopback.js');
 const { MailerTypeError } = require('../../core/errors.js');
 
-/**
- * Checks the URL of a webhook without showing it.
- *
- * @param value The URL, as configured.
- * @param name The option it comes from, for the error.
- * @returns The URL, parsed.
- * @throws {TypeError} If it is not a URL, or neither HTTPS nor loopback HTTP.
- * @internal
- */
+// Checks the URL of a webhook without showing it.
 const checkWebhookUrl = (value, name) => {
   let url = null;
   try {

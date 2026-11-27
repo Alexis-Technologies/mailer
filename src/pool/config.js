@@ -3,14 +3,7 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Creates a resolved pool configuration with defaults applied.
- *
- * @param config The pool configuration.
- * @returns The resolved configuration with defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is set.
- * @throws {Error} If the configuration is invalid otherwise.
- */
+// Creates a resolved pool configuration with defaults applied.
 const createPoolConfig = (config) => {
   // Upstream accepted it and never read it; honored, it would send a message
   // that went out through one transport again through the others.

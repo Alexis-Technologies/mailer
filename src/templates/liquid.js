@@ -110,17 +110,7 @@ const fileSystemOf = (includes, roots, extname) => {
   };
 };
 
-/**
- * Makes the Liquid engine.
- *
- * @param options `Liquid`, the `Liquid` of `liquidjs`; `options` of
- * liquidjs, such as `strictVariables`, `ownPropertyOnly` (true),
- * `outputEscape` ('escape'), `parseLimit` (1 MiB), `renderLimit` (1000 ms) or
- * `memoryLimit` (1e8); `filters`; `configure(liquid)`; `extensions`
- * (`['.liquid']`); `allowUnescaped`.
- * @returns The engine.
- * @throws {TypeError} If `Liquid` is not a class or an option is reserved.
- */
+// Makes the Liquid engine.
 const createLiquidEngine = (options = {}) => {
   const Liquid = checkModule(
     options.Liquid,

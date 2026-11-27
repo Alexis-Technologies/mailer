@@ -63,12 +63,8 @@ const addressOf = (address) => mailboxOf(address, 'Email', 'Name');
 
 const addressesOf = (addresses) => mailboxesOf(addresses, 'Email', 'Name');
 
-/**
- * The recipients of a message, an address counted once, as Mailjet counts
- * them against its limit.
- *
- * @internal
- */
+// The recipients of a message, an address counted once, as Mailjet counts
+// them against its limit.
 const recipientCount = (message) => {
   const seen = new Set();
   for (const list of [message.recipients, message.ccRecipients, message.bccRecipients]) {
@@ -102,17 +98,7 @@ const trackingOf = (message, config, hasHtml) => {
   return tracking;
 };
 
-/**
- * Converts a message to an entry of Mailjet's `Messages`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The entry.
- * @throws {RangeError} If the message is over a limit of Mailjet, or gives a
- * field Mailjet sets itself.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to an entry of Mailjet's `Messages`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Mailjet');
   checkLimits(message);

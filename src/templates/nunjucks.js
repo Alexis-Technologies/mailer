@@ -46,16 +46,7 @@ const missingOf = (error, failures) => {
   return undefined;
 };
 
-/**
- * Makes the Nunjucks engine.
- *
- * @param options `nunjucks`, the module of `nunjucks`; `options` of its
- * `Environment`, such as `autoescape` (true), `throwOnUndefined` or
- * `trimBlocks`; `filters`; `configure(env)`; `extensions`
- * (`['.njk', '.nunjucks']`).
- * @returns The engine.
- * @throws {TypeError} If `nunjucks` is not Nunjucks or an option is invalid.
- */
+// Makes the Nunjucks engine.
 const createNunjucksEngine = (options = {}) => {
   const nunjucks = checkModule(
     options.nunjucks,

@@ -3,15 +3,7 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Makes one sink of several.
- *
- * @param sinks The sinks.
- * @returns A sink that appends to each; it rejects with what one threw, or an
- * `AggregateError` of what several threw, once all were told. It has `has`
- * when one of them has: true when any holds the event.
- * @throws {TypeError} If one is not a sink.
- */
+// Makes one sink of several.
 const combineAuditSinks = (...sinks) => {
   for (const sink of sinks) {
     if (typeof sink?.append !== 'function') {

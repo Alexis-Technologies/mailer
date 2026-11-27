@@ -39,18 +39,7 @@ const checkServiceAccount = (account) => {
   return privateKeyOf(account.private_key, 'RS256', 'The private_key of serviceAccount');
 };
 
-/**
- * Makes the token source of a service account.
- *
- * @param options `serviceAccount`, the parsed JSON of the account; `scopes`,
- * the OAuth scopes the token is for; `fetch`; `tokenUrl`
- * (`https://oauth2.googleapis.com/token`, HTTPS or loopback HTTP);
- * `timeout` (30 seconds), `now`; `logger`, the transport's (`false`: no
- * warning of a refresh that failed).
- * @returns `{ token(signal), invalidate(token) }`.
- * @throws {TypeError} If the account, its key, the scopes or the URL are invalid.
- * @internal
- */
+// Makes the token source of a service account.
 const createGoogleAuth = (options) => {
   const key = checkServiceAccount(options.serviceAccount);
   const email = options.serviceAccount.client_email;

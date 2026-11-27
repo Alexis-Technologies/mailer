@@ -10,16 +10,8 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Makes a renderer of React Email components with the `render` of
- * `@react-email/render` the application passes in.
- *
- * @param options `render`; `plainText` (true), the text from React Email's
- * plain-text pass rather than derived from the HTML; and `renderOptions`,
- * passed to `render`, such as `{ pretty: true }`.
- * @returns The renderer, whose input is a React element.
- * @throws {TypeError} If `render` is not a function.
- */
+// Makes a renderer of React Email components with the `render` of
+// `@react-email/render` the application passes in.
 const createReactEmailRenderer = (options = {}) => {
   const { render, renderOptions } = options;
   if (typeof render !== 'function') {

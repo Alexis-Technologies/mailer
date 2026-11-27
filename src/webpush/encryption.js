@@ -19,26 +19,13 @@ const WEBPUSH_INFO = Buffer.from('WebPush: info\0');
 // The header of the body: the salt, the record size, and the public key of
 // the sender as the id of its key (65 bytes).
 const HEADER_LENGTH = SALT_LENGTH + 4 + 1 + 65;
-/**
- * The most bytes a push carries: what a body of 4096 bytes leaves of its
- * one record once the header, the delimiter and the tag are written.
- *
- * @internal
- */
+// The most bytes a push carries: what a body of 4096 bytes leaves of its
+// one record once the header, the delimiter and the tag are written.
 const MAX_PLAINTEXT = RECORD_SIZE - HEADER_LENGTH - 1 - TAG_LENGTH;
 
 const hkdf = (ikm, salt, info, length) => Buffer.from(hkdfSync('sha256', ikm, salt, info, length));
 
-/**
- * Encrypts a push message for a subscription.
- *
- * @param plaintext The bytes of the message, `MAX_PLAINTEXT` at most.
- * @param subscription `{ p256dh, auth }`, the keys of the subscription as bytes.
- * @param options `ecdh`, an ephemeral key of `createECDH`, and `salt`, for
- * the vectors of the RFCs; new ones by default.
- * @returns The body of the request, its header and its one record.
- * @internal
- */
+// Encrypts a push message for a subscription.
 const encryptPush = (plaintext, subscription, options = {}) => {
   const ecdh = options.ecdh ?? createECDH('prime256v1');
   if (options.ecdh === undefined) ecdh.generateKeys();

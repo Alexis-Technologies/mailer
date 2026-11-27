@@ -68,12 +68,7 @@ const correlationIdOf = (input, jobId) => {
   return given ?? inMetadata ?? jobId;
 };
 
-/**
- * Checks the secret the ids of jobs are derived under: 32 bytes at least.
- *
- * @throws {TypeError} If it is not one.
- * @internal
- */
+// Checks the secret the ids of jobs are derived under: 32 bytes at least.
 const checkIdSecret = (secret) => {
   if (secret === undefined) return;
   let bytes = 0;
@@ -109,23 +104,8 @@ const resolveConfig = (options) => {
   return config;
 };
 
-/**
- * Makes the job of a message: its data, as JSON, and the request a queue
- * driver takes.
- *
- * @param input `{ kind: 'template', template, context, locale }` or
- * `{ kind: 'content', subject, content }`, with the fields of a message.
- * @param options `namespace` ('mail'), `generateId`, `now`, `maxAttempts`
- * (5), `maxJobBytes` (256 KiB), `maxInlineAttachmentBytes` (256 KiB);
- * `signingKeys`, whose first key signs the job (`kid`, `mac`); `idSecret`,
- * under which its id is derived from its key; `deriveId(kind, seed)`, which
- * makes its id, and the Message-ID and Content-IDs of a job under a key, of
- * the hash they derive from.
- * @returns `{ data, request }`.
- * @throws {TypeError} If a field is invalid, as `createMessage` finds it, or
- * a signing key or `idSecret`.
- * @throws {RangeError} If the job or its attachments are too large.
- */
+// Makes the job of a message: its data, as JSON, and the request a queue
+// driver takes.
 const prepareJob = (input, options = {}) => {
   const config = resolveConfig(options);
   if (typeof input !== 'object' || input === null || !KINDS.has(input.kind)) {

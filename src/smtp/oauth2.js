@@ -5,67 +5,42 @@ const { MailerTypeError } = require('../core/errors.js');
 const { isLoopbackHost } = require('../internal/loopback.js');
 const { readText } = require('../internal/body.js');
 
-/**
- * An error thrown when SMTP authentication fails, including OAuth 2.0 token
- * acquisition and SASL exchange failures.
- */
+// An error thrown when SMTP authentication fails, including OAuth 2.0 token
+// acquisition and SASL exchange failures.
 class SmtpAuthError extends Error {
-  /**
-   * Creates a new {@link SmtpAuthError}.
-   * @param message A human-readable description of the failure.
-   * @param options `cause`.
-   */
+  // Creates a new SmtpAuthError.
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'SmtpAuthError';
   }
 }
 
-/**
- * Encodes a string as Base64 in a cross-runtime, UTF-8-safe manner.
- *
- * Unlike calling `btoa()` directly, this first encodes the input as UTF-8 so
- * that non-ASCII characters (e.g., in an internationalized address) do not
- * throw.
- *
- * @param input The string to encode.
- * @returns The Base64-encoded representation of the UTF-8 bytes of `input`.
- */
+// Encodes a string as Base64 in a cross-runtime, UTF-8-safe manner.
+//
+// Unlike calling `btoa()` directly, this first encodes the input as UTF-8 so
+// that non-ASCII characters (e.g., in an internationalized address) do not
+// throw.
 const toBase64 = (input) => Buffer.from(input, 'utf8').toString('base64');
 
-/**
- * Builds the SASL `XOAUTH2` initial client response for SMTP authentication.
- *
- * The unencoded payload follows Google's XOAUTH2 format
- * (`user=<user>^Aauth=Bearer <token>^A^A`, where `^A` is the `0x01` control
- * character) and is returned Base64-encoded, ready to be sent as the argument
- * of `AUTH XOAUTH2`.
- *
- * @param user The user (email address) to authenticate as.
- * @param accessToken The OAuth 2.0 access token.
- * @returns The Base64-encoded XOAUTH2 initial client response.
- */
+// Builds the SASL `XOAUTH2` initial client response for SMTP authentication.
+//
+// The unencoded payload follows Google's XOAUTH2 format
+// (`user=<user>^Aauth=Bearer <token>^A^A`, where `^A` is the `0x01` control
+// character) and is returned Base64-encoded, ready to be sent as the argument
+// of `AUTH XOAUTH2`.
 const formatXoauth2 = (user, accessToken) => {
   return toBase64(`user=${user}\x01auth=Bearer ${accessToken}\x01\x01`);
 };
 
-/**
- * Builds the SASL `OAUTHBEARER` initial client response for SMTP
- * authentication, as defined by [RFC 7628].
- *
- * The unencoded payload is
- * `n,a=<user>,^A[host=<host>^A][port=<port>^A]auth=Bearer <token>^A^A`
- * (where `^A` is the `0x01` control character) and is returned Base64-encoded,
- * ready to be sent as the argument of `AUTH OAUTHBEARER`.
- *
- * [RFC 7628]: https://www.rfc-editor.org/rfc/rfc7628
- *
- * @param user The user (email address) to authenticate as.
- * @param accessToken The OAuth 2.0 access token.
- * @param host The server host to include as the `host` key/value, if any.
- * @param port The server port to include as the `port` key/value, if any.
- * @returns The Base64-encoded OAUTHBEARER initial client response.
- */
+// Builds the SASL `OAUTHBEARER` initial client response for SMTP
+// authentication, as defined by [RFC 7628].
+//
+// The unencoded payload is
+// `n,a=<user>,^A[host=<host>^A][port=<port>^A]auth=Bearer <token>^A^A`
+// (where `^A` is the `0x01` control character) and is returned Base64-encoded,
+// ready to be sent as the argument of `AUTH OAUTHBEARER`.
+//
+// [RFC 7628]: https://www.rfc-editor.org/rfc/rfc7628
 const formatOauthbearer = (user, accessToken, host, port) => {
   let response = `n,a=${escapeSaslName(user)},\x01`;
   if (host !== undefined && host !== null) response += `host=${host}\x01`;
@@ -74,30 +49,19 @@ const formatOauthbearer = (user, accessToken, host, port) => {
   return toBase64(response);
 };
 
-/**
- * Escapes a SASL name (GS2 `authzid`) per RFC 5801, encoding `,` as `=2C` and
- * `=` as `=3D` so that identities containing those characters do not corrupt
- * the GS2 header.
- *
- * @param name The SASL name to escape.
- * @returns The escaped SASL name.
- */
+// Escapes a SASL name (GS2 `authzid`) per RFC 5801, encoding `,` as `=2C` and
+// `=` as `=3D` so that identities containing those characters do not corrupt
+// the GS2 header.
 const escapeSaslName = (name) => {
   return name.replace(/=/g, '=3D').replace(/,/g, '=2C');
 };
 
-/**
- * Chooses an OAuth 2.0 SASL mechanism based on the mechanisms advertised by the
- * server in its `AUTH` capability line.
- *
- * `XOAUTH2` is preferred when available (it is the de-facto standard supported
- * by Gmail and Outlook); otherwise `OAUTHBEARER` is used when advertised.  When
- * neither is advertised, `xoauth2` is returned as a best-effort default.
- *
- * @param capabilities The capability lines parsed from the server's EHLO
- *                     response.
- * @returns The selected mechanism, either `"xoauth2"` or `"oauthbearer"`.
- */
+// Chooses an OAuth 2.0 SASL mechanism based on the mechanisms advertised by the
+// server in its `AUTH` capability line.
+//
+// `XOAUTH2` is preferred when available (it is the de-facto standard supported
+// by Gmail and Outlook); otherwise `OAUTHBEARER` is used when advertised.  When
+// neither is advertised, `xoauth2` is returned as a best-effort default.
 const selectOAuth2Mechanism = (capabilities) => {
   let authLine = '';
   for (const capability of capabilities) {
@@ -115,14 +79,8 @@ const selectOAuth2Mechanism = (capabilities) => {
   return 'xoauth2';
 };
 
-/**
- * Validates that an OAuth 2.0 token endpoint is safe to send client credentials
- * to, requiring HTTPS except for loopback addresses (for local testing).
- *
- * @param endpoint The token endpoint URL to validate.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the URL is malformed or
- * uses an insecure scheme.
- */
+// Validates that an OAuth 2.0 token endpoint is safe to send client credentials
+// to, requiring HTTPS except for loopback addresses (for local testing).
 const assertSecureTokenEndpoint = (endpoint) => {
   let url = null;
   try {
@@ -140,48 +98,30 @@ const assertSecureTokenEndpoint = (endpoint) => {
   );
 };
 
-/**
- * The number of milliseconds before a cached access token's expiry at which it
- * is considered stale and eligible for refresh.
- */
+// The number of milliseconds before a cached access token's expiry at which it
+// is considered stale and eligible for refresh.
 const REFRESH_SAFETY_MARGIN_MS = 60_000;
 
-/**
- * The default access token lifetime (in seconds) assumed when the token
- * endpoint omits `expires_in`.
- */
+// The default access token lifetime (in seconds) assumed when the token
+// endpoint omits `expires_in`.
 const DEFAULT_EXPIRES_IN_SECONDS = 3600;
 
-/**
- * How long to wait for the token endpoint before aborting the request, so a
- * stalled endpoint cannot block authentication indefinitely.
- */
+// How long to wait for the token endpoint before aborting the request, so a
+// stalled endpoint cannot block authentication indefinitely.
 const TOKEN_REQUEST_TIMEOUT_MS = 60_000;
 
-/** Maximum number of response-body characters to include in error messages. */
+// Maximum number of response-body characters to include in error messages.
 const MAX_ERROR_BODY_LENGTH = 500;
 
-/**
- * Truncates a token-endpoint response body so an oversized payload (e.g. a
- * large proxy/CDN error page) does not bloat error messages and logs.
- *
- * @param text The response body text.
- * @returns The text, truncated with an ellipsis if it exceeds the limit.
- */
+// Truncates a token-endpoint response body so an oversized payload (e.g. a
+// large proxy/CDN error page) does not bloat error messages and logs.
 const truncateErrorBody = (text) => {
   return text.length > MAX_ERROR_BODY_LENGTH ? `${text.slice(0, MAX_ERROR_BODY_LENGTH)}…` : text;
 };
 
-/**
- * Mirrors a promise but rejects early if the given abort signal fires, without
- * cancelling the underlying promise.  This lets a single waiter abort its own
- * wait on a shared operation without affecting other waiters.
- *
- * @param promise The promise to await.
- * @param signal An optional abort signal that rejects the returned promise.
- * @returns A promise that settles with `promise`, or rejects when `signal`
- *          aborts.
- */
+// Mirrors a promise but rejects early if the given abort signal fires, without
+// cancelling the underlying promise.  This lets a single waiter abort its own
+// wait on a shared operation without affecting other waiters.
 const abortable = (promise, signal) => {
   if (signal === undefined || signal === null) return promise;
   return new Promise((resolve, reject) => {
@@ -215,32 +155,21 @@ const abortable = (promise, signal) => {
   });
 };
 
-/**
- * Acquires and caches OAuth 2.0 access tokens for SMTP authentication.
- *
- * Depending on the {@link SmtpOAuth2Auth} configuration, the manager either
- * returns a static token, invokes a provider callback on every request, or
- * exchanges a refresh token for an access token at the configured token
- * endpoint and caches it until shortly before it expires.  A single manager is
- * shared across all pooled connections of a transport so that the refresh-token
- * exchange happens at most once per token lifetime.
- */
+// Acquires and caches OAuth 2.0 access tokens for SMTP authentication.
+//
+// Depending on the SmtpOAuth2Auth configuration, the manager either
+// returns a static token, invokes a provider callback on every request, or
+// exchanges a refresh token for an access token at the configured token
+// endpoint and caches it until shortly before it expires.  A single manager is
+// shared across all pooled connections of a transport so that the refresh-token
+// exchange happens at most once per token lifetime.
 class OAuth2TokenManager {
   auth;
   fetchFn;
   cached;
   pending;
 
-  /**
-   * Creates a new {@link OAuth2TokenManager}.
-   *
-   * @param auth The OAuth 2.0 authentication configuration.
-   * @param fetchFn The `fetch` implementation to use for the refresh-token
-   *                exchange, the `fetch` of the transport configuration.
-   *                Defaults to the global `fetch`, read at each refresh.
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if a refresh-token
-   *                     configuration has an insecure (non-HTTPS) token endpoint.
-   */
+  // Creates a new OAuth2TokenManager.
   constructor(auth, fetchFn) {
     if ('refreshToken' in auth) {
       assertSecureTokenEndpoint(auth.tokenEndpoint);
@@ -249,15 +178,8 @@ class OAuth2TokenManager {
     this.fetchFn = fetchFn;
   }
 
-  /**
-   * Returns a valid OAuth 2.0 access token, acquiring or refreshing it as
-   * needed.
-   *
-   * @param signal An optional {@link AbortSignal} to cancel token acquisition.
-   * @returns The current access token.
-   * @throws {SmtpAuthError} If a refresh-token exchange fails or returns an
-   *                         unexpected response.
-   */
+  // Returns a valid OAuth 2.0 access token, acquiring or refreshing it as
+  // needed.
   async getAccessToken(signal) {
     signal?.throwIfAborted();
 
@@ -300,17 +222,11 @@ class OAuth2TokenManager {
     return accessToken;
   }
 
-  /**
-   * Exchanges the configured refresh token for a fresh access token.
-   *
-   * The request deliberately runs without a caller-specific abort signal; it is
-   * shared across concurrent callers, each of which applies its own
-   * cancellation separately (see {@link getAccessToken}).
-   *
-   * @param auth The refresh-token authentication configuration.
-   * @returns The new access token and its lifetime in seconds.
-   * @throws {SmtpAuthError} If the request fails or the response is invalid.
-   */
+  // Exchanges the configured refresh token for a fresh access token.
+  //
+  // The request deliberately runs without a caller-specific abort signal; it is
+  // shared across concurrent callers, each of which applies its own
+  // cancellation separately (see getAccessToken).
   async refresh(auth) {
     const { response, text } = await this.requestToken(auth);
     return readTokenResponse(response, text);
@@ -366,14 +282,7 @@ class OAuth2TokenManager {
   }
 }
 
-/**
- * Reads the access token and its lifetime from the answer of a token endpoint.
- *
- * @param response The response of the token request.
- * @param text Its body.
- * @returns The access token and its lifetime in seconds.
- * @throws {SmtpAuthError} If the endpoint failed or answered without a token.
- */
+// Reads the access token and its lifetime from the answer of a token endpoint.
 const readTokenResponse = (response, text) => {
   const safeText = truncateErrorBody(text);
   if (!response.ok) {

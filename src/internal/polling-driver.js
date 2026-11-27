@@ -17,15 +17,9 @@ const DEFAULTS = Object.freeze({
   defaultRetryDelayMilliseconds: 1000,
 });
 
-/**
- * The reason a job's signal aborts when its lease is lost: another worker
- * may run it now.
- */
+// The reason a job's signal aborts when its lease is lost: another worker
+// may run it now.
 class QueueLeaseLostError extends Error {
-  /**
-   * @param message What happened.
-   * @param options `jobId`, the job whose lease was lost, and `cause`.
-   */
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'QueueLeaseLostError';
@@ -142,16 +136,7 @@ const settle = async (source, lease, outcome, config) => {
   }
 };
 
-/**
- * Makes a queue driver of a source that lends its jobs.
- *
- * @param source The source: `enqueue`, `reserve`, `extend`, `ack`, `retry`,
- * `fail`, `release`, and optionally `pause` and `subscribe`.
- * @param options `pollIntervalMilliseconds` (1000), `leaseMilliseconds`
- * (60000), `defaultRetryDelayMilliseconds` (1000), `now`, `sleep`, `logger`.
- * @returns The driver.
- * @throws {TypeError} If the source or an option is invalid.
- */
+// Makes a queue driver of a source that lends its jobs.
 const createPollingDriver = (source, options = {}) => {
   checkSource(source);
   const config = createPollingConfig(options);

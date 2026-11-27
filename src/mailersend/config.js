@@ -11,14 +11,7 @@ const {
   checkSecureUrl,
 } = require('../internal/config.js');
 
-/**
- * Resolves the options of the MailerSend transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the MailerSend transport.
 const createMailerSendConfig = (config = {}) => {
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'MailerSendTransport'),

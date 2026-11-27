@@ -60,15 +60,7 @@ const headersOf = (message) => {
   return headers;
 };
 
-/**
- * Converts a message to a request of `/v3/email/send`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message is over a limit of SMTP2GO.
- */
+// Converts a message to a request of `/v3/email/send`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'SMTP2GO');
   checkLimits(message, config);

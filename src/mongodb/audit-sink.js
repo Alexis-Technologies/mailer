@@ -40,15 +40,7 @@ const eventsOfProviderMessage = async (collection, providerMessageId) => {
   return events;
 };
 
-/**
- * Makes an audit sink in a collection.
- *
- * @param options `collection`, `db.collection('mail_audit')`.
- * @returns The sink, with `has(id)`, `eventsOf(correlationId)`,
- * `eventsOfProviderMessage(providerMessageId)`, `stateOf(correlationId)` and
- * `ensureIndexes()`.
- * @throws {TypeError} If it is given no collection.
- */
+// Makes an audit sink in a collection.
 const createMongoAuditSink = (options = {}) => {
   const collection = checkCollection(options.collection, 'createMongoAuditSink', [
     'updateOne',

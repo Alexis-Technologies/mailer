@@ -40,18 +40,7 @@ const canonicalQueryOf = (searchParams) => {
   return query;
 };
 
-/**
- * Makes a signer of AWS Signature Version 4 for one region.
- *
- * @param region The region of the requests, such as `us-east-1`.
- * @param defaultService The service a request goes to unless the call names
- * another, such as `ses`.
- * @returns `sign(url, { method, headers, body }, credentials, service)`,
- * which gives the headers of the request with `Host`, `X-Amz-Date`, the
- * session token when there is one, and `Authorization`, at the time of the
- * call.
- * @internal
- */
+// Makes a signer of AWS Signature Version 4 for one region.
 const createSigV4Signer = (region, defaultService) => {
   let cached = null;
   // The signing key depends only on the secret and the scope (a day, a

@@ -5,20 +5,15 @@ const { analyzeRawMessage, iterateRawMessage } = require('../core/raw-message.js
 const { readAttachmentContent } = require('../core/attachment.js');
 const { hasNonAsciiAddress, toAsciiEnvelope } = require('./envelope.js');
 
-/** Missing support for explicitly declared 8-bit MIME bodies. @since 0.6.0 */
+// Missing support for explicitly declared 8-bit MIME bodies. @since 0.6.0
 class Smtp8BitMimeUnsupportedError extends TypeError {
-  /**
-   * Creates an error for a server without 8BITMIME.
-   * @param message What failed, upstream's message unless given.
-   * @param options `cause`.
-   */
+  // Creates an error for a server without 8BITMIME.
   constructor(message = 'SMTP server does not support 8BITMIME.', options = {}) {
     super(message, options);
     this.name = 'Smtp8BitMimeUnsupportedError';
   }
 }
 
-/** @internal */
 const prepareRawSmtpMessage = (plan, dsn) => {
   const envelope = { ...toAsciiEnvelope(plan.envelope), dsn };
   return {
@@ -28,7 +23,6 @@ const prepareRawSmtpMessage = (plan, dsn) => {
   };
 };
 
-/** @internal */
 const prepareRawSmtpStream = async (source, negotiate, checkSize, progress, signal) => {
   let plan = source;
   // Resolve promised bytes within the socket preparation timeout and reuse

@@ -127,22 +127,13 @@ const receiptOf = (json) => {
   };
 };
 
-/**
- * A transport of SMS over the SMS API of Vonage.
- */
+// A transport of SMS over the SMS API of Vonage.
 class VonageTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createVonageConfig, createVonageClient);
   }
 
-  /**
-   * Sends one SMS.
-   *
-   * @param message An SMS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id of its first part its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -154,12 +145,7 @@ class VonageTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the key and the secret by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Vonage refuses them.
-   */
+  // Checks the key and the secret by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'Vonage', this.httpClient.balanceUrl, options);
   }

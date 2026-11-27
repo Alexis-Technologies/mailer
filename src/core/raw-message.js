@@ -4,24 +4,18 @@
 const { isEmailAddress } = require('./address.js');
 const { iterateAttachmentContent } = require('./attachment.js');
 
-/** Invalid raw-message metadata or wire structure. @since 0.6.0 */
+// Invalid raw-message metadata or wire structure. @since 0.6.0
 class RawMessageValidationError extends TypeError {
-  /** The invalid message field. */
+  // The invalid message field.
   field;
-  /** Zero-based byte offset, when the error refers to content. */
+  // Zero-based byte offset, when the error refers to content.
   byteOffset;
-  /** One-based line number, when the error refers to content. */
+  // One-based line number, when the error refers to content.
   lineNumber;
 
-  /**
-   * Creates a raw-message validation error.  Its fields are its options, as
-   * of every error class of mailer, where upstream took them as positional
-   * arguments.
-   * @param message Description of the failure.
-   * @param options `field`, the invalid field; `byteOffset`, an optional
-   * zero-based content offset; `lineNumber`, an optional one-based line
-   * number; and `cause`.
-   */
+  // Creates a raw-message validation error.  Its fields are its options, as
+  // of every error class of mailer, where upstream took them as positional
+  // arguments.
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'RawMessageValidationError';
@@ -31,13 +25,7 @@ class RawMessageValidationError extends TypeError {
   }
 }
 
-/**
- * Snapshots metadata and observes promised bytes before any asynchronous work.
- * @param message The raw message to validate.
- * @returns A replayable plan with a copied envelope.
- * @throws {RawMessageValidationError} If metadata or the source kind is invalid.
- * @internal
- */
+// Snapshots metadata and observes promised bytes before any asynchronous work.
 const areEmailAddresses = (addresses) => {
   for (let i = 0; i < addresses.length; i++) {
     if (!isEmailAddress(addresses[i])) return false;
@@ -93,17 +81,9 @@ const createRawMessagePlan = (message) => {
   };
 };
 
-/**
- * Validates and yields at most 32 KiB per chunk, without prefetching. Chunks
- * remain valid until the next read; HTTP consumers must copy before enqueueing.
- * The source's own errors and cancellation reasons are preserved.
- * @param plan Validated metadata and replayable source.
- * @param options Cancellation, analysis observations, and transmission checks.
- * @returns Original bytes in bounded windows.
- * @throws {RawMessageValidationError} If wire structure or encoding is invalid.
- * @throws {Error} If the source fails or reading is cancelled.
- * @internal
- */
+// Validates and yields at most 32 KiB per chunk, without prefetching. Chunks
+// remain valid until the next read; HTTP consumers must copy before enqueueing.
+// The source's own errors and cancellation reasons are preserved.
 const iterateRawMessage = async function* (plan, options = {}) {
   const encoding = options.encoding ?? plan.encoding;
   const scan = { offset: 0, line: 1, column: 0, pendingCr: false, headers: true, nonAscii: false };
@@ -150,17 +130,10 @@ const RAW_YIELD_BYTES = 1024 * 1024;
 const rawError = (message, offset, line, field = 'content') =>
   new RawMessageValidationError(message, { field, byteOffset: offset, lineNumber: line });
 
-/**
- * Checks the bytes of one window against the wire rules and the declared
- * encoding, carrying the position over from the window before.  The state is
- * read into locals and written back once, so that the loop over each byte
- * touches no object.
- *
- * @param scan The position and what has been seen so far, updated in place.
- * @param window The bytes to check.
- * @param encoding The declared encoding, if any.
- * @throws {RawMessageValidationError} If a byte breaks a rule.
- */
+// Checks the bytes of one window against the wire rules and the declared
+// encoding, carrying the position over from the window before.  The state is
+// read into locals and written back once, so that the loop over each byte
+// touches no object.
 const scanRawWindow = (scan, window, encoding) => {
   let { offset, line, column, pendingCr, headers, nonAscii } = scan;
   // An index loop: the iterator protocol of for...of costs more than the
@@ -207,16 +180,7 @@ const scanRawWindow = (scan, window, encoding) => {
   scan.nonAscii = nonAscii;
 };
 
-/**
- * Analyzes one complete traversal without retaining the message in memory.
- * @param plan Validated metadata and replayable source.
- * @param signal Cancellation signal.
- * @param onProgress Optional incremental observations, also allowed to reject.
- * @returns The byte length and conservative transport encoding.
- * @throws {RawMessageValidationError} If the raw content is invalid.
- * @throws {Error} If the source or progress callback fails, or reading is cancelled.
- * @internal
- */
+// Analyzes one complete traversal without retaining the message in memory.
 const analyzeRawMessage = async (plan, signal, onProgress) => {
   let result = { size: 0, encoding: '7bit' };
   // oxlint-disable-next-line no-unused-vars -- upstream: only the progress callback is read

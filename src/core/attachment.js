@@ -4,11 +4,7 @@
 const { combineSignals } = require('./abort-signal.js');
 const { MailerTypeError, MailerRangeError } = require('./errors.js');
 
-/**
- * Checks if the provided value is an {@link Attachment} object.
- * @param attachment The value to check.
- * @return `true` if the value is an {@link Attachment}, otherwise `false`.
- */
+// Checks if the provided value is an Attachment object.
 const isAttachment = (attachment) => {
   return (
     typeof attachment === 'object' &&
@@ -69,16 +65,9 @@ const blobIterator = (blob) => {
   };
 };
 
-/**
- * Reads attachment chunks without prefetching. Early exit or cancellation
- * aborts the source and requests cleanup without waiting for an uncooperative
- * producer. Producers remain responsible for honoring cancellation.
- * @param content Replayable content to read.
- * @param signal Optional cancellation signal.
- * @returns An iterable of byte chunks, valid until the next read.
- * @throws {TypeError} If a source or yielded chunk is invalid.
- * @throws {Error} If reading fails or cancellation is requested.
- */
+// Reads attachment chunks without prefetching. Early exit or cancellation
+// aborts the source and requests cleanup without waiting for an uncooperative
+// producer. Producers remain responsible for honoring cancellation.
 const iterateAttachmentContent = async function* (content, signal) {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
@@ -158,16 +147,8 @@ const iterateAttachmentContent = async function* (content, signal) {
   }
 };
 
-/**
- * Collects an attachment in memory. Existing arrays retain their identity;
- * streamed chunks are copied before the producer can reuse their storage.
- * @param content Replayable content to collect.
- * @param signal Optional cancellation signal.
- * @returns The complete attachment bytes.
- * @throws {TypeError} If a source or yielded chunk is invalid.
- * @throws {RangeError} If the attachment cannot fit in a byte array.
- * @throws {Error} If reading fails or cancellation is requested.
- */
+// Collects an attachment in memory. Existing arrays retain their identity;
+// streamed chunks are copied before the producer can reuse their storage.
 const readAttachmentContent = async (content, signal) => {
   const chunks = [];
   let length = 0;

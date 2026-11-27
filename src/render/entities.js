@@ -64,14 +64,8 @@ const decodeReference = (reference, body) => {
   return codePointOf(Number.parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10));
 };
 
-/**
- * Decodes the character references of a text, each once, so that `&amp;lt;`
- * is `&lt;`; an unknown name stays as it is.
- *
- * @param text The text.
- * @returns The decoded text.
- * @internal
- */
+// Decodes the character references of a text, each once, so that `&amp;lt;`
+// is `&lt;`; an unknown name stays as it is.
 const decodeEntities = (text) =>
   text.includes('&') ? text.replace(REFERENCE, decodeReference) : text;
 

@@ -7,12 +7,7 @@ const { channelJob } = require('./channel-job.js');
 const { emailJob } = require('./email-job.js');
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * The strategy of the input of a job: email unless it names another channel.
- *
- * @throws {TypeError} If it names a channel there is none of.
- * @internal
- */
+// The strategy of the input of a job: email unless it names another channel.
 const strategyOfInput = (input) => {
   const { channel } = input;
   if (channel === undefined || channel === 'email') return emailJob;
@@ -24,18 +19,14 @@ const strategyOfInput = (input) => {
   return channelJob;
 };
 
-/**
- * The strategy of the data of a job by its version, or nothing for a
- * version this package does not write.
- *
- * @internal
- */
+// The strategy of the data of a job by its version, or nothing for a
+// version this package does not write.
 const strategyOfData = (data) => {
   if (data.v === emailJob.version) return emailJob;
   return data.v === channelJob.version ? channelJob : undefined;
 };
 
-/** The latest version of a job this package reads. */
+// The latest version of a job this package reads.
 const LATEST_VERSION = channelJob.version;
 
 module.exports = { LATEST_VERSION, strategyOfData, strategyOfInput };

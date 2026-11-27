@@ -8,16 +8,7 @@ const { MailerTypeError } = require('../core/errors.js');
 
 const DEFAULTS = Object.freeze({ loadRemoteStylesheets: false, keepLinkTags: true });
 
-/**
- * Makes the CSS inliner of a template renderer.
- *
- * @param options `inline`: the default export of `juice`, or
- * the `inline` of `@css-inline/css-inline`; `options`, passed to it, over
- * `{ loadRemoteStylesheets: false, keepLinkTags: true }`, which css-inline
- * reads and juice, which fetches nothing itself, ignores.
- * @returns `(html) => Promise<string>`.
- * @throws {TypeError} If `inline` is not a function or `options` no object.
- */
+// Makes the CSS inliner of a template renderer.
 const createCssInliner = (options = {}) => {
   const { inline } = options;
   if (typeof inline !== 'function') {

@@ -6,14 +6,7 @@ const { checkPositiveInteger } = require('../internal/options.js');
 const { stateOf } = require('./states.js');
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Makes an audit sink that holds its events in memory.
- *
- * @param options `maxEvents` (10000): past it, the oldest go first.
- * @returns The sink, with `has(id)`, `events`, `eventsOf(correlationId)`,
- * `stateOf(correlationId)` and `clear()`.
- * @throws {TypeError} If `maxEvents` is not a positive integer.
- */
+// Makes an audit sink that holds its events in memory.
 const createMemoryAuditSink = (options = {}) => {
   const maxEvents = checkPositiveInteger(options.maxEvents ?? 10000, 'maxEvents');
   const events = new Map();

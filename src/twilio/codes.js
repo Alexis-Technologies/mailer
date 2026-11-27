@@ -37,12 +37,8 @@ const CODES = new Map([
   [30022, 'rate-limit'],
 ]);
 
-/**
- * The category of an error code of Twilio, or nothing for one it does not
- * name.
- *
- * @internal
- */
+// The category of an error code of Twilio, or nothing for one it does not
+// name.
 const categoryOfCode = (code) => CODES.get(code);
 
 module.exports = { categoryOfCode };

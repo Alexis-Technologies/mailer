@@ -36,15 +36,8 @@ const directoryOf = (name) => {
 
 const isRelative = (include) => include.startsWith('./') || include.startsWith('../');
 
-/**
- * The name an include stands for in a template: `./x` and `../x` against the
- * directory of `from`, `/x` from the root, any other as it is.
- *
- * @param from The name of the including template, if known.
- * @param include The name it includes.
- * @returns The name, or `undefined` when it leads out of the root.
- * @internal
- */
+// The name an include stands for in a template: `./x` and `../x` against the
+// directory of `from`, `/x` from the root, any other as it is.
 const joinName = (from, include) => {
   if (typeof include !== 'string' || include === '') return undefined;
   if (include[0] === '/' || !isRelative(include) || from === undefined) return normalize(include);
@@ -103,14 +96,7 @@ const loadFailure = (name, error) =>
 // of its own, after an await, is not counted, as no render is running then.
 let current = null;
 
-/**
- * Calls an engine with the bounds of a render.
- *
- * @param bounds `{ includes, maxIncludes }`: the includes read so far.
- * @param step The call of the engine.
- * @returns What it gives.
- * @internal
- */
+// Calls an engine with the bounds of a render.
 const withBounds = (bounds, step) => {
   const outer = current;
   current = bounds;
@@ -209,20 +195,8 @@ const depthsOf = (options) => {
   };
 };
 
-/**
- * Makes the includes of a renderer: the reads of its loader, kept while its
- * cache is on, and the lookup of a name an engine includes.
- *
- * @param loader The loader of the renderer.
- * @param options `partials`, the directories searched by a bare name after the
- * root, `cache`, `maxEntries`, `maxIncludeDepth`, `timeoutMilliseconds`, after
- * which a read that hangs is aborted and read anew, and `signal`, that of the
- * one render the includes are for, without a cache.
- * @returns `{ includes, top }`: the includes, one object per renderer and per
- * `clear()`, and the mark of a template the renderer compiles itself, which
- * is no include deep.
- * @internal
- */
+// Makes the includes of a renderer: the reads of its loader, kept while its
+// cache is on, and the lookup of a name an engine includes.
 const createIncludes = (loader, options) => {
   const { partials } = options;
   const { read, readSync } = readsOf(loader, options);

@@ -79,22 +79,13 @@ const receiptOf = (json, message) => {
   };
 };
 
-/**
- * A transport of SMS over the batches of the SMS API of Sinch.
- */
+// A transport of SMS over the batches of the SMS API of Sinch.
 class SinchTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createSinchConfig, createSinchClient);
   }
 
-  /**
-   * Sends one SMS, a batch of one recipient.
-   *
-   * @param message An SMS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id of the batch its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS, a batch of one recipient.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -106,12 +97,7 @@ class SinchTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the service plan and its token by listing one batch.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Sinch refuses them.
-   */
+  // Checks the service plan and its token by listing one batch.
   verify(options) {
     return verifyByGet(this, 'Sinch', this.httpClient.listUrl, options);
   }

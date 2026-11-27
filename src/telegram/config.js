@@ -10,14 +10,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 const BOT_TOKEN = /^\d{1,20}:[\w-]{20,200}$/;
 const PARSE_MODES = new Set(['HTML', 'MarkdownV2']);
 
-/**
- * Resolves the options of the Telegram transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Telegram transport.
 const createTelegramConfig = (config = {}) => {
   const botToken = checkCredential(config.botToken, 'botToken', 'TelegramTransport');
   if (!BOT_TOKEN.test(botToken)) {

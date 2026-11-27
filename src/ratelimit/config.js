@@ -21,14 +21,7 @@ const checkStore = (store) => {
 // The intervals are measured on a clock no change of the time of day moves.
 const monotonic = () => performance.now();
 
-/**
- * Resolves the options of the rate limiter.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the rate limiter.
 const createRateLimitConfig = (config = {}) => {
   const limit = checkPositiveNumber(config.limit, 'limit');
   const mode = config.mode ?? 'wait';

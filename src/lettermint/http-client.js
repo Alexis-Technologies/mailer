@@ -7,40 +7,21 @@
 const { parseRetryAfter } = require('../core/receipt.js');
 const { ProviderApiError, createApiClient, parseAnswer } = require('../internal/api-client.js');
 
-/**
- * Lettermint API error class for API-specific failures.
- */
+// Lettermint API error class for API-specific failures.
 class LettermintApiError extends ProviderApiError {
-  /**
-   * Creates a Lettermint API error.
-   *
-   * @param message Error message.
-   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
-   * the retry delay from the response; `attempts`, the number of attempts made
-   * before this error; and `cause`, such as the failure of `fetch`.
-   */
+  // Creates a Lettermint API error.
   constructor(message, options = {}) {
     super(message, { ...options, provider: 'lettermint' });
     this.name = 'LettermintApiError';
   }
 }
 
-/**
- * Lettermint request timeout error.
- */
+// Lettermint request timeout error.
 class LettermintTimeoutError extends ProviderApiError {
-  /**
-   * Request timeout in milliseconds.
-   */
+  // Request timeout in milliseconds.
   timeout;
 
-  /**
-   * Creates a Lettermint request timeout error.
-   *
-   * @param message Error message.
-   * @param options `timeout`, the request timeout in milliseconds, and
-   * `attempts`, the number of attempts made before this error.
-   */
+  // Creates a Lettermint request timeout error.
   constructor(message, options = {}) {
     super(message, {
       ...options,
@@ -91,18 +72,12 @@ const invalidJson = (error) =>
     cause: error,
   });
 
-/**
- * HTTP client wrapper for Lettermint API requests.
- */
+// HTTP client wrapper for Lettermint API requests.
 class LettermintHttpClient {
   config;
   #request;
 
-  /**
-   * Creates a new Lettermint HTTP client.
-   *
-   * @param config Resolved Lettermint configuration.
-   */
+  // Creates a new Lettermint HTTP client.
   constructor(config) {
     this.config = config;
     const client = createApiClient(config, {
@@ -127,28 +102,12 @@ class LettermintHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a single message via Lettermint API.
-   *
-   * @param messageData The JSON data to send to Lettermint.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param idempotencyKey Optional idempotency key for request deduplication.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Lettermint response.
-   */
+  // Sends a single message via Lettermint API.
   sendMessage(messageData, signal, idempotencyKey, onRetry) {
     return this.#send('/v1/send', messageData, signal, idempotencyKey, onRetry);
   }
 
-  /**
-   * Sends multiple messages via Lettermint batch API.
-   *
-   * @param messagesData Array of message data objects to send.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param idempotencyKey Optional idempotency key for request deduplication.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Lettermint batch response.
-   */
+  // Sends multiple messages via Lettermint batch API.
   sendBatch(messagesData, signal, idempotencyKey, onRetry) {
     return this.#send('/v1/send/batch', messagesData, signal, idempotencyKey, onRetry);
   }

@@ -12,36 +12,18 @@ const { callListener } = require('./callback.js');
 const { createLog } = require('./log.js');
 const { channels, publish } = require('./diagnostics.js');
 
-/**
- * The delay before retry `attempt` (from 0): one second, doubled each time.
- *
- * @param attempt The attempt that failed, from 0.
- * @returns The delay in milliseconds.
- * @internal
- */
+// The delay before retry `attempt` (from 0): one second, doubled each time.
 const exponentialDelayMs = (attempt) => 1000 * 2 ** attempt;
 
-/**
- * The exponential delay capped at ten seconds, then spread over its upper half
- * so that clients that failed together do not retry together.
- *
- * @param attempt The attempt that failed, from 0.
- * @returns The delay in milliseconds.
- * @internal
- */
+// The exponential delay capped at ten seconds, then spread over its upper half
+// so that clients that failed together do not retry together.
 const jitteredDelayMs = (attempt) => {
   const baseMs = Math.min(exponentialDelayMs(attempt), 10_000);
   return Math.round(baseMs / 2 + Math.random() * (baseMs / 2));
 };
 
-/**
- * Whether a response status may succeed when the request is sent again: a
- * request timeout (408), too many requests (429) or a server error (5xx).
- *
- * @param statusCode The HTTP status of the response.
- * @returns `true` when a retry may succeed.
- * @internal
- */
+// Whether a response status may succeed when the request is sent again: a
+// request timeout (408), too many requests (429) or a server error (5xx).
 const isRetryableStatus = (statusCode) =>
   statusCode === 408 || statusCode === 429 || statusCode >= 500;
 
@@ -90,52 +72,19 @@ const startDeadline = (timeoutMs, signal) => {
   };
 };
 
-/**
- * Sends a request with a deadline per attempt, retrying what the provider
- * says to retry.
- *
- * A failure that leaves it unknown whether the provider took the request is
- * ambiguous: a failure after a 2xx, a gateway timeout (504), an answer of a
- * status the provider gives after it may have sent (`isAmbiguousStatus`), and
- * a failure without any response, unless its causes show that the connection
- * was never made.  Sending the request again after one could deliver the message twice,
- * so an ambiguous failure is thrown at once, marked as of unknown delivery.
- * A request with an idempotency key (`hasIdempotencyKey`), which the provider
- * deduplicates, is retried after one instead, and its last failure is marked
- * if any attempt was ambiguous.  A read (`isIdempotent`) is retried with no
- * marking at all.
- *
- * @param request What the provider passes in:
- * - `send(signal, attempt)`: one fetch, with the signal of the attempt;
- * - `read(response, attempt)`: the result of a 2xx response, or of one
- *   `accepts(status)` takes (a check that reads a refusal), which is not
- *   taken for a delivery: what `read` throws for it is retried by its status;
- * - `reject(response, attempt)`: the error of any other response;
- * - `retries`, `timeoutMs`, `signal`;
- * - `isRetryable(error)`: by default, a failure without a status or with a
- *   retryable one (`isRetryableStatus`), from the `statusCode` that every
- *   provider error carries;
- * - `retryDelayMs(attempt, error)`: by default `jitteredDelayMs`;
- * - `createTimeoutError(error)`: the error of an expired deadline, by default
- *   the `AbortError` itself;
- * - `finalError(error, attempts)`: the error thrown once retries are spent,
- *   by default the last failure;
- * - optional `isAmbiguousStatus(status)`, a status after which the provider
- *   may have taken the request, as a 504 (a 5xx of Telegram, whose API answers
- *   it once the message may have gone);
- * - optional `wrapAccepted(error, attempts)`, `isAnswer(error)` (an error that
- *   is the provider's own answer in a 2xx, such as a refusal in its body,
- *   thrown as it is rather than as of unknown delivery), `hasIdempotencyKey`,
- *   `isIdempotent`, `sleep`, `onRetry(event)`, the `onRetry` of the caller's
- *   `TransportOptions`, told of each retry before its wait, and `log`, the
- *   log of the transport, which hears the retry at `debug`.
- * The deadline of an attempt lasts until its response is read, body
- * included, so a body that never ends cannot hold a send.  Between attempts
- * it waits at least the failure's `retryAfterMilliseconds`, the server's
- * `Retry-After`, and does not retry when that is longer than 30 seconds.
- * @returns What `read` returns.
- * @internal
- */
+// Sends a request with a deadline per attempt, retrying what the provider
+// says to retry.
+//
+// A failure that leaves it unknown whether the provider took the request is
+// ambiguous: a failure after a 2xx, a gateway timeout (504), an answer of a
+// status the provider gives after it may have sent (`isAmbiguousStatus`), and
+// a failure without any response, unless its causes show that the connection
+// was never made.  Sending the request again after one could deliver the message twice,
+// so an ambiguous failure is thrown at once, marked as of unknown delivery.
+// A request with an idempotency key (`hasIdempotencyKey`), which the provider
+// deduplicates, is retried after one instead, and its last failure is marked
+// if any attempt was ambiguous.  A read (`isIdempotent`) is retried with no
+// marking at all.
 // Why an ambiguous attempt left the delivery unknown: a 2xx that could not be
 // read; a status after which the provider may have taken it, a 5xx, or a 4xx
 // by which it says it took the same message before; no answer before the

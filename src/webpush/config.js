@@ -24,14 +24,7 @@ const refusedEndpoint = () =>
     }),
   );
 
-/**
- * Resolves the options of the Web Push transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Web Push transport.
 const createWebPushConfig = (config = {}) => {
   const resolved = {
     vapid: checkVapid(config.vapid),

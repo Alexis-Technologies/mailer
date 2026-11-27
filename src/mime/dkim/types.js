@@ -4,11 +4,7 @@
 const { domainToASCII } = require('node:url');
 const { MailerTypeError } = require('../../core/errors.js');
 
-/**
- * Validates the runtime body-mode option without changing config identity.
- * @param config Optional signing configuration.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the body mode is unsupported.
- */
+// Validates the runtime body-mode option without changing config identity.
 const validateDkimBodyMode = (config) => {
   if (
     config?.bodyMode !== undefined &&
@@ -57,14 +53,9 @@ const isDomainName = (value) => {
   return true;
 };
 
-/**
- * Checks a DKIM configuration: its body mode, and in each signature the
- * domain (`d=`), the selector (`s=`), the algorithm, the canonicalization
- * and the names of the signed fields, which all go into the signature field.
- *
- * @param config Optional signing configuration.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if any of them is not valid.
- */
+// Checks a DKIM configuration: its body mode, and in each signature the
+// domain (`d=`), the selector (`s=`), the algorithm, the canonicalization
+// and the names of the signed fields, which all go into the signature field.
 const checkDkimConfig = (config) => {
   validateDkimBodyMode(config);
   if (config === undefined || config === null) return;
@@ -89,14 +80,12 @@ const refuse = (what, value) => {
   });
 };
 
-/**
- * Default header fields to sign if not specified: those a reader trusts or a
- * client renders, present or not, since a field absent when signed cannot be
- * added afterwards without breaking the signature.  The two of one-click
- * unsubscription are among them, as RFC 8058 §4 asks.  From, Reply-To and
- * Subject are listed once more than they can appear, so that a second
- * instance cannot be added either (over-signing, RFC 6376 §8.15).
- */
+// Default header fields to sign if not specified: those a reader trusts or a
+// client renders, present or not, since a field absent when signed cannot be
+// added afterwards without breaking the signature.  The two of one-click
+// unsubscription are among them, as RFC 8058 §4 asks.  From, Reply-To and
+// Subject are listed once more than they can appear, so that a second
+// instance cannot be added either (over-signing, RFC 6376 §8.15).
 const DEFAULT_SIGNED_HEADERS = [
   'from',
   'from',
@@ -116,14 +105,10 @@ const DEFAULT_SIGNED_HEADERS = [
   'list-unsubscribe-post',
 ];
 
-/**
- * Default DKIM algorithm.
- */
+// Default DKIM algorithm.
 const DEFAULT_ALGORITHM = 'rsa-sha256';
 
-/**
- * Default canonicalization method.
- */
+// Default canonicalization method.
 const DEFAULT_CANONICALIZATION = 'relaxed/relaxed';
 
 module.exports = {

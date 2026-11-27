@@ -50,70 +50,21 @@ const observeMessages = async function* (messages, onMessage) {
   }
 };
 
-/**
- * OpenTelemetry decorator transport that adds observability to any existing transport.
- *
- * This transport wraps another transport implementation to provide automatic
- * OpenTelemetry metrics and tracing without requiring changes to existing code.
- * It follows the decorator pattern, accepting any transport and adding standardized
- * observability features including email delivery metrics, latency histograms,
- * error classification, and distributed tracing support.
- *
- * The transport also supports automatic resource cleanup by implementing
- * AsyncDisposable and properly disposing wrapped transports that support
- * either Disposable or AsyncDisposable interfaces.
- *
- * @example Basic usage with explicit providers
- * ```typescript
- * import { OpenTelemetryTransport } from "@alexify/mailer/otel";
- * import { createSmtpTransport } from "@alexify/mailer/smtp";
- * import { trace, metrics } from "@opentelemetry/api";
- *
- * const baseTransport = createSmtpTransport({
- *   host: "smtp.example.com",
- *   port: 587,
- * });
- *
- * const transport = new OpenTelemetryTransport(baseTransport, {
- *   tracerProvider: trace.getTracerProvider(),
- *   meterProvider: metrics.getMeterProvider(),
- *   tracing: {
- *     enabled: true,
- *     samplingRate: 1.0,
- *     recordSensitiveData: false,
- *   },
- *   metrics: {
- *     enabled: true,
- *   },
- * });
- *
- * // Use the transport normally - it will automatically create spans and metrics
- * await transport.send(message);
- * ```
- *
- * @example With custom error classification and attribute extraction
- * ```typescript
- * const transport = new OpenTelemetryTransport(baseTransport, {
- *   tracerProvider: trace.getTracerProvider(),
- *   meterProvider: metrics.getMeterProvider(),
- *   errorClassifier: (error) => {
- *     if (error.message.includes("spam")) return "spam";
- *     if (error.message.includes("bounce")) return "bounce";
- *     return "unknown";
- *   },
- *   attributeExtractor: (operation, transportName) => ({
- *     "service.environment": process.env.NODE_ENV,
- *     "transport.type": transportName,
- *   }),
- * });
- * ```
- */
+// OpenTelemetry decorator transport that adds observability to any existing transport.
+//
+// This transport wraps another transport implementation to provide automatic
+// OpenTelemetry metrics and tracing without requiring changes to existing code.
+// It follows the decorator pattern, accepting any transport and adding standardized
+// observability features including email delivery metrics, latency histograms,
+// error classification, and distributed tracing support.
+//
+// The transport also supports automatic resource cleanup by implementing
+// AsyncDisposable and properly disposing wrapped transports that support
+// either Disposable or AsyncDisposable interfaces.
 class OpenTelemetryTransport {
   id;
 
-  /**
-   * The resolved OpenTelemetry configuration.
-   */
+  // The resolved OpenTelemetry configuration.
   config;
 
   wrappedTransport;
@@ -123,12 +74,7 @@ class OpenTelemetryTransport {
   transportVersion;
   #log;
 
-  /**
-   * Creates a new OpenTelemetry transport that wraps an existing transport.
-   *
-   * @param transport The base transport to wrap with observability.
-   * @param config OpenTelemetry configuration options.
-   */
+  // Creates a new OpenTelemetry transport that wraps an existing transport.
   constructor(transport, config = {}) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -155,14 +101,8 @@ class OpenTelemetryTransport {
     }
   }
 
-  /**
-   * Sends a single message, of email or of a channel, with OpenTelemetry
-   * observability.
-   *
-   * @param message The message to send.
-   * @param options Optional transport options including abort signal.
-   * @returns A promise that resolves to a receipt indicating success or failure.
-   */
+  // Sends a single message, of email or of a channel, with OpenTelemetry
+  // observability.
   async send(message, options) {
     const startTime = performance.now();
     const channel = channelOf(message);
@@ -187,15 +127,9 @@ class OpenTelemetryTransport {
     );
   }
 
-  /**
-   * Sends serialized MIME through the wrapped transport, in a span of its own
-   * (`send_raw`) and in the metrics of a send.  A wrapped transport without
-   * `sendRaw()` gives a failed receipt of the category `configuration`.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional transport options including abort signal.
-   * @returns The receipt of the wrapped transport.
-   */
+  // Sends serialized MIME through the wrapped transport, in a span of its own
+  // (`send_raw`) and in the metrics of a send.  A wrapped transport without
+  // `sendRaw()` gives a failed receipt of the category `configuration`.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
@@ -216,18 +150,14 @@ class OpenTelemetryTransport {
     );
   }
 
-  /**
-   * Verifies the wrapped transport, which has nothing to check when it
-   * cannot verify.
-   */
+  // Verifies the wrapped transport, which has nothing to check when it
+  // cannot verify.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Runs one send in its span and metrics: the custom attributes, the
-   * outcome, the error and the end.
-   */
+  // Runs one send in its span and metrics: the custom attributes, the
+  // outcome, the error and the end.
   async observe(context, deliver, options) {
     const { span } = context;
     // Apply custom attributes if configured
@@ -305,11 +235,9 @@ class OpenTelemetryTransport {
     );
   }
 
-  /**
-   * Runs a step of the instruments: a tracer, a meter, an extractor or a
-   * classifier of the application that throws is told, and the send goes on
-   * without what it would have recorded.
-   */
+  // Runs a step of the instruments: a tracer, a meter, an extractor or a
+  // classifier of the application that throws is told, and the send goes on
+  // without what it would have recorded.
   watch(step) {
     try {
       return step();
@@ -319,15 +247,9 @@ class OpenTelemetryTransport {
     }
   }
 
-  /**
-   * Sends multiple messages with OpenTelemetry observability.  The batch is
-   * measured by the channel its messages share, and goes without one when
-   * they differ (a router).
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including abort signal.
-   * @returns An async iterable that yields receipts for each sent message.
-   */
+  // Sends multiple messages with OpenTelemetry observability.  The batch is
+  // measured by the channel its messages share, and goes without one when
+  // they differ (a router).
   async *sendMany(messages, options) {
     const startTime = performance.now();
     const metrics = this.metricsCollector;
@@ -452,10 +374,8 @@ class OpenTelemetryTransport {
     }
   }
 
-  /**
-   * Ends the span of a batch with the totals of the messages it read, and the
-   * custom attributes, if configured.
-   */
+  // Ends the span of a batch with the totals of the messages it read, and the
+  // custom attributes, if configured.
   #endBatchSpan(span, totals) {
     span.setBatchChannel(totals.channel);
     span.recordBatchTotals(totals);
@@ -467,9 +387,7 @@ class OpenTelemetryTransport {
     span.end();
   }
 
-  /**
-   * Cleanup resources if the wrapped transport supports Disposable or AsyncDisposable.
-   */
+  // Cleanup resources if the wrapped transport supports Disposable or AsyncDisposable.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -545,11 +463,9 @@ class OpenTelemetryTransport {
     };
   }
 
-  /**
-   * The options passed on to the wrapped transport: its retries are recorded
-   * on the span and in the metrics, with the channel of the message of a
-   * send, and still reach the caller's `onRetry`.
-   */
+  // The options passed on to the wrapped transport: its retries are recorded
+  // on the span and in the metrics, with the channel of the message of a
+  // send, and still reach the caller's `onRetry`.
   withRetryRecording(options, span, channel) {
     const metrics = this.metricsCollector;
     if (span === undefined && metrics === undefined) return options;

@@ -46,11 +46,7 @@ const TYPES = new Map([
   ['email.clicked', 'clicked'],
 ]);
 
-/**
- * The key of a Svix secret, `whsec_` and base64.
- *
- * @internal
- */
+// The key of a Svix secret, `whsec_` and base64.
 const svixKeyOf = (secret, name) => {
   if (typeof secret !== 'string') {
     throw new MailerTypeError(`${name} is the signing secret, whsec_….`, {
@@ -66,13 +62,8 @@ const svixKeyOf = (secret, name) => {
   return Buffer.from(encoded, 'base64');
 };
 
-/**
- * Checks the Svix signature of a request: the HMAC-SHA256 of
- * `id.timestamp.body` against one of the `v1,` signatures of its header.
- *
- * @returns The id of the message.
- * @internal
- */
+// Checks the Svix signature of a request: the HMAC-SHA256 of
+// `id.timestamp.body` against one of the `v1,` signatures of its header.
 const checkSvixSignature = (request, bytes, key, common) => {
   const id = headerOf(request, 'svix-id') ?? headerOf(request, 'webhook-id');
   const timestamp = headerOf(request, 'svix-timestamp') ?? headerOf(request, 'webhook-timestamp');
@@ -135,15 +126,7 @@ const eventsOf = (payload, id) => {
   return events;
 };
 
-/**
- * Makes the verifier of the webhooks of Resend, which Svix signs.
- *
- * @param options `secret`, the signing secret of the webhook (`whsec_…`);
- * `replayStore`; `now`, `toleranceMs` (five minutes), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the webhooks of Resend, which Svix signs.
 const createResendWebhookVerifier = (options = {}) => {
   const key = svixKeyOf(options.secret, 'secret');
   const common = resolveCommonOptions(options, DEFAULT_TOLERANCE_MS);

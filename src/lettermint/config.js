@@ -3,12 +3,7 @@
 
 const { checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-/**
- * Creates a resolved Lettermint configuration by applying default values.
- *
- * @param config The Lettermint configuration with optional fields.
- * @returns A resolved configuration with all defaults applied.
- */
+// Creates a resolved Lettermint configuration by applying default values.
 const createLettermintConfig = (config) => {
   const resolved = {
     apiToken: config.apiToken,

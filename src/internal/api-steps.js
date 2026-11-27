@@ -11,24 +11,16 @@ const { providerFailure } = require('./api-client.js');
 const { refuseScheduledAt } = require('./schedule.js');
 const { DeliveryFailure } = require('./delivery-failure.js');
 
-/**
- * The receipts of a batch in the order of its messages: those of
- * `receiptOf(index)` for the payloads that were sent, and the failures of the
- * others.
- *
- * @internal
- */
+// The receipts of a batch in the order of its messages: those of
+// `receiptOf(index)` for the payloads that were sent, and the failures of the
+// others.
 const mergeBatch = function* (slots, receiptOf) {
   for (let i = 0; i < slots.length; i++) {
     yield typeof slots[i] === 'number' ? receiptOf(slots[i]) : slots[i];
   }
 };
 
-/**
- * Checks the credential a provider needs when the transport is made.
- *
- * @internal
- */
+// Checks the credential a provider needs when the transport is made.
 const checkCredential = (value, name, label) => {
   if (typeof value !== 'string' || value === '') {
     throw new MailerTypeError(`${label} needs ${name}.`, { code: 'ALX_ERR_INVALID_CONFIG' });
@@ -36,14 +28,10 @@ const checkCredential = (value, name, label) => {
   return value;
 };
 
-/**
- * Sends one message of a provider: `convert(message, signal)`, then
- * `request(payload, options)`, then `receiptOf(answer)`.  The caller's abort
- * is thrown; any other failure is the receipt of `failureOf(error)`, the
- * provider's by default.
- *
- * @internal
- */
+// Sends one message of a provider: `convert(message, signal)`, then
+// `request(payload, options)`, then `receiptOf(answer)`.  The caller's abort
+// is thrown; any other failure is the receipt of `failureOf(error)`, the
+// provider's by default.
 // A message of a channel past its `expiresAt`, no longer worth delivering (a
 // code of sign-in held in a queue), is refused rather than sent: most of the
 // APIs of chats take no time to live, and one of an SMS would drop it later.
@@ -77,13 +65,9 @@ const sendConverted = async (message, options, steps) => {
   }
 };
 
-/**
- * The receipt of an answer that should name the message: a success with its
- * id, or, without one, a failure of unknown delivery, as the provider took
- * the request.
- *
- * @internal
- */
+// The receipt of an answer that should name the message: a success with its
+// id, or, without one, a failure of unknown delivery, as the provider took
+// the request.
 const sentWith = (provider, messageId, missing) =>
   typeof messageId === 'string' && messageId !== ''
     ? { successful: true, messageId, provider }

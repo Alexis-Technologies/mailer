@@ -22,11 +22,7 @@ const messageOf = (json) => {
   return error.description ? `${error.message}: ${error.description}` : error.message;
 };
 
-/**
- * The client of the SparkPost API.
- *
- * @internal
- */
+// The client of the SparkPost API.
 const createSparkPostClient = (config) => {
   const client = createApiClient(config, {
     id: 'sparkpost',

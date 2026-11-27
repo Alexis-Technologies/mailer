@@ -9,27 +9,8 @@ const { domainToASCII } = require('node:url');
 const { ATEXT, isDotAtomText } = require('./text.js');
 const { MailerTypeError } = require('./errors.js');
 
-/**
- * Formats an address object into a string representation.  This function is
- * an inverse of the {@link parseAddress} function.
- *
- * @example Formatting an address with a name
- * ```ts
- * import { type Address, formatAddress } from "@alexify/mailer";
- * const address: Address = { name: "John Doe", address: "john@example.com" };
- * console.log(formatAddress(address)); // "John Doe <john@example.com>"
- * ```
- *
- * @example Formatting an address without a name
- * ```ts
- * import { type Address, formatAddress } from "@alexify/mailer";
- * const address: Address = { address: "jane@examle.com" };
- * console.log(formatAddress(address)); // "jane@example.com"
- * ```
- *
- * @param address The address object to format.
- * @return A string representation of the address.
- */
+// Formats an address object into a string representation.  This function is
+// an inverse of the parseAddress function.
 const formatAddress = (address) => {
   return address.name === undefined || address.name === null
     ? address.address
@@ -52,14 +33,8 @@ const isAtomPhrase = (name) => {
 
 const quoteString = (text) => `"${text.replace(/[\\"]/g, '\\$&')}"`;
 
-/**
- * Formats a display name of printable text: as it is when it is atoms, as a
- * quoted string otherwise.
- *
- * @param name A display name with no control character.
- * @returns The phrase for the header.
- * @internal
- */
+// Formats a display name of printable text: as it is when it is atoms, as a
+// quoted string otherwise.
 const formatPhrase = (name) => (isAtomPhrase(name) ? name : quoteString(name));
 
 const checkDisplayName = (name) => {
@@ -73,65 +48,24 @@ const checkDisplayName = (name) => {
   }
 };
 
-/**
- * Formats a mailbox for a header or an API that takes one as a string: the
- * display name as atoms when it has nothing else, otherwise as a quoted string.
- *
- * @param address The address, with or without a display name.
- * @returns `name <address>`, `"name" <address>`, or the bare address.
- * @throws {TypeError} If the display name holds a control character.
- * @internal
- */
+// Formats a mailbox for a header or an API that takes one as a string: the
+// display name as atoms when it has nothing else, otherwise as a quoted string.
 const formatMailbox = (address) => {
   if (!address.name) return toAsciiAddress(address.address);
   checkDisplayName(address.name);
   return `${formatPhrase(address.name)} <${toAsciiAddress(address.address)}>`;
 };
 
-/**
- * Formats a mailbox with the display name always quoted, for APIs whose
- * output has always been `"name" <address>`.
- *
- * @param address The address, with or without a display name.
- * @returns `"name" <address>`, or the bare address.
- * @throws {TypeError} If the display name holds a control character.
- * @internal
- */
+// Formats a mailbox with the display name always quoted, for APIs whose
+// output has always been `"name" <address>`.
 const formatQuotedMailbox = (address) => {
   if (!address.name) return toAsciiAddress(address.address);
   checkDisplayName(address.name);
   return `${quoteString(address.name)} <${toAsciiAddress(address.address)}>`;
 };
 
-/**
- * Parses a string representation of an email address into an {@link Address}
- * object.  This function is an inverse of the {@link formatAddress} function.
- *
- * @example Parsing an address with a name
- * ```ts
- * import { parseAddress } from "@alexify/mailer";
- * const address = parseAddress("John Doe <john@example.com>");
- * console.log(address); // { name: "John Doe", address: "john@example.com" }
- * ```
- *
- * @example Parsing an address without a name
- * ```ts
- * import { parseAddress } from "@alexify/mailer";
- * const address = parseAddress("jane@example.com");
- * console.log(address); // { address: "jane@example.com" }
- * ```
- *
- * @example Trying to parse an invalid address
- * ```ts
- * import { parseAddress } from "@alexify/mailer";
- * const address = parseAddress("invalid-email");
- * console.log(address); // undefined
- * ```
- *
- * @param address The string representation of the address to parse.
- * @returns An {@link Address} object if the parsing is successful,
- *          or `undefined` if the input is invalid.
- */
+// Parses a string representation of an email address into an Address
+// object.  This function is an inverse of the formatAddress function.
 const parseAddress = (address) => {
   if (!address || typeof address !== 'string') {
     return undefined;
@@ -330,23 +264,7 @@ const isValidAddressLiteral = (literal) => {
   return net.isIPv4(literal) || net.isIPv6(literal);
 };
 
-/**
- * Type guard function that checks if a given value is a valid email address.
- *
- * @example
- * ```ts
- * import { isEmailAddress } from "@alexify/mailer";
- *
- * const userInput = "user@example.com";
- * if (isEmailAddress(userInput)) {
- *   // TypeScript now knows userInput is EmailAddress type
- *   console.log(userInput); // Type: `${string}@${string}`
- * }
- * ```
- *
- * @param email The value to check
- * @returns `true` if the value is a valid email address, `false` otherwise
- */
+// Type guard function that checks if a given value is a valid email address.
 const isEmailAddress = (email) => {
   return typeof email === 'string' && isValidEmail(email);
 };
@@ -366,17 +284,11 @@ const hasNonAscii = (text) => {
   return false;
 };
 
-/**
- * Writes the domain of an address as an A-label (IDNA with the mapping of
- * UTS #46, as browsers and resolvers do) when its local part is ASCII, so that
- * `user@bücher.de` goes as `user@xn--bcher-kva.de` and needs no SMTPUTF8.  A
- * local part beyond ASCII needs SMTPUTF8 anyway, and its domain stays as given;
- * so does an address literal, and a domain the mapper does not take.
- *
- * @param address A valid address.
- * @returns The address to write into a header field, an envelope or a request.
- * @internal
- */
+// Writes the domain of an address as an A-label (IDNA with the mapping of
+// UTS #46, as browsers and resolvers do) when its local part is ASCII, so that
+// `user@bücher.de` goes as `user@xn--bcher-kva.de` and needs no SMTPUTF8.  A
+// local part beyond ASCII needs SMTPUTF8 anyway, and its domain stays as given;
+// so does an address literal, and a domain the mapper does not take.
 const toAsciiAddress = (address) => {
   if (!hasNonAscii(address)) return address;
   const at = findLocalPartEnd(address);

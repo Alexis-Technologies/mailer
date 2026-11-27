@@ -22,37 +22,25 @@ const isRawMessage = (message) =>
 // A message without a channel is email, as 1.x made them.
 const channelOf = (message) => message.channel ?? 'email';
 
-/**
- * Transport that records the delivery lifecycle of messages, of email or of a
- * channel, through a logger the application passes in: any pino-like logger
- * whose methods take the properties first and the message second
- * (`logger.info(properties, message)`).
- *
- * With no wrapped transport, this class acts as a log-only transport and
- * returns synthetic successful receipts.  When a transport is supplied, it
- * decorates that transport without changing its receipts or thrown errors.
- *
- * @typeParam TProviderId The provider id of the wrapped transport, or
- *                        `"logger"` in log-only mode.
- */
+// Transport that records the delivery lifecycle of messages, of email or of a
+// channel, through a logger the application passes in: any pino-like logger
+// whose methods take the properties first and the message second
+// (`logger.info(properties, message)`).
+//
+// With no wrapped transport, this class acts as a log-only transport and
+// returns synthetic successful receipts.  When a transport is supplied, it
+// decorates that transport without changing its receipts or thrown errors.
 class LoggerTransport {
-  /** Provider id used by receipts from this transport. */
+  // Provider id used by receipts from this transport.
   id;
 
-  /** Fully resolved transport options. */
+  // Fully resolved transport options.
   config;
 
   logger;
   wrappedTransport;
 
-  /**
-   * Creates a logger transport.
-   *
-   * @param options The logger, and optional wrapped transport and logging
-   *                configuration.
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the logger is
-   *                     missing, or has no method for a configured level.
-   */
+  // Creates a logger transport.
   constructor(options) {
     this.config = resolveLoggerTransportOptions(options ?? {});
     this.wrappedTransport = this.config.transport;
@@ -60,30 +48,15 @@ class LoggerTransport {
     this.logger = this.config.logger;
   }
 
-  /**
-   * Sends one message while recording its delivery lifecycle.
-   *
-   * @param message The message to send, of email or of a channel.
-   * @param options Optional transport options, including cancellation.
-   * @returns The wrapped transport receipt, or a synthetic successful receipt
-   *          in log-only mode.
-   * @throws {DOMException} If the operation is aborted.
-   * @throws {Error} If the wrapped transport throws an error.
-   */
+  // Sends one message while recording its delivery lifecycle.
   send(message, options) {
     return this.sendOne(message, options, 'send');
   }
 
-  /**
-   * Sends serialized MIME through the wrapped transport while recording its
-   * lifecycle, the envelope standing for the message.  A wrapped transport
-   * without `sendRaw()` gives a failed receipt of the category
-   * `configuration`, logged as a failure.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional transport options, including cancellation.
-   * @returns The receipt.
-   */
+  // Sends serialized MIME through the wrapped transport while recording its
+  // lifecycle, the envelope standing for the message.  A wrapped transport
+  // without `sendRaw()` gives a failed receipt of the category
+  // `configuration`, logged as a failure.
   sendRaw(message, options) {
     return this.sendOne(message, options, 'sendRaw', (raw, sendOptions) =>
       isRawTransport(this.wrappedTransport)
@@ -92,29 +65,19 @@ class LoggerTransport {
     );
   }
 
-  /**
-   * Verifies the wrapped transport, which has nothing to check when it is
-   * absent or cannot verify.
-   */
+  // Verifies the wrapped transport, which has nothing to check when it is
+  // absent or cannot verify.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Sends multiple messages while recording each delivery lifecycle.
-   *
-   * A wrapped transport's `sendMany()` implementation is used directly so
-   * provider-specific batching and streaming behavior are preserved.
-   * Completion logs are emitted as receipts are consumed.  Stopping iteration
-   * early closes the wrapped iterator without draining it, preserving its
-   * cancellation behavior.
-   *
-   * @param messages The messages to send.
-   * @param options Optional transport options, including cancellation.
-   * @returns An async iterable of unmodified delivery receipts.
-   * @throws {DOMException} If the operation is aborted.
-   * @throws {Error} If the wrapped transport throws an error.
-   */
+  // Sends multiple messages while recording each delivery lifecycle.
+  //
+  // A wrapped transport's `sendMany()` implementation is used directly so
+  // provider-specific batching and streaming behavior are preserved.
+  // Completion logs are emitted as receipts are consumed.  Stopping iteration
+  // early closes the wrapped iterator without draining it, preserving its
+  // cancellation behavior.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 
@@ -150,10 +113,8 @@ class LoggerTransport {
     }
   }
 
-  /**
-   * Disposes the wrapped transport when it supports explicit resource
-   * management.
-   */
+  // Disposes the wrapped transport when it supports explicit resource
+  // management.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -191,10 +152,8 @@ class LoggerTransport {
     }
   }
 
-  /**
-   * The options passed on to the wrapped transport: its retries are logged,
-   * and still reach the caller's `onRetry`.
-   */
+  // The options passed on to the wrapped transport: its retries are logged,
+  // and still reach the caller's `onRetry`.
   withRetryLogging(options, message, operation) {
     const onRetry = options?.onRetry;
     return {

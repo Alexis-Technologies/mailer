@@ -3,14 +3,8 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Checks `validateSsl`, which the global fetch cannot honor when false: it
- * checks every certificate, and Node gives no switch for it without undici.
- *
- * @param validateSsl The option, as configured.
- * @throws {TypeError} If it is anything but true or absent.
- * @internal
- */
+// Checks `validateSsl`, which the global fetch cannot honor when false: it
+// checks every certificate, and Node gives no switch for it without undici.
 const checkValidateSsl = (validateSsl) => {
   if (validateSsl === undefined || validateSsl === true) return;
   throw new MailerTypeError(

@@ -16,24 +16,10 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 // `send_at` may be at most 72 hours ahead.
 const SCHEDULE_WINDOW_MS = 72 * 60 * 60 * 1000;
 
-/**
- * Converts a Upyo Message to SendGrid API JSON format.
- *
- * This function transforms the standardized Upyo message format into
- * the specific format expected by the SendGrid API.
- *
- * @param message - The Upyo message to convert
- * @param config - The resolved SendGrid configuration
- * @returns Promise that resolves to a SendGrid mail object
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If it is scheduled more than 72 hours ahead.
- *
- * @example
- * ```typescript
- * const mailData = await convertMessage(message, config);
- * const response = await httpClient.sendMessage(mailData);
- * ```
- */
+// Converts a Upyo Message to SendGrid API JSON format.
+//
+// This function transforms the standardized Upyo message format into
+// the specific format expected by the SendGrid API.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'SendGrid');
   if (
@@ -135,12 +121,7 @@ const trackingSettingsOf = (config, tracking) => {
   return settings;
 };
 
-/**
- * Formats an address for SendGrid API.
- *
- * @param address - The address to format
- * @returns Formatted address object
- */
+// Formats an address for SendGrid API.
 const formatAddress = (address) => {
   const result = {
     email: toAsciiAddress(address.address),
@@ -153,12 +134,7 @@ const formatAddress = (address) => {
   return result;
 };
 
-/**
- * Converts a Upyo attachment to SendGrid format.
- *
- * @param attachment - The attachment to convert
- * @returns Promise that resolves to a SendGrid attachment object
- */
+// Converts a Upyo attachment to SendGrid format.
 const convertAttachment = async (attachment, signal) => {
   // Get the content as Uint8Array then convert to base64
   const contentBytes = await readAttachmentContent(attachment.content, signal);
@@ -202,12 +178,7 @@ const STANDARD_HEADERS = new Set([
   'importance',
 ]);
 
-/**
- * Checks if a header is a standard email header that should not be added as custom header.
- *
- * @param headerName - The header name to check
- * @returns True if it's a standard header
- */
+// Checks if a header is a standard email header that should not be added as custom header.
 const isStandardHeader = (headerName) => {
   return STANDARD_HEADERS.has(headerName.toLowerCase());
 };

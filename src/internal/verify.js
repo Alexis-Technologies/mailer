@@ -25,16 +25,8 @@ const failureOf = (provider, status, text) => {
   });
 };
 
-/**
- * The refusal a check reads in a 2xx: the provider's answer, its code that of
- * a receipt (`turbosms.301`), never the `code` of the error.
- *
- * @param provider The provider's name.
- * @param message What it refused.
- * @param options `statusCode`, that of the answer (a 200 that refuses), and
- * `receiptCode`.
- * @internal
- */
+// The refusal a check reads in a 2xx: the provider's answer, its code that of
+// a receipt (`turbosms.301`), never the `code` of the error.
 const refusedCheck = (provider, message, options = {}) =>
   new ProviderApiError(message, {
     provider,
@@ -44,19 +36,10 @@ const refusedCheck = (provider, message, options = {}) =>
     retryable: false,
   });
 
-/**
- * Verifies the credentials of an HTTP provider with one read of its API.  A
- * 2xx verifies them; so does a 403 with `acceptForbidden`, for a provider
- * whose keys that may only send are refused that read with it; a 401, or
- * any other status, fails, unless `check` takes it.
- *
- * @param request `provider`, the name in the error; `send(signal)`, the
- * authenticated request; `check(status, body)`, which may throw on a 2xx or
- * return `true` to take another status; `acceptForbidden`; and `retries`,
- * `timeoutMs`, `signal` and `log` of the transport.
- * @throws {Error} With the `statusCode` of the answer, if the check fails.
- * @internal
- */
+// Verifies the credentials of an HTTP provider with one read of its API.  A
+// 2xx verifies them; so does a 403 with `acceptForbidden`, for a provider
+// whose keys that may only send are refused that read with it; a 401, or
+// any other status, fails, unless `check` takes it.
 const verifyByRequest = (request) =>
   requestWithRetry({
     log: request.log,
@@ -87,18 +70,8 @@ const verifyByRequest = (request) =>
     },
   });
 
-/**
- * Verifies the credentials of a transport with one authenticated read of
- * `url`, a GET by default.
- *
- * @param transport The transport, with its `config` and `httpClient`.
- * @param label The provider's name, for the error.
- * @param url The URL read.
- * @param options The caller's options.
- * @param request `init` of the request in place of a GET, `check` and
- * `acceptForbidden`.
- * @internal
- */
+// Verifies the credentials of a transport with one authenticated read of
+// `url`, a GET by default.
 const verifyByGet = async (transport, label, url, options, request = {}) => {
   options?.signal?.throwIfAborted();
   const init = request.init ?? { method: 'GET', headers: { Accept: 'application/json' } };

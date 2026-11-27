@@ -24,16 +24,7 @@ const trackingOf = (message, config) => {
   return { opens, clicks };
 };
 
-/**
- * Converts a message to a request of Postmark's `/email`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {TypeError} If the message is scheduled.
- * @throws {RangeError} If it has more than one tag.
- */
+// Converts a message to a request of Postmark's `/email`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Postmark');
   refuseScheduledAt(message, 'postmark');

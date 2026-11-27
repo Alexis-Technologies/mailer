@@ -188,22 +188,13 @@ const checkBalance = (_status, text) => {
   }
 };
 
-/**
- * A transport of SMS and Viber over the HTTP API of TurboSMS.
- */
+// A transport of SMS and Viber over the HTTP API of TurboSMS.
 class TurboSmsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createTurboSmsConfig, createTurboSmsClient);
   }
 
-  /**
-   * Sends one SMS or message of Viber, under a sequence_id of its own.
-   *
-   * @param message An SMS, or a message of Viber to a phone number.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `message_id` its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS or message of Viber, under a sequence_id of its own.
   send(message, options) {
     // A UUID, 36 characters, within the 40 a sequence_id takes, whatever the
     // generator of the transport gives.
@@ -218,12 +209,7 @@ class TurboSmsTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If TurboSMS refuses it.
-   */
+  // Checks the token by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'TurboSMS', this.httpClient.balanceUrl, options, {
       init: { method: 'POST', headers: { Accept: 'application/json' } },

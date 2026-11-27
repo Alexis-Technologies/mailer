@@ -43,10 +43,8 @@ const withDeadline = (sending, timeout, mirror, detached) => {
   return Promise.race([sending, deadline]).finally(() => clearTimeout(timer));
 };
 
-/**
- * A transport that sends each message through `primary` and mirrors it to
- * `mirrors`, which never change the primary's receipt.
- */
+// A transport that sends each message through `primary` and mirrors it to
+// `mirrors`, which never change the primary's receipt.
 class TeeTransport {
   id;
   config;
@@ -55,12 +53,6 @@ class TeeTransport {
   #detached = new Set();
   #log;
 
-  /**
-   * @param primary The transport whose receipt is returned.
-   * @param config `mirrors`, `timeout`, `awaitMirrors`, `maxPending` and
-   * `onMirror`.
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
-   */
   constructor(primary, config) {
     this.primary = primary;
     this.id = primary.id;
@@ -68,14 +60,9 @@ class TeeTransport {
     this.#log = createLog(this.config.logger, { transport: primary.id, decorator: 'tee' });
   }
 
-  /**
-   * Sends a message through the primary, then mirrors it once the primary
-   * has answered, whatever it answered; a primary that throws is not
-   * mirrored.
-   *
-   * @returns The receipt of the primary.
-   * @throws What the primary throws.
-   */
+  // Sends a message through the primary, then mirrors it once the primary
+  // has answered, whatever it answered; a primary that throws is not
+  // mirrored.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     // The copies are of one message, so they carry one Message-ID.
@@ -85,11 +72,9 @@ class TeeTransport {
     return receipt;
   }
 
-  /**
-   * Sends a raw message through the primary, mirrored to the mirrors that
-   * send raw messages.  A primary without `sendRaw()` gives a failed receipt
-   * of the category `configuration`.
-   */
+  // Sends a raw message through the primary, mirrored to the mirrors that
+  // send raw messages.  A primary without `sendRaw()` gives a failed receipt
+  // of the category `configuration`.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.primary, options);
     if (refusal !== undefined) return refusal;
@@ -98,10 +83,8 @@ class TeeTransport {
     return receipt;
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the primary, each mirrored
-   * once the primary has answered it.
-   */
+  // Sends messages through the `sendMany()` of the primary, each mirrored
+  // once the primary has answered it.
   sendMany(messages, options) {
     return gatedSendMany(this.primary, messages, options, {
       admit: (message) => ({ message: pinMessageId(message) }),
@@ -112,16 +95,14 @@ class TeeTransport {
     });
   }
 
-  /** Verifies the primary; the mirrors are not checked. */
+  // Verifies the primary; the mirrors are not checked.
   verify(options) {
     return verifyWrapped(this.primary, options);
   }
 
-  /**
-   * Waits for the mirrored sends in flight, each bounded by `timeout`, then
-   * disposes of the primary and the mirrors, each once, all of them whatever
-   * fails; the failures reject together.
-   */
+  // Waits for the mirrored sends in flight, each bounded by `timeout`, then
+  // disposes of the primary and the mirrors, each once, all of them whatever
+  // fails; the failures reject together.
   async [Symbol.asyncDispose]() {
     await Promise.allSettled(this.#detached);
     const seen = new Set();

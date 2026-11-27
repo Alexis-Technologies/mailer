@@ -84,17 +84,10 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of SMTP2GO's webhooks, whose URL carries Basic
- * credentials, as SMTP2GO signs nothing; a body of JSON or of a form.  The
- * message id is the `email_id`, the receipt's; the metadata comes back from
- * `X-Metadata-<key>` fields when the webhook adds them to its payload.
- *
- * @param options `username`, `password` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If a credential is missing.
- */
+// Makes the verifier of SMTP2GO's webhooks, whose URL carries Basic
+// credentials, as SMTP2GO signs nothing; a body of JSON or of a form.  The
+// message id is the `email_id`, the receipt's; the metadata comes back from
+// `X-Metadata-<key>` fields when the webhook adds them to its payload.
 const createSmtp2goWebhookVerifier = (options = {}) => {
   const expected = basicCredentialsOf(options, 'SMTP2GO');
   const common = resolveCredentialOptions(options);

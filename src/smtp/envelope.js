@@ -3,16 +3,9 @@
 
 const { isEmailAddress, toAsciiAddress } = require('../core/address.js');
 
-/**
- * Error produced when an effective SMTP envelope is invalid.
- */
+// Error produced when an effective SMTP envelope is invalid.
 class SmtpEnvelopeValidationError extends TypeError {
-  /**
-   * Creates an SMTP envelope validation error.
-   *
-   * @param message A description of the invalid envelope.
-   * @param options `cause`.
-   */
+  // Creates an SMTP envelope validation error.
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'SmtpEnvelopeValidationError';
@@ -28,16 +21,7 @@ const recipientAddresses = (message) => {
   return addresses;
 };
 
-/**
- * Resolves and validates the SMTP envelope for a message.
- *
- * @param message The message that supplies fields without an override.
- * @param override Optional sender and recipient overrides.
- * @returns The validated effective SMTP envelope.
- * @throws {SmtpEnvelopeValidationError} If the override or any effective
- * address is invalid, or if the effective recipient list is empty.
- * @internal
- */
+// Resolves and validates the SMTP envelope for a message.
 const resolveSmtpEnvelope = (message, override) => {
   if (
     override !== undefined &&
@@ -72,17 +56,10 @@ const resolveSmtpEnvelope = (message, override) => {
   return toAsciiEnvelope({ from, to: recipients });
 };
 
-/**
- * Checks a path right before it goes between the angle brackets of `MAIL FROM`
- * or `RCPT TO`, whatever validated it before: outside a quoted local part it
- * may hold no "<", ">", space or control character, any of which would end
- * the path and let the rest of the address pass as ESMTP parameters.
- *
- * @param path The reverse- or forward-path, `''` for the null sender.
- * @throws {SmtpEnvelopeValidationError} If the path could end the command's
- * path early.
- * @internal
- */
+// Checks a path right before it goes between the angle brackets of `MAIL FROM`
+// or `RCPT TO`, whatever validated it before: outside a quoted local part it
+// may hold no "<", ">", space or control character, any of which would end
+// the path and let the rest of the address pass as ESMTP parameters.
 const checkSmtpPath = (path) => {
   let isQuoted = path.charCodeAt(0) === 0x22;
   let isEscaped = false;
@@ -108,12 +85,8 @@ const hasNonAscii = (text) => {
   return false;
 };
 
-/**
- * Tells whether an envelope carries an address beyond ASCII, which needs the
- * SMTPUTF8 extension (RFC 6531).
- *
- * @internal
- */
+// Tells whether an envelope carries an address beyond ASCII, which needs the
+// SMTPUTF8 extension (RFC 6531).
 const hasNonAsciiAddress = (envelope) => {
   if (envelope.from !== null && hasNonAscii(envelope.from)) return true;
   for (let i = 0; i < envelope.to.length; i++) {
@@ -122,14 +95,8 @@ const hasNonAsciiAddress = (envelope) => {
   return false;
 };
 
-/**
- * Writes the domains of an envelope as A-labels where the local part is ASCII
- * (`toAsciiAddress`), so that only a local part beyond ASCII asks for SMTPUTF8.
- *
- * @param envelope A validated envelope.
- * @returns A new envelope.
- * @internal
- */
+// Writes the domains of an envelope as A-labels where the local part is ASCII
+// (`toAsciiAddress`), so that only a local part beyond ASCII asks for SMTPUTF8.
 const toAsciiEnvelope = (envelope) => {
   const to = [];
   for (let i = 0; i < envelope.to.length; i++) to.push(toAsciiAddress(envelope.to[i]));

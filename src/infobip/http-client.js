@@ -42,20 +42,12 @@ const STATUSES = new Map([
 const FAILED_GROUPS = new Set([2, 4, 5]);
 const FAILED_GROUP_NAMES = new Set(['UNDELIVERABLE', 'EXPIRED', 'REJECTED']);
 
-/**
- * Whether the status Infobip gave a message in its 200 is a refusal.
- *
- * @internal
- */
+// Whether the status Infobip gave a message in its 200 is a refusal.
 const isFailedStatus = (status) =>
   FAILED_GROUPS.has(status?.groupId) || FAILED_GROUP_NAMES.has(status?.groupName);
 
-/**
- * The category of a status of a message that did not go, by the words of
- * its name, `rejected` for one they do not tell.
- *
- * @internal
- */
+// The category of a status of a message that did not go, by the words of
+// its name, `rejected` for one they do not tell.
 const classifyStatus = (status) => {
   const name = typeof status?.name === 'string' ? status.name.toUpperCase() : '';
   let category = 'rejected';
@@ -80,11 +72,7 @@ const codeOf = (json, status) => {
   return `infobip.${typeof code === 'string' ? code : `http_${status}`}`;
 };
 
-/**
- * The client of the SMS API.
- *
- * @internal
- */
+// The client of the SMS API.
 const createInfobipClient = (config) => {
   const client = createApiClient(config, {
     id: 'infobip',

@@ -35,22 +35,14 @@ const STATUSES = new Map([
 ]);
 const RETRYABLE = new Set(['rate-limit', 'server-error']);
 
-/**
- * The category of the status of a message, `validation` for one Vonage does
- * not document.
- *
- * @internal
- */
+// The category of the status of a message, `validation` for one Vonage does
+// not document.
 const classifyStatus = (status) => {
   const category = STATUSES.get(status) ?? 'validation';
   return { category, retryable: RETRYABLE.has(category), code: `vonage.${status}` };
 };
 
-/**
- * The client of the SMS API and of the account.
- *
- * @internal
- */
+// The client of the SMS API and of the account.
 const createVonageClient = (config) => {
   const basic = `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`).toString('base64')}`;
   const client = createApiClient(config, {

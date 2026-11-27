@@ -3,14 +3,8 @@
 
 const { createFailedReceipt } = require('../core/receipt.js');
 
-/**
- * The failed receipt of `sendRaw()` through a decorator whose transport has
- * none: a configuration error, not retried and not failed over.
- *
- * @param transport The transport that cannot send raw messages.
- * @returns The receipt.
- * @internal
- */
+// The failed receipt of `sendRaw()` through a decorator whose transport has
+// none: a configuration error, not retried and not failed over.
 const refuseRaw = (transport) =>
   createFailedReceipt(`The transport ${transport.id} does not send raw messages.`, {
     provider: transport.id,

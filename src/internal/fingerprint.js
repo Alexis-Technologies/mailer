@@ -93,19 +93,13 @@ const addChannelMessage = (hash, message) => {
   addMetadata(hash, message.metadata);
 };
 
-/**
- * The SHA-256 of what a message says: its addresses, subject, body, header
- * fields, the names and types of its attachments (not their bytes), its
- * threading, schedule, tracking and metadata; for a raw message, its
- * envelope; for a message of a channel, its recipient and what it sends.
- * Its Message-ID and Date are left out, as an attempt may set them, and so
- * are its tenant and its channel when it is email, so that a key reserved by
- * 1.2 finds its message after the upgrade.
- *
- * @param message A message, a raw message or a message of a channel.
- * @returns The fingerprint, in hexadecimal.
- * @internal
- */
+// The SHA-256 of what a message says: its addresses, subject, body, header
+// fields, the names and types of its attachments (not their bytes), its
+// threading, schedule, tracking and metadata; for a raw message, its
+// envelope; for a message of a channel, its recipient and what it sends.
+// Its Message-ID and Date are left out, as an attempt may set them, and so
+// are its tenant and its channel when it is email, so that a key reserved by
+// 1.2 finds its message after the upgrade.
 const fingerprintOf = (message) => {
   const hash = createHash('sha256');
   if (typeof message.channel === 'string' && message.channel !== 'email') {

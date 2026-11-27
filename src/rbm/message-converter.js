@@ -80,15 +80,7 @@ const contentOf = (message) => {
   };
 };
 
-/**
- * The AgentMessage of a message of RCS.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns The body of agentMessages.create.
- * @throws {InvalidMessageError} If the API would refuse it.
- * @throws {RefusalError} If it holds what the transport cannot send.
- * @internal
- */
+// The AgentMessage of a message of RCS.
 const convertMessage = (message) => {
   if (message.channel !== 'rcs') {
     throw unsupported(`the transport sends RCS, not messages of ${message.channel ?? 'email'}.`);

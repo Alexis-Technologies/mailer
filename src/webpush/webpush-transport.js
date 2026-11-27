@@ -12,23 +12,14 @@ const { convertMessage } = require('./message-converter.js');
 
 const PROVIDER = 'webpush';
 
-/**
- * A transport of Web Push (RFC 8030, RFC 8291, RFC 8292) to the
- * subscriptions of browsers.
- */
+// A transport of Web Push (RFC 8030, RFC 8291, RFC 8292) to the
+// subscriptions of browsers.
 class WebPushTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createWebPushConfig, createWebPushClient);
   }
 
-  /**
-   * Sends one push to a subscription.
-   *
-   * @param message A push, to a subscription of Web Push.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `Location` of the message its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one push to a subscription.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,

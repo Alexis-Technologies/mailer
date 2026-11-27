@@ -58,12 +58,8 @@ const detailsOf = (details) => {
   return { errorCode, badToken };
 };
 
-/**
- * The category of a refusal of FCM: by the `errorCode` of its FcmError, then
- * the status of its error, then its HTTP status.
- *
- * @internal
- */
+// The category of a refusal of FCM: by the `errorCode` of its FcmError, then
+// the status of its error, then its HTTP status.
 const classifyFcm = (status, json) => {
   const error = json?.error;
   const { errorCode, badToken } = detailsOf(error?.details);
@@ -79,11 +75,7 @@ const classifyFcm = (status, json) => {
   return undefined;
 };
 
-/**
- * The client of messages:send, with the token of the service account.
- *
- * @internal
- */
+// The client of messages:send, with the token of the service account.
 const createFcmClient = (config) => {
   const auth = createGoogleAuth({
     serviceAccount: config.serviceAccount,

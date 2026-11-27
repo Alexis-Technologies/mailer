@@ -10,22 +10,16 @@ const { BodyHasher } = require('./dkim/body-hash.js');
 const { createLog, warnDegradation } = require('../internal/log.js');
 const { signWithBodyHash } = require('./dkim/sign.js');
 
-/**
- * A replayable attachment changed between DKIM body reads.
- */
+// A replayable attachment changed between DKIM body reads.
 class MimeAttachmentReplayError extends RawMessageValidationError {
-  /**
-   * Creates a replay validation failure.
-   * @param message Description of the failure.
-   * @param options `cause`.
-   */
+  // Creates a replay validation failure.
   constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
     super(message, { ...options, field: 'content' });
     this.name = 'MimeAttachmentReplayError';
   }
 }
 
-/** Prepares signatures without speculative unsigned attachment reads. @internal */
+// Prepares signatures without speculative unsigned attachment reads. @internal
 const prepareMimeStream = async (plan, options = {}) => {
   const { knownSize, signal } = options;
   signal?.throwIfAborted();
@@ -85,14 +79,9 @@ const prepareMimeStream = async (plan, options = {}) => {
 const canonicalizationOf = (signature) =>
   signature.canonicalization?.endsWith('/simple') ? 'simple' : 'relaxed';
 
-/**
- * Reads the body once, hashing it for each body canonicalization the
- * signatures use, and keeping its chunks when it is buffered or the digest a
- * streamed replay is checked against.
- *
- * @returns The `hashes` by canonicalization, the `length`, and the `chunks`
- * or the `digest`.
- */
+// Reads the body once, hashing it for each body canonicalization the
+// signatures use, and keeping its chunks when it is buffered or the digest a
+// streamed replay is checked against.
 const hashBody = async (plan, signatures, buffered, checkSize, signal, progress) => {
   const hashers = new Map();
   for (const signature of signatures) {

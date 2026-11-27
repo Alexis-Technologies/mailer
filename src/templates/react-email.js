@@ -25,16 +25,7 @@ const entryOf = (name, value) => {
   return { component: value.component, subject };
 };
 
-/**
- * Makes the React Email engine: its templates are its components.
- *
- * @param options `render`, that of `@react-email/render`; `createElement`,
- * `React.createElement`; `components` by template name (`welcome.uk` for a
- * locale), each a component or `{ component, subject }`; `plainText` (true)
- * and `renderOptions`, as `createReactEmailRenderer` takes them.
- * @returns The engine, with a loader of its components.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the React Email engine: its templates are its components.
 const createReactEmailEngine = (options = {}) => {
   const renderer = createReactEmailRenderer(options);
   const { createElement, components } = options;

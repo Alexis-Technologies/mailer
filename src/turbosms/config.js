@@ -4,14 +4,7 @@
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-/**
- * Resolves the options of the TurboSMS transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the TurboSMS transport.
 const createTurboSmsConfig = (config = {}) => {
   const resolved = {
     token: checkCredential(config.token, 'token', 'TurboSmsTransport'),

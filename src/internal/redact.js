@@ -3,9 +3,7 @@
 
 const { EventEmitter } = require('node:events');
 
-/**
- * The key `util.inspect()` calls a custom inspection method under.
- */
+// The key `util.inspect()` calls a custom inspection method under.
 const INSPECT = Symbol.for('nodejs.util.inspect.custom');
 
 const REDACTED = '[REDACTED]';
@@ -90,24 +88,10 @@ const copyObject = (value, ancestors) => {
   return copy;
 };
 
-/**
- * Copies an object with every credential replaced by `[REDACTED]`.
- *
- * @param value The object to copy, typically a transport.
- * @returns A plain copy without credentials.
- * @internal
- */
+// Copies an object with every credential replaced by `[REDACTED]`.
 const redactSecrets = (value) => copyRedacted(value, new WeakSet());
 
-/**
- * Inspects an object without its credentials, under its class name.
- *
- * @param value The object to inspect.
- * @param options The options `util.inspect()` passed to the custom method.
- * @param inspect The `util.inspect()` function it passed.
- * @returns The inspected text.
- * @internal
- */
+// Inspects an object without its credentials, under its class name.
 const inspectRedacted = (value, options, inspect) =>
   `${value.constructor.name} ${inspect(redactSecrets(value), options)}`;
 

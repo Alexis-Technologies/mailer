@@ -29,23 +29,14 @@ const receiptOf = (answer) => {
   };
 };
 
-/**
- * A transport of messages of Google Chat, through the webhook of a space or
- * a Chat app.
- */
+// A transport of messages of Google Chat, through the webhook of a space or
+// a Chat app.
 class GoogleChatTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createGoogleChatConfig, createGoogleChatClient);
   }
 
-  /**
-   * Posts one message.
-   *
-   * @param message A message of Google Chat.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `name` of the message its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Posts one message.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -81,14 +72,9 @@ class GoogleChatTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the account of the Chat app by listing a space it is in.  A
-   * webhook cannot be checked without posting to it: a transport of a
-   * webhook alone verifies nothing.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Google refuses the account.
-   */
+  // Checks the account of the Chat app by listing a space it is in.  A
+  // webhook cannot be checked without posting to it: a transport of a
+  // webhook alone verifies nothing.
   async verify(options) {
     options?.signal?.throwIfAborted();
     if (this.config.serviceAccount === undefined) return;

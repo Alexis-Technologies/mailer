@@ -4,14 +4,8 @@
 
 const { timerMs } = require('../internal/sleep.js');
 
-/**
- * Makes a cache of at most `maxEntries` entries.  With `maxEntries` 0 it keeps
- * nothing.
- *
- * @param maxEntries The most it keeps.
- * @param onDrop Told the key of each entry the bound drops, if given.
- * @internal
- */
+// Makes a cache of at most `maxEntries` entries.  With `maxEntries` 0 it keeps
+// nothing.
 const createCache = (maxEntries, onDrop) => {
   const entries = new Map();
   return {
@@ -49,16 +43,11 @@ const createCache = (maxEntries, onDrop) => {
 const hasTimeout = (milliseconds) =>
   milliseconds !== undefined && milliseconds > 0 && milliseconds !== Number.POSITIVE_INFINITY;
 
-/**
- * The entry of `key`, made by `make` once while it is kept; a promise that
- * rejects is not kept, so the next call makes it again, nor is one still
- * pending after `timeoutMilliseconds`, which is aborted: what hangs, a read
- * or a compile, is made anew by the next call rather than waited for by
- * every one after.
- *
- * @param make Makes the entry, given the signal of its timeout, if any.
- * @internal
- */
+// The entry of `key`, made by `make` once while it is kept; a promise that
+// rejects is not kept, so the next call makes it again, nor is one still
+// pending after `timeoutMilliseconds`, which is aborted: what hangs, a read
+// or a compile, is made anew by the next call rather than waited for by
+// every one after.
 const memoize = (cache, key, make, timeoutMilliseconds) => {
   const kept = cache.get(key);
   if (kept !== undefined) return kept;

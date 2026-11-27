@@ -10,14 +10,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 
 const REGION = /^[a-z]{2}-[a-z]{3}$/;
 
-/**
- * Resolves the options of the Scaleway transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Scaleway transport.
 const createScalewayConfig = (config = {}) => {
   const region = config.region ?? 'fr-par';
   if (typeof region !== 'string' || !REGION.test(region)) {

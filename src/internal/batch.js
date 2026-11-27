@@ -5,15 +5,8 @@ const { readItems } = require('./iterate.js');
 
 const noop = () => {};
 
-/**
- * Reads an iterable, synchronous or not, in arrays of at most `size` items,
- * one array at a time.
- *
- * @param iterable The items.
- * @param size The most items an array holds.
- * @returns The arrays, none of them empty.
- * @internal
- */
+// Reads an iterable, synchronous or not, in arrays of at most `size` items,
+// one array at a time.
 const chunks = async function* (iterable, size) {
   let chunk = [];
   for await (const item of iterable) {
@@ -26,19 +19,10 @@ const chunks = async function* (iterable, size) {
   if (chunk.length > 0) yield chunk;
 };
 
-/**
- * Sends the messages of an iterable with up to `limit` sends at a time,
- * reading a message only when a send can start, and gives the receipts in the
- * order of the messages.  With a limit of 1 a message is read and sent only
- * after the receipt of the one before was taken.
- *
- * @param messages The messages, synchronous or not.
- * @param limit The most sends at once.
- * @param send Sends one message and gives its receipt.
- * @param signal Checked before each send.
- * @returns The receipts, in order.
- * @internal
- */
+// Sends the messages of an iterable with up to `limit` sends at a time,
+// reading a message only when a send can start, and gives the receipts in the
+// order of the messages.  With a limit of 1 a message is read and sent only
+// after the receipt of the one before was taken.
 const sendConcurrently = async function* (messages, limit, send, signal) {
   const iterator = readItems(messages);
   const pending = [];
@@ -73,20 +57,12 @@ const sendConcurrently = async function* (messages, limit, send, signal) {
   }
 };
 
-/**
- * The bytes a value takes as JSON, with the comma that follows it in an
- * array: what it adds to the body of a batch request.
- *
- * @internal
- */
+// The bytes a value takes as JSON, with the comma that follows it in an
+// array: what it adds to the body of a batch request.
 const jsonBytes = (value) => Buffer.byteLength(JSON.stringify(value)) + 1;
 
-/**
- * Sends the messages of an iterable `concurrency` at a time through the
- * `send` of a transport, the receipts in their order.
- *
- * @internal
- */
+// Sends the messages of an iterable `concurrency` at a time through the
+// `send` of a transport, the receipts in their order.
 const sendManyConcurrently = (transport, messages, options) =>
   sendConcurrently(
     messages,

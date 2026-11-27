@@ -18,20 +18,10 @@ const { isUnsentRequestError, markUnsent } = require('./unsent.js');
 
 const MAX_ERROR_TEXT = 500;
 
-/**
- * An error of a provider's API: its status, its own code and the category the
- * provider gives it, the wait it asks for, and the attempts made.  The public
- * errors of the providers ported from upyo (`SendGridApiError`…) extend it.
- *
- * @internal
- */
+// An error of a provider's API: its status, its own code and the category the
+// provider gives it, the wait it asks for, and the attempts made.  The public
+// errors of the providers ported from upyo (`SendGridApiError`…) extend it.
 class ProviderApiError extends Error {
-  /**
-   * @param message What failed.
-   * @param options `provider`, `statusCode`, `retryAfterMilliseconds`,
-   * `attempts`, `category`, `retryable`, `providerDetails`, `receiptCode`
-   * and `cause`.
-   */
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'ProviderApiError';
@@ -98,17 +88,13 @@ const defaultFinalError = (provider) => (error, attempts) =>
         cause: error,
       });
 
-/**
- * The body of a request as it goes, and the Content-Type it needs unless the
- * caller gives one: FormData as it is (fetch writes its boundary); a form of
- * URLSearchParams as its text, `application/x-www-form-urlencoded` (Twilio,
- * Vonage, the Query API of AWS, an exchange of OAuth), so that a signature
- * reads what is sent; a string as it is, of the caller's type (the JSON of
- * `application/x-amz-json-1.0`); bytes as they are (a record of Web Push);
- * anything else as JSON.
- *
- * @internal
- */
+// The body of a request as it goes, and the Content-Type it needs unless the
+// caller gives one: FormData as it is (fetch writes its boundary); a form of
+// URLSearchParams as its text, `application/x-www-form-urlencoded` (Twilio,
+// Vonage, the Query API of AWS, an exchange of OAuth), so that a signature
+// reads what is sent; a string as it is, of the caller's type (the JSON of
+// `application/x-amz-json-1.0`); bytes as they are (a record of Web Push);
+// anything else as JSON.
 const bodyOf = (body) => {
   if (body === undefined || body instanceof FormData || typeof body === 'string') return { body };
   if (body instanceof URLSearchParams) {
@@ -146,31 +132,7 @@ const unsentOf = (provider, error) =>
       : error,
   );
 
-/**
- * Makes the client of a provider's API.
- *
- * @param config The resolved configuration: `fetch`, `headers`, `retries`,
- * `timeout` and `logger`.
- * @param provider `id`, the provider's id; `label`, its name in messages;
- * `authorize(headers, { url, method, body, signal })`, which adds its
- * credentials, a token it waits for under the signal of the attempt; optional
- * `messageOf(json, text)`, the message of an error answer, and
- * `classify(status, json, headers)`, `{ category, retryable, code,
- * retryAfterMilliseconds }` of one, the wait of a body in place of
- * `Retry-After`.  A provider with errors of its own replaces any of:
- * `read(response, text, attempt)`, the result of a 2xx, which a request may
- * replace too; `reject(response, text, attempt)`, the error of another
- * answer, `text` undefined when it could not be read; `refreshesToken`, a 401
- * sent once more, as it dropped the token; `timeoutError()`;
- * `finalError(error, attempts)`; `acceptedError(error, attempts)`, a failure
- * after a 2xx; `isAnswer(error)`, a refusal in a 2xx; `isAmbiguousStatus(status)`,
- * an answer after which the request may have been taken, held as of unknown
- * delivery as a 504 is; `accepts(status)`, an
- * answer read as a 2xx is, which a request may replace; `retryDelayMs(attempt,
- * error)`; and `sleep(milliseconds, signal)` (see `requestWithRetry`).
- * @returns `{ log, fetchWithAuth, request }`.
- * @internal
- */
+// Makes the client of a provider's API.
 // What the provider says of an error is retried as it says, a 420 of
 // SparkPost's spent limit among them; the status says the rest. A provider
 // whose token a 401 drops sends its first refusal once more, with a new
@@ -235,15 +197,13 @@ const createApiClient = (config, provider) => {
   const read = provider.read ?? defaultRead(provider);
   const reject = provider.reject ?? rejectionOf;
 
-  /**
-   * Sends one request and reads its answer: `{ status, headers, json }` of a
-   * 2xx, an empty body as `null`, or what the `read` of the request or of the
-   * provider makes of it.  A 2xx whose body is not JSON fails as of unknown
-   * delivery, as the provider may have taken the request, unless a `read`
-   * takes it (a webhook of Slack answers `ok`).  The body goes as `bodyOf`
-   * makes it, once for every attempt; the `Content-Type` and `Accept` of the
-   * caller, in any case, are kept.
-   */
+  // Sends one request and reads its answer: `{ status, headers, json }` of a
+  // 2xx, an empty body as `null`, or what the `read` of the request or of the
+  // provider makes of it.  A 2xx whose body is not JSON fails as of unknown
+  // delivery, as the provider may have taken the request, unless a `read`
+  // takes it (a webhook of Slack answers `ok`).  The body goes as `bodyOf`
+  // makes it, once for every attempt; the `Content-Type` and `Accept` of the
+  // caller, in any case, are kept.
   const request = (options) => {
     const headers = new Headers(options.headers);
     if (!headers.has('accept')) headers.set('Accept', 'application/json');
@@ -278,14 +238,7 @@ const createApiClient = (config, provider) => {
   return { log, fetchWithAuth, request };
 };
 
-/**
- * The receipt of a failure, with what the error says of it.
- *
- * @param provider The provider's id.
- * @param error What was thrown.
- * @returns A failed receipt.
- * @internal
- */
+// The receipt of a failure, with what the error says of it.
 const providerFailure = (provider, error) => {
   const message = error instanceof Error ? error.message : String(error);
   const certificate = certificateFailure(provider, message, error);
@@ -317,22 +270,14 @@ const providerFailure = (provider, error) => {
   );
 };
 
-/**
- * The category and retryability of a thrown error, by `classifyReceiptError`.
- *
- * @internal
- */
+// The category and retryability of a thrown error, by `classifyReceiptError`.
 const categoryOf = (error) => {
   const { category, retryable } = classifyReceiptError(error);
   return { category, retryable };
 };
 
-/**
- * Parses the JSON of a 2xx, or throws what `invalid(error)` makes of a body
- * that is not JSON.
- *
- * @internal
- */
+// Parses the JSON of a 2xx, or throws what `invalid(error)` makes of a body
+// that is not JSON.
 const parseAnswer = (text, invalid) => {
   try {
     return JSON.parse(text);
@@ -341,12 +286,8 @@ const parseAnswer = (text, invalid) => {
   }
 };
 
-/**
- * Cuts the text of an error answer to 500 characters, as the providers
- * ported from upyo do, with `...` after it.
- *
- * @internal
- */
+// Cuts the text of an error answer to 500 characters, as the providers
+// ported from upyo do, with `...` after it.
 const truncateErrorText = (text) =>
   text.length > MAX_ERROR_TEXT ? `${text.slice(0, MAX_ERROR_TEXT)}...` : text;
 

@@ -4,9 +4,7 @@
 const { classifyReceiptError } = require('../core/receipt.js');
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Default configuration values.
- */
+// Default configuration values.
 const DEFAULT_CONFIG = {
   metrics: {
     enabled: true,
@@ -27,17 +25,7 @@ const DEFAULT_CONFIG = {
 // passed in.  They were accepted and never read.
 const SDK_OPTIONS = ['auto', 'serviceName', 'serviceVersion'];
 
-/**
- * Creates a resolved OpenTelemetry configuration with defaults applied.
- *
- * @param config The input configuration options.
- * @returns A resolved configuration with all defaults applied.
- * @throws {Error} When tracing is enabled but no TracerProvider is provided.
- * @throws {Error} When metrics are enabled but no MeterProvider is provided.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when
- *                     `metrics.samplingRate`, `auto`, `serviceName` or
- *                     `serviceVersion` is set.
- */
+// Creates a resolved OpenTelemetry configuration with defaults applied.
 const createOpenTelemetryConfig = (config = {}) => {
   for (const option of SDK_OPTIONS) {
     if (config[option] !== undefined) {
@@ -95,30 +83,11 @@ const createOpenTelemetryConfig = (config = {}) => {
   return resolvedConfig;
 };
 
-/**
- * Default error classifier that categorizes errors into standard types: the
- * categories of a `ReceiptError`, from `classifyReceiptError` of the root
- * entry, so that a thrown error and a failed receipt are classified alike,
- * and `"aborted"` for an `AbortError`, which is a cancellation rather than a
- * failure of the transport.
- *
- * @example
- * ```typescript
- * import { defaultErrorClassifier } from "@alexify/mailer/otel";
- *
- * console.log(defaultErrorClassifier(new Error("401 Unauthorized"))); // "auth"
- * console.log(defaultErrorClassifier(new Error("Rate limit exceeded"))); // "rate-limit"
- * console.log(defaultErrorClassifier(new Error("Connection timeout"))); // "timeout"
- * console.log(defaultErrorClassifier(new Error("Invalid email format"))); // "validation"
- * console.log(defaultErrorClassifier(new Error("500 Internal Server Error"))); // "server-error"
- * console.log(defaultErrorClassifier(new Error("Something else"))); // "unknown"
- * ```
- *
- * @param error The error to classify.
- * @returns A category of `ReceiptError`, such as `"auth"`, `"rate-limit"`,
- *          `"network"`, `"timeout"`, `"validation"`, `"server-error"` or
- *          `"unknown"`, or `"aborted"`.
- */
+// Default error classifier that categorizes errors into standard types: the
+// categories of a `ReceiptError`, from `classifyReceiptError` of the root
+// entry, so that a thrown error and a failed receipt are classified alike,
+// and `"aborted"` for an `AbortError`, which is a cancellation rather than a
+// failure of the transport.
 const defaultErrorClassifier = (error) => {
   if (error instanceof Error && error.name === 'AbortError') return 'aborted';
   return classifyReceiptError(error).category;

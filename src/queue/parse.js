@@ -62,19 +62,7 @@ const strategyOf = (data) => {
   throw invalid(`its version is ${JSON.stringify(data.v)}.`);
 };
 
-/**
- * Checks the data of a job as read from its queue.
- *
- * @param data The data of the job.
- * @param options `signingKeys`: a job must then be signed by one of them.
- * @returns The same data, checked.
- * @throws {QueueError} `queue.signature_invalid` if it is not signed by a
- * key of `signingKeys`, checked first; `queue.invalid_job` if it is not the
- * data of a job, `queue.unsupported_version` if a later version wrote it (its
- * version, or a field this one does not know), and `queue.hash_mismatch` if it
- * is not what was enqueued.
- * @throws {TypeError} If a signing key is invalid.
- */
+// Checks the data of a job as read from its queue.
 const parseJob = (data, options = {}) => {
   const keyring = keyringOf(options.signingKeys);
   if (!isObject(data)) throw invalid('its data is no object.');

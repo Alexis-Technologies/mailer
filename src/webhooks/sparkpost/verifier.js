@@ -108,17 +108,10 @@ const eventOf = (inner, index) => {
   });
 };
 
-/**
- * Makes the verifier of SparkPost's webhooks, configured with Basic
- * authentication, as SparkPost signs nothing.  The message id is the
- * transmission's, the receipt's id; the tags and metadata are those of the
- * recipient.
- *
- * @param options `username`, `password` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If a credential is missing.
- */
+// Makes the verifier of SparkPost's webhooks, configured with Basic
+// authentication, as SparkPost signs nothing.  The message id is the
+// transmission's, the receipt's id; the tags and metadata are those of the
+// recipient.
 const createSparkPostWebhookVerifier = (options = {}) => {
   const expected = basicCredentialsOf(options, 'SparkPost');
   const common = resolveCredentialOptions(options);

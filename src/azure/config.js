@@ -40,14 +40,7 @@ const credentialsOf = (config) => {
   return { endpoint: config.endpoint, accessKey: config.accessKey };
 };
 
-/**
- * Resolves the options of the Azure transport.
- *
- * @param config The options.
- * @returns The options with their defaults, the credentials split.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Azure transport.
 const createAzureConfig = (config = {}) => {
   const credentials = credentialsOf(config);
   if (!isAccessKey(credentials.accessKey)) {

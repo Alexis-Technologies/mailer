@@ -8,25 +8,11 @@ const { toBase64 } = require('../internal/base64.js');
 const { isContent, isObject } = require('../internal/channel/message.js');
 const { MailerRangeError } = require('../core/errors.js');
 
-/**
- * Whether a value is a string of 1 to `max` characters.
- *
- * @internal
- */
+// Whether a value is a string of 1 to `max` characters.
 const isText = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
 
-/**
- * Keeps bytes in a job, in base64, the bytes of the job so far counted
- * against `maxInlineAttachmentBytes`.
- *
- * @param content The bytes.
- * @param counter `{ bytes }`, the bytes kept so far, counted up.
- * @param config `maxInlineAttachmentBytes`.
- * @param what What holds them, `attachments` or `media`, for the error.
- * @returns The bytes in base64.
- * @throws {RangeError} If the job holds more than the bound.
- * @internal
- */
+// Keeps bytes in a job, in base64, the bytes of the job so far counted
+// against `maxInlineAttachmentBytes`.
 const storeBytes = (content, counter, config, what) => {
   counter.bytes += content.byteLength;
   if (counter.bytes > config.maxInlineAttachmentBytes) {
@@ -39,11 +25,7 @@ const storeBytes = (content, counter, config, what) => {
   return toBase64(content);
 };
 
-/**
- * The bytes a job keeps in base64.
- *
- * @internal
- */
+// The bytes a job keeps in base64.
 const bytesOf = (data) => new Uint8Array(Buffer.from(data, 'base64'));
 
 module.exports = { bytesOf, isContent, isObject, isText, storeBytes };

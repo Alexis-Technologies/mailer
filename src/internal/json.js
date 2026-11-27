@@ -70,20 +70,7 @@ const copyObject = (value, path, ancestors, code) => {
   return copy;
 };
 
-/**
- * A copy of a value as JSON holds it, `undefined` in an object left out.
- *
- * @param value The value.
- * @param path Its name, for the message: `context`.
- * @param code The code of the error: `ALX_ERR_INVALID_ARGUMENT`, a context
- * of a template, by default; `ALX_ERR_INVALID_MESSAGE` for a payload of a
- * message.
- * @returns The copy.
- * @throws {MailerTypeError} If it holds what JSON has not: a function, a symbol, a
- * bigint, a number that is not finite, a Date, a Map or another class, a
- * cycle, or more than 32 levels.
- * @internal
- */
+// A copy of a value as JSON holds it, `undefined` in an object left out.
 const toJson = (value, path, code = 'ALX_ERR_INVALID_ARGUMENT') =>
   copyJson(value, path, new Set(), code);
 

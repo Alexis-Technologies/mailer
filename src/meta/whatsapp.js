@@ -94,15 +94,7 @@ const interactiveOf = (message) => {
   return { type: 'button', body: { text }, action: { buttons: replies } };
 };
 
-/**
- * The body of a message of WhatsApp.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns The body of `POST /{phone-number-id}/messages`.
- * @throws {InvalidMessageError} If the Cloud API would refuse it.
- * @throws {RefusalError} If it holds what WhatsApp cannot send.
- * @internal
- */
+// The body of a message of WhatsApp.
 const whatsappBodyOf = (message) => {
   const body = {
     messaging_product: 'whatsapp',

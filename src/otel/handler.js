@@ -19,13 +19,7 @@ const STATUS_ERROR = 2;
 // A W3C traceparent: version, trace id, parent id and flags.
 const TRACEPARENT = /^([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/;
 
-/**
- * The span context of a W3C traceparent, as a link takes it, or nothing.
- *
- * @param traceparent The text, from the job's `trace`.
- * @returns `{ traceId, spanId, traceFlags, isRemote }`, or `undefined`.
- * @internal
- */
+// The span context of a W3C traceparent, as a link takes it, or nothing.
 const spanContextOf = (traceparent) => {
   if (typeof traceparent !== 'string') return undefined;
   const parts = TRACEPARENT.exec(traceparent);
@@ -126,25 +120,13 @@ const recordOutcome = (span, instruments, outcome, of, durationSeconds) => {
   span.end();
 };
 
-/**
- * Wraps a queue handler, such as `createJobHandler()`, with OpenTelemetry:
- * a span `mailer.queue.process` per run, linked to the producer's trace (the
- * `traceparent` the queue's `traceContext` wrote as the job's `trace`),
- * and the metrics `mailer.queue.jobs` (by `outcome` and `code`),
- * `mailer.queue.lag`, `mailer.queue.job.duration` and
- * `mailer.queue.redeliveries`, each with the `mailer.channel` of the job
- * (`email` for an email job, the name of a sealed job of a channel).
- *
- * @param handler The handler.
- * @param options `tracerProvider`, `meterProvider`; `tracing` and `metrics`
- * (true) to turn either off; `withSpan(span, run)`, which runs the handler
- * with the span active, so that the spans of the transport are its children
- * (`(span, run) => context.with(trace.setSpan(context.active(), span), run)`);
- * `now`.
- * @returns The handler, instrumented.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the handler is not a
- * function, `ALX_ERR_INVALID_CONFIG` if an option is invalid.
- */
+// Wraps a queue handler, such as `createJobHandler()`, with OpenTelemetry:
+// a span `mailer.queue.process` per run, linked to the producer's trace (the
+// `traceparent` the queue's `traceContext` wrote as the job's `trace`),
+// and the metrics `mailer.queue.jobs` (by `outcome` and `code`),
+// `mailer.queue.lag`, `mailer.queue.job.duration` and
+// `mailer.queue.redeliveries`, each with the `mailer.channel` of the job
+// (`email` for an email job, the name of a sealed job of a channel).
 const instrumentHandler = (handler, options = {}) => {
   const { tracing, metrics } = checkOptions(handler, options);
   const tracer = tracing

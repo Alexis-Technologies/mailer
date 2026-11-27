@@ -10,73 +10,33 @@ const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.
 
 const MAX_BATCH_SIZE = 500;
 
-/**
- * Mailtrap transport implementation for sending emails via Mailtrap API.
- *
- * @example
- * ```typescript
- * import { createMessage } from "@alexify/mailer";
- * import { MailtrapTransport } from "@alexify/mailer/mailtrap";
- *
- * const transport = new MailtrapTransport({
- *   apiToken: "your-api-token",
- *   sandbox: true,
- *   inboxId: 12345,
- * });
- *
- * const receipt = await transport.send(createMessage({
- *   from: "sender@example.com",
- *   to: "recipient@example.com",
- *   subject: "Hello from Mailtrap",
- *   content: { text: "Hello!" },
- * }));
- * ```
- */
+// Mailtrap transport implementation for sending emails via Mailtrap API.
 class MailtrapTransport {
   id = 'mailtrap';
 
-  /**
-   * The resolved Mailtrap configuration used by this transport.
-   */
+  // The resolved Mailtrap configuration used by this transport.
   config;
 
   httpClient;
 
-  /**
-   * Creates a new Mailtrap transport instance.
-   *
-   * @param config Mailtrap configuration including API token and options.
-   */
+  // Creates a new Mailtrap transport instance.
   constructor(config) {
     this.config = createMailtrapConfig(config);
     this.httpClient = new MailtrapHttpClient(this.config);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Sends a single email message via Mailtrap API.
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options including `AbortSignal`.
-   * @returns A receipt indicating success or failure.
-   * @throws {Error} If the caller aborts the operation.
-   */
+  // Sends a single email message via Mailtrap API.
   async send(message, options) {
     try {
       options?.signal?.throwIfAborted();
@@ -98,15 +58,9 @@ class MailtrapTransport {
     }
   }
 
-  /**
-   * Sends multiple email messages via Mailtrap batch API.
-   *
-   * Messages are chunked into Mailtrap's maximum batch size of 500 messages.
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including `AbortSignal`.
-   * @returns An async iterable of receipts, one for each message.
-   */
+  // Sends multiple email messages via Mailtrap batch API.
+  //
+  // Messages are chunked into Mailtrap's maximum batch size of 500 messages.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 

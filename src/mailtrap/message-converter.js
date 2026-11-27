@@ -31,18 +31,7 @@ const STANDARD_HEADERS = new Set([
 
 const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
-/**
- * Converts an Upyo message to Mailtrap API JSON format.
- *
- * @param message The Upyo message to convert.
- * @param config The resolved Mailtrap configuration.
- * @param signal Optional abort signal for cancellation.
- * @returns JSON object ready for Mailtrap API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` If the message has no text or HTML
- *                            content.
- * @throws {Error} If the caller aborts the operation.
- */
+// Converts an Upyo message to Mailtrap API JSON format.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Mailtrap');
   signal?.throwIfAborted();

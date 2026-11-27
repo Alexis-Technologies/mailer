@@ -10,14 +10,7 @@ const DEFAULT_SANDBOX_BASE_URL = 'https://sandbox.api.mailtrap.io';
 const DEFAULT_CATEGORY = 'transactional';
 const DEFAULT_USER_AGENT = '@alexify/mailer/mailtrap';
 
-/**
- * Creates a resolved Mailtrap configuration by applying default values.
- *
- * @param config The Mailtrap configuration with optional fields.
- * @returns A resolved configuration with all defaults applied.
- * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` If `sandbox` is `true` and `inboxId`
- *                            is missing.
- */
+// Creates a resolved Mailtrap configuration by applying default values.
 const createMailtrapConfig = (config) => {
   checkValidateSsl(config.validateSsl);
   const sandbox = config.sandbox ?? false;

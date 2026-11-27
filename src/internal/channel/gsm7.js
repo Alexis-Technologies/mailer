@@ -15,12 +15,8 @@ const SEPTETS = new Map();
 for (let i = 0; i < BASIC.length; i++) SEPTETS.set(BASIC.charCodeAt(i), 1);
 for (let i = 0; i < EXTENSION.length; i++) SEPTETS.set(EXTENSION.charCodeAt(i), 2);
 
-/**
- * How many septets of GSM-7 a UTF-16 code unit takes: 1 for the basic set, 2
- * for the extension set, 0 for one GSM-7 has not.
- *
- * @internal
- */
+// How many septets of GSM-7 a UTF-16 code unit takes: 1 for the basic set, 2
+// for the extension set, 0 for one GSM-7 has not.
 const septetsOf = (code) => SEPTETS.get(code) ?? 0;
 
 module.exports = { septetsOf };

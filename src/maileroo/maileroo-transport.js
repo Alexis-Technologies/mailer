@@ -9,71 +9,33 @@ const { convertMessage } = require('./message-converter.js');
 const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.js');
 const { sendConcurrently } = require('../internal/batch.js');
 
-/**
- * Maileroo transport implementation for sending emails via Maileroo API.
- *
- * @example
- * ```typescript
- * import { createMessage } from "@alexify/mailer";
- * import { MailerooTransport } from "@alexify/mailer/maileroo";
- *
- * const transport = new MailerooTransport({
- *   apiKey: "your-sending-key",
- * });
- *
- * const receipt = await transport.send(createMessage({
- *   from: "sender@example.com",
- *   to: "recipient@example.com",
- *   subject: "Hello from Maileroo",
- *   content: { text: "Hello!" },
- * }));
- * ```
- */
+// Maileroo transport implementation for sending emails via Maileroo API.
 class MailerooTransport {
   id = 'maileroo';
 
-  /**
-   * The resolved Maileroo configuration used by this transport.
-   */
+  // The resolved Maileroo configuration used by this transport.
   config;
 
   httpClient;
 
-  /**
-   * Creates a new Maileroo transport instance.
-   *
-   * @param config Maileroo configuration including API key and options.
-   */
+  // Creates a new Maileroo transport instance.
   constructor(config) {
     this.config = createMailerooConfig(config);
     this.httpClient = new MailerooHttpClient(this.config);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Sends a single email message via Maileroo API.
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options including `AbortSignal`.
-   * @returns A receipt indicating success or failure.
-   * @throws {Error} If the caller aborts the operation.
-   */
+  // Sends a single email message via Maileroo API.
   async send(message, options) {
     try {
       options?.signal?.throwIfAborted();
@@ -95,13 +57,7 @@ class MailerooTransport {
     }
   }
 
-  /**
-   * Sends multiple email messages sequentially via Maileroo API.
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including `AbortSignal`.
-   * @returns An async iterable of receipts, one for each message.
-   */
+  // Sends multiple email messages sequentially via Maileroo API.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
     yield* sendConcurrently(

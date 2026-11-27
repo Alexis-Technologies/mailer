@@ -13,18 +13,9 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-/**
- * Plunk API error class for handling API-specific errors.
- */
+// Plunk API error class for handling API-specific errors.
 class PlunkApiError extends ProviderApiError {
-  /**
-   * Creates a Plunk API error.
-   *
-   * @param message Error message.
-   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
-   * the retry delay from the response; `attempts`, the number of attempts made
-   * before this error; and `cause`, such as the failure of `fetch`.
-   */
+  // Creates a Plunk API error.
   constructor(message, options = {}) {
     super(message, { ...options, provider: 'plunk' });
     this.name = 'PlunkApiError';
@@ -63,9 +54,7 @@ const parseResponse = (response, text) => {
   };
 };
 
-/**
- * HTTP client wrapper for Plunk API requests.
- */
+// HTTP client wrapper for Plunk API requests.
 class PlunkHttpClient {
   config;
   #request;
@@ -107,14 +96,7 @@ class PlunkHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a message via Plunk API.
-   *
-   * @param emailData The JSON data to send to Plunk.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Plunk response.
-   */
+  // Sends a message via Plunk API.
   sendMessage(emailData, signal, onRetry) {
     return this.#request({
       url: `${this.config.baseUrl}/v1/send`,

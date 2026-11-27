@@ -60,17 +60,10 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Mailjet's Event API, whose callback URL carries Basic
- * credentials (`https://user:password@…`), as Mailjet signs nothing.  The
- * message id is the MessageUUID of the receipt; the custom campaign is the
- * tag, the event payload the metadata, as `./mailjet` sends them.
- *
- * @param options `username`, `password` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If a credential is missing.
- */
+// Makes the verifier of Mailjet's Event API, whose callback URL carries Basic
+// credentials (`https://user:password@…`), as Mailjet signs nothing.  The
+// message id is the MessageUUID of the receipt; the custom campaign is the
+// tag, the event payload the metadata, as `./mailjet` sends them.
 const createMailjetWebhookVerifier = (options = {}) => {
   const expected = basicCredentialsOf(options, 'Mailjet');
   const common = resolveCredentialOptions(options);

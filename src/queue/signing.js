@@ -46,17 +46,9 @@ const checkKey = (key, keys) => {
   keys.set(id, secret);
 };
 
-/**
- * Checks the signing keys of a queue or a worker: the first signs, and each
- * verifies, so that a key is rotated by putting the new one first and
- * dropping the old one once no job it signed is left.
- *
- * @param signingKeys `[{ id, secret }]`, a secret of 32 bytes at least, or
- * nothing.
- * @returns The keyring, `{ signer, keys }`, or `undefined` for none.
- * @throws {TypeError} If a key is invalid.
- * @internal
- */
+// Checks the signing keys of a queue or a worker: the first signs, and each
+// verifies, so that a key is rotated by putting the new one first and
+// dropping the old one once no job it signed is left.
 const keyringOf = (signingKeys) => {
   if (signingKeys === undefined) return undefined;
   if (!Array.isArray(signingKeys) || signingKeys.length === 0) {
@@ -73,14 +65,7 @@ const keyringOf = (signingKeys) => {
   return keyring;
 };
 
-/**
- * Signs the data of a job with the first key: `kid` and `mac`.
- *
- * @param data The data, its hash made.
- * @param keyring The keyring.
- * @param leaveOut The fields the hash leaves out, `mac` and `kid` among them.
- * @internal
- */
+// Signs the data of a job with the first key: `kid` and `mac`.
 const signJob = (data, keyring, leaveOut) => {
   data.kid = keyring.signer;
   data.mac = macJson(keyring.keys.get(keyring.signer), data, leaveOut);
@@ -88,16 +73,7 @@ const signJob = (data, keyring, leaveOut) => {
 
 const invalid = (message) => new QueueError(message, { code: 'queue.signature_invalid' });
 
-/**
- * Verifies the signature of the data of a job read from its store.
- *
- * @param data The data.
- * @param keyring The keyring.
- * @param leaveOut The fields the hash leaves out.
- * @throws {QueueError} `queue.signature_invalid` if the job is not
- * signed, by a key the keyring holds, or its signature does not verify.
- * @internal
- */
+// Verifies the signature of the data of a job read from its store.
 const verifyJob = (data, keyring, leaveOut) => {
   if (typeof data.mac !== 'string' || typeof data.kid !== 'string') {
     throw invalid('The job is not signed, and this worker reads only signed jobs.');

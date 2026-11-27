@@ -37,10 +37,8 @@ const success = (messageId, state) => ({
   state,
 });
 
-/**
- * A transport of messages of Teams: to a channel through a webhook of
- * Workflows, or to a conversation through a bot of the Bot Framework.
- */
+// A transport of messages of Teams: to a channel through a webhook of
+// Workflows, or to a conversation through a bot of the Bot Framework.
 class TeamsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createTeamsConfig, createTeamsClient);
@@ -64,14 +62,7 @@ class TeamsTransport extends ProviderTransport {
     return success(id(), 'sent');
   }
 
-  /**
-   * Posts one message.
-   *
-   * @param message A message of Teams.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id of the activity of a bot its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Posts one message.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -118,14 +109,9 @@ class TeamsTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the app of the bot by asking for its token, which Microsoft makes
-   * only for its secret. A webhook cannot be checked without posting to it: a
-   * transport of a webhook alone verifies nothing, as Slack's.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Microsoft refuses the app.
-   */
+  // Checks the app of the bot by asking for its token, which Microsoft makes
+  // only for its secret. A webhook cannot be checked without posting to it: a
+  // transport of a webhook alone verifies nothing, as Slack's.
   async verify(options) {
     options?.signal?.throwIfAborted();
     if (this.httpClient.token === undefined) return;

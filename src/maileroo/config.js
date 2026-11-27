@@ -3,12 +3,7 @@
 
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-/**
- * Creates a resolved Maileroo configuration by applying default values.
- *
- * @param config The Maileroo configuration with optional fields.
- * @returns A resolved configuration with all defaults applied.
- */
+// Creates a resolved Maileroo configuration by applying default values.
 const createMailerooConfig = (config) => {
   const resolved = {
     apiKey: config.apiKey,

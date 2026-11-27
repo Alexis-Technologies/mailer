@@ -54,23 +54,14 @@ const apiReceiptOf = (json) => {
   return sent(`${json.channel}:${json.ts}`);
 };
 
-/**
- * A transport of Slack: chat.postMessage of the Web API for a message with
- * `to`, the incoming webhook for one without.
- */
+// A transport of Slack: chat.postMessage of the Web API for a message with
+// `to`, the incoming webhook for one without.
 class SlackTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createSlackConfig, createSlackClient);
   }
 
-  /**
-   * Posts one message.
-   *
-   * @param message A message of Slack.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, `<channel>:<ts>` its id through the Web API.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Posts one message.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -98,14 +89,9 @@ class SlackTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token of the bot with auth.test.  A webhook cannot be
-   * checked without posting to it: a transport of a webhook alone verifies
-   * nothing.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Slack refuses the token.
-   */
+  // Checks the token of the bot with auth.test.  A webhook cannot be
+  // checked without posting to it: a transport of a webhook alone verifies
+  // nothing.
   async verify(options) {
     options?.signal?.throwIfAborted();
     if (this.config.botToken === undefined) return;

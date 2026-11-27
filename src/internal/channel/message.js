@@ -345,12 +345,8 @@ const hasBody = (message) =>
   (message.title !== undefined && message.title !== '') ||
   (message.data !== undefined && hasKey(message.data));
 
-/**
- * Builds a message of a channel, or checks one already built (`strict`): its
- * `to` then in E.164 already, its `tags` and `priority` given.
- *
- * @internal
- */
+// Builds a message of a channel, or checks one already built (`strict`): its
+// `to` then in E.164 already, its `tags` and `priority` given.
 const buildChannelMessage = (input, options, strict) => {
   if (!isObject(input)) throwTypeError('A message of a channel is an object.');
   const { channel } = input;
@@ -395,35 +391,17 @@ const buildChannelMessage = (input, options, strict) => {
   return message;
 };
 
-/**
- * Creates the message of a channel other than email.
- *
- * @param input Its fields: `channel` and `to`, and what it sends.
- * @param options `defaultCountry`, the country of a phone number written
- * without its calling code.
- * @returns The message.
- * @throws {TypeError} If a field is not one the channel takes.
- * @internal
- */
+// Creates the message of a channel other than email.
 const createChannelMessage = (input, options = {}) => buildChannelMessage(input, options, false);
 
-/**
- * Checks again a message of a channel already made, such as a copy a hook
- * gives in place of another.
- *
- * @throws {TypeError} If a field is one createChannelMessage refuses.
- * @internal
- */
+// Checks again a message of a channel already made, such as a copy a hook
+// gives in place of another.
 const checkChannelMessage = (message) => {
   buildChannelMessage(message, undefined, true);
 };
 
-/**
- * Whether a value is a message of a channel other than email, by its
- * `channel`: what `./router` and the decorators branch on.
- *
- * @internal
- */
+// Whether a value is a message of a channel other than email, by its
+// `channel`: what `./router` and the decorators branch on.
 const isChannelMessage = (value) => isObject(value) && CHANNELS.has(value.channel);
 
 module.exports = {

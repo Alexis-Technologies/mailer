@@ -190,21 +190,7 @@ const prepareEntry = async (queue, input) => {
   return { data: prepared.data, request: { ...prepared.request, data } };
 };
 
-/**
- * Makes a queue of messages over a driver.
- *
- * @param options `driver`; `audit` and `auditStrict`; `namespace` ('mail'),
- * the scope of the keys; `maxAttempts` (5), `maxJobBytes` and
- * `maxInlineAttachmentBytes` (256 KiB); `signingKeys`, which sign each job
- * and which its workers verify; `codec`, which seals the fields of each job
- * in its store and opens them in its workers; `idSecret`, under which the id
- * of a job is derived from its key; `deriveId(kind, seed)`, which makes the
- * identifiers a job derives of their hash; `traceContext`, which gives the W3C
- * traceparent of the producer each job carries; `logger`, `generateId`,
- * `now`.
- * @returns `{ driver, enqueue, enqueueMany, createWorker }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a queue of messages over a driver.
 const createQueue = (options = {}) => {
   const queue = createQueueConfig(options);
   const { driver, codec } = queue;

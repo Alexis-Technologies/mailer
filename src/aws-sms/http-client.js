@@ -43,11 +43,7 @@ const typeOf = (json, headers) => {
   return name.slice(name.lastIndexOf('#') + 1);
 };
 
-/**
- * The category of an error of the SMS API of AWS.
- *
- * @internal
- */
+// The category of an error of the SMS API of AWS.
 const classifyAwsSms = (status, json, headers) => {
   const type = typeOf(json, headers);
   const reason = typeof json?.Reason === 'string' ? json.Reason : undefined;
@@ -61,11 +57,7 @@ const classifyAwsSms = (status, json, headers) => {
   };
 };
 
-/**
- * The client of the SMS API, each attempt signed anew.
- *
- * @internal
- */
+// The client of the SMS API, each attempt signed anew.
 const createAwsSmsClient = (config) => {
   const sign = createSigV4Signer(config.region, SERVICE);
   const client = createApiClient(config, {

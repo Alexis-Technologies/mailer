@@ -21,17 +21,10 @@ const LIMITS = {
 const isHighSurrogate = (code) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
 
-/**
- * How a text goes as an SMS: its encoding, the segments a carrier bills, the
- * units it takes (septets of GSM-7, an escape counted, or UTF-16 code units of
- * UCS-2) and its characters (code points).  Ukrainian and every other
- * Cyrillic text is UCS-2: no national table of GSM 03.38 is sent.
- *
- * @param text The text.
- * @returns `{ encoding, segments, units, characters }`.
- * @throws {TypeError} If the text is not a string.
- * @internal
- */
+// How a text goes as an SMS: its encoding, the segments a carrier bills, the
+// units it takes (septets of GSM-7, an escape counted, or UTF-16 code units of
+// UCS-2) and its characters (code points).  Ukrainian and every other
+// Cyrillic text is UCS-2: no national table of GSM 03.38 is sent.
 const countSegments = (text) => {
   if (typeof text !== 'string') {
     throw new MailerTypeError('countSegments needs a string.', {

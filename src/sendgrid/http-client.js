@@ -7,24 +7,12 @@
 const { parseRetryAfter } = require('../core/receipt.js');
 const { ProviderApiError, createApiClient } = require('../internal/api-client.js');
 
-/**
- * Error thrown when a SendGrid API request fails.
- */
+// Error thrown when a SendGrid API request fails.
 class SendGridApiError extends ProviderApiError {
-  /**
-   * Provider-supplied SendGrid error details.
-   */
+  // Provider-supplied SendGrid error details.
   errors;
 
-  /**
-   * Creates a SendGrid API error.
-   *
-   * @param message Error message.
-   * @param options `statusCode`, the HTTP status code; `errors`, the details
-   * the provider gave; `retryAfterMilliseconds`, the retry delay from the
-   * response; `attempts`, the number of attempts made before this error; and
-   * `cause`, such as the failure of `fetch`.
-   */
+  // Creates a SendGrid API error.
   constructor(message, options = {}) {
     super(message, { ...options, provider: 'sendgrid', providerDetails: options.errors });
     this.name = 'SendGridApiError';
@@ -50,12 +38,7 @@ const createSendGridApiError = (response, read, attempt) => {
   });
 };
 
-/**
- * Converts Headers object to a plain Record.
- *
- * @param headers The Headers object to convert.
- * @returns A plain object with header key-value pairs.
- */
+// Converts Headers object to a plain Record.
 const headersToRecord = (headers) => {
   const record = {};
   for (const entry of headers.entries()) {
@@ -64,12 +47,10 @@ const headersToRecord = (headers) => {
   return record;
 };
 
-/**
- * HTTP client wrapper for SendGrid API requests.
- *
- * This class handles authentication, request formatting, error handling,
- * and retry logic for SendGrid API calls.
- */
+// HTTP client wrapper for SendGrid API requests.
+//
+// This class handles authentication, request formatting, error handling,
+// and retry logic for SendGrid API calls.
 class SendGridHttpClient {
   config;
   #request;
@@ -101,17 +82,7 @@ class SendGridHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a message via SendGrid API.
-   *
-   * @param messageData The JSON data to send to SendGrid.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the SendGrid response.
-   * @throws {DOMException} If the caller aborts the request.
-   * @throws {SendGridApiError} If SendGrid returns a client error or all retry
-   *                            attempts are exhausted.
-   */
+  // Sends a message via SendGrid API.
   sendMessage(messageData, signal, onRetry) {
     return this.#request({
       url: `${this.config.baseUrl}/mail/send`,

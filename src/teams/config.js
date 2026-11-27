@@ -45,15 +45,7 @@ const originsOf = (urls) => {
   return origins;
 };
 
-/**
- * Resolves the options of the Teams transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid, or
- * neither credential given.
- * @internal
- */
+// Resolves the options of the Teams transport.
 const createTeamsConfig = (config = {}) => {
   const webhookUrl =
     config.webhookUrl === undefined

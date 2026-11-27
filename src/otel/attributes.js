@@ -5,35 +5,13 @@ const { redactMessageRecipient } = require('../internal/channel/recipient.js');
 const { countSegments } = require('../internal/channel/segments.js');
 const { estimateMessageSize } = require('./message-size.js');
 
-/**
- * Email attribute extractor class for generating OpenTelemetry attributes.
- * Handles extraction of message metadata, error information, and transport details
- * while respecting privacy settings for sensitive data.
- *
- * This class provides methods for extracting attributes from email messages,
- * batch operations, and errors, making them suitable for use in OpenTelemetry
- * spans and metrics.
- *
- * @example
- * ```typescript
- * import { EmailAttributeExtractor } from "@alexify/mailer/otel";
- *
- * const extractor = new EmailAttributeExtractor(
- *   "smtp",           // transport name
- *   false,            // don't record sensitive data
- *   "2.1.0"          // transport version
- * );
- *
- * // Extract attributes from a message
- * const messageAttrs = extractor.extractMessageAttributes(message);
- *
- * // Extract attributes from batch operations
- * const batchAttrs = extractor.extractBatchAttributes(messages, batchSize);
- *
- * // Extract attributes from errors
- * const errorAttrs = extractor.extractErrorAttributes(error, "network");
- * ```
- */
+// Email attribute extractor class for generating OpenTelemetry attributes.
+// Handles extraction of message metadata, error information, and transport details
+// while respecting privacy settings for sensitive data.
+//
+// This class provides methods for extracting attributes from email messages,
+// batch operations, and errors, making them suitable for use in OpenTelemetry
+// spans and metrics.
 // The beginnings of an error message that describe the transport rather than
 // a recipient.
 const SAFE_ERROR_MESSAGE =
@@ -50,10 +28,8 @@ class EmailAttributeExtractor {
     this.transportVersion = transportVersion;
   }
 
-  /**
-   * Extracts attributes for a single message send operation: those of email
-   * for an email, of `extractChannelAttributes` for a message of a channel.
-   */
+  // Extracts attributes for a single message send operation: those of email
+  // for an email, of `extractChannelAttributes` for a message of a channel.
   extractMessageAttributes(message, messageSize = estimateMessageSize(message)) {
     if ((message.channel ?? 'email') !== 'email') {
       return this.extractChannelAttributes(message, messageSize);
@@ -103,12 +79,10 @@ class EmailAttributeExtractor {
     return attributes;
   }
 
-  /**
-   * Extracts attributes for the send of a message of a channel: its channel,
-   * the length of its text, its media, the segments and the encoding of an
-   * SMS as `countSegments` of `./channels` counts them, and its tenant; its
-   * sender only when sensitive data is recorded, and its recipient never.
-   */
+  // Extracts attributes for the send of a message of a channel: its channel,
+  // the length of its text, its media, the segments and the encoding of an
+  // SMS as `countSegments` of `./channels` counts them, and its tenant; its
+  // sender only when sensitive data is recorded, and its recipient never.
   extractChannelAttributes(message, messageSize) {
     const channel = message.channel;
     const attributes = {
@@ -137,10 +111,8 @@ class EmailAttributeExtractor {
     return attributes;
   }
 
-  /**
-   * Extracts attributes for the send of serialized MIME: its envelope and
-   * size, with the sender's address under the same rule as a message's.
-   */
+  // Extracts attributes for the send of serialized MIME: its envelope and
+  // size, with the sender's address under the same rule as a message's.
   extractRawMessageAttributes(message, messageSize) {
     const from = message?.envelope?.from;
     const attributes = {
@@ -161,12 +133,10 @@ class EmailAttributeExtractor {
     return attributes;
   }
 
-  /**
-   * Extracts attributes for batch send operations, from the totals of the
-   * messages the batch read: those of email for a batch of email (or of none),
-   * and for a batch of a channel or of several (`totals.channel` `null`),
-   * those of a batch of messages.
-   */
+  // Extracts attributes for batch send operations, from the totals of the
+  // messages the batch read: those of email for a batch of email (or of none),
+  // and for a batch of a channel or of several (`totals.channel` `null`),
+  // those of a batch of messages.
   extractBatchAttributes(totals) {
     const channel = totals.channel;
     if (channel !== undefined && channel !== 'email') {
@@ -210,9 +180,7 @@ class EmailAttributeExtractor {
 
   // Dead upstream: the transport extracts its own network attributes.
   /* c8 ignore start */
-  /**
-   * Extracts network-related attributes from transport configuration.
-   */
+  // Extracts network-related attributes from transport configuration.
   extractNetworkAttributes(protocol, serverAddress, serverPort) {
     const attributes = {
       'network.protocol.name': protocol,
@@ -230,9 +198,7 @@ class EmailAttributeExtractor {
   }
   /* c8 ignore stop */
 
-  /**
-   * Extracts error-related attributes.
-   */
+  // Extracts error-related attributes.
   extractErrorAttributes(error, errorCategory, message) {
     const attributes = {
       'error.type': errorCategory,
@@ -251,12 +217,10 @@ class EmailAttributeExtractor {
     return attributes;
   }
 
-  /**
-   * Prepares error text for a span status or event: as it is when sensitive
-   * data is recorded, otherwise without the addresses and phone numbers it
-   * names, such as the recipient of an SMTP rejection, nor the recipient of
-   * the message of a channel it is about, as the message names it.
-   */
+  // Prepares error text for a span status or event: as it is when sensitive
+  // data is recorded, otherwise without the addresses and phone numbers it
+  // names, such as the recipient of an SMTP rejection, nor the recipient of
+  // the message of a channel it is about, as the message names it.
   describeError(text, message) {
     return this.recordSensitiveData ? text : redactMessageRecipient(text, message);
   }

@@ -8,14 +8,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 
 const MAX_CALLBACK = 100;
 
-/**
- * Resolves the options of the Vonage transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Vonage transport.
 const createVonageConfig = (config = {}) => {
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'VonageTransport'),

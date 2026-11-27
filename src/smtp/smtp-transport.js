@@ -40,102 +40,51 @@ const { RefusalError } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
 const { timerMs } = require('../internal/sleep.js');
 
-/**
- * SMTP transport implementation for sending emails via SMTP protocol.
- *
- * This transport provides efficient email delivery with connection pooling,
- * support for authentication, TLS/SSL encryption, and batch sending capabilities.
- *
- * @example
- * ```typescript
- * import { SmtpTransport } from '@alexify/mailer/smtp';
- *
- * // Automatic resource cleanup with using statement
- * await using transport = new SmtpTransport({
- *   host: 'smtp.gmail.com',
- *   port: 465,
- *   secure: true, // Use TLS from start
- *   auth: {
- *     user: 'user@gmail.com',
- *     pass: 'app-password'
- *   }
- * });
- *
- * const receipt = await transport.send(message);
- * // Connections are automatically closed here
- *
- * // Or manual management
- * const transport2 = new SmtpTransport(config);
- * try {
- *   await transport2.send(message);
- * } finally {
- *   await transport2.closeAllConnections();
- * }
- * ```
- */
+// SMTP transport implementation for sending emails via SMTP protocol.
+//
+// This transport provides efficient email delivery with connection pooling,
+// support for authentication, TLS/SSL encryption, and batch sending capabilities.
 class SmtpTransport {
   id = 'smtp';
 
-  /**
-   * The SMTP configuration used by this transport.
-   */
+  // The SMTP configuration used by this transport.
   config;
 
-  /**
-   * The maximum number of SMTP connections this transport may have open at
-   * once.  The limit covers connections that are being established,
-   * connections that are currently sending, and idle connections retained for
-   * reuse, so it holds whether or not pooling is enabled.  A caller that needs
-   * a connection while the limit is reached waits until one becomes available.
-   * `Infinity` leaves the number of connections unbounded.
-   */
+  // The maximum number of SMTP connections this transport may have open at
+  // once.  The limit covers connections that are being established,
+  // connections that are currently sending, and idle connections retained for
+  // reuse, so it holds whether or not pooling is enabled.  A caller that needs
+  // a connection while the limit is reached waits until one becomes available.
+  // `Infinity` leaves the number of connections unbounded.
   poolSize;
 
-  /**
-   * Idle connections retained for reuse.  Every connection in here also counts
-   * towards {@link openConnectionCount}, so the pool can never grow past
-   * {@link poolSize}.
-   */
+  // Idle connections retained for reuse.  Every connection in here also counts
+  // towards openConnectionCount, so the pool can never grow past
+  // poolSize.
   connectionPool = [];
 
-  /**
-   * The number of connections this transport currently owns: connections being
-   * established, connections checked out by a caller, and idle connections in
-   * {@link connectionPool}.  Never exceeds {@link poolSize}.
-   */
+  // The number of connections this transport currently owns: connections being
+  // established, connections checked out by a caller, and idle connections in
+  // connectionPool.  Never exceeds poolSize.
   openConnectionCount = 0;
 
-  /**
-   * Callers waiting for a connection to become available, in arrival order.
-   */
+  // Callers waiting for a connection to become available, in arrival order.
   // Callers waiting for a slot, oldest first: a Set keeps the order of
   // insertion and drops an aborted waiter without a scan.
   capacityWaiters = new Set();
 
-  /** The current shutdown barrier; new callers wait until it completes. */
+  // The current shutdown barrier; new callers wait until it completes.
   closing;
   pendingAcquisitions = 0;
   onDrained;
 
-  /**
-   * A token manager shared across all pooled connections, present only when the
-   * configured authentication uses OAuth 2.0.  Sharing it ensures the
-   * refresh-token exchange happens at most once per token lifetime instead of
-   * once per connection.
-   */
+  // A token manager shared across all pooled connections, present only when the
+  // configured authentication uses OAuth 2.0.  Sharing it ensures the
+  // refresh-token exchange happens at most once per token lifetime instead of
+  // once per connection.
   tokenManager;
 
-  /**
-   * Creates a new SMTP transport instance.
-   *
-   * @param config SMTP configuration including server details, authentication,
-   *               and options.
-   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if `config.poolSize` is
-   *                        neither a positive integer nor `Infinity`.
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the DKIM configuration
-   *                     is invalid, or a PEM key of it cannot be read (unless it
-   *                     sends unsigned), or another option is invalid.
-   */
+  // Creates a new SMTP transport instance.
   constructor(config) {
     checkDkimConfig(config.dkim);
     checkDkimKeys(config.dkim);
@@ -169,35 +118,21 @@ class SmtpTransport {
         : undefined;
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Checks a fresh SMTP connection, TLS policy, and configured authentication
-   * without sending mail. Uses the shared connection limit and closes the
-   * verification connection afterward, even when pooling is enabled.
-   * Success does not guarantee acceptance of a sender, recipient, or message.
-   * @param options Optional cancellation signal, including while waiting for capacity.
-   * @returns A promise that resolves after successful verification and cleanup.
-   * @throws {SmtpResponseError} If greeting, EHLO/HELO, or STARTTLS is rejected.
-   * @throws {SmtpAuthError} If authentication fails.
-   * @throws {Error} If a connection, TLS, or timeout error occurs.
-   * @throws The caller's abort reason if cancelled.
-   */
+  // Checks a fresh SMTP connection, TLS policy, and configured authentication
+  // without sending mail. Uses the shared connection limit and closes the
+  // verification connection afterward, even when pooling is enabled.
+  // Success does not guarantee acceptance of a sender, recipient, or message.
   async verify(options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
@@ -214,34 +149,10 @@ class SmtpTransport {
     signal?.throwIfAborted();
   }
 
-  /**
-   * Sends a single email message via SMTP.
-   *
-   * This method converts the message to SMTP format, establishes a connection
-   * to the SMTP server, sends the message, and returns a receipt with the result.
-   *
-   * @example
-   * ```typescript
-   * const receipt = await transport.send({
-   *   sender: { address: 'from@example.com' },
-   *   recipients: [{ address: 'to@example.com' }],
-   *   subject: 'Hello',
-   *   content: { text: 'Hello World!' }
-   * });
-   *
-   * if (receipt.successful) {
-   *   console.log('Message sent with ID:', receipt.messageId);
-   * }
-   * ```
-   *
-   * @param message The email message to send.
-   * @param options Optional SMTP envelope, delivery status, and cancellation
-   *                settings.
-   * @returns A promise that resolves to a receipt indicating success or
-   *          failure.
-   * @throws {DOMException} If the operation is aborted through
-   *                        `options.signal`.
-   */
+  // Sends a single email message via SMTP.
+  //
+  // This method converts the message to SMTP format, establishes a connection
+  // to the SMTP server, sends the message, and returns a receipt with the result.
   async send(message, options) {
     options?.signal?.throwIfAborted();
 
@@ -287,14 +198,8 @@ class SmtpTransport {
     }
   }
 
-  /**
-   * Delivers serialized MIME unchanged, apart from SMTP dot-stuffing.
-   * Configured DKIM signing and message composition are bypassed.
-   * @param message Original MIME bytes and explicit delivery envelope.
-   * @param options Optional DSN and cancellation settings.
-   * @returns An SMTP receipt, including any rejected recipients.
-   * @throws {Error} If cancellation is requested.
-   */
+  // Delivers serialized MIME unchanged, apart from SMTP dot-stuffing.
+  // Configured DKIM signing and message composition are bypassed.
   async sendRaw(message, options) {
     if (message?.content instanceof Promise) message.content.catch(() => {});
     options?.signal?.throwIfAborted();
@@ -326,36 +231,11 @@ class SmtpTransport {
     }
   }
 
-  /**
-   * Sends multiple email messages efficiently using a single SMTP connection.
-   *
-   * This method is optimized for bulk email sending by reusing a single SMTP
-   * connection for all messages, which significantly improves performance
-   * compared to sending each message individually.
-   *
-   * @example
-   * ```typescript
-   * const messages = [
-   *   { subject: 'Message 1', recipients: [{ address: 'user1@example.com' }], ... },
-   *   { subject: 'Message 2', recipients: [{ address: 'user2@example.com' }], ... }
-   * ];
-   *
-   * for await (const receipt of transport.sendMany(messages)) {
-   *   if (receipt.successful) {
-   *     console.log('Sent:', receipt.messageId);
-   *   } else {
-   *     console.error('Failed:', receipt.errorMessages);
-   *   }
-   * }
-   * ```
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional SMTP envelope, delivery status, and cancellation
-   *                settings.
-   * @returns An async iterable of receipts, one for each message.
-   * @throws {DOMException} If the operation is aborted through
-   *                        `options.signal`.
-   */
+  // Sends multiple email messages efficiently using a single SMTP connection.
+  //
+  // This method is optimized for bulk email sending by reusing a single SMTP
+  // connection for all messages, which significantly improves performance
+  // compared to sending each message individually.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 
@@ -447,17 +327,9 @@ class SmtpTransport {
     }
   }
 
-  /**
-   * Checks out a connection, waiting when {@link poolSize} connections are
-   * already open.  The returned connection holds one of those slots until it is
-   * handed back through {@link returnConnection} or {@link discardConnection}.
-   *
-   * @param signal Signal that cancels the wait for a free connection.
-   * @param fresh Whether setup must run on a new connection.
-   * @returns A connection ready to send.
-   * @throws {DOMException} If `signal` is aborted before a connection is
-   *                        obtained.
-   */
+  // Checks out a connection, waiting when poolSize connections are
+  // already open.  The returned connection holds one of those slots until it is
+  // handed back through returnConnection or discardConnection.
   async getConnection(signal, fresh = false) {
     signal?.throwIfAborted();
     while (this.closing !== undefined) {
@@ -532,15 +404,9 @@ class SmtpTransport {
     }
   }
 
-  /**
-   * Takes an idle connection from the pool, reset and ready to send, or gives
-   * `undefined` when none is left.  One that went stale while idle, or fails
-   * its reset, is closed and gives its slot back.
-   *
-   * @param signal Signal that cancels the reset.
-   * @returns A connection ready to send, or `undefined`.
-   * @throws The reason of `signal` if it aborts during a reset.
-   */
+  // Takes an idle connection from the pool, reset and ready to send, or gives
+  // `undefined` when none is left.  One that went stale while idle, or fails
+  // its reset, is closed and gives its slot back.
   async takePooledConnection(signal) {
     let pooled = this.connectionPool.pop();
     while (pooled !== undefined) {
@@ -567,7 +433,7 @@ class SmtpTransport {
     return undefined;
   }
 
-  /** Establishes a connection using a slot already owned by this acquisition. */
+  // Establishes a connection using a slot already owned by this acquisition.
   async setupReservedConnection(signal) {
     let connection = null;
     try {
@@ -583,14 +449,8 @@ class SmtpTransport {
     }
   }
 
-  /**
-   * Waits until {@link wakeCapacityWaiter} reports that a connection or a free
-   * slot may be available.
-   *
-   * @param signal Signal that cancels the wait.
-   * @returns A promise that resolves when the caller should retry.
-   * @throws {DOMException} If `signal` is aborted while waiting.
-   */
+  // Waits until wakeCapacityWaiter reports that a connection or a free
+  // slot may be available.
   waitForCapacity(signal) {
     // A slot held by a send that never ends (a sendMany() whose reader went
     // away) would strand every waiter: the wait ends at the connection
@@ -627,7 +487,7 @@ class SmtpTransport {
     });
   }
 
-  /** Wakes the caller that has been waiting longest, if there is one. */
+  // Wakes the caller that has been waiting longest, if there is one.
   wakeCapacityWaiter() {
     const waiter = this.capacityWaiters.values().next().value;
     if (waiter === undefined) return;
@@ -635,10 +495,8 @@ class SmtpTransport {
     waiter.resolve();
   }
 
-  /**
-   * Gives up the slot held by a connection that is no longer open, letting a
-   * waiting caller take its place.
-   */
+  // Gives up the slot held by a connection that is no longer open, letting a
+  // waiting caller take its place.
   releaseConnectionSlot() {
     this.openConnectionCount--;
     this.wakeCapacityWaiter();
@@ -702,11 +560,9 @@ class SmtpTransport {
     await connection.authenticate(signal);
   }
 
-  /**
-   * Hands a connection back after a successful send, either retaining it for
-   * reuse or closing it.  Either way the slot it occupies is passed on to a
-   * waiting caller.
-   */
+  // Hands a connection back after a successful send, either retaining it for
+  // reuse or closing it.  Either way the slot it occupies is passed on to a
+  // waiting caller.
   async returnConnection(connection) {
     if (
       !connection.usable ||
@@ -732,9 +588,7 @@ class SmtpTransport {
     this.wakeCapacityWaiter();
   }
 
-  /**
-   * Closes a connection without giving up the caller's reserved slot.
-   */
+  // Closes a connection without giving up the caller's reserved slot.
   async closeConnection(connection, signal) {
     try {
       await connection.quit(signal);
@@ -743,33 +597,23 @@ class SmtpTransport {
     }
   }
 
-  /** Closes a connection and releases its slot exactly once. */
+  // Closes a connection and releases its slot exactly once.
   async discardConnection(connection, signal) {
     await this.closeConnection(connection, signal);
     this.releaseConnectionSlot();
   }
 
-  /**
-   * Closes idle connections and drains sends and verification admitted before
-   * this call.
-   *
-   * Resolves once those sends have released their connections and all their
-   * sockets have closed.  Delivery is not interrupted, including sends waiting
-   * for capacity or connection setup.  A started `sendMany()` iteration must
-   * finish or be returned by its consumer before shutdown can complete.
-   *
-   * Concurrent close calls share the shutdown. New sends and verification wait for it to
-   * finish (and can cancel that wait through their abort signal); the transport
-   * can be reused afterward.
-   *
-   * @returns A promise that resolves after the admitted work is drained.
-   *
-   * @example
-   * ```typescript
-   * // At application shutdown
-   * await transport.closeAllConnections();
-   * ```
-   */
+  // Closes idle connections and drains sends and verification admitted before
+  // this call.
+  //
+  // Resolves once those sends have released their connections and all their
+  // sockets have closed.  Delivery is not interrupted, including sends waiting
+  // for capacity or connection setup.  A started `sendMany()` iteration must
+  // finish or be returned by its consumer before shutdown can complete.
+  //
+  // Concurrent close calls share the shutdown. New sends and verification wait for it to
+  // finish (and can cancel that wait through their abort signal); the transport
+  // can be reused afterward.
   async closeAllConnections() {
     if (this.closing !== undefined) return this.closing;
 
@@ -793,22 +637,12 @@ class SmtpTransport {
     await closing;
   }
 
-  /**
-   * Implements AsyncDisposable interface for automatic resource cleanup.
-   *
-   * This method is called automatically when using the `using` keyword,
-   * ensuring that all SMTP connections are properly closed when the
-   * transport goes out of scope.  Like {@link closeAllConnections}, it waits
-   * for admitted sends and started batch iterations to release their connections.
-   *
-   * @example
-   * ```typescript
-   * // Automatic cleanup with using statement
-   * await using transport = new SmtpTransport(config);
-   * await transport.send(message);
-   * // Connections are automatically closed here
-   * ```
-   */
+  // Implements AsyncDisposable interface for automatic resource cleanup.
+  //
+  // This method is called automatically when using the `using` keyword,
+  // ensuring that all SMTP connections are properly closed when the
+  // transport goes out of scope.  Like closeAllConnections, it waits
+  // for admitted sends and started batch iterations to release their connections.
   async [Symbol.asyncDispose]() {
     await this.closeAllConnections();
   }

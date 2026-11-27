@@ -32,15 +32,7 @@ const STANDARD_HEADERS = new Set([
 
 const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
-/**
- * Converts an Upyo message to Lettermint API JSON format.
- *
- * @param message The Upyo message to convert.
- * @param config The resolved Lettermint configuration.
- * @returns JSON object ready for Lettermint API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RefusalError} If the message has more than one tag, or `scheduledAt`.
- */
+// Converts an Upyo message to Lettermint API JSON format.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Lettermint');
   refuseScheduledAt(message, 'lettermint');
@@ -153,12 +145,7 @@ const isStandardHeader = (headerName) => {
   return STANDARD_HEADERS.has(headerName.toLowerCase());
 };
 
-/**
- * Generates a random idempotency key for request deduplication.
- *
- * @param generator Optional generator of the application.
- * @returns A unique string suitable for use as an idempotency key.
- */
+// Generates a random idempotency key for request deduplication.
 const generateIdempotencyKey = (generator) => generateId('idempotency-key', generator);
 
 module.exports = { convertMessage, generateIdempotencyKey };

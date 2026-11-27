@@ -170,17 +170,7 @@ const bodyOf = (fields, files) => {
   return form;
 };
 
-/**
- * The call of the Bot API that sends a message of Telegram.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration: `parseMode`.
- * @param signal Cancels the read of its media.
- * @returns `{ method, body }`.
- * @throws {InvalidMessageError} If Telegram would refuse it.
- * @throws {RefusalError} If it holds what Telegram cannot send.
- * @internal
- */
+// The call of the Bot API that sends a message of Telegram.
 const convertMessage = async (message, config, signal) => {
   if (message.channel !== 'telegram') {
     throw unsupported(

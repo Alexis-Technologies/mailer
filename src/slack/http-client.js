@@ -60,12 +60,8 @@ const ERRORS = new Map([
 ]);
 const RETRYABLE = new Set(['rate-limit', 'service-unavailable']);
 
-/**
- * The category of an `error` of Slack: `{ category, retryable, code,
- * unknown }`, `unknown` when Slack may have posted the message.
- *
- * @internal
- */
+// The category of an `error` of Slack: `{ category, retryable, code,
+// unknown }`, `unknown` when Slack may have posted the message.
 const classifySlackError = (error, status) => {
   const named = typeof error === 'string' ? ERRORS.get(error) : undefined;
   let category = named;
@@ -99,12 +95,8 @@ const webhookRejection = (response, text, attempt) => {
   });
 };
 
-/**
- * The clients of Slack: the Web API with the token of the bot, and the
- * incoming webhook, its URL the credential.
- *
- * @internal
- */
+// The clients of Slack: the Web API with the token of the bot, and the
+// incoming webhook, its URL the credential.
 const createSlackClient = (config) => {
   const isApi = (url) => url.startsWith(`${config.baseUrl}/`);
   const client = createApiClient(config, {
@@ -132,7 +124,7 @@ const createSlackClient = (config) => {
   return {
     ...client,
     urlOf: (method) => `${config.baseUrl}/${method}`,
-    /** Calls a method of the Web API with a body of JSON. */
+    // Calls a method of the Web API with a body of JSON.
     call: (method, body, options) =>
       client.request({
         url: `${config.baseUrl}/${method}`,
@@ -141,7 +133,7 @@ const createSlackClient = (config) => {
         signal: options?.signal,
         onRetry: options?.onRetry,
       }),
-    /** Posts to the incoming webhook, whose answer is `ok` in plain text. */
+    // Posts to the incoming webhook, whose answer is `ok` in plain text.
     post: (body, options) =>
       webhook.request({
         url: config.webhookUrl,

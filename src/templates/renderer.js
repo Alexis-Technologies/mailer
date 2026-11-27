@@ -368,18 +368,7 @@ const inTime = (config, checked, rendering) => {
   });
 };
 
-/**
- * Makes a renderer of templates by name.
- *
- * @param options `engine` or `engines`, `loader`, `partials`, `layout`,
- * `globals`, `defaultLocale`, `variantName`, `frontMatter` (true),
- * `inlineCss`, `autoText` (true), `cache` (true, or `{ maxEntries }`),
- * `maxIncludes` (10000), `maxIncludeDepth` (32) and `maxOutputBytes`
- * (10 MiB).
- * @returns The renderer: `render({ template, context, locale })` and
- * `clear()`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a renderer of templates by name.
 const createTemplateRenderer = (options = {}) => {
   const config = createRendererConfig(options);
   const makeIncludes = (signal) =>

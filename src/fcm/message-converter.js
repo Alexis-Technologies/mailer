@@ -80,16 +80,7 @@ const platformsOf = (message, now, silent) => {
   return platforms;
 };
 
-/**
- * The body of messages:send of a push.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration: `now`.
- * @returns `{ message }`.
- * @throws {InvalidMessageError} If FCM would refuse it.
- * @throws {RefusalError} If it holds what FCM cannot send.
- * @internal
- */
+// The body of messages:send of a push.
 const convertMessage = (message, config) => {
   if (message.channel !== 'push') {
     throw unsupported(`the transport sends pushes, not messages of ${message.channel ?? 'email'}.`);

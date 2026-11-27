@@ -35,23 +35,14 @@ const failureOf = (error) => {
   return providerFailure('brevo', error);
 };
 
-/**
- * A transport over the transactional email API of Brevo (formerly
- * Sendinblue).
- */
+// A transport over the transactional email API of Brevo (formerly
+// Sendinblue).
 class BrevoTransport extends ProviderTransport {
   constructor(config) {
     super('brevo', config, createBrevoConfig, createBrevoClient);
   }
 
-  /**
-   * Sends one message with `/v3/smtp/email`.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with Brevo's messageId.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `/v3/smtp/email`.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'brevo',
@@ -67,12 +58,7 @@ class BrevoTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Verifies the API key by reading its account (`GET /v3/account`).
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Brevo refuses the key or cannot be reached.
-   */
+  // Verifies the API key by reading its account (`GET /v3/account`).
   verify(options) {
     return verifyByGet(this, 'Brevo', `${this.config.baseUrl}/v3/account`, options);
   }

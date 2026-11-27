@@ -13,17 +13,8 @@ const { RefusalError } = require('./refusal.js');
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
-/**
- * Reads a raw message into one buffer, its lines checked as they are read,
- * and its envelope with domains as A-labels.
- *
- * @param message The raw message.
- * @param signal Cancels the read.
- * @returns `{ envelope, bytes }`.
- * @throws {RawMessageValidationError} If the envelope or the content is
- * invalid.
- * @internal
- */
+// Reads a raw message into one buffer, its lines checked as they are read,
+// and its envelope with domains as A-labels.
 const readRawMessage = async (message, signal) => {
   const plan = createRawMessagePlan(message);
   const chunks = [];
@@ -40,30 +31,15 @@ const readRawMessage = async (message, signal) => {
   return { envelope: { from, to }, bytes: joinChunks(chunks, size) };
 };
 
-/**
- * The receipt of a raw message that is invalid, or `undefined` for another
- * error.
- *
- * @param provider The transport.
- * @param error What was thrown.
- * @returns A non-retryable `validation` receipt, or `undefined`.
- * @internal
- */
+// The receipt of a raw message that is invalid, or `undefined` for another
+// error.
 const rawMessageFailure = (provider, error) =>
   error instanceof RawMessageValidationError
     ? createFailedReceipt(error.message, { provider, category: 'validation', retryable: false })
     : undefined;
 
-/**
- * The text of a raw message, for an API that takes it as a JSON string.  Bytes
- * that are not UTF-8 are refused as `unsupported`: SMTP sends them as they are.
- *
- * @param bytes The bytes of the message.
- * @param label The provider's name, for the error.
- * @returns The text.
- * @throws {RefusalError} If the bytes are not UTF-8.
- * @internal
- */
+// The text of a raw message, for an API that takes it as a JSON string.  Bytes
+// that are not UTF-8 are refused as `unsupported`: SMTP sends them as they are.
 const rawMessageText = (bytes, label) => {
   try {
     return UTF8.decode(bytes);

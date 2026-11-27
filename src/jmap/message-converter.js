@@ -6,11 +6,7 @@ const { toAsciiAddress } = require('../core/address.js');
 const { parseMessageId } = require('../core/message-id.js');
 const { MailerRangeError, MailerTypeError } = require('../core/errors.js');
 
-/**
- * Formats an Upyo Address to JMAP email address format.
- * @param address The Upyo address to format.
- * @returns The JMAP email address object.
- */
+// Formats an Upyo Address to JMAP email address format.
 const formatAddress = (address) => {
   const result = {
     email: toAsciiAddress(address.address),
@@ -23,11 +19,7 @@ const formatAddress = (address) => {
   return result;
 };
 
-/**
- * Gets priority headers based on message priority.
- * @param priority The message priority.
- * @returns Array of JMAP headers for priority, or empty array for normal.
- */
+// Gets priority headers based on message priority.
 const getPriorityHeaders = (priority) => {
   switch (priority) {
     case 'high':
@@ -45,15 +37,13 @@ const getPriorityHeaders = (priority) => {
   }
 };
 
-/**
- * Header field names that must not be written as a raw header property.
- *
- * RFC 8621 §4.6 forbids two properties representing the same header field, and
- * the `Email` here already carries a structured property for each of these.
- * `Bcc` matters most: it travels in the submission envelope, so writing it into
- * the message would disclose recipients meant to stay hidden.  `Content-*`
- * belongs on an `EmailBodyPart` rather than on the `Email`.
- */
+// Header field names that must not be written as a raw header property.
+//
+// RFC 8621 §4.6 forbids two properties representing the same header field, and
+// the `Email` here already carries a structured property for each of these.
+// `Bcc` matters most: it travels in the submission envelope, so writing it into
+// the message would disclose recipients meant to stay hidden.  `Content-*`
+// belongs on an `EmailBodyPart` rather than on the `Email`.
 const structuredHeaders = new Set([
   'bcc',
   'cc',
@@ -64,16 +54,8 @@ const structuredHeaders = new Set([
   'to',
 ]);
 
-/**
- * Extracts the custom headers of a message, dropping those the `Email` object
- * expresses through a structured property of its own.
- *
- * @param message The message to extract headers from.
- * @returns Array of JMAP headers.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a header value
- * contains a carriage return or line feed, which would forge further header
- * fields.
- */
+// Extracts the custom headers of a message, dropping those the `Email` object
+// expresses through a structured property of its own.
 const extractCustomHeaders = (message) => {
   const headers = [];
 
@@ -96,12 +78,7 @@ const extractCustomHeaders = (message) => {
   return headers;
 };
 
-/**
- * Builds body structure for the message content.
- * @param message The message to build body structure for.
- * @param uploadedBlobs Map of each attachment to its blobId.
- * @returns Object containing bodyStructure and bodyValues.
- */
+// Builds body structure for the message content.
 const buildBodyStructure = (message, uploadedBlobs) => {
   const bodyValues = {};
   const parts = [];
@@ -169,13 +146,7 @@ const buildBodyStructure = (message, uploadedBlobs) => {
   return { bodyStructure, bodyValues };
 };
 
-/**
- * Builds the part of the bodies of a message.
- * @param parts The parts of the text, HTML and calendar bodies the message has.
- * @param bodyValues The body values, which gain an empty text for a message
- * with no body.
- * @returns The one part, a multipart/alternative of several, or an empty text.
- */
+// Builds the part of the bodies of a message.
 const buildContentPart = (parts, bodyValues) => {
   // Simple single-part message
   if (parts.length === 1) return parts[0];
@@ -186,12 +157,7 @@ const buildContentPart = (parts, bodyValues) => {
   return { partId: 'text', type: 'text/plain; charset=utf-8' };
 };
 
-/**
- * Build inline attachment parts from uploaded blobs.
- * @param attachments Array of attachments from the message.
- * @param uploadedBlobs Map of each attachment to its blobId.
- * @returns Array of JmapBodyPart for inline attachments.
- */
+// Build inline attachment parts from uploaded blobs.
 const buildInlineAttachmentParts = (attachments, uploadedBlobs) => {
   const parts = [];
 
@@ -213,12 +179,7 @@ const buildInlineAttachmentParts = (attachments, uploadedBlobs) => {
   return parts;
 };
 
-/**
- * Build regular attachment parts from uploaded blobs.
- * @param attachments Array of attachments from the message.
- * @param uploadedBlobs Map of each attachment to its blobId.
- * @returns Array of JmapBodyPart for regular attachments.
- */
+// Build regular attachment parts from uploaded blobs.
 const buildAttachmentParts = (attachments, uploadedBlobs) => {
   const parts = [];
 
@@ -239,18 +200,7 @@ const buildAttachmentParts = (attachments, uploadedBlobs) => {
   return parts;
 };
 
-/**
- * Converts an Upyo Message to JMAP Email/set create format.
- * @param message The Upyo message to convert.
- * @param draftMailboxId The mailbox ID to store the draft in.
- * @param uploadedBlobs Map of each attachment to its blobId.
- * @returns The JMAP Email/set create object.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries
- * an invalid message identifier or date, or a header value containing a
- * carriage return or line feed.
- * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` if the year of the date is
- * outside what an RFC 3339 date-time can express.
- */
+// Converts an Upyo Message to JMAP Email/set create format.
 const convertMessage = (message, draftMailboxId, uploadedBlobs) => {
   const { bodyStructure, bodyValues } = buildBodyStructure(message, uploadedBlobs);
 
@@ -305,23 +255,14 @@ const checkMessageIds = (ids) => {
   return checked;
 };
 
-/**
- * Works out the identity and threading properties of an `Email` from the typed
- * fields of a message.
- *
- * A field the message leaves unset is not owned, so a header supplied through
- * {@link Message.headers} still reaches the server, and the server falls back
- * to generating an identifier and a date of its own.  A threading field set to
- * an empty list is owned but writes no property, which suppresses such a
- * header.
- *
- * @param message The message being converted.
- * @returns The properties to set, and the field names the message owns.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a message identifier
- * is invalid, or the date is not a valid one.
- * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` if the year of the date is
- * outside what an RFC 3339 date-time can express.
- */
+// Works out the identity and threading properties of an `Email` from the typed
+// fields of a message.
+//
+// A field the message leaves unset is not owned, so a header supplied through
+// Message.headers still reaches the server, and the server falls back
+// to generating an identifier and a date of its own.  A threading field set to
+// an empty list is owned but writes no property, which suppresses such a
+// header.
 const resolveIdentity = (message) => {
   const owned = new Set();
   const properties = {};
@@ -354,17 +295,10 @@ const resolveIdentity = (message) => {
   return { properties, owned };
 };
 
-/**
- * Checks a message identifier a message carries.
- *
- * `createMessage()` validates these, but `Message` is a structural type that a
- * caller can build without it.
- *
- * @param id The identifier to check.
- * @returns The identifier, unchanged.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value is not a
- * valid message identifier.
- */
+// Checks a message identifier a message carries.
+//
+// `createMessage()` validates these, but `Message` is a structural type that a
+// caller can build without it.
 const checkMessageId = (id) => {
   const parsed = parseMessageId(id);
   if (parsed === undefined) {
@@ -375,19 +309,10 @@ const checkMessageId = (id) => {
   return parsed;
 };
 
-/**
- * Formats a date as the RFC 3339 date-time JMAP calls a `Date`.
- *
- * RFC 8620 §1.4 omits a fractional-seconds part that is zero, which
- * `Date.toISOString()` always writes.
- *
- * @param date The date to format.
- * @returns The formatted date.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the date is not a
- * valid one.
- * @throws {MailerRangeError} `ALX_ERR_UNSUPPORTED` if its year cannot be
- * written as four digits.
- */
+// Formats a date as the RFC 3339 date-time JMAP calls a `Date`.
+//
+// RFC 8620 §1.4 omits a fractional-seconds part that is zero, which
+// `Date.toISOString()` always writes.
 const formatSentAt = (date) => {
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   if (Number.isNaN(time)) {

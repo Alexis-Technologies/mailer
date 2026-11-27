@@ -530,18 +530,7 @@ const viewOf = (entry, now) => {
   return view;
 };
 
-/**
- * Makes a queue in memory: a driver, and what it holds.
- *
- * @param options `now`, `sleep`, `leaseMilliseconds` (60000),
- * `pollIntervalMilliseconds` (1000), `maxJobs` (100000), `retainFinished`
- * (10000), `dedupeWindowSeconds` (a day), `retainFailedSeconds` (a week),
- * `retainData` ('failed'), `fairness` ('none', or 'tenant' for the tenants'
- * jobs in turn), `logger`.
- * @returns The driver, with `source`, `list()`, `get(id)`, `drain()`,
- * `wake()`, `resume()`, `stats()`, `failed()` and `retryFailed(id)`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a queue in memory: a driver, and what it holds.
 const createMemoryQueue = (options = {}) => {
   const config = {
     now: checkOptionalFunction(options.now, 'now') ?? Date.now,

@@ -111,7 +111,7 @@ const isRequestRejection = (error) => {
   }
 };
 
-/** Uploads, imports, then submits exactly once; uncertain submission must not be retried. @internal */
+// Uploads, imports, then submits exactly once; uncertain submission must not be retried. @internal
 const deliverRawMessage = async (
   config,
   session,
@@ -147,12 +147,8 @@ const deliverRawMessage = async (
   }
 };
 
-/**
- * Imports the uploaded blob into the drafts mailbox, or finds the Email the
- * server already holds for it.
- *
- * @returns The id of the Email, or the receipt of a failure.
- */
+// Imports the uploaded blob into the drafts mailbox, or finds the Email the
+// server already holds for it.
 const importRawEmail = async (execute, accountId, draftsMailboxId, blobId) => {
   const imported = methodResult(
     await execute({
@@ -222,12 +218,7 @@ const existingEmailId = async (execute, accountId, existingId, blobId) => {
   return existingId;
 };
 
-/**
- * Submits the imported Email once with the envelope of the plan.
- *
- * @returns The receipt of the submission.
- * @throws {JmapApiError} If the server answers without a submission id.
- */
+// Submits the imported Email once with the envelope of the plan.
 const submitRawEmail = async (execute, accountId, emailId, identityId, envelope) => {
   const rcptTo = [];
   for (const email of envelope.to) rcptTo.push({ email: toAsciiAddress(email) });
@@ -299,7 +290,7 @@ const rawDeliveryFailure = (error, stage) => {
   );
 };
 
-/** Validates raw discovery responses before accepting delivery identifiers. @internal */
+// Validates raw discovery responses before accepting delivery identifiers. @internal
 const rawDiscoveryResult = (response, method, accountId) => {
   const result = methodResult(response, method, 'c0', accountId);
   if (result.name === 'error') {

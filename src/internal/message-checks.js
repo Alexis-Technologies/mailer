@@ -11,11 +11,7 @@ const throwTypeError = (message) => {
   throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
-/**
- * Whether a text holds a control character (C0 or DEL).
- *
- * @internal
- */
+// Whether a text holds a control character (C0 or DEL).
 const hasControl = (text) => {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
@@ -24,15 +20,8 @@ const hasControl = (text) => {
   return false;
 };
 
-/**
- * Checks when a message is to be sent and copies it, so that a later
- * mutation of the caller's `Date` cannot change what a retry sends.
- *
- * @param date The date, if any.
- * @returns A copy of the date, or `undefined` if none was given.
- * @throws {TypeError} If it is not a valid `Date`.
- * @internal
- */
+// Checks when a message is to be sent and copies it, so that a later
+// mutation of the caller's `Date` cannot change what a retry sends.
 const checkScheduledAt = (date) => {
   if (date === undefined || date === null) return undefined;
   const time = date instanceof Date ? date.getTime() : Number.NaN;
@@ -50,16 +39,7 @@ const METADATA_KEY = /^[A-Za-z0-9_.-]{1,128}$/;
 const MAX_METADATA_KEYS = 64;
 const MAX_METADATA_VALUE = 1024;
 
-/**
- * Checks the metadata of a message and copies it into a frozen dictionary.
- *
- * @param metadata The metadata, if any.
- * @returns The copy, or `undefined` if none was given.
- * @throws {TypeError} If it is not an object of at most 64 keys of
- * `[A-Za-z0-9_.-]`, each a string of at most 1024 characters without
- * control characters.
- * @internal
- */
+// Checks the metadata of a message and copies it into a frozen dictionary.
 const checkMetadata = (metadata) => {
   if (metadata === undefined || metadata === null) return undefined;
   if (typeof metadata !== 'object' || Array.isArray(metadata)) {
@@ -87,19 +67,8 @@ const checkMetadata = (metadata) => {
 
 const MAX_KEY_LENGTH = 256;
 
-/**
- * Checks a key of a message or a job, such as its tenant or its idempotency
- * key: what a store keys a job by and a log writes as it is.
- *
- * @param value The key, if any.
- * @param name How the error names it.
- * @param code The code of the error: `ALX_ERR_INVALID_MESSAGE`, a key of a
- * message, by default.
- * @returns The key.
- * @throws {MailerTypeError} If it is not a string of 1 to 256 characters
- * without control characters.
- * @internal
- */
+// Checks a key of a message or a job, such as its tenant or its idempotency
+// key: what a store keys a job by and a log writes as it is.
 const checkKey = (value, name, code = 'ALX_ERR_INVALID_MESSAGE') => {
   if (value === undefined) return undefined;
   if (

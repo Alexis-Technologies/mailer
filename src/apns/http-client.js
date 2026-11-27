@@ -72,12 +72,8 @@ const refusalReasonOf = async (response) => {
   }
 };
 
-/**
- * The category of a refusal of APNs: by its reason, then its status.  An
- * expired token is retried, with a new one.
- *
- * @internal
- */
+// The category of a refusal of APNs: by its reason, then its status.  An
+// expired token is retried, with a new one.
 const classifyApns = (status, json) => {
   const reason = reasonOf(json);
   const category =
@@ -90,11 +86,7 @@ const classifyApns = (status, json) => {
   };
 };
 
-/**
- * The client of the pushes of a team, over HTTP/2 unless `fetch` is given.
- *
- * @internal
- */
+// The client of the pushes of a team, over HTTP/2 unless `fetch` is given.
 const createApnsClient = (config) => {
   const http2 =
     config.fetch === undefined

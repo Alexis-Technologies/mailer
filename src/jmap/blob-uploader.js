@@ -17,16 +17,7 @@ const authorizationOf = (config) => {
   throw new Error('No authentication method configured');
 };
 
-/**
- * Upload a blob to the JMAP server.
- *
- * @param config - The resolved JMAP configuration
- * @param uploadUrl - The upload URL template from the session (e.g., "https://server/upload/{accountId}")
- * @param accountId - The account ID to upload to
- * @param blob - The blob or file to upload
- * @param signal - Optional abort signal
- * @returns The upload response containing the blobId
- */
+// Upload a blob to the JMAP server.
 const uploadBlob = async (config, uploadUrl, accountId, blob, signal) => {
   signal?.throwIfAborted();
 

@@ -55,16 +55,7 @@ const contextOf = (metadata) => {
   return count === 0 ? undefined : context;
 };
 
-/**
- * The body of SendTextMessage.
- *
- * @param message The SMS, of `createChannelMessage`.
- * @param config The configuration.
- * @returns The body.
- * @throws {InvalidMessageError} If the API would refuse it.
- * @throws {RefusalError} If it holds what an SMS cannot carry.
- * @internal
- */
+// The body of SendTextMessage.
 const convertMessage = (message, config) => {
   if (message.channel !== 'sms') {
     throw unsupported(`the transport sends SMS, not messages of ${message.channel ?? 'email'}.`);

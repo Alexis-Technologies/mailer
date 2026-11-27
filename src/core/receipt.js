@@ -1,12 +1,7 @@
 // Ported from upyo v0.7.0 (packages/core/src/receipt.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-/**
- * Classifies an HTTP status code for delivery error handling.
- *
- * @param statusCode The HTTP status code to classify.
- * @returns The receipt error category and retryability.
- */
+// Classifies an HTTP status code for delivery error handling.
 const classifyHttpStatus = (statusCode) => {
   if (statusCode === 401 || statusCode === 403) {
     return { category: 'auth', retryable: false };
@@ -126,15 +121,9 @@ const isCertificateCode = (code) =>
 // of its cause: "… client error (Connect): invalid peer certificate: …".
 const CERTIFICATE_TEXT = /\binvalid peer certificate\b/i;
 
-/**
- * Whether a failure is a TLS certificate refused in the handshake: by the code
- * along its causes on Node and Bun, by their text on Deno.  No retry passes
- * it, and no request went out.
- *
- * @param error The failure.
- * @returns `true` for a refused certificate.
- * @internal
- */
+// Whether a failure is a TLS certificate refused in the handshake: by the code
+// along its causes on Node and Bun, by their text on Deno.  No retry passes
+// it, and no request went out.
 const isCertificateFailure = (error) => {
   let current = error;
   for (let depth = 0; depth < 4 && current !== null && typeof current === 'object'; depth++) {
@@ -158,13 +147,8 @@ const findErrorCode = (error) => {
   return undefined;
 };
 
-/**
- * Classifies a failure: by the HTTP status it carries, then by the system
- * code along its causes, and only then by the words of its message.
- *
- * @param error The error to classify.
- * @returns The category, retryability and default code.
- */
+// Classifies a failure: by the HTTP status it carries, then by the system
+// code along its causes, and only then by the words of its message.
 const classifyReceiptError = (error) => {
   const statusCode = error !== null && typeof error === 'object' ? error.statusCode : undefined;
   if (Number.isInteger(statusCode)) {
@@ -207,13 +191,7 @@ const CHANNEL_RETRYABLE = new Map([
   ['unreachable', true],
 ]);
 
-/**
- * Creates structured information about a delivery failure.
- *
- * @param message Human-readable error message.
- * @param options Optional structured error metadata.
- * @returns A structured receipt error.
- */
+// Creates structured information about a delivery failure.
 const createReceiptError = (message, options = {}) => {
   const hasStatus = options.statusCode !== undefined && options.statusCode !== null;
   const classification = hasStatus
@@ -241,15 +219,8 @@ const createReceiptError = (message, options = {}) => {
   });
 };
 
-/**
- * Gives the structured errors of a failure and its messages, in one pass over
- * a list that mixes strings and structured errors.
- *
- * @param error A message, a structured error, or a list of either.
- * @param given Structured errors given in place of those of `error`.
- * @param errorOptions The options of the errors made from strings.
- * @returns The structured errors and the messages.
- */
+// Gives the structured errors of a failure and its messages, in one pass over
+// a list that mixes strings and structured errors.
 const describeFailure = (error, given, errorOptions) => {
   if (typeof error === 'string') {
     return { errors: given ?? [createReceiptError(error, errorOptions)], errorMessages: [error] };
@@ -279,13 +250,7 @@ const isAnyRetryable = (errors) => {
   return false;
 };
 
-/**
- * Creates a failed receipt with human-readable and structured errors.
- *
- * @param error Error message, structured error, or list of structured errors.
- * @param options Optional receipt and error metadata.
- * @returns A failed receipt.
- */
+// Creates a failed receipt with human-readable and structured errors.
 // Why a delivery is unknown: the request went and no answer came before its
 // deadline, or its connection was lost; the provider answered with a status
 // after which it may have taken the message; a 2xx could not be read; the
@@ -330,16 +295,10 @@ const createFailedReceipt = (error, options = {}) => {
   });
 };
 
-/**
- * Parses an HTTP `Retry-After` header value into milliseconds.
- *
- * A delay longer than a day is read as a day: no sender waits longer within a
- * send, and a value such as `99999999999` would otherwise mean centuries.
- *
- * @param value Header value to parse.
- * @param now Current time used when parsing HTTP dates.
- * @returns Retry delay in milliseconds, or `undefined` if invalid.
- */
+// Parses an HTTP `Retry-After` header value into milliseconds.
+//
+// A delay longer than a day is read as a day: no sender waits longer within a
+// send, and a value such as `99999999999` would otherwise mean centuries.
 const parseRetryAfter = (value, now = new Date()) => {
   if (value === undefined || value === null || value.trim() === '') return undefined;
 

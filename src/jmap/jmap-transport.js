@@ -27,18 +27,14 @@ const { certificateFailure } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
 const { timerMs } = require('../internal/sleep.js');
 
-/**
- * JMAP capabilities required for email sending.
- */
+// JMAP capabilities required for email sending.
 const JMAP_CAPABILITIES = {
   core: 'urn:ietf:params:jmap:core',
   mail: 'urn:ietf:params:jmap:mail',
   submission: 'urn:ietf:params:jmap:submission',
 };
 
-/**
- * JMAP transport for sending emails via JMAP protocol (RFC 8620/8621).
- */
+// JMAP transport for sending emails via JMAP protocol (RFC 8620/8621).
 class JmapTransport {
   id = 'jmap';
 
@@ -46,10 +42,7 @@ class JmapTransport {
   httpClient;
   cachedSession = null;
 
-  /**
-   * Creates a new JMAP transport instance.
-   * @param config The JMAP transport configuration.
-   */
+  // Creates a new JMAP transport instance.
   constructor(config) {
     this.config = createJmapConfig(config);
     this.httpClient = new JmapHttpClient(this.config);
@@ -58,34 +51,22 @@ class JmapTransport {
     this.submissionClient = new JmapHttpClient({ ...this.config, retries: 0 });
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Checks a fresh Session, the account used by send(), its drafts mailbox,
-   * and the configured or available identity without creating or sending mail.
-   * Does not read or update the session cache. Each discovery operation has
-   * config.timeout as its total budget, including response bodies and retries.
-   * Success does not guarantee acceptance of a particular sender or message.
-   * @param options Optional cancellation signal.
-   * @returns A promise that resolves when live verification succeeds.
-   * @throws {JmapApiError} If discovery, authentication, or validation fails.
-   * @throws The caller's abort reason if cancelled.
-   */
+  // Checks a fresh Session, the account used by send(), its drafts mailbox,
+  // and the configured or available identity without creating or sending mail.
+  // Does not read or update the session cache. Each discovery operation has
+  // config.timeout as its total budget, including response bodies and retries.
+  // Success does not guarantee acceptance of a particular sender or message.
   async verify(options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
@@ -168,14 +149,7 @@ class JmapTransport {
     return verificationResult(response, method, accountId);
   }
 
-  /**
-   * Sends a single email message.
-   * @param message The message to send.
-   * @param options Optional transport options.
-   * @returns A receipt indicating success or failure.
-   * @throws The abort reason or an `AbortError` when the caller aborts the
-   *         operation.
-   */
+  // Sends a single email message.
   async send(message, options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
@@ -270,15 +244,9 @@ class JmapTransport {
     }
   }
 
-  /**
-   * Uploads serialized MIME, imports it, and submits it with an explicit envelope.
-   * JMAP servers may modify imported or submitted messages, including removing
-   * Bcc. Import and submission are never retried automatically.
-   * @param message Original MIME and delivery envelope.
-   * @param options Optional cancellation signal.
-   * @returns A receipt; uncertain submission outcomes are non-retryable.
-   * @throws {Error} If cancellation is requested.
-   */
+  // Uploads serialized MIME, imports it, and submits it with an explicit envelope.
+  // JMAP servers may modify imported or submitted messages, including removing
+  // Bcc. Import and submission are never retried automatically.
   async sendRaw(message, options) {
     if (message?.content instanceof Promise) message.content.catch(() => {});
     const signal = options?.signal;
@@ -356,14 +324,7 @@ class JmapTransport {
     }
   }
 
-  /**
-   * Sends multiple messages in a single batched JMAP request.
-   * @param messages The messages to send.
-   * @param options Optional transport options.
-   * @yields Receipts for each message.
-   * @throws The abort reason or an `AbortError` when the caller aborts the
-   *         operation.
-   */
+  // Sends multiple messages in a single batched JMAP request.
   async *sendMany(messages, options) {
     const signal = options?.signal;
     // The input is read as its batches are sent, not all at once.  What every
@@ -390,15 +351,8 @@ class JmapTransport {
     }
   }
 
-  /**
-   * Sends the messages of a batch that can be sent, in runs between those
-   * it refuses, so that every receipt keeps the place of its message.
-   *
-   * @param discovered What the batches share.
-   * @param batch The messages, at most the limit of one Email/set.
-   * @param signal Cancellation signal.
-   * @returns Async iterable of receipts, one per message, in order.
-   */
+  // Sends the messages of a batch that can be sent, in runs between those
+  // it refuses, so that every receipt keeps the place of its message.
   async *sendRuns(discovered, batch, signal) {
     let start = 0;
     for (let i = 0; i < batch.length; i++) {
@@ -412,16 +366,8 @@ class JmapTransport {
     else if (start < batch.length) yield* this.sendBatch(discovered, batch.slice(start), signal);
   }
 
-  /**
-   * Discovers what every batch of a sendMany() shares: the session, the
-   * account, its drafts mailbox and its identities.
-   *
-   * @param signal Cancellation signal.
-   * @param onRetry Optional callback of each retry.
-   * @returns The `discovered` values, or the `failure` that makes the receipt
-   * of each message when discovery fails.
-   * @throws The caller's abort reason if cancelled.
-   */
+  // Discovers what every batch of a sendMany() shares: the session, the
+  // account, its drafts mailbox and its identities.
   async discoverForBatch(signal, onRetry) {
     let processingStage = 'initialization';
     try {
@@ -465,10 +411,8 @@ class JmapTransport {
     }
   }
 
-  /**
-   * Submits one batch of messages in a single Email/set and EmailSubmission/set
-   * request, yielding a receipt per message; a failure fails the batch only.
-   */
+  // Submits one batch of messages in a single Email/set and EmailSubmission/set
+  // request, yielding a receipt per message; a failure fails the batch only.
   async *sendBatch(discovered, batch, signal) {
     const { session, accountId, draftsMailboxId, identityMap } = discovered;
     let processingStage = 'attachment upload';
@@ -531,10 +475,8 @@ class JmapTransport {
     }
   }
 
-  /**
-   * The receipts of a batch that failed at `processingStage`, one per message,
-   * after the abort of the caller, which is thrown instead.
-   */
+  // The receipts of a batch that failed at `processingStage`, one per message,
+  // after the abort of the caller, which is thrown instead.
   *failBatch(error, processingStage, count, attachmentsUploadedCount, signal) {
     this.forgetSessionAfter(error);
     if (signal?.aborted) {
@@ -568,11 +510,7 @@ class JmapTransport {
     }
   }
 
-  /**
-   * Gets or refreshes the JMAP session.
-   * @param signal Optional abort signal.
-   * @returns The JMAP session.
-   */
+  // Gets or refreshes the JMAP session.
   async getSession(signal) {
     const now = Date.now();
 
@@ -610,11 +548,7 @@ class JmapTransport {
     }
   }
 
-  /**
-   * Rewrites session URLs to use the configured baseUrl.
-   * @param session The original session from the server.
-   * @returns A new session with rewritten URLs.
-   */
+  // Rewrites session URLs to use the configured baseUrl.
   rewriteSessionUrls(session) {
     const baseUrl = this.config.baseUrl;
 
@@ -638,15 +572,7 @@ class JmapTransport {
     };
   }
 
-  /**
-   * Gets the drafts mailbox ID from the session.
-   * @param session The JMAP session.
-   * @param accountId The account ID.
-   * @param signal Optional abort signal.
-   * @param strict Whether the discovery is the checked one of sendRaw().
-   * @param onRetry Optional callback of each retry.
-   * @returns The drafts mailbox ID.
-   */
+  // Gets the drafts mailbox ID from the session.
   async getDraftsMailboxId(session, accountId, signal, strict = false, onRetry = undefined) {
     const response = await this.httpClient.executeRequest(
       session.apiUrl,
@@ -690,16 +616,7 @@ class JmapTransport {
     return drafts.id;
   }
 
-  /**
-   * Gets the identity ID for the sender.
-   * @param session The JMAP session.
-   * @param accountId The account ID.
-   * @param senderEmail The sender's email address.
-   * @param signal Optional abort signal.
-   * @param strict Whether the discovery is the checked one of sendRaw().
-   * @param onRetry Optional callback of each retry.
-   * @returns The identity ID.
-   */
+  // Gets the identity ID for the sender.
   async getIdentityId(
     session,
     accountId,
@@ -723,15 +640,7 @@ class JmapTransport {
     return identityMap.values().next().value;
   }
 
-  /**
-   * Gets all identities and builds a map of email to identity ID.
-   * @param session The JMAP session.
-   * @param accountId The account ID.
-   * @param signal Optional abort signal.
-   * @param strict Whether the discovery is the checked one of sendRaw().
-   * @param onRetry Optional callback of each retry.
-   * @returns Map of lowercase email to identity ID.
-   */
+  // Gets all identities and builds a map of email to identity ID.
   async getIdentityMap(session, accountId, signal, strict = false, onRetry = undefined) {
     // If identity ID is configured, return a map with just that
     if (this.config.identityId) {
@@ -784,14 +693,7 @@ class JmapTransport {
     return identityMap;
   }
 
-  /**
-   * Uploads all attachments and returns a map of contentId to blobId.
-   * @param session The JMAP session.
-   * @param accountId The account ID.
-   * @param attachments Array of attachments to upload.
-   * @param signal Optional abort signal.
-   * @returns Map of contentId to blobId.
-   */
+  // Uploads all attachments and returns a map of contentId to blobId.
   async uploadAttachments(session, accountId, attachments, signal) {
     const uploadedBlobs = new Map();
 
@@ -818,11 +720,7 @@ class JmapTransport {
     return uploadedBlobs;
   }
 
-  /**
-   * Parses the JMAP response to extract receipt information.
-   * @param response The JMAP response.
-   * @returns A receipt indicating success or failure.
-   */
+  // Parses the JMAP response to extract receipt information.
   parseResponse(response) {
     const errors = [];
     const { email, submission } = setResultsOf(response);
@@ -845,12 +743,7 @@ class JmapTransport {
     });
   }
 
-  /**
-   * Gives the receipt of one message of a batch from the results of its sets.
-   * @param results The Email/set and EmailSubmission/set results of the batch.
-   * @param index The message index in the batch.
-   * @returns A receipt indicating success or failure for that message.
-   */
+  // Gives the receipt of one message of a batch from the results of its sets.
   parseBatchResponseForIndex(results, index) {
     const errors = [];
     const draftKey = `draft${index}`;
@@ -941,14 +834,7 @@ const describeNotCreated = (errors, prefix, notCreated) => {
   }
 };
 
-/**
- * Finds the drafts mailbox, checking every mailbox of a raw discovery.
- *
- * @param mailboxes The mailboxes of the account.
- * @param strict Whether each mailbox must carry an identifier.
- * @returns The first mailbox with the drafts role, if any.
- * @throws {JmapApiError} If a strict discovery has an invalid mailbox.
- */
+// Finds the drafts mailbox, checking every mailbox of a raw discovery.
 const findDraftsMailbox = (mailboxes, strict) => {
   if (strict && !Array.isArray(mailboxes)) {
     throw new JmapApiError('Invalid mailbox identifiers in raw discovery.');
@@ -1095,7 +981,7 @@ const isAbortError = (error) => {
   return error instanceof Error && error.name === 'AbortError';
 };
 
-/** Bounds verification through body consumption, not just receipt of headers. */
+// Bounds verification through body consumption, not just receipt of headers.
 const verificationOperation = async (timeout, operation, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
@@ -1148,14 +1034,9 @@ const batchRequest = (accountId, indices, emailCreates, submissionCreates) => {
   };
 };
 
-/**
- * Groups the messages of a batch, in order, into requests no larger than the
- * limit.  The size of a request is that of the request without messages and
- * of the entries of each, measured once.
- *
- * @returns Groups of `indices`, or a group with the `size` of the request of
- * one message alone that is over the limit.
- */
+// Groups the messages of a batch, in order, into requests no larger than the
+// limit.  The size of a request is that of the request without messages and
+// of the entries of each, measured once.
 const groupBySize = (accountId, emailCreates, submissionCreates, limit) => {
   const all = [];
   for (let i = 0; i < emailCreates.length; i++) all.push(i);
@@ -1254,7 +1135,7 @@ const validateVerificationSession = (session) => {
   validateVerificationApiUrl(session.apiUrl);
 };
 
-/** Validates only the discovery fields used by verification. */
+// Validates only the discovery fields used by verification.
 const verificationResult = (response, method, accountId) => {
   if (!isRecord(response) || !Array.isArray(response.methodResponses)) {
     throw new JmapApiError('Invalid JMAP verification response.');

@@ -87,16 +87,7 @@ const checkSignalOf = (signal, timeoutMs) => {
   return signals.length > 0 ? AbortSignal.any(signals) : undefined;
 };
 
-/**
- * The request of a push: its endpoint, its encrypted body and its headers.
- *
- * @param message The push, to a subscription.
- * @param config The configuration: `ttl`, `now`, `allowEndpoint`, `lookup`.
- * @returns `{ endpoint, body, headers }`.
- * @throws {InvalidMessageError} If a push service would refuse it.
- * @throws {RefusalError} If it holds what a push cannot carry.
- * @internal
- */
+// The request of a push: its endpoint, its encrypted body and its headers.
 const convertMessage = async (message, config, signal) => {
   if (message.channel !== 'push') {
     throw unsupported(`the transport sends pushes, not messages of ${message.channel ?? 'email'}.`);

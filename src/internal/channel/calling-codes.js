@@ -85,34 +85,18 @@ for (let start = 0; start < TABLE.length;) {
   start = end + 1;
 }
 
-/**
- * The calling code of a country, by its ISO 3166-1 alpha-2 code.
- *
- * @internal
- */
+// The calling code of a country, by its ISO 3166-1 alpha-2 code.
 const callingCodeOf = (country) => COUNTRIES.get(country);
 
-/**
- * The trunk prefixes a national number of a country may begin with.
- *
- * @internal
- */
+// The trunk prefixes a national number of a country may begin with.
 const trunksOf = (country) =>
   TRUNKS.get(country) ?? (COUNTRIES.get(country) === '1' ? NANP_TRUNK : DEFAULT_TRUNK);
 
-/**
- * The length of a national number of a country of an 8 for a trunk, or
- * none for the others.
- *
- * @internal
- */
+// The length of a national number of a country of an 8 for a trunk, or
+// none for the others.
 const nationalLengthOf = (country) => NATIONAL_LENGTHS.get(country);
 
-/**
- * The international prefixes of a country beside 00, longest first.
- *
- * @internal
- */
+// The international prefixes of a country beside 00, longest first.
 const prefixesOf = (country) =>
   PREFIXES.get(country) ?? (COUNTRIES.get(country) === '1' ? NANP_PREFIXES : NO_PREFIXES);
 
@@ -123,20 +107,12 @@ for (const entry of TRUNKS) {
   if (entry[1].length === 0) KEEPS_ZERO.add(COUNTRIES.get(entry[0]));
 }
 
-/**
- * Whether the numbers of a calling code keep a 0 after it (Italy, Côte
- * d'Ivoire…), where of the others it is a trunk prefix written by mistake.
- *
- * @internal
- */
+// Whether the numbers of a calling code keep a 0 after it (Italy, Côte
+// d'Ivoire…), where of the others it is a trunk prefix written by mistake.
 const keepsZero = (code) => KEEPS_ZERO.has(code);
 
-/**
- * The calling code an international number begins with: E.164 codes are
- * prefix-free, so the first of one, two or three digits that is a code.
- *
- * @internal
- */
+// The calling code an international number begins with: E.164 codes are
+// prefix-free, so the first of one, two or three digits that is a code.
 const callingCodeIn = (digits) => {
   for (let length = 1; length <= 3; length++) {
     const code = digits.slice(0, length);

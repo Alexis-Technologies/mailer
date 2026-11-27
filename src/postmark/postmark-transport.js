@@ -46,22 +46,13 @@ const receiptOf = (entry) => {
   return { successful: true, messageId: entry.MessageID, provider: 'postmark' };
 };
 
-/**
- * A transport over the API of Postmark (postmarkapp.com).
- */
+// A transport over the API of Postmark (postmarkapp.com).
 class PostmarkTransport extends ProviderTransport {
   constructor(config) {
     super('postmark', config, createPostmarkConfig, createPostmarkClient);
   }
 
-  /**
-   * Sends one message with `/email`.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with Postmark's MessageID.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `/email`.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'postmark',
@@ -71,16 +62,10 @@ class PostmarkTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Sends messages with `/email/batch`, 500 and 50 MB a request at most,
-   * each message converted as it is read and a request sent as soon as the
-   * next one would not fit, so that no more than a request is held at once;
-   * each message has the receipt of its own answer.
-   *
-   * @param messages The messages.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipts, in the order of the messages.
-   */
+  // Sends messages with `/email/batch`, 500 and 50 MB a request at most,
+  // each message converted as it is read and a request sent as soon as the
+  // next one would not fit, so that no more than a request is held at once;
+  // each message has the receipt of its own answer.
   async *sendMany(messages, options) {
     const signal = options?.signal;
     // The messages of the request being filled, in order: the index of a
@@ -134,12 +119,7 @@ class PostmarkTransport extends ProviderTransport {
     return receipts;
   }
 
-  /**
-   * Verifies the server token by reading its server (`GET /server`).
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Postmark refuses the token or cannot be reached.
-   */
+  // Verifies the server token by reading its server (`GET /server`).
   verify(options) {
     return verifyByGet(this, 'Postmark', `${this.config.baseUrl}/server`, options);
   }

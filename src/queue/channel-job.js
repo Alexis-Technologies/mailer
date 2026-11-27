@@ -69,12 +69,7 @@ const PART_FIELDS = ['url', 'id', 'contentType', 'filename', 'caption'];
 const MAX_REF_LENGTH = 2048;
 const EMPTY = new Uint8Array(0);
 
-/**
- * Checks the country a phone number written without its calling code is of.
- *
- * @throws {TypeError} If it is not the ISO 3166-1 alpha-2 code of one.
- * @internal
- */
+// Checks the country a phone number written without its calling code is of.
 const checkDefaultCountry = (country) => {
   if (country !== undefined && callingCodeOf(country) === undefined) {
     throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
@@ -180,11 +175,7 @@ const checkMedia = (media) => {
   }
 };
 
-/**
- * The strategy of a job of a channel.
- *
- * @internal
- */
+// The strategy of a job of a channel.
 const channelJob = {
   version: CHANNEL_JOB_VERSION,
   keys: V2_KEYS,
@@ -198,14 +189,8 @@ const channelJob = {
 
   contentBodyOf: () => ({ kind: 'content' }),
 
-  /**
-   * The fields of the message of a job, checked as `createChannelMessage`
-   * checks them.
-   *
-   * @param input The input of the job.
-   * @param context `config` and the `correlationId`.
-   * @returns `{ head, fields, priority }`.
-   */
+  // The fields of the message of a job, checked as `createChannelMessage`
+  // checks them.
   prepare(input, context) {
     const { config, correlationId } = context;
     if (input.providerTemplate !== undefined && input.channel !== 'whatsapp') {
@@ -295,7 +280,7 @@ const channelJob = {
       ? `a medium of ${fields.contentType}`
       : `the medium ${fields.filename}`,
 
-  /** The medium of a resolver's answer: its content, or a medium with content or a URL. */
+  // The medium of a resolver's answer: its content, or a medium with content or a URL.
   resolvedOf(fields, resolved) {
     if (isContent(resolved)) return { ...fields, content: resolved };
     if (isContent(resolved?.content)) return { ...fields, content: resolved.content };

@@ -157,15 +157,7 @@ const eventOf = (record, index, timestamp) => {
   });
 };
 
-/**
- * Makes the verifier of SendGrid's Signed Event Webhook.
- *
- * @param options `publicKey`, its verification key (base64 of the key, or
- * PEM); `replayStore`; `now`, `toleranceMs` (five minutes), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of SendGrid's Signed Event Webhook.
 const createSendGridWebhookVerifier = (options = {}) => {
   const key = publicKeyOf(options.publicKey);
   const common = resolveCommonOptions(options, DEFAULT_TOLERANCE_MS);

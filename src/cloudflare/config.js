@@ -5,14 +5,7 @@
 const { checkCredential } = require('../internal/api.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-/**
- * Resolves the options of the Cloudflare transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the Cloudflare transport.
 const createCloudflareConfig = (config = {}) => {
   const resolved = {
     accountId: checkCredential(config.accountId, 'accountId', 'CloudflareTransport'),

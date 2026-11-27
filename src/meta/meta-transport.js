@@ -40,23 +40,14 @@ const receiptOf = (json, channel) => {
   return { successful: true, messageId, provider: PROVIDER, channel, state: 'accepted' };
 };
 
-/**
- * A transport of WhatsApp, Messenger and Instagram over the Graph API of
- * Meta.
- */
+// A transport of WhatsApp, Messenger and Instagram over the Graph API of
+// Meta.
 class MetaTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createMetaConfig, createMetaClient);
   }
 
-  /**
-   * Sends one message of the channel of its block.
-   *
-   * @param message A message of WhatsApp, Messenger or Instagram.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id Meta gives the message.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message of the channel of its block.
   send(message, options) {
     const channel = message?.channel;
     return sendConverted(message, options, {
@@ -80,12 +71,7 @@ class MetaTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token of each channel by reading its number, page or account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Meta refuses a token.
-   */
+  // Checks the token of each channel by reading its number, page or account.
   async verify(options) {
     for (const channel of CHANNELS) {
       const block = this.config.channels[channel];

@@ -45,14 +45,7 @@ const checkAppleId = (value, name) => {
   return value;
 };
 
-/**
- * Resolves the options of the APNs transport.
- *
- * @param config The options.
- * @returns The options with their defaults, the key read.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the APNs transport.
 const createApnsConfig = (config = {}) => {
   const host = HOSTS.get(config.environment);
   if (host === undefined) {

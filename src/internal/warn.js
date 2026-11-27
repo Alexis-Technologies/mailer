@@ -8,13 +8,7 @@ const BURST = 10;
 const WINDOW_MS = 60 * 1000;
 const periods = new Map();
 
-/**
- * Emits a process warning, at most `BURST` of a code a minute.
- *
- * @param code The code of the warning.
- * @param text What it says.
- * @internal
- */
+// Emits a process warning, at most `BURST` of a code a minute.
 const warnLimited = (code, text) => {
   const now = performance.now();
   let period = periods.get(code);
@@ -34,16 +28,9 @@ const warnLimited = (code, text) => {
   process.emitWarning(said, { code });
 };
 
-/**
- * Tells a warning: a `warn` record of the component's logger when it has
- * one, a process warning (at most `BURST` of a code a minute) when it has
- * none, and nothing with `logger: false`.
- *
- * @param log The log of the component (internal/log.js).
- * @param code The code of the warning.
- * @param text What it says.
- * @internal
- */
+// Tells a warning: a `warn` record of the component's logger when it has
+// one, a process warning (at most `BURST` of a code a minute) when it has
+// none, and nothing with `logger: false`.
 const warnProcess = (log, code, text) => {
   if (log.hasLogger) return void log.write('warn', { code }, text);
   if (log.quiet) return;

@@ -5,17 +5,11 @@ const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
-/**
- * Creates a resolved Mailgun configuration by applying default values to optional fields.
- *
- * This function takes a partial Mailgun configuration and returns a complete
- * configuration with all optional fields filled with sensible defaults.
- * It is used internally by the Mailgun transport.
- *
- * @param config - The Mailgun configuration with optional fields
- * @returns A resolved configuration with all defaults applied
- * @internal
- */
+// Creates a resolved Mailgun configuration by applying default values to optional fields.
+//
+// This function takes a partial Mailgun configuration and returns a complete
+// configuration with all optional fields filled with sensible defaults.
+// It is used internally by the Mailgun transport.
 const createMailgunConfig = (config) => {
   checkValidateSsl(config.validateSsl);
   const region = config.region ?? 'us';
@@ -44,12 +38,7 @@ const createMailgunConfig = (config) => {
   return resolved;
 };
 
-/**
- * Gets the default base URL for a given Mailgun region.
- *
- * @param region - The Mailgun region
- * @returns The default base URL for the region
- */
+// Gets the default base URL for a given Mailgun region.
 const getDefaultBaseUrl = (region) => {
   switch (region) {
     case 'us':

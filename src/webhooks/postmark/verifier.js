@@ -116,16 +116,8 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Postmark's webhooks, whose URL carries credentials
- * (`https://user:password@…`), as Postmark signs nothing.
- *
- * @param options `username` and `password` of the webhook's URL, and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Postmark's webhooks, whose URL carries credentials
+// (`https://user:password@…`), as Postmark signs nothing.
 const createPostmarkWebhookVerifier = (options = {}) => {
   const expected = basicCredentialsOf(options, 'Postmark');
   // No time or id to hold a request to: the credentials alone stand for it.

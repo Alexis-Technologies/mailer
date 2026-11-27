@@ -43,22 +43,13 @@ const receiptOf = (json) => {
   return receipt;
 };
 
-/**
- * A transport over the Transmissions API of SparkPost.
- */
+// A transport over the Transmissions API of SparkPost.
 class SparkPostTransport extends ProviderTransport {
   constructor(config) {
     super('sparkpost', config, createSparkPostConfig, createSparkPostClient);
   }
 
-  /**
-   * Sends one message as a transmission.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the id of the transmission.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message as a transmission.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'sparkpost',
@@ -68,15 +59,8 @@ class SparkPostTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Sends a ready MIME message as `email_rfc822`, to the recipients of its
-   * envelope.
-   *
-   * @param message The raw message; its bytes must be UTF-8.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends a ready MIME message as `email_rfc822`, to the recipients of its
+  // envelope.
   async sendRaw(message, options) {
     if (message?.content instanceof Promise) message.content.catch(() => {});
     options?.signal?.throwIfAborted();
@@ -90,13 +74,8 @@ class SparkPostTransport extends ProviderTransport {
     }
   }
 
-  /**
-   * Verifies the API key by reading the account (`GET /api/v1/account`); a key
-   * without that permission is verified too.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If SparkPost refuses the key or cannot be reached.
-   */
+  // Verifies the API key by reading the account (`GET /api/v1/account`); a key
+  // without that permission is verified too.
   verify(options) {
     // An API key without the grant of the account is refused it with a 403.
     return verifyByGet(this, 'SparkPost', `${this.config.baseUrl}/api/v1/account`, options, {

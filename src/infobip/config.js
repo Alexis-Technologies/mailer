@@ -28,14 +28,7 @@ const baseUrlOf = (value) => {
   return `https://${value}`;
 };
 
-/**
- * Resolves the options of the Infobip transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Infobip transport.
 const createInfobipConfig = (config = {}) => {
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'InfobipTransport'),

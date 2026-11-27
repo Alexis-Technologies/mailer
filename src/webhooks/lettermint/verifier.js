@@ -82,16 +82,9 @@ const eventOf = (payload) => {
   });
 };
 
-/**
- * Makes the verifier of Lettermint's webhooks: the HMAC-SHA256 of the time
- * and body in `X-Lettermint-Signature` (`t=…,v1=…`), with the signing secret
- * as it is given, within five minutes, its delivery id taken once.
- *
- * @param options `secret`; `replayStore`; `now`, `toleranceMs`, `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Lettermint's webhooks: the HMAC-SHA256 of the time
+// and body in `X-Lettermint-Signature` (`t=…,v1=…`), with the signing secret
+// as it is given, within five minutes, its delivery id taken once.
 const createLettermintWebhookVerifier = (options = {}) => {
   const secret = requireSecret(
     options.secret,

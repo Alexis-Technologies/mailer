@@ -30,12 +30,7 @@ const ACCOUNT_SID = /^AC[0-9a-f]{32}$/;
 const API_KEY_SID = /^SK[0-9a-f]{32}$/;
 const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/;
 
-/**
- * The host of the Messages API of a region and an edge.
- *
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If either is not one of Twilio.
- * @internal
- */
+// The host of the Messages API of a region and an edge.
 const hostOf = (region = 'us1', edge) => {
   if (!REGIONS.has(region)) {
     throw new MailerTypeError(`region of TwilioTransport is us1, ie1 or au1, not ${region}.`, {
@@ -71,14 +66,7 @@ const credentialsOf = (config, accountSid) => {
   };
 };
 
-/**
- * Resolves the options of the Twilio transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Twilio transport.
 const createTwilioConfig = (config = {}) => {
   const accountSid = checkCredential(config.accountSid, 'accountSid', 'TwilioTransport');
   if (!ACCOUNT_SID.test(accountSid)) {

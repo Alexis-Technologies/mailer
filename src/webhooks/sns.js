@@ -47,13 +47,9 @@ const SIGNED_FIELDS = new Map([
   ['UnsubscribeConfirmation', SUBSCRIPTION_FIELDS],
 ]);
 
-/**
- * Whether a value is an HTTPS URL on a host the pattern takes, with no port
- * or credentials, and with a path the other pattern takes and no query or
- * fragment when one is given.
- *
- * @internal
- */
+// Whether a value is an HTTPS URL on a host the pattern takes, with no port
+// or credentials, and with a path the other pattern takes and no query or
+// fragment when one is given.
 const isHttpsUrlOf = (value, host, path) => {
   let url = null;
   try {
@@ -241,20 +237,9 @@ const topicsOf = (topicArns) => {
   return topics;
 };
 
-/**
- * Makes the verification of SNS messages: `verify(request)` gives the
- * delivery of the events of a notification, or of the `confirmation` of a
- * subscription message, under the id of the SNS message.
- *
- * @param options `topicArns`, `fetch`, `signatureVersions`,
- * `certificateTimeoutMs`, and the options every verifier takes.
- * @param service `provider`, `defaultToleranceMs`, `isCertificateUrl` and
- * `isSubscribeUrl` (where its certificates and subscriptions are),
- * `trust(certificate, now)`, which throws for a certificate the service did
- * not issue, and `eventsOf(message, record)`, the events of a notification,
- * `record` its parsed message when it is a JSON object.
- * @internal
- */
+// Makes the verification of SNS messages: `verify(request)` gives the
+// delivery of the events of a notification, or of the `confirmation` of a
+// subscription message, under the id of the SNS message.
 const createSnsVerifier = (options, service) => {
   const topics = topicsOf(options.topicArns);
   const common = resolveCommonOptions(options, service.defaultToleranceMs);

@@ -33,14 +33,7 @@ const checkTags = (tags) => {
   return Object.freeze([...tags]);
 };
 
-/**
- * Makes the Mustache engine.
- *
- * @param options `mustache`, the module of `mustache`; `tags`; `extensions`
- * (`['.mustache']`).
- * @returns The engine.
- * @throws {TypeError} If `mustache` is not Mustache or an option is invalid.
- */
+// Makes the Mustache engine.
 const createMustacheEngine = (options = {}) => {
   const mustache = checkModule(
     options.mustache,

@@ -89,19 +89,10 @@ const eventOf = (record, snsMessageId) => {
   });
 };
 
-/**
- * Makes the verifier of the events of Scaleway Transactional Email, posted by
- * Topics and Events: an SNS message from a listed topic, signed with a
- * certificate on a Scaleway host that the trust chain the application pins
- * issued, published within an hour, taken once.
- *
- * @param options `topicArns`; `trustChain`, the PEM of Scaleway's SNS trust
- * chain; `replayStore`; `fetch`, `now`, `toleranceMs`, `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, confirmation?,
- * commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the events of Scaleway Transactional Email, posted by
+// Topics and Events: an SNS message from a listed topic, signed with a
+// certificate on a Scaleway host that the trust chain the application pins
+// issued, published within an hour, taken once.
 const createScalewayWebhookVerifier = (options = {}) => {
   const authorities = trustChainOf(options.trustChain);
   const verify = createSnsVerifier(options, {

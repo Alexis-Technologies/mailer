@@ -3,15 +3,8 @@
 // extend TypeError and RangeError, as the plain ones they replace did, so
 // that `instanceof` tells them apart as before; their code says what failed.
 
-/**
- * An option, an argument or a message of the wrong type or shape.
- */
+// An option, an argument or a message of the wrong type or shape.
 class MailerTypeError extends TypeError {
-  /**
-   * @param message What is wrong.
-   * @param options `code`, what failed (`ALX_ERR_INVALID_ARGUMENT` unless
-   * given), and `cause`.
-   */
   constructor(message, options = {}) {
     const { code = 'ALX_ERR_INVALID_ARGUMENT' } = options;
     super(message, options);
@@ -20,16 +13,9 @@ class MailerTypeError extends TypeError {
   }
 }
 
-/**
- * A value out of its range: an option, a size over its limit, a message a
- * transport cannot send as it is, a URL or a path the options do not allow.
- */
+// A value out of its range: an option, a size over its limit, a message a
+// transport cannot send as it is, a URL or a path the options do not allow.
 class MailerRangeError extends RangeError {
-  /**
-   * @param message What is wrong.
-   * @param options `code`, what failed (`ALX_ERR_INVALID_ARGUMENT` unless
-   * given), and `cause`.
-   */
   constructor(message, options = {}) {
     const { code = 'ALX_ERR_INVALID_ARGUMENT' } = options;
     super(message, options);

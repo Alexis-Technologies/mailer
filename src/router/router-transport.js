@@ -86,11 +86,6 @@ class RouterTransport {
   id = 'router';
   #routes;
 
-  /**
-   * @param routes The transport of each channel, by its name: `email`,
-   * `sms`, `telegram`…
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a route is no transport, or no channel.
-   */
   constructor(routes) {
     this.#routes = checkRoutes(routes);
   }
@@ -138,7 +133,7 @@ class RouterTransport {
     }
   }
 
-  /** A raw MIME message goes through the transport of email. */
+  // A raw MIME message goes through the transport of email.
   async sendRaw(message, options) {
     options?.signal?.throwIfAborted();
     const transport = this.#routes.get('email');
@@ -146,10 +141,8 @@ class RouterTransport {
     return refuseUnlessRaw(transport, options) ?? transport.sendRaw(message, options);
   }
 
-  /**
-   * Verifies the transport of each channel that can verify; the router is
-   * ready only when each is.
-   */
+  // Verifies the transport of each channel that can verify; the router is
+  // ready only when each is.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const seen = new Set();
@@ -171,7 +164,7 @@ class RouterTransport {
     }
   }
 
-  /** Disposes of each transport once, whichever fails, the failures together. */
+  // Disposes of each transport once, whichever fails, the failures together.
   async [Symbol.asyncDispose]() {
     const seen = new WeakSet();
     const disposals = [];
@@ -190,14 +183,8 @@ class RouterTransport {
   }
 }
 
-/**
- * Makes a router: a transport of every channel, which sends each message
- * through the transport of its channel.
- *
- * @param routes The transport of each channel.
- * @returns The router.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a route is no transport, or no channel.
- */
+// Makes a router: a transport of every channel, which sends each message
+// through the transport of its channel.
 const createRouter = (routes) => new RouterTransport(routes);
 
 module.exports = { RouterTransport, createRouter };

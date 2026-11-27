@@ -37,15 +37,9 @@ const findLiteralEnd = (text, at) => {
   return at + 1;
 };
 
-/**
- * Replaces every email address in a text with `[REDACTED]`.  It scans from
- * each "@" to the separators around it, so it runs in linear time on any
- * input, unlike a pattern that backtracks over a long run without an "@".
- *
- * @param text Free text, such as an error message.
- * @returns The text without its addresses.
- * @internal
- */
+// Replaces every email address in a text with `[REDACTED]`.  It scans from
+// each "@" to the separators around it, so it runs in linear time on any
+// input, unlike a pattern that backtracks over a long run without an "@".
 const redactAddresses = (text) => {
   let result = '';
   let copied = 0;
@@ -73,17 +67,11 @@ const redactAddresses = (text) => {
 // text in linear time.
 const PHONE = /(?<![A-Za-z0-9])\+\d(?:[ .()-]{0,2}\d){6,14}(?!\d)/g;
 
-/**
- * Replaces every email address and every phone number in E.164 (a `+` and 7
- * to 15 digits, spaces, dashes, dots or parentheses between them) in a text
- * with `[REDACTED]`, in linear time: what a log or a span may carry of an
- * error of any channel.  A number without its `+` is not told from any other
- * number, and is kept.
- *
- * @param text Free text, such as an error message.
- * @returns The text without its recipients.
- * @internal
- */
+// Replaces every email address and every phone number in E.164 (a `+` and 7
+// to 15 digits, spaces, dashes, dots or parentheses between them) in a text
+// with `[REDACTED]`, in linear time: what a log or a span may carry of an
+// error of any channel.  A number without its `+` is not told from any other
+// number, and is kept.
 const redactRecipients = (text) => redactAddresses(text).replace(PHONE, REDACTED);
 
 module.exports = { redactAddresses, redactRecipients };

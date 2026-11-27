@@ -71,16 +71,7 @@ const decodePercent = (uri, data, maxBytes) => {
   return Uint8Array.from(bytes);
 };
 
-/**
- * Makes an attachment of a data URI.
- *
- * @param uri A `data:` URI, base64 or percent-encoded.
- * @param options `maxBytes` (25 MiB), and the fields of the attachment: by
- * default the type of the URI and `attachment.<extension>`.
- * @returns The attachment, its content in memory.
- * @throws {TypeError} If the URI does not parse, or a field is invalid.
- * @throws {RangeError} If it holds more than `maxBytes`.
- */
+// Makes an attachment of a data URI.
 const fromDataUri = (uri, options = {}) => {
   const maxBytes = checkMaxBytes(options.maxBytes);
   if (typeof uri !== 'string' || !/^data:/i.test(uri)) throw invalid(uri);
@@ -112,20 +103,9 @@ const DEFAULT_MAX_LENGTH = 64 * 1024 * 1024;
 const DATA_IMAGE =
   /(<img\b[^<>]{0,1024} src\s{0,20}=[\s"']{0,20})(data:([^;"'\s>]{1,127});[^"'>\s]+)/gi;
 
-/**
- * Turns the images of HTML given as data URIs into inline attachments, each
- * referred to by its Content-ID, which most clients show where they block
- * data URIs.
- *
- * @param html The HTML.
- * @param options `maxBytes` of one image (25 MiB), `maxLength` of the HTML in
- * characters (64 Mi), `generateId` for the left half of each Content-ID and
- * `domain` for its right half (`localhost`).
- * @returns The HTML with `cid:` URLs, and the attachments to send with it.
- * @throws {TypeError} If an image's data URI does not parse.
- * @throws {RangeError} If an image holds more than `maxBytes`, or the HTML is
- * longer than `maxLength`, refused before it is read.
- */
+// Turns the images of HTML given as data URIs into inline attachments, each
+// referred to by its Content-ID, which most clients show where they block
+// data URIs.
 const inlineDataUrls = (html, options = {}) => {
   if (typeof html !== 'string') {
     throw new MailerTypeError('inlineDataUrls() needs HTML.', { code: 'ALX_ERR_INVALID_ARGUMENT' });

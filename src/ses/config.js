@@ -5,31 +5,10 @@ const { MailerTypeError } = require('../core/errors.js');
 const { checkRequestOptions } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
-/**
- * Creates a resolved SES configuration with default values applied.
- *
- * This function takes a partial SES configuration and fills in default values
- * for all optional fields, ensuring the transport has all necessary configuration.
- *
- * @example
- * ```typescript
- * const config = createSesConfig({
- *   authentication: {
- *     type: "credentials",
- *     accessKeyId: "AKIA...",
- *     secretAccessKey: "wJal..",
- *   },
- *   region: "eu-west-1",
- * });
- *
- * // config.timeout is now 30000 (default)
- * // config.retries is now 3 (default)
- * // config.batchSize is now 50 (default)
- * ```
- *
- * @param config The SES configuration object.
- * @returns A resolved configuration with all defaults applied.
- */
+// Creates a resolved SES configuration with default values applied.
+//
+// This function takes a partial SES configuration and fills in default values
+// for all optional fields, ensuring the transport has all necessary configuration.
 // An AWS region, such as us-east-1, eu-central-1 or us-gov-west-1.
 const AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
 

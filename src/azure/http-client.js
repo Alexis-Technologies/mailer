@@ -23,11 +23,7 @@ const classify = (_status, json) => {
   return { ...classified, code: `azure.${code}` };
 };
 
-/**
- * The client of the Email API of Azure Communication Services.
- *
- * @internal
- */
+// The client of the Email API of Azure Communication Services.
 const createAzureClient = (config) => {
   const client = createApiClient(config, {
     id: 'azure',
@@ -45,10 +41,8 @@ const createAzureClient = (config) => {
   });
   return {
     ...client,
-    /**
-     * Sends a message.  `requestId` is a UUID, the operation's id and the key
-     * of its repeats; `firstSent`, the time of the first attempt.
-     */
+    // Sends a message.  `requestId` is a UUID, the operation's id and the key
+    // of its repeats; `firstSent`, the time of the first attempt.
     send: (payload, requestId, firstSent, options) =>
       client.request({
         url: `${config.endpoint}/emails:send?api-version=${config.apiVersion}`,

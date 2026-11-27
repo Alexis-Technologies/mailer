@@ -23,11 +23,9 @@ for (let code = 0x21; code <= 0x7e; code++) {
 DTEXT[0x3c] = 0;
 DTEXT[0x3e] = 0;
 
-/**
- * Gives the length of the character at `index` when it is in the ASCII class
- * of `table` or is non-ASCII text that UTF-8 can encode (RFC 6532), and 0
- * when it is neither: an unpaired surrogate cannot be encoded.
- */
+// Gives the length of the character at `index` when it is in the ASCII class
+// of `table` or is non-ASCII text that UTF-8 can encode (RFC 6532), and 0
+// when it is neither: an unpaired surrogate cannot be encoded.
 const textCharLength = (value, index, end, table) => {
   const code = value.charCodeAt(index);
   if (code < 0x80) return table[code];
@@ -37,13 +35,8 @@ const textCharLength = (value, index, end, table) => {
   return next >= 0xdc00 && next <= 0xdfff ? 2 : 0;
 };
 
-/**
- * Tells whether a value is a `dot-atom-text` extended with UTF-8 by RFC 6532:
- * atoms separated by single dots, with no dot at either end.
- *
- * @param value The value to check.
- * @returns Whether the value is a `dot-atom-text`.
- */
+// Tells whether a value is a `dot-atom-text` extended with UTF-8 by RFC 6532:
+// atoms separated by single dots, with no dot at either end.
 const isDotAtomText = (value) => {
   const end = value.length;
   if (end === 0 || value.charCodeAt(0) === DOT || value.charCodeAt(end - 1) === DOT) return false;
@@ -60,10 +53,8 @@ const isDotAtomText = (value) => {
   return true;
 };
 
-/**
- * Tells whether the characters of `value` from `start` up to `end` are all
- * `dtext` extended with UTF-8 by RFC 6532.
- */
+// Tells whether the characters of `value` from `start` up to `end` are all
+// `dtext` extended with UTF-8 by RFC 6532.
 const isDtextBetween = (value, start, end) => {
   for (let i = start; i < end;) {
     const length = textCharLength(value, i, end, DTEXT);

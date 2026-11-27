@@ -81,15 +81,7 @@ const eventOf = (data, token) => {
   });
 };
 
-/**
- * Makes the verifier of Mailgun's webhooks.
- *
- * @param options `signingKey`, the HTTP webhook signing key of the domain;
- * `replayStore`; `now`, `toleranceMs` (five minutes), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Mailgun's webhooks.
 const createMailgunWebhookVerifier = (options = {}) => {
   const signingKey = requireSecret(
     options.signingKey,

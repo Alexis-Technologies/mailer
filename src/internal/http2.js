@@ -99,17 +99,17 @@ class Session {
     this.#pinger.unref();
   }
 
-  /** The requests out on the session. */
+  // The requests out on the session.
   get active() {
     return this.#active;
   }
 
-  /** The last stream the server said it handles, after a GOAWAY. */
+  // The last stream the server said it handles, after a GOAWAY.
   get lastStreamId() {
     return this.#lastStreamId;
   }
 
-  /** The session of node:http2. */
+  // The session of node:http2.
   get handle() {
     return this.#handle;
   }
@@ -122,13 +122,11 @@ class Session {
     );
   }
 
-  /**
-   * Pings the session, which is destroyed when the ping fails or goes
-   * unanswered for `pingTimeoutMs`: a connection that died without a word,
-   * behind a NAT that forgot it, answers nothing, and the requests on it
-   * would each time out, of unknown delivery, until the system gave the
-   * socket up minutes later. One ping at a time.
-   */
+  // Pings the session, which is destroyed when the ping fails or goes
+  // unanswered for `pingTimeoutMs`: a connection that died without a word,
+  // behind a NAT that forgot it, answers nothing, and the requests on it
+  // would each time out, of unknown delivery, until the system gave the
+  // socket up minutes later. One ping at a time.
   ping() {
     const handle = this.#handle;
     // A session still connecting has no ping to answer: Node cancels it,
@@ -166,10 +164,8 @@ class Session {
     );
   }
 
-  /**
-   * Takes no more requests, those out on it let finish: a session whose ids
-   * of streams ran out, after 2^30 requests, which Node keeps open.
-   */
+  // Takes no more requests, those out on it let finish: a session whose ids
+  // of streams ran out, after 2^30 requests, which Node keeps open.
   retire() {
     if (this.#retired) return;
     this.#retired = true;
@@ -288,22 +284,8 @@ const requestOn = (session, url, init) =>
     stream.end(init.body ?? undefined);
   });
 
-/**
- * Makes a `fetch` over HTTP/2, one session per origin, for an API that
- * speaks HTTP/2 alone (APNs), which Node's `fetch` does not.
- *
- * @param options `tls`, the options of the TLS connection (`ca`, …);
- * `maxSessions` (1), the sessions of one origin, a new one opened while every
- * one has a request out; `pingIntervalMs` (60 seconds); `pingTimeoutMs` (10
- * seconds), after which
- * an unanswered ping ends the session; `log`, of `internal/log.js`, told of
- * GOAWAYs, failed and unanswered pings and retired sessions; `connect`, in
- * place of `http2.connect`.
- * @returns `{ fetch(url, init), close() }`: `init` takes `method`,
- * `headers`, a body of a string or bytes, and `signal`; a redirect is never
- * followed, as HTTP/2 does not.
- * @internal
- */
+// Makes a `fetch` over HTTP/2, one session per origin, for an API that
+// speaks HTTP/2 alone (APNs), which Node's `fetch` does not.
 const createHttp2Fetch = (options = {}) => {
   // The sessions of each origin, at most `maxSessions`: one by default, as
   // APNs takes a thousand streams on one, more for a sender of more.
@@ -339,7 +321,7 @@ const createHttp2Fetch = (options = {}) => {
       const url = new URL(`${input}`);
       return requestOn(sessionOf(url.origin), url, init);
     },
-    /** Closes every session, the requests out on them let finish. */
+    // Closes every session, the requests out on them let finish.
     close: async () => {
       const closing = [];
       for (const pool of sessions.values()) {

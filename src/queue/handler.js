@@ -600,21 +600,7 @@ const readJob = async (config, job) => {
   }
 };
 
-/**
- * Makes the handler of jobs, for any queue driver.
- *
- * @param options `transport`; `renderer`, for template jobs; `audit`,
- * `auditStrict`; `signingKeys`, when only signed jobs are sent; `codec`,
- * which opens sealed jobs;
- * `resolveAttachment(ref, { job, attachment, signal })`;
- * `checkJob(data, job)`; `classify({ receipt, job })`; `backoff`,
- * `operatorDelayMilliseconds` (5 minutes), `rateLimitScope` ('job'),
- * `maxRedeliveries` (3), `redelivered` ('send');
- * `logger`, `random`, `now`.
- * @returns The handler: `(job, signal) => Promise<QueueOutcome>`, which does
- * not throw.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the handler of jobs, for any queue driver.
 // A run on its diagnostics channel: the job, its outcome and its time, no data.
 const publishRun = (job, outcome, startedMs) =>
   publish(channels.queueJob, () => ({

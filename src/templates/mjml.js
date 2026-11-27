@@ -28,19 +28,7 @@ const describeErrors = (errors) => {
   return text;
 };
 
-/**
- * Makes the MJML engine.
- *
- * @param options `mjml2html`, the module of `mjml`; `engine`, the engine of the
- * template MJML renders after; `options` of MJML, such as `validationLevel`
- * ('soft'); `includes` (false), to let `mj-include` read the files next to a
- * template on disk, which MJML reads itself; `onErrors(errors, template)`, for
- * what MJML finds under 'soft', a warning by default; `logger`, which hears
- * that warning (`false`: none); `extensions`.
- * @returns The engine.
- * @throws {TypeError} If `mjml2html` is not a function or an option is
- * invalid.
- */
+// Makes the MJML engine.
 const createMjmlEngine = (options = {}) => {
   const mjml2html = checkModule(
     options.mjml2html,

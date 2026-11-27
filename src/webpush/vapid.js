@@ -49,16 +49,7 @@ const scalarOf = (value) => {
   return padded;
 };
 
-/**
- * Checks the VAPID keys and subject of the transport.
- *
- * @param vapid `{ subject, publicKey, privateKey }`, the keys in base64url.
- * @returns `{ subject, publicKey, key }`, the key an object of node:crypto.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a key is no key of P-256,
- * the two are no pair, or the subject is neither a `mailto:` nor an `https:`
- * URL.
- * @internal
- */
+// Checks the VAPID keys and subject of the transport.
 const checkVapid = (vapid) => {
   if (vapid === null || typeof vapid !== 'object') {
     throw new MailerTypeError('WebPushTransport needs vapid: { subject, publicKey, privateKey }.', {
@@ -104,15 +95,8 @@ const checkVapid = (vapid) => {
   return { subject, publicKey: vapid.publicKey, key };
 };
 
-/**
- * The header of authorization of a request to an endpoint, its JWT held per
- * origin.
- *
- * @param vapid What `checkVapid` gave.
- * @param now The clock, in milliseconds.
- * @returns `authorizationOf(endpoint)`.
- * @internal
- */
+// The header of authorization of a request to an endpoint, its JWT held per
+// origin.
 const createVapid = (vapid, now) => {
   const tokens = new Map();
   return (endpoint) => {

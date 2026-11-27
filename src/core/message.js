@@ -14,41 +14,9 @@ const { addListHeaders } = require('./list.js');
 const { checkKey, checkMetadata, checkScheduledAt } = require('../internal/message-checks.js');
 const { MailerTypeError } = require('./errors.js');
 
-/**
- * Creates a new email {@link Message} based on the provided constructor
- * parameters, its `channel` `email`.  This function provides a more convenient API for creating
- * messages compared to constructing a {@link Message} object directly.
- *
- * @example
- * ```typescript
- * const message = createMessage({
- *   from: "sender@example.com",
- *   to: "recipient1@example.com",
- *   subject: "Hello World",
- *   content: { text: "This is a test message" }
- * });
- * ```
- *
- * @param constructor The constructor parameters for the message. Uses more
- *                    user-friendly types like accepting strings for email
- *                    addresses and `File` objects for attachments.
- * @param options `generateId`, which makes the left half of the Content-ID of
- *                a `File` attachment instead of a UUID.
- * @returns A new {@link Message} object with all properties normalized and
- *          validated.
- * @throws {TypeError} When any email address string cannot be parsed, when an
- *                     address or attachment carries a carriage return or line
- *                     feed that could forge header fields, when an attachment
- *                     object is invalid, when a message identifier is not
- *                     valid, when the date is not one RFC 5322 can express, or
- *                     when the calendar content is not a single well-formed
- *                     iCalendar object declaring one supported method, when a
- *                     field of `list` is invalid or also given in `headers`,
- *                     when `scheduledAt`, `tracking` or `metadata` is
- *                     invalid, when `tenantId` is not a string of 1 to 256
- *                     characters without control characters, or when
- *                     `generateId` returns no dot-atom-text.
- */
+// Creates a new email Message based on the provided constructor
+// parameters, its `channel` `email`.  This function provides a more convenient API for creating
+// messages compared to constructing a Message object directly.
 const createMessage = (constructor, options) => {
   const sender = checkAddress('sender', constructor.from);
   return {
@@ -87,21 +55,13 @@ const throwTypeError = (message) => {
   throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
-/**
- * Normalizes an address and rejects one that could forge header fields.
- *
- * A transport that composes a message itself writes the address into a header
- * field as given, so a carriage return or line feed in it would end that field
- * and let the rest of the value appear as further fields.  The string form has
- * always been rejected by {@link parseAddress}; the object form used to pass
- * through unchecked.
- *
- * @param label How the address is described in the error message.
- * @param address The address, either an object or a string to parse.
- * @returns The normalized address.
- * @throws {TypeError} If the string cannot be parsed, or if the resulting
- * address contains a carriage return or line feed.
- */
+// Normalizes an address and rejects one that could forge header fields.
+//
+// A transport that composes a message itself writes the address into a header
+// field as given, so a carriage return or line feed in it would end that field
+// and let the rest of the value appear as further fields.  The string form has
+// always been rejected by parseAddress; the object form used to pass
+// through unchecked.
 const checkAddress = (label, address) => {
   const parsed =
     typeof address === 'string'
@@ -156,21 +116,13 @@ const checkAttachments = (value, sender, options) => {
   return attachments;
 };
 
-/**
- * Rejects an attachment whose content type or content ID could forge header
- * fields.
- *
- * A transport that composes MIME itself writes both into the part headers as
- * given, so a carriage return or line feed in either would end that field and
- * let the rest of the value appear as further fields.  An uploaded file's
- * declared content type is routinely chosen by whoever uploaded it.
- *
- * @param attachment The attachment to check.
- * @returns The attachment, unchanged.
- * @throws {TypeError} If the content type or content ID contains a carriage
- * return or line feed.
- * @internal
- */
+// Rejects an attachment whose content type or content ID could forge header
+// fields.
+//
+// A transport that composes MIME itself writes both into the part headers as
+// given, so a carriage return or line feed in either would end that field and
+// let the rest of the value appear as further fields.  An uploaded file's
+// declared content type is routinely chosen by whoever uploaded it.
 const checkAttachment = (attachment) => {
   if (/[\r\n]/.test(attachment.contentType)) {
     throwTypeError(`Invalid attachment content type: ${JSON.stringify(attachment.contentType)}`);
@@ -181,34 +133,19 @@ const checkAttachment = (attachment) => {
   return attachment;
 };
 
-/**
- * Normalizes a message identifier, rejecting one that is not valid.
- *
- * A transport writes the identifier into a structured header field as given,
- * without the RFC 2047 encoding that neutralizes a carriage return or line feed
- * in a free-form value, so an invalid one has to be refused rather than
- * repaired.
- *
- * @param label How the identifier is described in the error message.
- * @param id The identifier, with or without the enclosing angle brackets.
- * @returns The identifier in its bare form.
- * @throws {TypeError} If the value is not a valid message identifier.
- */
+// Normalizes a message identifier, rejecting one that is not valid.
+//
+// A transport writes the identifier into a structured header field as given,
+// without the RFC 2047 encoding that neutralizes a carriage return or line feed
+// in a free-form value, so an invalid one has to be refused rather than
+// repaired.
 const checkMessageId = (label, id) => {
   return parseMessageId(id) ?? throwTypeError(`Invalid ${label}message ID: ${JSON.stringify(id)}`);
 };
 
-/**
- * Normalizes a list of message identifiers, preserving the difference between
- * an absent list and an empty one: the first defers to a header supplied
- * through {@link MessageConstructor.headers}, while the second suppresses it.
- *
- * @param label How the identifiers are described in the error message.
- * @param ids One identifier, several, or none.
- * @returns The identifiers in their bare form, or `undefined` if none were
- *          given.
- * @throws {TypeError} If any value is not a valid message identifier.
- */
+// Normalizes a list of message identifiers, preserving the difference between
+// an absent list and an empty one: the first defers to a header supplied
+// through MessageConstructor.headers, while the second suppresses it.
 const checkMessageIds = (label, ids) => {
   if (ids === undefined || ids === null) return undefined;
   if (typeof ids === 'string') return [checkMessageId(label, ids)];
@@ -217,15 +154,8 @@ const checkMessageIds = (label, ids) => {
   return checked;
 };
 
-/**
- * Checks an origination date and copies it, so that a later mutation of the
- * caller's `Date` cannot change what a retry sends.
- *
- * @param date The date to check, if any.
- * @returns A copy of the date, or `undefined` if none was given.
- * @throws {TypeError} If the date is invalid, or earlier than RFC 5322 §3.3
- * can express.
- */
+// Checks an origination date and copies it, so that a later mutation of the
+// caller's `Date` cannot change what a retry sends.
 const checkDate = (date) => {
   if (date === undefined || date === null) return undefined;
   const time = date instanceof Date ? date.getTime() : Number.NaN;
@@ -265,16 +195,10 @@ const ADDRESS_LISTS = [
   ['replyRecipients', 'reply-to'],
 ];
 
-/**
- * Checks again what `createMessage` checks of a message already made, such
- * as one a hook of `./hooks` gives in place of another: a copy with fields
- * changed (`{ ...message, to }`) skips `createMessage`, and the transports
- * that rely on it would write what it refuses.
- *
- * @param message The message.
- * @throws {TypeError} If a field is one `createMessage` refuses.
- * @internal
- */
+// Checks again what `createMessage` checks of a message already made, such
+// as one a hook of `./hooks` gives in place of another: a copy with fields
+// changed (`{ ...message, to }`) skips `createMessage`, and the transports
+// that rely on it would write what it refuses.
 const checkMessage = (message) => {
   checkAddress('sender', message.sender);
   for (const entry of ADDRESS_LISTS) {

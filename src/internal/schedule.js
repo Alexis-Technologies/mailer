@@ -5,27 +5,14 @@
 
 const { RefusalError } = require('./refusal.js');
 
-/**
- * The reason a transport gives for a message it cannot schedule.  Its receipt
- * is a non-retryable `unsupported` failure, so `./retry` does not retry it and
- * `./pool` fails over to a transport that can schedule.
- *
- * @param provider The transport that refuses it.
- * @returns The error message.
- * @internal
- */
+// The reason a transport gives for a message it cannot schedule.  Its receipt
+// is a non-retryable `unsupported` failure, so `./retry` does not retry it and
+// `./pool` fails over to a transport that can schedule.
 const schedulingRefusal = (provider) =>
   `Unsupported scheduledAt: ${provider} cannot schedule a message, so it is refused rather than sent at once.`;
 
-/**
- * Refuses a message that asks for a later delivery its transport cannot
- * schedule, before anything is sent.
- *
- * @param message The message.
- * @param provider The transport that would send it.
- * @throws {RefusalError} If the message carries `scheduledAt`.
- * @internal
- */
+// Refuses a message that asks for a later delivery its transport cannot
+// schedule, before anything is sent.
 const refuseScheduledAt = (message, provider) => {
   if (message.scheduledAt !== undefined && message.scheduledAt !== null) {
     throw new RefusalError(schedulingRefusal(provider));

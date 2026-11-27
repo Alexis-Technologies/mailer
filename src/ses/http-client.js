@@ -51,17 +51,7 @@ class SesHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a message through the SES v2 API.
-   *
-   * @param messageData The JSON data of SendEmail.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the SES response.
-   * @throws {DOMException} If the caller aborts the request.
-   * @throws {SesApiError} If SES returns a client error or all retry attempts
-   *                       are exhausted.
-   */
+  // Sends a message through the SES v2 API.
   sendMessage(messageData, signal, onRetry) {
     const url = `https://email.${this.config.region}.amazonaws.com/v2/email/outbound-emails`;
     return this.#request({ url, body: messageData, signal, onRetry });
@@ -81,15 +71,7 @@ class SesHttpClient {
     };
   }
 
-  /**
-   * Signs a request with AWS Signature Version 4.
-   *
-   * @param url The URL of the request.
-   * @param options The method, headers and body of the request.
-   * @param credentials The access key, secret key and session token.
-   * @param service The AWS service the request goes to.
-   * @returns The headers of the request, with the signature.
-   */
+  // Signs a request with AWS Signature Version 4.
   signRequest(url, options, credentials, service = 'ses') {
     return this.#sign(url, options, credentials, service);
   }

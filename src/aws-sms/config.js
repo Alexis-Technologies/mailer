@@ -26,14 +26,7 @@ const checkCredentials = (credentials) => {
   return credentials;
 };
 
-/**
- * Resolves the options of the AWS SMS transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the AWS SMS transport.
 const createAwsSmsConfig = (config = {}) => {
   const region = config.region ?? 'us-east-1';
   if (typeof region !== 'string' || !AWS_REGION.test(region)) {

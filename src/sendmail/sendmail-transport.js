@@ -151,11 +151,7 @@ const terminate = (child, signal = 'SIGTERM') => {
   child.once('close', () => clearTimeout(timer));
 };
 
-/**
- * Runs sendmail on a message and waits for it to exit, or for `timeout`.
- *
- * @returns `{ code, signal, stderr, written, timedOut, error, contentError }`.
- */
+// Runs sendmail on a message and waits for it to exit, or for `timeout`.
 const run = (child, chunks, newline, abort, timeout) =>
   new Promise((resolve, reject) => {
     const outcome = { written: false, timedOut: false };
@@ -273,10 +269,8 @@ const findCommand = async (command) => {
   });
 };
 
-/**
- * A transport that pipes each message to the sendmail command of the system
- * (Postfix, Exim, sendmail, msmtp, …), one process per message.
- */
+// A transport that pipes each message to the sendmail command of the system
+// (Postfix, Exim, sendmail, msmtp, …), one process per message.
 class SendmailTransport {
   id = 'sendmail';
   #log;
@@ -296,14 +290,7 @@ class SendmailTransport {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Composes a message and pipes it to sendmail.
-   *
-   * @param message The message.
-   * @param options `signal`, which kills the process.
-   * @returns A receipt with the Message-ID of the message.
-   * @throws The reason of `signal` if it aborts.
-   */
+  // Composes a message and pipes it to sendmail.
   async send(message, options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
@@ -328,17 +315,13 @@ class SendmailTransport {
     return this.deliver(composed.envelope, composed.content(signal), messageId, signal);
   }
 
-  /**
-   * Sends each message in turn, a process each.
-   */
+  // Sends each message in turn, a process each.
   async *sendMany(messages, options) {
     for await (const message of messages) yield await this.send(message, options);
   }
 
-  /**
-   * Pipes serialized MIME to sendmail unchanged but for its line endings, to
-   * the recipients of its envelope.
-   */
+  // Pipes serialized MIME to sendmail unchanged but for its line endings, to
+  // the recipients of its envelope.
   async sendRaw(message, options) {
     const signal = options?.signal;
     if (message?.content instanceof Promise) message.content.catch(() => {});
@@ -353,13 +336,9 @@ class SendmailTransport {
     return this.deliver(plan.envelope, iterateRawMessage(plan, { signal }), messageId, signal);
   }
 
-  /**
-   * Checks that the command can be run: `path` itself, or a file of that name
-   * on PATH that is executable.  With `spawn` passed in, which decides what
-   * runs, it checks nothing.
-   *
-   * @throws {Error} If no such command is found.
-   */
+  // Checks that the command can be run: `path` itself, or a file of that name
+  // on PATH that is executable.  With `spawn` passed in, which decides what
+  // runs, it checks nothing.
   async verify(options) {
     options?.signal?.throwIfAborted();
     if (this.config.spawn === undefined) await findCommand(this.config.path);

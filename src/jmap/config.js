@@ -4,12 +4,7 @@
 const { MailerTypeError } = require('../core/errors.js');
 const { checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-/**
- * Creates a resolved JMAP configuration with default values applied.
- * @param config The user-provided configuration.
- * @returns The resolved configuration with all fields populated.
- * @throws Error if neither bearerToken nor basicAuth is provided.
- */
+// Creates a resolved JMAP configuration with default values applied.
 const createJmapConfig = (config) => {
   if (!config.bearerToken && !config.basicAuth) {
     throw new MailerTypeError('Either bearerToken or basicAuth must be provided', {

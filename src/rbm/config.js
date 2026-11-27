@@ -11,14 +11,7 @@ const HOSTS = new Map([
   ['asia', 'https://asia-rcsbusinessmessaging.googleapis.com'],
 ]);
 
-/**
- * Resolves the options of the RBM transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the RBM transport.
 const createRbmConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account === null || typeof account !== 'object') {

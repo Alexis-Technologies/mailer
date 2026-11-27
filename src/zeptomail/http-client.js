@@ -45,11 +45,7 @@ const classify = (_status, json) => {
   return typeof code === 'string' ? { ...classified, code: `zeptomail.${code}` } : classified;
 };
 
-/**
- * The client of the ZeptoMail API.
- *
- * @internal
- */
+// The client of the ZeptoMail API.
 const createZeptoMailClient = (config) => {
   const client = createApiClient(config, {
     id: 'zeptomail',

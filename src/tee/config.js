@@ -8,14 +8,7 @@ const {
   checkPositiveNumber,
 } = require('../internal/options.js');
 
-/**
- * Resolves the options of the tee.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the tee.
 const createTeeConfig = (config = {}) => {
   const mirrors = config.mirrors;
   if (!Array.isArray(mirrors) || mirrors.length === 0) {

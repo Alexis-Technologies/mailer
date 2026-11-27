@@ -17,39 +17,19 @@ const textOf = (value) => {
   }
 };
 
-/**
- * The text of what was thrown, with the addresses in it redacted: an SMTP
- * rejection or a store's error names a recipient, which no warning should.
- *
- * @internal
- */
+// The text of what was thrown, with the addresses in it redacted: an SMTP
+// rejection or a store's error names a recipient, which no warning should.
 const describeThrown = (error) =>
   redactRecipients(error instanceof Error ? error.message : textOf(error));
 
-/**
- * Tells, as {@link warnProcess} does, of a function of the application that
- * threw.
- *
- * @param log The log of the component (internal/log.js).
- * @param what What threw, such as "The onStateChange of CircuitBreakerTransport".
- * @param error What it threw.
- * @param code The code of the warning.
- * @internal
- */
+// Tells, as warnProcess does, of a function of the application that
+// threw.
 const warnThrown = (log, what, error, code) =>
   warnProcess(log, code, `${what} threw: ${describeThrown(error)}`);
 
-/**
- * Calls a listener of the application, which watches and decides nothing:
- * what it throws, and the rejection of a promise it returns, are told, never
- * the failure of what it watches.
- *
- * @param log The log of the component (internal/log.js).
- * @param what What is called, such as "The onMirror of TeeTransport".
- * @param code The code of the warning.
- * @param call The call of the listener.
- * @internal
- */
+// Calls a listener of the application, which watches and decides nothing:
+// what it throws, and the rejection of a promise it returns, are told, never
+// the failure of what it watches.
 const callListener = (log, what, code, call) => {
   try {
     const result = call();

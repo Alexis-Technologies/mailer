@@ -30,18 +30,7 @@ const STANDARD_HEADERS = new Set([
   'x-priority',
 ]);
 
-/**
- * Converts an Upyo message to Maileroo API JSON format.
- *
- * @param message The Upyo message to convert.
- * @param config The resolved Maileroo configuration.
- * @param signal Optional abort signal for cancellation.
- * @returns JSON object ready for Maileroo API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If it asks for opens without clicks, or the reverse,
- * or its metadata cannot be tags.
- * @throws {Error} If the caller aborts the operation.
- */
+// Converts an Upyo message to Maileroo API JSON format.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Maileroo');
   signal?.throwIfAborted();

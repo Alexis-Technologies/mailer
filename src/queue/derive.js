@@ -42,18 +42,7 @@ const seedOf = (text, secret) =>
     .update(Buffer.from(text, 'utf8'))
     .digest('hex');
 
-/**
- * Derives an identifier of a job.
- *
- * @param kind `job-id`, `message-id` or `content-id`.
- * @param text What it derives from: the namespace, tenant and key of the job
- * for its id; its id and what is named for the others.
- * @param config `deriveId` and `idSecret`, both optional.
- * @returns The identifier: a UUID of the hash by default.
- * @throws {TypeError} If `deriveId` gives an identifier that is not one, or
- * another one for the same seed.
- * @internal
- */
+// Derives an identifier of a job.
 const deriveJobId = (kind, text, config) => {
   const secret = kind === 'job-id' ? config.idSecret : undefined;
   if (config.deriveId === undefined) {

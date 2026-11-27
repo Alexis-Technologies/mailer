@@ -19,15 +19,9 @@ const channels = Object.freeze({
   webhook: diagnostics.channel(DIAGNOSTICS_CHANNELS.webhook),
 });
 
-/**
- * Publishes the message `build()` makes, when the channel has subscribers.
- * A subscriber that throws is the application's: Node.js rethrows it on a
- * later tick, and the operation that published goes on.
- *
- * @param channel One of `channels`.
- * @param build Makes the message.
- * @internal
- */
+// Publishes the message `build()` makes, when the channel has subscribers.
+// A subscriber that throws is the application's: Node.js rethrows it on a
+// later tick, and the operation that published goes on.
 const publish = (channel, build) => {
   if (channel.hasSubscribers) channel.publish(build());
 };

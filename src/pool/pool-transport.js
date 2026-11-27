@@ -18,64 +18,16 @@ const { PriorityStrategy } = require('./strategies/priority-strategy.js');
 const { SelectorStrategy } = require('./strategies/selector-strategy.js');
 const { isAbortError, isCallerAbort, timerMs } = require('../internal/sleep.js');
 
-/**
- * Pool transport that combines multiple transports with various load balancing
- * and failover strategies.
- *
- * This transport implements the same `Transport` interface, making it a drop-in
- * replacement for any single transport. It distributes messages across multiple
- * underlying transports based on the configured strategy.
- *
- * @example Round-robin load balancing
- * ```typescript
- * import { PoolTransport } from "@alexify/mailer/pool";
- *
- * const transport = new PoolTransport({
- *   strategy: "round-robin",
- *   transports: [
- *     { transport: mailgunTransport },
- *     { transport: sendgridTransport },
- *     { transport: sesTransport },
- *   ],
- * });
- * ```
- *
- * @example Priority-based failover
- * ```typescript
- * const transport = new PoolTransport({
- *   strategy: "priority",
- *   transports: [
- *     { transport: primaryTransport, priority: 100 },
- *     { transport: backupTransport, priority: 50 },
- *     { transport: lastResortTransport, priority: 10 },
- *   ],
- * });
- * ```
- *
- * @example Custom routing with selectors
- * ```typescript
- * const transport = new PoolTransport({
- *   strategy: "selector-based",
- *   transports: [
- *     {
- *       transport: bulkEmailTransport,
- *       selector: (msg) => msg.tags?.includes("newsletter"),
- *     },
- *     {
- *       transport: transactionalTransport,
- *       selector: (msg) => msg.priority === "high",
- *     },
- *     { transport: defaultTransport }, // Catches everything else
- *   ],
- * });
- * ```
- */
+// Pool transport that combines multiple transports with various load balancing
+// and failover strategies.
+//
+// This transport implements the same `Transport` interface, making it a drop-in
+// replacement for any single transport. It distributes messages across multiple
+// underlying transports based on the configured strategy.
 class PoolTransport {
   id = 'pool';
 
-  /**
-   * The resolved configuration used by this pool transport.
-   */
+  // The resolved configuration used by this pool transport.
   config;
 
   strategy;
@@ -84,31 +36,18 @@ class PoolTransport {
   // not change, and the raw transports among it neither.
   #raw;
 
-  /**
-   * Creates a new PoolTransport instance.
-   *
-   * @param config Configuration options for the pool transport.
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is
-   *         set.
-   * @throws {Error} If the configuration is invalid otherwise.
-   */
+  // Creates a new PoolTransport instance.
   constructor(config) {
     this.config = createPoolConfig(config);
     this.log = createLog(this.config.logger, { transport: 'pool' });
     this.strategy = this.createStrategy(this.config.strategy);
   }
 
-  /**
-   * Sends a single email message using the pool strategy.
-   *
-   * The transport is selected based on the configured strategy. If the
-   * selected transport fails, the pool will retry with other transports
-   * up to the configured retry limit.
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options including abort signal.
-   * @returns A promise that resolves to a receipt indicating success or failure.
-   */
+  // Sends a single email message using the pool strategy.
+  //
+  // The transport is selected based on the configured strategy. If the
+  // selected transport fails, the pool will retry with other transports
+  // up to the configured retry limit.
   async send(message, options) {
     const pinned = pinMessageId(message, this.config.generateId);
     return this.#deliver(
@@ -119,16 +58,10 @@ class PoolTransport {
     );
   }
 
-  /**
-   * Sends serialized MIME through the transports that send raw messages, with
-   * the strategy and the failover of `send()`.  A selector is not asked, as it
-   * judges a `Message`; with no such transport the receipt is a failure of
-   * the category `configuration`.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional transport options including abort signal.
-   * @returns The receipt of the first transport that sent it, or a failure.
-   */
+  // Sends serialized MIME through the transports that send raw messages, with
+  // the strategy and the failover of `send()`.  A selector is not asked, as it
+  // judges a `Message`; with no such transport the receipt is a failure of
+  // the category `configuration`.
   async sendRaw(message, options) {
     options?.signal?.throwIfAborted();
     const raw = this.#rawEntries();
@@ -154,15 +87,10 @@ class PoolTransport {
     return this.#raw;
   }
 
-  /**
-   * Verifies every enabled transport, all at once, and tells how each did:
-   * `verified`, `failed` with its error, or `unverifiable` for one without
-   * `verify()`.  It never throws for a transport, so that a key a provider
-   * revoked shows while the others still send.
-   *
-   * @param options Optional abort signal.
-   * @returns `{ id, index, status, error? }` for each enabled transport.
-   */
+  // Verifies every enabled transport, all at once, and tells how each did:
+  // `verified`, `failed` with its error, or `unverifiable` for one without
+  // `verify()`.  It never throws for a transport, so that a key a provider
+  // revoked shows while the others still send.
   async verifyAll(options) {
     options?.signal?.throwIfAborted();
     const pending = [];
@@ -190,12 +118,10 @@ class PoolTransport {
     return results;
   }
 
-  /**
-   * Verifies the enabled transports that can verify, all at once: the pool
-   * can send when one of them can.  It throws an `AggregateError` of their
-   * errors when none verifies, and has nothing to check when none can verify.
-   * {@link PoolTransport.verifyAll} tells how each did.
-   */
+  // Verifies the enabled transports that can verify, all at once: the pool
+  // can send when one of them can.  It throws an `AggregateError` of their
+  // errors when none verifies, and has nothing to check when none can verify.
+  // PoolTransport.verifyAll tells how each did.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const verifying = [];
@@ -215,10 +141,8 @@ class PoolTransport {
     throw new AggregateError(errors, 'No transport of the pool verified.');
   }
 
-  /**
-   * Sends a message through the transports the strategy picks, one after
-   * another until one sends it or failover has to stop.
-   */
+  // Sends a message through the transports the strategy picks, one after
+  // another until one sends it or failover has to stop.
   async #deliver(message, entries, sendOnce, options) {
     const attemptedIndices = new Set();
     // Failover stops when another transport could only deliver the message a
@@ -269,17 +193,8 @@ class PoolTransport {
     );
   }
 
-  /**
-   * Sends a message through the selected transport once, under the pool's
-   * timeout, and records a failure.
-   *
-   * @param selection The selected transport and its index.
-   * @param sendOnce Sends the message through a transport, once.
-   * @param options The options of the caller.
-   * @param failure What the failed attempts have gathered, updated in place.
-   * @returns The receipt of the transport, or `undefined` when it threw.
-   * @throws The caller's abort reason when the caller aborts.
-   */
+  // Sends a message through the selected transport once, under the pool's
+  // timeout, and records a failure.
   async attempt(selection, sendOnce, options, failure) {
     const transportId = selection.entry.transport.id;
     const sendOptions = this.createSendOptions(options);
@@ -306,16 +221,10 @@ class PoolTransport {
     return receipt;
   }
 
-  /**
-   * Sends multiple email messages using the pool strategy.
-   *
-   * Each message is sent individually using the `send` method, respecting
-   * the configured strategy and retry logic.
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including abort signal.
-   * @returns An async iterable of receipts, one for each message.
-   */
+  // Sends multiple email messages using the pool strategy.
+  //
+  // Each message is sent individually using the `send` method, respecting
+  // the configured strategy and retry logic.
   async *sendMany(messages, options) {
     // The strategy goes on from where the sends before left it: reset here,
     // round-robin sent every batch of one message through the first
@@ -327,12 +236,10 @@ class PoolTransport {
     }
   }
 
-  /**
-   * Disposes of all underlying transports that support disposal.
-   *
-   * This method is called automatically when using the `await using` syntax.
-   * It ensures proper cleanup of resources held by the underlying transports.
-   */
+  // Disposes of all underlying transports that support disposal.
+  //
+  // This method is called automatically when using the `await using` syntax.
+  // It ensures proper cleanup of resources held by the underlying transports.
   async [Symbol.asyncDispose]() {
     const disposals = [];
     // A transport listed twice is disposed of once.
@@ -357,9 +264,7 @@ class PoolTransport {
     }
   }
 
-  /**
-   * Creates a strategy instance based on the strategy type or returns the provided strategy.
-   */
+  // Creates a strategy instance based on the strategy type or returns the provided strategy.
   createStrategy(strategy) {
     // If it's already a Strategy instance, return it directly
     if (typeof strategy === 'object' && strategy !== null) {
@@ -393,9 +298,7 @@ class PoolTransport {
     }
   }
 
-  /**
-   * Creates send options with timeout if configured.
-   */
+  // Creates send options with timeout if configured.
   createSendOptions(options) {
     if (!this.config.timeout) {
       return {
@@ -486,15 +389,9 @@ const getThrownReceiptErrors = (error, provider) => {
   return errors;
 };
 
-/**
- * Records what a transport threw: a receipt error or a failed receipt as it
- * is, anything else as an error of its own, and the pool's timeout as a send
- * whose delivery is unknown.
- *
- * @param failure What the failed attempts have gathered, updated in place.
- * @param error What the transport threw.
- * @param transportId The id of the transport.
- */
+// Records what a transport threw: a receipt error or a failed receipt as it
+// is, anything else as an error of its own, and the pool's timeout as a send
+// whose delivery is unknown.
 const recordThrown = (failure, error, transportId) => {
   const thrownErrors = getThrownReceiptErrors(error, transportId);
   if (thrownErrors.length > 0) {

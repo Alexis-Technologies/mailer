@@ -7,14 +7,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 
 const MAX_SENDER_NAME = 28;
 
-/**
- * Resolves the options of the Viber transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Viber transport.
 const createViberConfig = (config = {}) => {
   const sender = config.sender;
   if (

@@ -20,11 +20,7 @@ const messageOf = (json) => {
   return text === '' ? json?.message : text;
 };
 
-/**
- * The client of the MailerSend API.
- *
- * @internal
- */
+// The client of the MailerSend API.
 const createMailerSendClient = (config) => {
   const client = createApiClient(config, {
     id: 'mailersend',

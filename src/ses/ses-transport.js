@@ -15,84 +15,40 @@ const { certificateFailure, refusalFailure } = require('../internal/refusal.js')
 const { verifyByRequest } = require('../internal/verify.js');
 const { isCallerAbort } = require('../internal/sleep.js');
 
-/**
- * Amazon SES email transport implementation.
- *
- * This transport sends emails through the AWS Simple Email Service (SES) using
- * the v2 API.  It supports AWS Signature v4 authentication, configurable
- * retries, and concurrent batch sending.
- *
- * @example
- * ```typescript
- * import { SesTransport } from "@alexify/mailer/ses";
- * import { createMessage } from "@alexify/mailer";
- *
- * const transport = new SesTransport({
- *   authentication: {
- *     type: "credentials",
- *     accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
- *     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
- *   },
- *   region: "us-east-1",
- * });
- *
- * const message = createMessage({
- *   from: "sender@example.com",
- *   to: "recipient@example.com",
- *   subject: "Hello from SES",
- *   content: { text: "This is a test message" },
- * });
- *
- * const receipt = await transport.send(message);
- * if (receipt.successful) {
- *   console.log("Email sent with ID:", receipt.messageId);
- * }
- * ```
- */
+// Amazon SES email transport implementation.
+//
+// This transport sends emails through the AWS Simple Email Service (SES) using
+// the v2 API.  It supports AWS Signature v4 authentication, configurable
+// retries, and concurrent batch sending.
 class SesTransport {
   id = 'ses';
 
-  /** Resolved configuration with defaults applied */
+  // Resolved configuration with defaults applied
   config;
 
-  /** HTTP client for SES API requests */
+  // HTTP client for SES API requests
   httpClient;
 
-  /**
-   * Creates a new SES transport instance.
-   *
-   * @param config SES configuration options.
-   */
+  // Creates a new SES transport instance.
   constructor(config) {
     this.config = createSesConfig(config);
     checkAuthentication(this.config.authentication);
     this.httpClient = new SesHttpClient(this.config);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Verifies the credentials and the region with GetAccount.  A key that may
-   * send but not read the account (AccessDenied) is verified too.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If SES refuses the credentials or cannot be reached.
-   */
+  // Verifies the credentials and the region with GetAccount.  A key that may
+  // send but not read the account (AccessDenied) is verified too.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const url = `https://email.${this.config.region}.amazonaws.com/v2/email/account`;
@@ -109,33 +65,10 @@ class SesTransport {
     });
   }
 
-  /**
-   * Sends a single email message through Amazon SES.
-   *
-   * This method converts the message to SES format, sends it via the SES v2 API,
-   * and returns a receipt indicating success or failure.
-   *
-   * @example
-   * ```typescript
-   * const message = createMessage({
-   *   from: "sender@example.com",
-   *   to: "recipient@example.com",
-   *   subject: "Hello",
-   *   content: { text: "Hello, world!" },
-   *   attachments: [{
-   *     filename: "document.pdf",
-   *     content: Promise.resolve(pdfBytes),
-   *     contentType: "application/pdf",
-   *   }],
-   * });
-   *
-   * const receipt = await transport.send(message);
-   * ```
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options (e.g., abort signal).
-   * @returns A promise that resolves to a receipt with the result.
-   */
+  // Sends a single email message through Amazon SES.
+  //
+  // This method converts the message to SES format, sends it via the SES v2 API,
+  // and returns a receipt indicating success or failure.
   async send(message, options) {
     options?.signal?.throwIfAborted();
 
@@ -168,15 +101,9 @@ class SesTransport {
     }
   }
 
-  /**
-   * Sends serialized MIME as the Raw content of SendEmail, to the recipients
-   * of its envelope and from its sender.  The message is checked as SMTP
-   * checks it and read into memory; DKIM and composition are bypassed.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt.
-   */
+  // Sends serialized MIME as the Raw content of SendEmail, to the recipients
+  // of its envelope and from its sender.  The message is checked as SMTP
+  // checks it and read into memory; DKIM and composition are bypassed.
   async sendRaw(message, options) {
     if (message?.content instanceof Promise) message.content.catch(() => {});
     options?.signal?.throwIfAborted();
@@ -195,35 +122,12 @@ class SesTransport {
     }
   }
 
-  /**
-   * Sends multiple email messages concurrently through Amazon SES.
-   *
-   * This method processes messages in batches (configurable via `batchSize`)
-   * and sends each batch concurrently to improve performance. It yields
-   * receipts as they become available, allowing for streaming processing of
-   * results.
-   *
-   * @example
-   * ```typescript
-   * const messages = [
-   *   createMessage({ from: "sender@example.com", to: "user1@example.com", subject: "Hello 1", content: { text: "Message 1" } }),
-   *   createMessage({ from: "sender@example.com", to: "user2@example.com", subject: "Hello 2", content: { text: "Message 2" } }),
-   *   createMessage({ from: "sender@example.com", to: "user3@example.com", subject: "Hello 3", content: { text: "Message 3" } }),
-   * ];
-   *
-   * for await (const receipt of transport.sendMany(messages)) {
-   *   if (receipt.successful) {
-   *     console.log("Sent:", receipt.messageId);
-   *   } else {
-   *     console.error("Failed:", receipt.errorMessages);
-   *   }
-   * }
-   * ```
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options (e.g., abort signal).
-   * @returns Individual receipts for each message as they complete.
-   */
+  // Sends multiple email messages concurrently through Amazon SES.
+  //
+  // This method processes messages in batches (configurable via `batchSize`)
+  // and sends each batch concurrently to improve performance. It yields
+  // receipts as they become available, allowing for streaming processing of
+  // results.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 

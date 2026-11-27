@@ -61,20 +61,9 @@ const dropData = async (job, log) => {
   }
 };
 
-/**
- * Makes a BullMQ processor of a queue handler, for a `Worker` of your own.
- * Its worker needs `settings.backoffStrategy` from
- * `createBullMQBackoffStrategy()`.
- *
- * @param handler The handler, such as `createJobHandler()`.
- * @param options `rateLimit(ms)`, the queue's `rateLimit`, for a retry of the
- * whole queue (it needs the worker's `limiter`); `signal`; `retainData`
- * ('failed'), the finished jobs whose data is kept; `now`; `logger`, whose
- * `false` silences the warnings of a handler or a store that threw.
- * @returns The processor, with `shutdown(reason)`, which aborts the jobs it
- * runs.
- * @throws {TypeError} If the handler is not a function.
- */
+// Makes a BullMQ processor of a queue handler, for a `Worker` of your own.
+// Its worker needs `settings.backoffStrategy` from
+// `createBullMQBackoffStrategy()`.
 const createBullMQProcessor = (handler, options = {}) => {
   if (typeof handler !== 'function') {
     throw new MailerTypeError('createBullMQProcessor needs a handler.', {

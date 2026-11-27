@@ -14,14 +14,7 @@ const {
 
 const BASE_URLS = { us: 'https://api.sparkpost.com', eu: 'https://api.eu.sparkpost.com' };
 
-/**
- * Resolves the options of the SparkPost transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the SparkPost transport.
 const createSparkPostConfig = (config = {}) => {
   const region = config.region ?? 'us';
   if (!Object.hasOwn(BASE_URLS, region)) {

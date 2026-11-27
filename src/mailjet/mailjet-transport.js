@@ -47,9 +47,7 @@ const answersOf = (error) =>
     ? error.providerDetails.Messages
     : undefined;
 
-/**
- * A transport over the Send API v3.1 of Mailjet.
- */
+// A transport over the Send API v3.1 of Mailjet.
 class MailjetTransport extends ProviderTransport {
   constructor(config) {
     super('mailjet', config, createMailjetConfig, createMailjetClient);
@@ -112,14 +110,7 @@ class MailjetTransport extends ProviderTransport {
     return receipts;
   }
 
-  /**
-   * Sends one message.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the MessageUUID of the first recipient.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     try {
@@ -132,16 +123,10 @@ class MailjetTransport extends ProviderTransport {
     }
   }
 
-  /**
-   * Sends messages in requests of up to 50 recipients and 15 MB, each message
-   * converted as it is read and a request sent as soon as the next one would
-   * not fit, so that no more than a request is held at once; each message
-   * has the receipt of its own answer.
-   *
-   * @param messages The messages.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipts, in the order of the messages.
-   */
+  // Sends messages in requests of up to 50 recipients and 15 MB, each message
+  // converted as it is read and a request sent as soon as the next one would
+  // not fit, so that no more than a request is held at once; each message
+  // has the receipt of its own answer.
   async *sendMany(messages, options) {
     const signal = options?.signal;
     // The messages of the request being filled, in order: the index of an
@@ -184,12 +169,7 @@ class MailjetTransport extends ProviderTransport {
     yield* mergeBatch(slots, (index) => receipts[index]);
   }
 
-  /**
-   * Verifies the key pair by reading its profile (`GET /v3/REST/myprofile`).
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Mailjet refuses the keys or cannot be reached.
-   */
+  // Verifies the key pair by reading its profile (`GET /v3/REST/myprofile`).
   verify(options) {
     return verifyByGet(this, 'Mailjet', `${this.config.baseUrl}/v3/REST/myprofile`, options);
   }

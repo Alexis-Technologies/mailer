@@ -7,12 +7,7 @@ const { MailerTypeError } = require('./errors.js');
 
 const MAX_ID_LENGTH = 256;
 
-/**
- * The generator used when none is passed in: a random UUID for every kind.
- *
- * @returns A random UUID.
- * @internal
- */
+// The generator used when none is passed in: a random UUID for every kind.
 const defaultIdGenerator = () => crypto.randomUUID();
 
 const isPrintableAscii = (value) => {
@@ -23,18 +18,10 @@ const isPrintableAscii = (value) => {
   return true;
 };
 
-/**
- * Generates an identifier of a kind and checks it.  The left part of a
- * Message-ID or a Content-ID must be dot-atom-text (RFC 5322 §3.2.3), and
- * every kind printable ASCII without spaces, at most 256 characters: a value
- * with a line break or an angle bracket would end the field it goes into.
- *
- * @param kind `message-id`, `content-id`, `idempotency-key` or `receipt-id`.
- * @param generator The generator of the application, or the default one.
- * @returns The identifier.
- * @throws {TypeError} If the generator returns anything else.
- * @internal
- */
+// Generates an identifier of a kind and checks it.  The left part of a
+// Message-ID or a Content-ID must be dot-atom-text (RFC 5322 §3.2.3), and
+// every kind printable ASCII without spaces, at most 256 characters: a value
+// with a line break or an angle bracket would end the field it goes into.
 const generateId = (kind, generator = defaultIdGenerator) => {
   const value = generator(kind);
   if (

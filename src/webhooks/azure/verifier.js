@@ -78,21 +78,13 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of the email events of Azure Communication Services,
- * delivered by an Event Grid subscription with the Event Grid schema.  Event
- * Grid signs nothing, so the subscription carries a token as a secret
- * delivery property (`Authorization: Bearer <token>`, or a custom `header`),
- * required on every notification and compared in constant time; each event is
- * taken once by its id.  The validation of a new subscription is handed back,
- * for the application to answer `{ validationResponse: validationCode }`.
- *
- * @param options `token`, `header`; `replayStore`; `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, validation?, commit,
- * release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the email events of Azure Communication Services,
+// delivered by an Event Grid subscription with the Event Grid schema.  Event
+// Grid signs nothing, so the subscription carries a token as a secret
+// delivery property (`Authorization: Bearer <token>`, or a custom `header`),
+// required on every notification and compared in constant time; each event is
+// taken once by its id.  The validation of a new subscription is handed back,
+// for the application to answer `{ validationResponse: validationCode }`.
 const isEventGridUrl = (value) => {
   let url = null;
   try {

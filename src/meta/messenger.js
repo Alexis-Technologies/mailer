@@ -81,15 +81,7 @@ const withButtons = (message, sent, isInstagram, invalid, unsupported) => {
   };
 };
 
-/**
- * The body of a message of Messenger or Instagram.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns The body of `POST /{page-id}/messages`.
- * @throws {InvalidMessageError} If the Send API would refuse it.
- * @throws {RefusalError} If it holds what the channel cannot send.
- * @internal
- */
+// The body of a message of Messenger or Instagram.
 const messengerBodyOf = (message) => {
   const label = labelOf(message.channel);
   const invalid = (text) => new InvalidMessageError(`${label}: ${text}`);

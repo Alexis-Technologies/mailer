@@ -102,16 +102,10 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Mailtrap's sending webhooks: the HMAC-SHA256 of the
- * body, in hexadecimal in `Mailtrap-Signature`, with the signing secret of
- * the webhook; a body of JSON or JSON Lines.  Mailtrap signs no time, so each
- * event is taken once by its `event_id`, kept a day and an hour.
- *
- * @param options `secret`; `replayStore`; `leaseMs` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Mailtrap's sending webhooks: the HMAC-SHA256 of the
+// body, in hexadecimal in `Mailtrap-Signature`, with the signing secret of
+// the webhook; a body of JSON or JSON Lines.  Mailtrap signs no time, so each
+// event is taken once by its `event_id`, kept a day and an hour.
 const createMailtrapWebhookVerifier = (options = {}) => {
   const secret = requireSecret(
     options.secret,

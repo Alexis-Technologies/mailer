@@ -36,11 +36,7 @@ const STATUSES = new Map([
   [413, 'validation'],
 ]);
 
-/**
- * The category of a refusal of Discord, by its JSON code, then its status.
- *
- * @internal
- */
+// The category of a refusal of Discord, by its JSON code, then its status.
 const classifyDiscord = (status, json) => {
   if (status === 429) {
     const seconds = json?.retry_after;
@@ -80,12 +76,8 @@ const routeOf = (url) => {
   return at === -1 ? url : url.slice(0, at);
 };
 
-/**
- * The clients of Discord: the REST API with the token of the bot, and the
- * webhook, its URL the credential; and the buckets of their routes.
- *
- * @internal
- */
+// The clients of Discord: the REST API with the token of the bot, and the
+// webhook, its URL the credential; and the buckets of their routes.
 const createDiscordClient = (config) => {
   const buckets = new RateLimitBuckets();
   // The fetch of the transport, read at each request, whose answers tell the
@@ -119,19 +111,19 @@ const createDiscordClient = (config) => {
     ...api,
     buckets,
     routeOf,
-    /** The URL of the messages of a channel. */
+    // The URL of the messages of a channel.
     channelUrl: (channelId) =>
       `${config.baseUrl}/channels/${encodeURIComponent(channelId)}/messages`,
-    /** The URL of the webhook, with its query of the send. */
+    // The URL of the webhook, with its query of the send.
     webhookUrl: (query) => {
       const url = new URL(config.webhookUrl);
       const names = Object.keys(query);
       for (let i = 0; i < names.length; i++) url.searchParams.set(names[i], query[names[i]]);
       return url.toString();
     },
-    /** Creates a message of a bot, under the nonce Discord enforces. */
+    // Creates a message of a bot, under the nonce Discord enforces.
     create: (url, body, options) => request(api, url, body, options, true),
-    /** Executes the webhook, which takes no nonce. */
+    // Executes the webhook, which takes no nonce.
     execute: (url, body, options) => request(webhook, url, body, options, false),
   };
 };

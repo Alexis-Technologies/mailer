@@ -10,14 +10,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 // The id of a message in the system of the client is a number.
 const MAX_ID = 2 ** 48;
 
-/**
- * Resolves the options of the AlphaSMS transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the AlphaSMS transport.
 const createAlphaSmsConfig = (config = {}) => {
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'AlphaSmsTransport'),

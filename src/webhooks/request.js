@@ -23,19 +23,11 @@ const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
 // one after it is taken: SNS retries every 20 s, so a request whose handler
 // died is taken on its second retry.
 const DEFAULT_LEASE_MS = 30 * 1000;
-/**
- * How far from now a signed request is taken unless a verifier says
- * otherwise.
- *
- * @internal
- */
+// How far from now a signed request is taken unless a verifier says
+// otherwise.
 const DEFAULT_TOLERANCE_MS = 5 * 60 * 1000;
-/**
- * How long the id of an event is kept when its provider signs no time and
- * retries for a day.
- *
- * @internal
- */
+// How long the id of an event is kept when its provider signs no time and
+// retries for a day.
 const DAY_REPLAY_TTL_MS = 25 * 60 * 60 * 1000;
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 const HEX = /^[0-9a-f]+$/i;
@@ -50,18 +42,9 @@ const STATUSES = new Map([
   ['payload', 400],
 ]);
 
-/**
- * A request a verifier refused: `reason` says why, and `statusCode` what to
- * answer the provider with.
- */
+// A request a verifier refused: `reason` says why, and `statusCode` what to
+// answer the provider with.
 class WebhookVerificationError extends Error {
-  /**
-   * @param message What failed.
-   * @param options `reason`: `signature`, `timestamp`, `replay`, `pending`,
-   * `payload`, `certificate`, `topic` or `credentials`; `statusCode` when it
-   * is not that of the reason (200 for `replay`, 503 for `pending`, 400 for
-   * `payload`, 401 otherwise); and `cause`.
-   */
   constructor(message, options = {}) {
     const { reason, statusCode } = options;
     super(message, options);
@@ -71,22 +54,14 @@ class WebhookVerificationError extends Error {
   }
 }
 
-/**
- * Makes a store of the ids of the requests taken, in this process: an id is
- * `pending` for the lease of the request that reserved it, under its token,
- * and `done` for its time once that request is committed; a commit or a
- * release under another token, from a request whose lease ran out and whose
- * id another holds now, is ignored.  It holds at most `maxEntries` ids, the
- * oldest done ones dropped first, which a warning tells while they are kept
- * (`MAILER_REPLAY_EVICTED`); a pending id is never dropped before its lease
- * ends.
- *
- * @param options `maxEntries` (10000), `now`, and `logger`, which hears the
- * warning of ids dropped before their time (`false`: no warning).
- * @returns `{ reserve(id, leaseMs, token), commit(id, ttlMs, token),
- * release(id, token) }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a store of the ids of the requests taken, in this process: an id is
+// `pending` for the lease of the request that reserved it, under its token,
+// and `done` for its time once that request is committed; a commit or a
+// release under another token, from a request whose lease ran out and whose
+// id another holds now, is ignored.  It holds at most `maxEntries` ids, the
+// oldest done ones dropped first, which a warning tells while they are kept
+// (`MAILER_REPLAY_EVICTED`); a pending id is never dropped before its lease
+// ends.
 const createMemoryReplayStore = (options = {}) => {
   const maxEntries = checkPositiveInteger(options.maxEntries ?? 10000, 'maxEntries');
   // Leases and times are intervals, on a clock no change of the time of day moves.
@@ -168,11 +143,7 @@ const checkReplayStore = (store) => {
   return store;
 };
 
-/**
- * Resolves the options every verifier takes.
- *
- * @internal
- */
+// Resolves the options every verifier takes.
 const resolveCommonOptions = (options, defaultToleranceMs) => ({
   now: checkOptionalFunction(options.now, 'now') ?? Date.now,
   toleranceMs: checkPositiveNumber(options.toleranceMs ?? defaultToleranceMs, 'toleranceMs'),
@@ -192,14 +163,10 @@ const tell = (listener, report, log) => {
   );
 };
 
-/**
- * Tells `onVerify` of each request a verifier takes or refuses: the
- * provider, `taken`, `refused` with its reason, or `error` for what is not a
- * refusal (a body that is not raw, a store that fails), the events taken and
- * the time it took.  A listener that throws is a warning (internal/callback.js).
- *
- * @internal
- */
+// Tells `onVerify` of each request a verifier takes or refuses: the
+// provider, `taken`, `refused` with its reason, or `error` for what is not a
+// refusal (a body that is not raw, a store that fails), the events taken and
+// the time it took.  A listener that throws is a warning (internal/callback.js).
 const observed = (common, provider, verify) => {
   const listener = common.onVerify;
   return async (request) => {
@@ -237,22 +204,14 @@ const observed = (common, provider, verify) => {
   };
 };
 
-/**
- * Resolves the options of a verifier of a provider that signs neither a time
- * nor an id: its credentials stand for a request, and nothing is kept of it.
- *
- * @internal
- */
+// Resolves the options of a verifier of a provider that signs neither a time
+// nor an id: its credentials stand for a request, and nothing is kept of it.
 // A provider that signs no time leaves no window to hold a request to, so an
 // option of one would be taken and never read.
 const UNTIMED = ['toleranceMs', 'now'];
 
-/**
- * Resolves the options of a verifier whose provider signs no time: an id is
- * kept a day and an hour, and `toleranceMs` or `now` is refused.
- *
- * @internal
- */
+// Resolves the options of a verifier whose provider signs no time: an id is
+// kept a day and an hour, and `toleranceMs` or `now` is refused.
 const resolveUntimedOptions = (options) => {
   for (const name of UNTIMED) {
     if (options[name] !== undefined) {
@@ -293,13 +252,8 @@ const storeKeyOf = (key) => {
 // thousand events waits for a few round trips rather than a thousand.
 const STORE_WINDOW = 64;
 
-/**
- * Calls `call` for each key and its index, a window of them at a time, and
- * settles every call of a window before the next.
- *
- * @returns The keys whose call succeeded, and the first error, if any.
- * @internal
- */
+// Calls `call` for each key and its index, a window of them at a time, and
+// settles every call of a window before the next.
 const callEach = async (keys, call) => {
   const succeeded = [];
   let failure = null;
@@ -316,12 +270,10 @@ const callEach = async (keys, call) => {
   return { succeeded, failure };
 };
 
-/**
- * The events of a verified request, whose ids stay reserved in the replay
- * store until the application commits them, or releases them so that the
- * provider's next delivery is taken again.  A lease that runs out releases
- * them too.
- */
+// The events of a verified request, whose ids stay reserved in the replay
+// store until the application commits them, or releases them so that the
+// provider's next delivery is taken again.  A lease that runs out releases
+// them too.
 class WebhookDelivery {
   events = [];
   #store;
@@ -354,14 +306,10 @@ class WebhookDelivery {
     return this.#left.size;
   }
 
-  /**
-   * Keeps the ids of the events handled as taken, so that the provider's
-   * next delivery of them is a replay: of every event of the request, or of
-   * those given.  An id that several events share is kept once all of them
-   * are committed.
-   *
-   * @param events The events handled; all of them when left out.
-   */
+  // Keeps the ids of the events handled as taken, so that the provider's
+  // next delivery of them is a replay: of every event of the request, or of
+  // those given.  An id that several events share is kept once all of them
+  // are committed.
   async commit(events) {
     if (this.#store === null) return;
     const keys = [];
@@ -380,10 +328,8 @@ class WebhookDelivery {
     await this.#settle(keys, (key) => this.#store.commit(key, this.#ttlMs, this.#token));
   }
 
-  /**
-   * Frees the ids of the events not committed, so that the provider's next
-   * delivery of them is taken: call it when handling the events failed.
-   */
+  // Frees the ids of the events not committed, so that the provider's next
+  // delivery of them is taken: call it when handling the events failed.
   async release() {
     if (this.#store === null) return;
     const keys = [];
@@ -399,23 +345,12 @@ class WebhookDelivery {
   }
 }
 
-/**
- * Reserves the ids of the records of a verified request and makes the
- * delivery of the events of those that are new.  A record whose id was taken
- * before, or is being taken by another request, is left out; a request with
- * records and nothing new is refused, as `pending` while another request
- * holds one of them and as `replay` otherwise.  A failure releases what was
- * reserved.
- *
- * @param common The options of the verifier.
- * @param entries `{ key, events }` for each record, `key` its id in the
- * store.
- * @param fields The other fields of the result, such as `confirmation`.
- * @param ttlMs How long a committed id is kept: twice the window of time by
- * default, so that a request cannot come back in it.
- * @returns The delivery.
- * @internal
- */
+// Reserves the ids of the records of a verified request and makes the
+// delivery of the events of those that are new.  A record whose id was taken
+// before, or is being taken by another request, is left out; a request with
+// records and nothing new is refused, as `pending` while another request
+// holds one of them and as `replay` otherwise.  A failure releases what was
+// reserved.
 const claimDelivery = async (common, entries, fields = {}, ttlMs = common.toleranceMs * 2) => {
   const store = common.replayStore;
   const token = store === null ? undefined : randomUUID();
@@ -469,24 +404,16 @@ const claimDelivery = async (common, entries, fields = {}, ttlMs = common.tolera
   );
 };
 
-/**
- * The delivery of the events of a request whose provider gives no id to
- * take it by: nothing is kept, and committing it does nothing.
- *
- * @internal
- */
+// The delivery of the events of a request whose provider gives no id to
+// take it by: nothing is kept, and committing it does nothing.
 const deliveryOf = (events, fields = {}) => {
   const delivery = new WebhookDelivery(fields, null, 0);
   delivery.add(undefined, events);
   return delivery;
 };
 
-/**
- * The bytes of the raw body, which a signature covers; a parsed object
- * cannot be verified.
- *
- * @internal
- */
+// The bytes of the raw body, which a signature covers; a parsed object
+// cannot be verified.
 const bodyBytesOf = (request, common) => {
   const body = request?.body;
   if (typeof body !== 'string' && !(body instanceof Uint8Array)) {
@@ -503,11 +430,7 @@ const bodyBytesOf = (request, common) => {
   return bytes;
 };
 
-/**
- * The JSON of a body, read once it is verified.
- *
- * @internal
- */
+// The JSON of a body, read once it is verified.
 const parseJsonOf = (bytes) => {
   try {
     return JSON.parse(UTF8.decode(bytes));
@@ -519,12 +442,8 @@ const parseJsonOf = (bytes) => {
   }
 };
 
-/**
- * A header field of a fetch `Headers` or of a Node request's `headers`, its
- * name in any case; the first of several.
- *
- * @internal
- */
+// A header field of a fetch `Headers` or of a Node request's `headers`, its
+// name in any case; the first of several.
 const headerOf = (request, name) => {
   const headers = request?.headers;
   if (headers === undefined || headers === null) return undefined;
@@ -540,11 +459,7 @@ const headerOf = (request, name) => {
   return undefined;
 };
 
-/**
- * Refuses a request signed too far from now.
- *
- * @internal
- */
+// Refuses a request signed too far from now.
 const checkTime = (atMs, common) => {
   if (!Number.isFinite(atMs) || Math.abs(common.now() - atMs) > common.toleranceMs) {
     throw new WebhookVerificationError(
@@ -554,12 +469,8 @@ const checkTime = (atMs, common) => {
   }
 };
 
-/**
- * Refuses a time a provider signs in whole seconds that is not one, or that
- * is too far from now.
- *
- * @internal
- */
+// Refuses a time a provider signs in whole seconds that is not one, or that
+// is too far from now.
 const checkSignedSeconds = (value, common, label) => {
   if (typeof value !== 'string' || !/^\d+$/.test(value)) {
     throw new WebhookVerificationError(`The ${label} timestamp is not a number.`, {
@@ -569,11 +480,7 @@ const checkSignedSeconds = (value, common, label) => {
   checkTime(Number(value) * 1000, common);
 };
 
-/**
- * Compares two digests in constant time; a length apart is unequal.
- *
- * @internal
- */
+// Compares two digests in constant time; a length apart is unequal.
 const equalBytes = (a, b) => a.length === b.length && timingSafeEqual(a, b);
 
 // A key of this process: the digests of two secrets compare in a time that
@@ -581,30 +488,18 @@ const equalBytes = (a, b) => a.length === b.length && timingSafeEqual(a, b);
 const COMPARE_KEY = randomBytes(32);
 const digestOf = (bytes) => createHmac('sha256', COMPARE_KEY).update(bytes).digest();
 
-/**
- * Compares a secret given with the one expected, in constant time whatever
- * their lengths.
- *
- * @internal
- */
+// Compares a secret given with the one expected, in constant time whatever
+// their lengths.
 const equalSecrets = (given, expected) => timingSafeEqual(digestOf(given), digestOf(expected));
 
-/**
- * The HMAC-SHA256 of the parts given, in order.
- *
- * @internal
- */
+// The HMAC-SHA256 of the parts given, in order.
 const hmacOf = (secret, parts) => {
   const hmac = createHmac('sha256', secret);
   for (const part of parts) hmac.update(part);
   return hmac.digest();
 };
 
-/**
- * Checks a signature given in hexadecimal against the digest expected.
- *
- * @internal
- */
+// Checks a signature given in hexadecimal against the digest expected.
 const checkHexSignature = (expected, given, label) => {
   const hex = given?.trim();
   if (hex === undefined || !HEX.test(hex)) {
@@ -619,11 +514,7 @@ const checkHexSignature = (expected, given, label) => {
   }
 };
 
-/**
- * A secret an option must hold: a string that is not empty.
- *
- * @internal
- */
+// A secret an option must hold: a string that is not empty.
 const requireSecret = (value, message) => {
   if (typeof value !== 'string' || value === '') {
     throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG' });
@@ -631,11 +522,7 @@ const requireSecret = (value, message) => {
   return value;
 };
 
-/**
- * A date from seconds, milliseconds or an ISO string, or `undefined`.
- *
- * @internal
- */
+// A date from seconds, milliseconds or an ISO string, or `undefined`.
 const dateOf = (value) => {
   if (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value)) return dateOf(Number(value));
   let date = null;
@@ -663,11 +550,7 @@ const recipientOf = (value) => {
   return at < 0 ? value : value.slice(0, at + 1) + value.slice(at + 1).toLowerCase();
 };
 
-/**
- * An event, its optional fields left out when absent.
- *
- * @internal
- */
+// An event, its optional fields left out when absent.
 const createEvent = (fields) => {
   const event = {
     provider: fields.provider,
@@ -689,34 +572,18 @@ const createEvent = (fields) => {
   return event;
 };
 
-/**
- * Whether a value is a plain record.
- *
- * @internal
- */
+// Whether a value is a plain record.
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/**
- * A string, or `undefined`.
- *
- * @internal
- */
+// A string, or `undefined`.
 const stringOf = (value) => (typeof value === 'string' && value !== '' ? value : undefined);
 
-/**
- * Checks the HMAC-SHA256 of the raw body, in hexadecimal in a header field.
- *
- * @internal
- */
+// Checks the HMAC-SHA256 of the raw body, in hexadecimal in a header field.
 const checkBodyHmac = (request, bytes, header, secret, label) =>
   checkHexSignature(hmacOf(secret, [bytes]), headerOf(request, header), label);
 
-/**
- * The credentials a webhook URL carries (`https://user:password@…`), for a
- * provider that signs nothing.
- *
- * @internal
- */
+// The credentials a webhook URL carries (`https://user:password@…`), for a
+// provider that signs nothing.
 const basicCredentialsOf = (options, label) => {
   for (const name of ['username', 'password']) {
     if (typeof options[name] !== 'string' || options[name] === '') {
@@ -729,11 +596,7 @@ const basicCredentialsOf = (options, label) => {
   return Buffer.from(`${options.username}:${options.password}`, 'utf8');
 };
 
-/**
- * Checks the Basic credentials of a request in constant time.
- *
- * @internal
- */
+// Checks the Basic credentials of a request in constant time.
 const checkBasicCredentials = (request, expected) => {
   const header = headerOf(request, 'authorization');
   const space = header === undefined ? -1 : header.indexOf(' ');
@@ -748,11 +611,7 @@ const checkBasicCredentials = (request, expected) => {
   }
 };
 
-/**
- * The string values of a record, numbers and booleans as text.
- *
- * @internal
- */
+// The string values of a record, numbers and booleans as text.
 const stringRecordOf = (values) => {
   const record = Object.create(null);
   if (!isRecord(values)) return record;
@@ -766,11 +625,7 @@ const stringRecordOf = (values) => {
   return record;
 };
 
-/**
- * The strings of a list.
- *
- * @internal
- */
+// The strings of a list.
 const stringsOf = (list) => {
   const strings = [];
   if (!Array.isArray(list)) return strings;
@@ -780,11 +635,7 @@ const stringsOf = (list) => {
   return strings;
 };
 
-/**
- * The strings of a value that is one string or a list of them.
- *
- * @internal
- */
+// The strings of a value that is one string or a list of them.
 const stringListOf = (value) =>
   typeof value === 'string' && value !== '' ? [value] : stringsOf(value);
 
@@ -793,18 +644,10 @@ const SES_BOUNCE_KINDS = new Map([
   ['Transient', 'soft'],
 ]);
 
-/**
- * How a bounce of one of the types of SES went, which Resend passes on too.
- *
- * @internal
- */
+// How a bounce of one of the types of SES went, which Resend passes on too.
 const bounceKindOf = (type) => SES_BOUNCE_KINDS.get(type) ?? 'undetermined';
 
-/**
- * A record of JSON text, such as metadata a provider keeps as one string.
- *
- * @internal
- */
+// A record of JSON text, such as metadata a provider keeps as one string.
 const jsonRecordOf = (text) => {
   if (typeof text !== 'string' || text === '') return Object.create(null);
   try {
@@ -814,12 +657,8 @@ const jsonRecordOf = (text) => {
   }
 };
 
-/**
- * The value of a header field among the headers an event carries, its name
- * in any case: a record, or a list of `{ name | key, value }`.
- *
- * @internal
- */
+// The value of a header field among the headers an event carries, its name
+// in any case: a record, or a list of `{ name | key, value }`.
 const headerValueOf = (headers, name) => {
   const wanted = name.toLowerCase();
   if (Array.isArray(headers)) {
@@ -839,12 +678,8 @@ const headerValueOf = (headers, name) => {
 
 const METADATA_HEADER = /^x-metadata-(.+)$/i;
 
-/**
- * The metadata the transports send as `X-Metadata-<key>` header fields, from
- * the headers an event carries: a record, or a list of `{ name | key, value }`.
- *
- * @internal
- */
+// The metadata the transports send as `X-Metadata-<key>` header fields, from
+// the headers an event carries: a record, or a list of `{ name | key, value }`.
 const metadataFromHeaders = (headers) => {
   const metadata = Object.create(null);
   const add = (name, value) => {
@@ -860,12 +695,8 @@ const metadataFromHeaders = (headers) => {
   return metadata;
 };
 
-/**
- * Checks the token a webhook is configured with: `Authorization: Bearer
- * <token>`, or the value of a custom header field, in constant time.
- *
- * @internal
- */
+// Checks the token a webhook is configured with: `Authorization: Bearer
+// <token>`, or the value of a custom header field, in constant time.
 const tokenCheckOf = (options, label) => {
   if (typeof options.token !== 'string' || options.token === '') {
     throw new MailerTypeError(
@@ -893,13 +724,9 @@ const tokenCheckOf = (options, label) => {
 
 const NUMBERED_TAG = /^tag(\d+)$/;
 
-/**
- * The tags and metadata of a record of named tags, as the transports send
- * them where a provider has named tags only: `tag1`, `tag2`… hold the tags of
- * the message, in order, and the other names its metadata.
- *
- * @internal
- */
+// The tags and metadata of a record of named tags, as the transports send
+// them where a provider has named tags only: `tag1`, `tag2`… hold the tags of
+// the message, in order, and the other names its metadata.
 const splitNamedTags = (named) => {
   const numbered = [];
   const metadata = Object.create(null);

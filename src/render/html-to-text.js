@@ -109,12 +109,8 @@ const isUsableHref = (href) => {
   return lower !== '' && !lower.startsWith('#') && !lower.startsWith('javascript:');
 };
 
-/**
- * The plain text an HTML body reads as, for the text alternative of a
- * message.
- *
- * @internal
- */
+// The plain text an HTML body reads as, for the text alternative of a
+// message.
 class TextWriter {
   // The output in pieces, none of them empty, and the length of all.  A
   // string grown with `+=` is a rope that V8 flattens on any read of its
@@ -237,16 +233,11 @@ class TextWriter {
   }
 }
 
-/**
- * The plain text an HTML body reads as: the text of its elements, a line or a
- * blank line for its blocks, list items with a bullet or a number, and the
- * address of each link after its label.  Scripts, styles, the head, comments
- * and what is marked `data-skip-in-text` are left out.  It handles what a
- * mail body holds, in one pass; set `text` yourself when fidelity matters.
- *
- * @param html The HTML.
- * @returns The text.
- */
+// The plain text an HTML body reads as: the text of its elements, a line or a
+// blank line for its blocks, list items with a bullet or a number, and the
+// address of each link after its label.  Scripts, styles, the head, comments
+// and what is marked `data-skip-in-text` are left out.  It handles what a
+// mail body holds, in one pass; set `text` yourself when fidelity matters.
 const htmlToText = (html) => {
   if (typeof html !== 'string') {
     throw new MailerTypeError('htmlToText takes a string.', { code: 'ALX_ERR_INVALID_ARGUMENT' });

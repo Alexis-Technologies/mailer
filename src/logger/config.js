@@ -4,19 +4,11 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
-/** The level names of pino (LogTape's `warning` is pino's `warn`). */
+// The level names of pino (LogTape's `warning` is pino's `warn`).
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'];
 const LEVEL_NAMES = new Set(LEVELS);
 
-/**
- * Resolves logger transport options with their defaults.
- *
- * @param options User-provided transport options.
- * @returns Fully resolved transport options.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the logger is missing,
- *                     a level is not one of pino's, or the logger has no method for a configured level (that
- *                     of the retries only when a transport is wrapped).
- */
+// Resolves logger transport options with their defaults.
 const resolveLoggerTransportOptions = (options) => {
   const { logger } = options;
   if (

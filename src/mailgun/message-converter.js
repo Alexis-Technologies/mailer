@@ -8,23 +8,10 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 
 const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
-/**
- * Converts a Upyo Message to Mailgun API FormData format.
- *
- * This function transforms the standardized Upyo message format into
- * the specific format expected by the Mailgun API.
- *
- * @param message - The Upyo message to convert
- * @param config - The resolved Mailgun configuration
- * @returns FormData object ready for Mailgun API submission
- * @throws {TypeError} If the message carries an invalid message identifier.
- *
- * @example
- * ```typescript
- * const formData = await convertMessage(message, config);
- * const response = await fetch(url, { method: 'POST', body: formData });
- * ```
- */
+// Converts a Upyo Message to Mailgun API FormData format.
+//
+// This function transforms the standardized Upyo message format into
+// the specific format expected by the Mailgun API.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Mailgun');
   const formData = new FormData();
@@ -121,12 +108,7 @@ const convertMessage = async (message, config, signal) => {
   return formData;
 };
 
-/**
- * Appends an attachment to the FormData.
- *
- * @param formData - The FormData to append to
- * @param attachment - The attachment to append
- */
+// Appends an attachment to the FormData.
 const appendAttachment = async (formData, attachment, signal) => {
   const content = await readAttachmentContent(attachment.content, signal);
   // Ensure ArrayBuffer type compatibility for Blob constructor
@@ -163,12 +145,7 @@ const STANDARD_HEADERS = new Set([
   'mime-version',
 ]);
 
-/**
- * Checks if a header is a standard email header that should not be prefixed with 'h:'.
- *
- * @param headerName - The header name to check
- * @returns True if it's a standard header
- */
+// Checks if a header is a standard email header that should not be prefixed with 'h:'.
 const isStandardHeader = (headerName) => {
   return STANDARD_HEADERS.has(headerName.toLowerCase());
 };

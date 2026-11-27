@@ -78,17 +78,8 @@ const isInteractive = (aps) => {
   return false;
 };
 
-/**
- * The request of a push: the token of its device, its header fields and
- * the JSON of its payload.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration: `topic`, `generateId`.
- * @returns `{ token, id, headers, body }`.
- * @throws {InvalidMessageError} If APNs would refuse it.
- * @throws {RefusalError} If it holds what APNs cannot send.
- * @internal
- */
+// The request of a push: the token of its device, its header fields and
+// the JSON of its payload.
 const convertMessage = (message, config) => {
   if (message.channel !== 'push') {
     throw unsupported(`the transport sends pushes, not messages of ${message.channel ?? 'email'}.`);

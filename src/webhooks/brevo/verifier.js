@@ -79,16 +79,9 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Brevo's transactional webhooks, which carry the token
- * they are configured with: their `auth` token, as `Authorization: Bearer`,
- * or the value of a custom `header`.
- *
- * @param options `token`, `header` (`authorization`) and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Brevo's transactional webhooks, which carry the token
+// they are configured with: their `auth` token, as `Authorization: Bearer`,
+// or the value of a custom `header`.
 const createBrevoWebhookVerifier = (options = {}) => {
   const checkToken = tokenCheckOf(options, 'Brevo');
   const common = resolveCredentialOptions(options);

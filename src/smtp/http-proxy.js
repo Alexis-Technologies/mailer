@@ -98,19 +98,8 @@ const proxyError = (status, target) => {
   return new Error(`The proxy did not connect to ${target}: HTTP ${status}.`);
 };
 
-/**
- * Makes a connector for the `connect` option of `SmtpTransport` that opens
- * each connection through an HTTP or HTTPS proxy with `CONNECT`.
- *
- * @param options `url` of the proxy, with credentials for Basic authentication
- * if it needs them; `headers` to add to each CONNECT; `tls` options for an
- * HTTPS proxy; `timeout` of the CONNECT exchange (30 s, 0 for none); and
- * `allowPlaintextCredentials`, to send credentials to an `http:` proxy that is
- * not on this machine.
- * @returns The connector.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the URL is not http or
- * https, a header is invalid, or credentials would go in clear.
- */
+// Makes a connector for the `connect` option of `SmtpTransport` that opens
+// each connection through an HTTP or HTTPS proxy with `CONNECT`.
 const createHttpProxyConnector = (options) => {
   if (options === null || typeof options !== 'object') {
     throwTypeError('createHttpProxyConnector() needs { url }.');

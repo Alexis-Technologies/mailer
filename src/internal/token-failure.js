@@ -25,16 +25,7 @@ const textOf = (value) => {
   }
 };
 
-/**
- * The failure of a request of a token.
- *
- * @param refused What refused, such as "Google refused the token of the service account".
- * @param status The status of the answer.
- * @param json The answer read as JSON, if it is.
- * @param text The answer as text.
- * @returns The error, marked unsent.
- * @internal
- */
+// The failure of a request of a token.
 const tokenFailure = (refused, status, json, text) => {
   const reason =
     textOf(json?.error_description) ??
@@ -51,23 +42,13 @@ const tokenFailure = (refused, status, json, text) => {
   return markUnsent(error);
 };
 
-/**
- * The deadline of a request of a token: the timeout of its transport, where
- * 0 and Infinity mean none, as for every request (bug 28). The token is
- * shared, so no caller's signal ends its request.
- *
- * @param timeoutMs The timeout, in milliseconds.
- * @returns The signal, or `undefined` for none.
- * @internal
- */
+// The deadline of a request of a token: the timeout of its transport, where
+// 0 and Infinity mean none, as for every request (bug 28). The token is
+// shared, so no caller's signal ends its request.
 const tokenSignalOf = (timeoutMs) =>
   timeoutMs > 0 && Number.isFinite(timeoutMs) ? AbortSignal.timeout(timerMs(timeoutMs)) : undefined;
 
-/**
- * The answer of an endpoint of tokens as JSON, or `undefined`.
- *
- * @internal
- */
+// The answer of an endpoint of tokens as JSON, or `undefined`.
 const parseJson = (text) => {
   try {
     return JSON.parse(text);
@@ -76,15 +57,8 @@ const parseJson = (text) => {
   }
 };
 
-/**
- * A `fetch` that drops the token a 401 refuses, so that the next request asks
- * for another (and `refreshesToken` of the shared client sends it once more).
- *
- * @param fetch The fetch of the transport, or none for the global one.
- * @param auth The source of the token, with `invalidate(token)`, or none.
- * @returns The fetch.
- * @internal
- */
+// A `fetch` that drops the token a 401 refuses, so that the next request asks
+// for another (and `refreshesToken` of the shared client sends it once more).
 const fetchDroppingRefused = (fetch, auth) => async (url, init) => {
   const response = await (fetch ?? globalThis.fetch)(url, init);
   if (response.status === 401 && auth !== undefined) {

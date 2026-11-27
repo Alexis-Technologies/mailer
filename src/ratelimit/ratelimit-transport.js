@@ -20,10 +20,8 @@ const { abortReason, sleep, timerMs } = require('../internal/sleep.js');
 const { createRateLimitConfig } = require('./config.js');
 const { untilAborted } = require('../internal/until-aborted.js');
 
-/**
- * A transport that sends through the one it wraps at most `limit` messages
- * every `intervalMs`, with bursts up to `burst`, a bucket per `key`.
- */
+// A transport that sends through the one it wraps at most `limit` messages
+// every `intervalMs`, with bursts up to `burst`, a bucket per `key`.
 class RateLimitTransport {
   id;
   config;
@@ -36,12 +34,6 @@ class RateLimitTransport {
   #closing = new AbortController();
   #log;
 
-  /**
-   * @param transport The transport to throttle.
-   * @param config `limit`, `intervalMs`, `burst`, `mode`, `maxWaitMs`, `key`,
-   * `cost`, `maxKeys` and `now`.
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
-   */
   constructor(transport, config) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -50,13 +42,7 @@ class RateLimitTransport {
     this.#log = createLog(this.config.logger, { transport: transport.id, decorator: 'ratelimit' });
   }
 
-  /**
-   * Sends one message once the bucket has its tokens.
-   *
-   * @returns The receipt of the wrapped transport, or a `rate-limit` one when
-   * the message would wait longer than `maxWaitMs` (at once in `reject` mode).
-   * @throws The reason of the signal if it aborts while the message waits.
-   */
+  // Sends one message once the bucket has its tokens.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     const refusal = await this.#admit(message, options?.signal);
@@ -64,7 +50,7 @@ class RateLimitTransport {
     return this.wrappedTransport.send(message, options);
   }
 
-  /** Sends a raw message once the bucket has its tokens. */
+  // Sends a raw message once the bucket has its tokens.
   async sendRaw(message, options) {
     const unsent = refuseUnlessRaw(this.wrappedTransport, options);
     if (unsent !== undefined) return unsent;
@@ -73,11 +59,9 @@ class RateLimitTransport {
     return this.wrappedTransport.sendRaw(message, options);
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport, each
-   * handed to it once the bucket has its tokens, so a batch is throttled like
-   * as many sends; one refused is answered in place.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport, each
+  // handed to it once the bucket has its tokens, so a batch is throttled like
+  // as many sends; one refused is answered in place.
   sendMany(messages, options) {
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: async (message) => {
@@ -87,15 +71,13 @@ class RateLimitTransport {
     });
   }
 
-  /** Verifies the wrapped transport, without taking tokens. */
+  // Verifies the wrapped transport, without taking tokens.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Stops the waits, each send that waits rejecting with an `AbortError`,
-   * and disposes of the wrapped transport when it supports disposal.
-   */
+  // Stops the waits, each send that waits rejecting with an `AbortError`,
+  // and disposes of the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     this.#disposed = true;
     this.#closing.abort(disposedError());

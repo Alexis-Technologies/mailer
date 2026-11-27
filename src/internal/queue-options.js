@@ -5,11 +5,7 @@
 const { checkPositiveInteger } = require('./options.js');
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Checks a whole number of zero or more.
- *
- * @internal
- */
+// Checks a whole number of zero or more.
 const checkNonNegativeInteger = (value, name) => {
   if (!Number.isInteger(value) || value < 0) {
     throw new MailerTypeError(`${name} must be a whole number of zero or more: ${String(value)}`, {
@@ -23,11 +19,7 @@ const checkNonNegativeInteger = (value, name) => {
 // failed ones (for a retry by hand), or none.
 const RETAIN_DATA = new Set(['all', 'failed', 'none']);
 
-/**
- * Checks `retainData` of a queue, `'failed'` by default.
- *
- * @internal
- */
+// Checks `retainData` of a queue, `'failed'` by default.
 const checkRetainData = (value = 'failed') => {
   if (!RETAIN_DATA.has(value)) {
     throw new MailerTypeError(`retainData must be 'all', 'failed' or 'none': ${String(value)}`, {
@@ -43,12 +35,8 @@ const checkRetainData = (value = 'failed') => {
 const DEFAULT_DEDUPE_WINDOW_SECONDS = 24 * 60 * 60;
 const DEFAULT_RETAIN_FAILED_SECONDS = 7 * 24 * 60 * 60;
 
-/**
- * Checks the retention of a queue: `dedupeWindowSeconds` (a day) and
- * `retainFailedSeconds` (a week).
- *
- * @internal
- */
+// Checks the retention of a queue: `dedupeWindowSeconds` (a day) and
+// `retainFailedSeconds` (a week).
 const retentionOf = (options) => ({
   dedupeWindowSeconds: checkPositiveInteger(
     options.dedupeWindowSeconds ?? DEFAULT_DEDUPE_WINDOW_SECONDS,

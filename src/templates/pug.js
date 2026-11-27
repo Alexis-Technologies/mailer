@@ -34,15 +34,7 @@ const writtenOf = (filename) => {
 // Pug's file names are the loader's names with a `/` before them.
 const nameOf = (filename) => (filename[0] === '/' ? filename.slice(1) : filename);
 
-/**
- * Makes the Pug engine.
- *
- * @param options `pug`, the module of `pug`; `options` of `pug.compile`, such as
- * `pretty`, `doctype`, `filters` or `plugins` (without resolve or read);
- * `extensions` (`['.pug']`).
- * @returns The engine.
- * @throws {TypeError} If `pug` is not Pug or an option is reserved.
- */
+// Makes the Pug engine.
 const createPugEngine = (options = {}) => {
   const pug = checkModule(
     options.pug,

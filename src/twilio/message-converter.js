@@ -43,16 +43,7 @@ const senderOf = (message, config) => {
   throw invalid(`a message of ${message.channel} needs a sender: from, or messagingServiceSid.`);
 };
 
-/**
- * The form of a message.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration: the senders, `statusCallback`, `now`.
- * @returns The form, as URLSearchParams.
- * @throws {InvalidMessageError} If Twilio would refuse it.
- * @throws {RefusalError} If it holds what Twilio cannot send.
- * @internal
- */
+// The form of a message.
 const convertMessage = (message, config) => {
   if (!CHANNELS.has(message.channel)) {
     throw unsupported(

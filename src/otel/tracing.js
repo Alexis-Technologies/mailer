@@ -24,11 +24,9 @@ const describeStack = (error, extractor, sent) => {
   return stack.slice(0, at) + message + stack.slice(at + error.message.length);
 };
 
-/**
- * Manages OpenTelemetry tracing for the sends of messages, of email and of
- * the channels.  A span is named by `spanPrefix`, or by the channel of its
- * message: `email send`, `sms send`.
- */
+// Manages OpenTelemetry tracing for the sends of messages, of email and of
+// the channels.  A span is named by `spanPrefix`, or by the channel of its
+// message: `email send`, `sms send`.
 class TracingCollector {
   tracer;
   config;
@@ -45,9 +43,7 @@ class TracingCollector {
     );
   }
 
-  /**
-   * Creates a span for a single email send operation.
-   */
+  // Creates a span for a single email send operation.
   createSendSpan(message, networkAttributes, messageSize) {
     if (!this.shouldSample()) {
       return new NoOpEmailSpan();
@@ -73,10 +69,8 @@ class TracingCollector {
     return new LiveEmailSpan(span, this.attributeExtractor, message);
   }
 
-  /**
-   * Creates a span for the send of serialized MIME, whose envelope is all
-   * that is known of it.
-   */
+  // Creates a span for the send of serialized MIME, whose envelope is all
+  // that is known of it.
   createRawSendSpan(message, networkAttributes, messageSize) {
     if (!this.shouldSample()) {
       return new NoOpEmailSpan();
@@ -91,13 +85,11 @@ class TracingCollector {
     return new LiveEmailSpan(span, this.attributeExtractor);
   }
 
-  /**
-   * Creates a span for a batch send operation.  Its batch attributes come at
-   * its end (`recordBatchTotals`), once the batch has been read, and so does
-   * its name, by the channel of its messages, without `spanPrefix`:
-   * `email send_batch` until then, `sms send_batch` for a batch of SMS,
-   * `message send_batch` for one of several channels.
-   */
+  // Creates a span for a batch send operation.  Its batch attributes come at
+  // its end (`recordBatchTotals`), once the batch has been read, and so does
+  // its name, by the channel of its messages, without `spanPrefix`:
+  // `email send_batch` until then, `sms send_batch` for a batch of SMS,
+  // `message send_batch` for one of several channels.
   createBatchSpan(networkAttributes) {
     if (!this.shouldSample()) {
       return new NoOpEmailSpan();
@@ -123,21 +115,19 @@ class TracingCollector {
   }
 }
 
-/**
- * Live implementation of EmailSpan that delegates to OpenTelemetry Span.
- * The events of a span of email are `email.sent` and `email.send_failed`,
- * those of a span of a channel or of several `message.sent` and
- * `message.send_failed`.
- */
+// Live implementation of EmailSpan that delegates to OpenTelemetry Span.
+// The events of a span of email are `email.sent` and `email.send_failed`,
+// those of a span of a channel or of several `message.sent` and
+// `message.send_failed`.
 class LiveEmailSpan {
   span;
   attributeExtractor;
   retryCount = 0;
-  /** The message of a send, whose recipient the error texts are redacted of. */
+  // The message of a send, whose recipient the error texts are redacted of.
   message;
-  /** The channel of the span, `null` for a batch of several. */
+  // The channel of the span, `null` for a batch of several.
   channel;
-  /** Whether a batch span is named by the channel of its messages. */
+  // Whether a batch span is named by the channel of its messages.
   renamesBatch = false;
 
   constructor(span, attributeExtractor, message) {
@@ -151,10 +141,8 @@ class LiveEmailSpan {
     return this.channel === 'email';
   }
 
-  /**
-   * Names a batch by the channel of its messages, `null` for several, once
-   * they are read; a batch of email, or of none, keeps its name.
-   */
+  // Names a batch by the channel of its messages, `null` for several, once
+  // they are read; a batch of email, or of none, keeps its name.
   setBatchChannel(channel) {
     if (channel === undefined || channel === 'email' || this.channel === channel) return;
     this.channel = channel;
@@ -192,10 +180,8 @@ class LiveEmailSpan {
     });
   }
 
-  /**
-   * Records a retry of the wrapped transport, at any level: the count is of
-   * every retry the operation heard, the attempt that of the level retrying.
-   */
+  // Records a retry of the wrapped transport, at any level: the count is of
+  // every retry the operation heard, the attempt that of the level retrying.
   recordRetry(attempt, reason) {
     this.retryCount++;
     this.span.setAttributes({
@@ -228,10 +214,8 @@ class LiveEmailSpan {
     });
   }
 
-  /**
-   * Records a failure from its error messages, or the first of them when
-   * `errorCount` says how many there were in all.
-   */
+  // Records a failure from its error messages, or the first of them when
+  // `errorCount` says how many there were in all.
   recordFailure(errorMessages, errorCount = errorMessages.length) {
     const extractor = this.attributeExtractor;
     const described = [];
@@ -262,9 +246,7 @@ class LiveEmailSpan {
   }
 }
 
-/**
- * No-op implementation for when sampling is disabled.
- */
+// No-op implementation for when sampling is disabled.
 class NoOpEmailSpan {
   setBatchChannel() {}
   addEvent() {}

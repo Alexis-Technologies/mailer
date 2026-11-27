@@ -17,16 +17,10 @@ const MAX_REASON = 500;
 // 1.2 wrote so.
 const expiredStateOf = (data) => (typeof data?.channel === 'string' ? 'expired' : 'failed');
 
-/**
- * The reason of a failure, its addresses and numbers redacted, and the
- * recipient of the job's message as its provider may write it, and its
- * length bounded: it goes into the store of the queue, its dashboards and
- * the audit.
- *
- * @param text The text of the failure.
- * @param message The message of the job, `{ to }` at least, if it has one.
- * @internal
- */
+// The reason of a failure, its addresses and numbers redacted, and the
+// recipient of the job's message as its provider may write it, and its
+// length bounded: it goes into the store of the queue, its dashboards and
+// the audit.
 const reasonOf = (text, message) => {
   const redacted = redactMessageRecipient(String(text), message);
   return redacted.length > MAX_REASON ? `${redacted.slice(0, MAX_REASON)}…` : redacted;
@@ -34,11 +28,7 @@ const reasonOf = (text, message) => {
 
 const firstError = (receipt) => (Array.isArray(receipt.errors) ? receipt.errors[0] : undefined);
 
-/**
- * The audit error of a failed receipt.
- *
- * @internal
- */
+// The audit error of a failed receipt.
 const auditErrorOf = (receipt, message) => {
   const error = firstError(receipt);
   return {
@@ -58,13 +48,9 @@ const isRetryable = (receipt) => {
   return false;
 };
 
-/**
- * The delay before the next attempt: exponential with full jitter, but never
- * shorter than the provider's `Retry-After`, which gets a little jitter of
- * its own so that a rate limit does not bring every job back at once.
- *
- * @internal
- */
+// The delay before the next attempt: exponential with full jitter, but never
+// shorter than the provider's `Retry-After`, which gets a little jitter of
+// its own so that a rate limit does not bring every job back at once.
 const retryDelayOf = (attempt, receipt, config) => {
   const backoff = computeBackoff(attempt, config.backoff, 'full', config.random);
   const after = retryAfterOf(receipt);
@@ -73,16 +59,7 @@ const retryDelayOf = (attempt, receipt, config) => {
   return Math.max(backoff, after + spread);
 };
 
-/**
- * What the queue does with a failed receipt, and the state of the message.
- *
- * @param receipt The failed receipt.
- * @param job The run of the job.
- * @param config `backoff`, `random`, `now`, `operatorDelayMilliseconds`,
- * `rateLimitScope`, `classify`, and `expiresAt` and `tenantId` of the job, if any.
- * @returns `{ outcome, state, error }`.
- * @internal
- */
+// What the queue does with a failed receipt, and the state of the message.
 const outcomeOfFailure = (receipt, job, config) => {
   const error = auditErrorOf(receipt, config.message);
   const code = error.code;

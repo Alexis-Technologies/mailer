@@ -14,12 +14,8 @@ const ERRORS = [
   [/phone|number/i, 'invalid-recipient'],
 ];
 
-/**
- * The category of an error of AlphaSMS by its words, `rejected` for one
- * they do not tell.
- *
- * @internal
- */
+// The category of an error of AlphaSMS by its words, `rejected` for one
+// they do not tell.
 const classifyError = (error) => {
   const text = typeof error === 'string' ? error : '';
   for (const entry of ERRORS) {
@@ -30,11 +26,7 @@ const classifyError = (error) => {
   return { category: 'rejected', retryable: false, code: 'alphasms.error' };
 };
 
-/**
- * The client of the JSON API.
- *
- * @internal
- */
+// The client of the JSON API.
 const createAlphaSmsClient = (config) => {
   const client = createApiClient(config, {
     id: 'alphasms',

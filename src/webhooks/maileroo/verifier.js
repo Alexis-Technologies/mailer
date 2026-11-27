@@ -69,15 +69,9 @@ const eventsOf = (payload) => {
   return events;
 };
 
-/**
- * Makes the verifier of Maileroo's webhooks: the HMAC-SHA256 of the body, in
- * hexadecimal in `x-maileroo-signature`.  Maileroo signs no time, so an event
- * is taken once by its id, kept a day and an hour.
- *
- * @param options `secret`; `replayStore`; `leaseMs` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If the secret is missing.
- */
+// Makes the verifier of Maileroo's webhooks: the HMAC-SHA256 of the body, in
+// hexadecimal in `x-maileroo-signature`.  Maileroo signs no time, so an event
+// is taken once by its id, kept a day and an hour.
 const createMailerooWebhookVerifier = (options = {}) => {
   const secret = requireSecret(
     options.secret,

@@ -8,15 +8,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 
 const NO_SPACE = /^\S+$/;
 
-/**
- * Resolves the options of the Discord transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid, or
- * neither credential given.
- * @internal
- */
+// Resolves the options of the Discord transport.
 const createDiscordConfig = (config = {}) => {
   const botToken =
     config.botToken === undefined

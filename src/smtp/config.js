@@ -23,17 +23,11 @@ const checkTimeout = (value, name) => {
   return value;
 };
 
-/**
- * Creates a resolved SMTP configuration by applying default values to optional fields.
- *
- * This function takes a partial SMTP configuration and returns a complete
- * configuration with all optional fields filled with sensible defaults.
- * It is used internally by the SMTP transport.
- *
- * @param config - The SMTP configuration with optional fields
- * @returns A resolved configuration with all defaults applied
- * @internal
- */
+// Creates a resolved SMTP configuration by applying default values to optional fields.
+//
+// This function takes a partial SMTP configuration and returns a complete
+// configuration with all optional fields filled with sensible defaults.
+// It is used internally by the SMTP transport.
 const createSmtpConfig = (config) => {
   checkDkimConfig(config.dkim);
   checkAuthMethod(config.auth);
@@ -69,16 +63,11 @@ const createSmtpConfig = (config) => {
 const FQDN =
   /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
-/**
- * The name EHLO gives when `localName` is not set, as nodemailer finds it: the
- * host name of this machine when it is a fully qualified domain name, its
- * address as an address literal, and `[127.0.0.1]` otherwise.  A server such
- * as Postfix with `reject_non_fqdn_helo_hostname` refuses `localhost`, the
- * name upstream gave.
- *
- * @returns The name.
- * @internal
- */
+// The name EHLO gives when `localName` is not set, as nodemailer finds it: the
+// host name of this machine when it is a fully qualified domain name, its
+// address as an address literal, and `[127.0.0.1]` otherwise.  A server such
+// as Postfix with `reject_non_fqdn_helo_hostname` refuses `localhost`, the
+// name upstream gave.
 const defaultLocalName = () => {
   let name = '';
   try {

@@ -11,14 +11,7 @@ const {
 // The intervals are measured on a clock no change of the time of day moves.
 const monotonic = () => performance.now();
 
-/**
- * Resolves the options of the circuit breaker.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the circuit breaker.
 const createBreakerConfig = (config = {}) => ({
   failureThreshold: checkPositiveInteger(config.failureThreshold ?? 5, 'failureThreshold'),
   resetTimeoutMs: checkPositiveNumber(config.resetTimeoutMs ?? 30000, 'resetTimeoutMs'),

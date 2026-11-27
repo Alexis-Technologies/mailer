@@ -41,22 +41,13 @@ const receiptOf = (json, channel) => {
   return receipt;
 };
 
-/**
- * A transport of SMS, MMS, WhatsApp and RCS over the Messages API of Twilio.
- */
+// A transport of SMS, MMS, WhatsApp and RCS over the Messages API of Twilio.
 class TwilioTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createTwilioConfig, createTwilioClient);
   }
 
-  /**
-   * Sends one message.
-   *
-   * @param message A message of SMS, WhatsApp or RCS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the sid of the message its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message.
   send(message, options) {
     const channel = message?.channel;
     return sendConverted(message, options, {
@@ -69,12 +60,7 @@ class TwilioTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the credentials by reading the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Twilio refuses them.
-   */
+  // Checks the credentials by reading the account.
   verify(options) {
     return verifyByGet(this, 'Twilio', `${this.httpClient.accountUrl}.json`, options);
   }

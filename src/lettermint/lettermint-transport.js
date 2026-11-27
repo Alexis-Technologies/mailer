@@ -10,70 +10,33 @@ const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.
 
 const MAX_BATCH_SIZE = 500;
 
-/**
- * Lettermint transport implementation for sending emails via Lettermint API.
- *
- * @example
- * ```typescript
- * import { createMessage } from "@alexify/mailer";
- * import { LettermintTransport } from "@alexify/mailer/lettermint";
- *
- * const transport = new LettermintTransport({
- *   apiToken: "your-project-api-token",
- * });
- *
- * const receipt = await transport.send(createMessage({
- *   from: "sender@example.com",
- *   to: "recipient@example.com",
- *   subject: "Hello from Lettermint",
- *   content: { text: "Hello!" },
- * }));
- * ```
- */
+// Lettermint transport implementation for sending emails via Lettermint API.
 class LettermintTransport {
   id = 'lettermint';
 
-  /**
-   * The resolved Lettermint configuration used by this transport.
-   */
+  // The resolved Lettermint configuration used by this transport.
   config;
 
   httpClient;
 
-  /**
-   * Creates a new Lettermint transport instance.
-   *
-   * @param config Lettermint configuration including API token and options.
-   */
+  // Creates a new Lettermint transport instance.
   constructor(config) {
     this.config = createLettermintConfig(config);
     this.httpClient = new LettermintHttpClient(this.config);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Sends a single email message via Lettermint API.
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options including `AbortSignal`.
-   * @returns A receipt indicating success or failure.
-   */
+  // Sends a single email message via Lettermint API.
   async send(message, options) {
     try {
       options?.signal?.throwIfAborted();
@@ -100,15 +63,9 @@ class LettermintTransport {
     }
   }
 
-  /**
-   * Sends multiple email messages via Lettermint batch API.
-   *
-   * Messages are chunked into Lettermint's maximum batch size of 500 messages.
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including `AbortSignal`.
-   * @returns An async iterable of receipts, one for each message.
-   */
+  // Sends multiple email messages via Lettermint batch API.
+  //
+  // Messages are chunked into Lettermint's maximum batch size of 500 messages.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 

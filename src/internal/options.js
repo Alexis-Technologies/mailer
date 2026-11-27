@@ -3,11 +3,7 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
-/**
- * Checks an optional function.
- *
- * @internal
- */
+// Checks an optional function.
 const checkOptionalFunction = (value, name) => {
   if (value !== undefined && typeof value !== 'function') {
     throw new MailerTypeError(`${name} must be a function.`, { code: 'ALX_ERR_INVALID_CONFIG' });
@@ -15,11 +11,7 @@ const checkOptionalFunction = (value, name) => {
   return value;
 };
 
-/**
- * Checks a finite number above zero.
- *
- * @internal
- */
+// Checks a finite number above zero.
 const checkPositiveNumber = (value, name) => {
   if (typeof value !== 'number' || !(value > 0) || value === Infinity) {
     throw new MailerTypeError(`${name} must be a positive number: ${String(value)}`, {
@@ -29,11 +21,7 @@ const checkPositiveNumber = (value, name) => {
   return value;
 };
 
-/**
- * Checks a whole number above zero.
- *
- * @internal
- */
+// Checks a whole number above zero.
 const checkPositiveInteger = (value, name) => {
   if (!Number.isInteger(value) || value < 1) {
     throw new MailerTypeError(`${name} must be a positive integer: ${String(value)}`, {
@@ -43,12 +31,8 @@ const checkPositiveInteger = (value, name) => {
   return value;
 };
 
-/**
- * Checks an argument that is a string, such as the id of a job: a store
- * puts it in a query, where an object would be an operator.
- *
- * @internal
- */
+// Checks an argument that is a string, such as the id of a job: a store
+// puts it in a query, where an object would be an operator.
 const checkString = (value, name) => {
   if (typeof value !== 'string') {
     throw new MailerTypeError(`${name} must be a string: ${String(value)}`, {

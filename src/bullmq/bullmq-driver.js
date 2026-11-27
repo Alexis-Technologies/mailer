@@ -251,20 +251,7 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
   };
 };
 
-/**
- * Makes a queue driver over BullMQ.
- *
- * @param options `bullmq`: `{ Queue, Worker }` of the bullmq package, or
- * `{ Queue: queue }`, a queue of your own, which the driver does not close;
- * `connection`, `prefix`, `queueName` ('mail'); `jobOptions`, such as
- * `removeOnComplete`; `workerOptions`, such as `limiter` or
- * `lockDuration`; `priorities` (`{ high: 1, normal: 2, low: 3 }`);
- * `detectDuplicates` (true); `retainData` ('failed'), the finished jobs whose
- * data is kept; `dedupeWindowSeconds` (a day) and `retainFailedSeconds` (a
- * week), BullMQ's `removeOnComplete` and `removeOnFail`; `now`; `logger`.
- * @returns The driver, with `queue` and `createProcessor(handler)`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a queue driver over BullMQ.
 const createBullMQDriver = (options = {}) => {
   const config = createDriverConfig(options);
   const queue = config.owned

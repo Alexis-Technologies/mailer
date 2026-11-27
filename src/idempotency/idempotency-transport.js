@@ -34,11 +34,9 @@ const STORE_FAILED = 'MAILER_IDEMPOTENCY_STORE_FAILED';
 const isToken = (value) => typeof value === 'string' && value !== '';
 const isRecord = (value) => typeof value === 'object' && value !== null;
 
-/**
- * A transport that sends a message with an idempotency key once: a send under
- * a key already used answers with the receipt of the first, or as of unknown
- * delivery while the first is in flight.
- */
+// A transport that sends a message with an idempotency key once: a send under
+// a key already used answers with the receipt of the first, or as of unknown
+// delivery while the first is in flight.
 // The key of a message of a channel is its tenant's, after a NUL that neither
 // a key nor a tenant holds: two tenants that send the same code to the same
 // number under one key both send it. An email keeps the key of 1.2, which
@@ -56,11 +54,6 @@ class IdempotencyTransport {
   wrappedTransport;
   #log;
 
-  /**
-   * @param transport The transport to guard.
-   * @param config `store`, `leaseMs`, `ttlMs`, `key` and `namespace`.
-   * @throws {TypeError} If an option is invalid.
-   */
   constructor(transport, config) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -71,13 +64,7 @@ class IdempotencyTransport {
     });
   }
 
-  /**
-   * Sends one message, unless its key was used before.
-   *
-   * @returns The receipt of the send, that of the first send under the key,
-   * or a failed one: `idempotency.in_flight` (of unknown delivery),
-   * `idempotency.key_reused` or `idempotency.store_failed`.
-   */
+  // Sends one message, unless its key was used before.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     const entry = await this.#reserve(message, options?.signal);
@@ -87,10 +74,8 @@ class IdempotencyTransport {
     );
   }
 
-  /**
-   * Sends a raw message, unless the key `key` gives it was used before; a raw
-   * message has no `idempotencyKey`, so without `key` it goes as it is.
-   */
+  // Sends a raw message, unless the key `key` gives it was used before; a raw
+  // message has no `idempotencyKey`, so without `key` it goes as it is.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
@@ -101,10 +86,8 @@ class IdempotencyTransport {
     );
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport, one
-   * whose key was used before, in this batch too, answered in place.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport, one
+  // whose key was used before, in this batch too, answered in place.
   sendMany(messages, options) {
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: async (message) => {
@@ -123,12 +106,12 @@ class IdempotencyTransport {
     });
   }
 
-  /** Verifies the wrapped transport. */
+  // Verifies the wrapped transport.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /** Disposes of the wrapped transport when it supports disposal. */
+  // Disposes of the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }

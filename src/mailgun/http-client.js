@@ -13,18 +13,9 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-/**
- * Error thrown when a Mailgun API request fails.
- */
+// Error thrown when a Mailgun API request fails.
 class MailgunApiError extends ProviderApiError {
-  /**
-   * Creates a Mailgun API error.
-   *
-   * @param message Error message.
-   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
-   * the retry delay from the response; `attempts`, the number of attempts made
-   * before this error; and `cause`, such as the failure of `fetch`.
-   */
+  // Creates a Mailgun API error.
   constructor(message, options = {}) {
     super(message, { ...options, provider: 'mailgun' });
     this.name = 'MailgunApiError';
@@ -61,9 +52,7 @@ const invalidJson = (error) =>
     cause: error,
   });
 
-/**
- * HTTP client wrapper for Mailgun API requests.
- */
+// HTTP client wrapper for Mailgun API requests.
 class MailgunHttpClient {
   config;
   #request;
@@ -90,28 +79,12 @@ class MailgunHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a message via Mailgun API.
-   *
-   * @param formData The form data to send to Mailgun.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Mailgun response.
-   * @throws {MailgunApiError} If Mailgun returns an error response or all
-   *                           retry attempts are exhausted.
-   */
+  // Sends a message via Mailgun API.
   sendMessage(formData, signal, onRetry) {
     return this.#send('messages', formData, signal, onRetry);
   }
 
-  /**
-   * Sends serialized MIME to the `messages.mime` endpoint.
-   *
-   * @param formData The `to` fields and the `message` file.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Mailgun response.
-   */
+  // Sends serialized MIME to the `messages.mime` endpoint.
   sendMime(formData, signal, onRetry) {
     return this.#send('messages.mime', formData, signal, onRetry);
   }

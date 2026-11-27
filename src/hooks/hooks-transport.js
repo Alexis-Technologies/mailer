@@ -29,23 +29,14 @@ const { checkOptionalFunction } = require('../internal/options.js');
 const HOOK_FAILED = 'MAILER_HOOK_FAILED';
 const HOOKS = ['beforeSend', 'beforeSendRaw', 'afterSend', 'onRetry', 'onError'];
 
-/**
- * A transport that calls the hooks of the application around each send of
- * the one it wraps.
- */
+// A transport that calls the hooks of the application around each send of
+// the one it wraps.
 class HooksTransport {
   id;
   config;
   wrappedTransport;
   #log;
 
-  /**
-   * @param transport The transport to wrap.
-   * @param hooks `beforeSend`, `beforeSendRaw`, `afterSend`, `onRetry`,
-   * `onError`, `now`, and `logger` (`false` silences the warnings of a hook
-   * that throws).
-   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if a hook is not a function.
-   */
   constructor(transport, hooks = {}) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -57,13 +48,7 @@ class HooksTransport {
     this.#log = createLog(hooks.logger, { transport: transport.id, decorator: 'hooks' });
   }
 
-  /**
-   * Sends one message between its hooks.
-   *
-   * @returns The receipt of the wrapped transport, or a `rejected` one when
-   * `beforeSend` throws.
-   * @throws What the wrapped transport throws, after `onError`.
-   */
+  // Sends one message between its hooks.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     const context = this.#contextOf('send', options?.signal);
@@ -76,11 +61,9 @@ class HooksTransport {
     );
   }
 
-  /**
-   * Sends a raw message between `beforeSendRaw` and `afterSend`.  A wrapped
-   * transport without `sendRaw()` gives a failed receipt of the category
-   * `configuration`.
-   */
+  // Sends a raw message between `beforeSendRaw` and `afterSend`.  A wrapped
+  // transport without `sendRaw()` gives a failed receipt of the category
+  // `configuration`.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
@@ -93,10 +76,8 @@ class HooksTransport {
     );
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport, each
-   * between its hooks; one `beforeSend` refuses is answered in place.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport, each
+  // between its hooks; one `beforeSend` refuses is answered in place.
   sendMany(messages, options) {
     const batch = this.#contextOf('sendMany', options?.signal);
     return gatedSendMany(this.wrappedTransport, messages, this.#optionsOf(options, batch), {
@@ -118,12 +99,12 @@ class HooksTransport {
     });
   }
 
-  /** Verifies the wrapped transport. */
+  // Verifies the wrapped transport.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /** Disposes of the wrapped transport when it supports disposal. */
+  // Disposes of the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }

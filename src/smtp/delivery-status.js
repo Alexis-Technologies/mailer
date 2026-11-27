@@ -1,32 +1,19 @@
 // Ported from upyo v0.7.0 (packages/smtp/src/delivery-status.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-/**
- * Error produced when SMTP delivery status notification settings are invalid.
- */
+// Error produced when SMTP delivery status notification settings are invalid.
 class SmtpDsnValidationError extends TypeError {
-  /**
-   * Creates a delivery status notification validation error.
-   *
-   * @param message A description of the invalid setting.
-   * @param options `cause`.
-   */
+  // Creates a delivery status notification validation error.
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'SmtpDsnValidationError';
   }
 }
 
-/**
- * Error produced when delivery status notifications were requested from an
- * SMTP server that did not advertise the RFC 3461 `DSN` extension.
- */
+// Error produced when delivery status notifications were requested from an
+// SMTP server that did not advertise the RFC 3461 `DSN` extension.
 class SmtpDsnUnsupportedError extends Error {
-  /**
-   * Creates an error for a server without the `DSN` extension.
-   * @param message What failed, upstream's message unless given.
-   * @param options `cause`.
-   */
+  // Creates an error for a server without the `DSN` extension.
   constructor(
     message = 'Delivery status notifications were requested, but the server does ' +
       'not advertise the DSN extension.',
@@ -39,16 +26,7 @@ class SmtpDsnUnsupportedError extends Error {
 
 const NOTIFICATION_CONDITIONS = new Set(['never', 'success', 'failure', 'delay']);
 
-/**
- * Validates and serializes the RFC 3461 envelope parameters for a message.
- *
- * @param envelope The effective SMTP envelope that will carry the parameters.
- * @param dsn The caller-supplied delivery status notification settings.
- * @returns Serialized parameters, or `undefined` when none were requested.
- * @throws {SmtpDsnValidationError} If any setting violates RFC 3461 or does
- * not correspond to the message envelope.
- * @internal
- */
+// Validates and serializes the RFC 3461 envelope parameters for a message.
 const resolveSmtpDsn = (envelope, dsn) => {
   if (dsn === undefined || dsn === null) return undefined;
   if (typeof dsn !== 'object' || Array.isArray(dsn)) {

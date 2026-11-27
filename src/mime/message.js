@@ -22,18 +22,7 @@ const { resolvePrivateKey } = require('./dkim/sign.js');
 const { attachmentEncodedSize, encodeAttachment } = require('./mime-stream.js');
 const { base64, hasLineLongerThan, utf8 } = require('./bytes.js');
 
-/**
- * Freezes message metadata without reading attachment content.
- * @param message Message whose metadata will be frozen.
- * @param dkimConfig Optional signing configuration.
- * @returns A deterministic MIME plan for one send attempt.
- * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if a header cannot fit
- * the RFC 5322 line limit.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an
- * invalid message identifier or date, an address or identity header containing
- * a carriage return or line feed, or an invalid custom header field name;
- * `ALX_ERR_INVALID_CONFIG` if the DKIM configuration is invalid.
- */
+// Freezes message metadata without reading attachment content.
 const prepareMimeMessage = (message, dkimConfig, options = {}) => {
   // Observe every promise before validation can throw or an earlier reader stalls.
   for (const attachment of message.attachments) {
@@ -325,22 +314,15 @@ const joinLines = (lines) => {
   return parts;
 };
 
-/**
- * Collects the body alternatives of a message, least preferred first.
- *
- * RFC 2046 §5.1.4 orders a `multipart/alternative` by increasing richness, so a
- * client picks the last one it understands.  Plain text comes first, then HTML,
- * then the calendar object: a client that schedules should act on the
- * invitation rather than render the prose describing it.
- *
- * The presence of a body is tested with `in` rather than truthiness, so an
- * empty string a caller supplied deliberately still produces its part.
- *
- * @param message The message being composed.
- * @returns At least one alternative, in the order they are written.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the calendar content
- * is not valid.
- */
+// Collects the body alternatives of a message, least preferred first.
+//
+// RFC 2046 §5.1.4 orders a `multipart/alternative` by increasing richness, so a
+// client picks the last one it understands.  Plain text comes first, then HTML,
+// then the calendar object: a client that schedules should act on the
+// invitation rather than render the prose describing it.
+//
+// The presence of a body is tested with `in` rather than truthiness, so an
+// empty string a caller supplied deliberately still produces its part.
 const buildAlternatives = (message) => {
   const alternatives = [];
 
@@ -380,17 +362,12 @@ const buildAlternatives = (message) => {
 const BARE_LINE_BREAK = /\r(?!\n)|(?<!\r)\n/;
 const toCrlf = (text) => (BARE_LINE_BREAK.test(text) ? text.replace(/\r\n|\r|\n/g, '\r\n') : text);
 
-/**
- * Chooses the transfer encoding of a text body, as nodemailer does: 7bit for
- * ASCII text whose lines fit in 76 columns, otherwise quoted-printable when it
- * has more Latin letters than other characters, and Base64 when it has not,
- * which keeps Cyrillic or CJK text at a third more than its bytes instead of
- * three times.  A line that ends in whitespace goes quoted-printable too, as
- * an MTA that trims it would break a DKIM signature over the simple body.
- *
- * @param text A body with CRLF line breaks.
- * @returns `7bit`, `quoted-printable` or `base64`.
- */
+// Chooses the transfer encoding of a text body, as nodemailer does: 7bit for
+// ASCII text whose lines fit in 76 columns, otherwise quoted-printable when it
+// has more Latin letters than other characters, and Base64 when it has not,
+// which keeps Cyrillic or CJK text at a third more than its bytes instead of
+// three times.  A line that ends in whitespace goes quoted-printable too, as
+// an MTA that trims it would break a DKIM signature over the simple body.
 const textEncodingOf = (text) => {
   let latin = 0;
   let other = 0;
@@ -430,15 +407,10 @@ const textAlternative = (contentType, text) => {
   return { contentType, encoding, body };
 };
 
-/**
- * Encodes a body as Base64, wrapped at the 76 columns RFC 2045 §6.8 allows.
- *
- * The result carries no trailing CRLF, because MIME assembly appends one to
- * every line it writes.
- *
- * @param text The body to encode.
- * @returns The wrapped Base64 payload.
- */
+// Encodes a body as Base64, wrapped at the 76 columns RFC 2045 §6.8 allows.
+//
+// The result carries no trailing CRLF, because MIME assembly appends one to
+// every line it writes.
 const encodeBase64Body = (text) => {
   const encoded = base64(utf8(text));
   const lines = [];
@@ -448,22 +420,13 @@ const encodeBase64Body = (text) => {
   return lines.join('\r\n');
 };
 
-/**
- * Reads a header field that overrides a generated default.
- *
- * Unlike custom headers, the value is written verbatim rather than RFC 2047
- * encoded, so it cannot rely on `encodeHeaderValue()` to neutralize control
- * characters.  `ImmutableHeaders` is a structural type, so a `Message` may
- * carry an adapter that never rejected CR or LF the way a platform `Headers`
- * does.
- *
- * @param message The message whose headers are read.
- * @param name The header field name.
- * @returns The supplied value, or `undefined` when the message has none.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value contains a
- * carriage return or line feed, which would inject additional header fields
- * into the message.
- */
+// Reads a header field that overrides a generated default.
+//
+// Unlike custom headers, the value is written verbatim rather than RFC 2047
+// encoded, so it cannot rely on `encodeHeaderValue()` to neutralize control
+// characters.  `ImmutableHeaders` is a structural type, so a `Message` may
+// carry an adapter that never rejected CR or LF the way a platform `Headers`
+// does.
 const overridden = (message, name) => {
   const value = message.headers.get(name);
   if (value === undefined || value === null) return undefined;
@@ -476,14 +439,12 @@ const overridden = (message, name) => {
   return value;
 };
 
-/**
- * Header fields the composer owns but writes after the custom headers, or
- * deliberately omits.  A custom header with one of these names is dropped
- * rather than appended: the structured `Message` fields are authoritative,
- * RFC 5322 §3.6 allows at most one of each, and a duplicate placed before the
- * composer's own field makes parsers that take the first occurrence read the
- * wrong value.
- */
+// Header fields the composer owns but writes after the custom headers, or
+// deliberately omits.  A custom header with one of these names is dropped
+// rather than appended: the structured `Message` fields are authoritative,
+// RFC 5322 §3.6 allows at most one of each, and a duplicate placed before the
+// composer's own field makes parsers that take the first occurrence read the
+// wrong value.
 const reservedHeaders = new Set([
   // Bcc recipients travel in the SMTP envelope only, so a Bcc header would
   // disclose them to every recipient.
@@ -493,13 +454,8 @@ const reservedHeaders = new Set([
   'mime-version',
 ]);
 
-/**
- * Tells whether a value contains a character outside ASCII, which a message
- * can only carry with the SMTPUTF8 extension (RFC 6531).
- *
- * @param value The value to check.
- * @returns Whether the value contains a character outside ASCII.
- */
+// Tells whether a value contains a character outside ASCII, which a message
+// can only carry with the SMTPUTF8 extension (RFC 6531).
 const hasNonAscii = (value) => {
   for (let i = 0; i < value.length; i++) {
     if (value.charCodeAt(i) > 0x7f) return true;
@@ -522,32 +478,16 @@ const generateBoundary = () => {
   return `boundary-${crypto.randomUUID()}`;
 };
 
-/**
- * Resolves the origination date: the typed field, then a custom header, then
- * the time of conversion.
- *
- * @param message The message being composed.
- * @returns The `Date` field value.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an
- * invalid date, or a custom `Date` header containing a carriage return or line
- * feed.
- */
+// Resolves the origination date: the typed field, then a custom header, then
+// the time of conversion.
 const resolveDate = (message) => {
   return message.date === undefined
     ? (overridden(message, 'Date') ?? formatDate(new Date()))
     : formatDate(message.date);
 };
 
-/**
- * Resolves the message identifier: the typed field, then a custom header, then
- * one generated within the sender's domain.
- *
- * @param message The message being composed.
- * @returns The `Message-ID` field value, enclosed in angle brackets.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an
- * invalid identifier, or a custom `Message-ID` header containing a carriage
- * return or line feed.
- */
+// Resolves the message identifier: the typed field, then a custom header, then
+// one generated within the sender's domain.
 const resolveMessageId = (message, generateId) => {
   if (message.messageId !== undefined) {
     return formatMessageId(message.messageId);
@@ -576,17 +516,10 @@ const monthNames = [
 
 const pad = (value) => value.toString().padStart(2, '0');
 
-/**
- * Formats a date as an RFC 5322 §3.3 `date-time` in UTC.
- *
- * `Date.toUTCString()` is close but ends in the obsolete `GMT` zone rather than
- * the numeric `+0000` the current grammar asks for.
- *
- * @param date The date to format.
- * @returns The formatted date.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the date is invalid, or
- * earlier than the grammar can express.
- */
+// Formats a date as an RFC 5322 §3.3 `date-time` in UTC.
+//
+// `Date.toUTCString()` is close but ends in the obsolete `GMT` zone rather than
+// the numeric `+0000` the current grammar asks for.
 const formatDate = (date) => {
   const time = date instanceof Date ? date.getTime() : Number.NaN;
   const year = Number.isNaN(time) ? Number.NaN : date.getUTCFullYear();
@@ -786,17 +719,10 @@ const foldHeader = (name, value) => {
 const MAX_ENCODED_LINE_LENGTH = 76;
 const ENCODED_WORD = /^=\?UTF-8\?B\?([A-Za-z0-9+/=]*)\?=$/;
 
-/**
- * Splits the encoded word a value starts with when it would not fit on the
- * first line after the field name, so that the first line keeps text and
- * stays within 76 characters; the rest of the word folds to the next line.
- * Adjacent encoded words decode as one text (RFC 2047 §6.2).
- *
- * @param prefix The field name with its colon and space.
- * @param value The encoded value.
- * @returns The value, with its first word split if it had to be, or
- * `undefined` when not even one character fits after the field name.
- */
+// Splits the encoded word a value starts with when it would not fit on the
+// first line after the field name, so that the first line keeps text and
+// stays within 76 characters; the rest of the word folds to the next line.
+// Adjacent encoded words decode as one text (RFC 2047 §6.2).
 const fitFirstEncodedWord = (prefix, value) => {
   const space = value.indexOf(' ');
   const end = space === -1 ? value.length : space;
@@ -816,11 +742,9 @@ const fitFirstEncodedWord = (prefix, value) => {
 // The digits of an escaped byte, as character codes.
 const HEX_DIGITS = Buffer.from('0123456789ABCDEF', 'latin1');
 
-/**
- * Encodes text as quoted-printable (RFC 2045 §6.7), written byte by byte into
- * one buffer: upstream concatenated a string per byte and formatted every
- * escape with toString(16).
- */
+// Encodes text as quoted-printable (RFC 2045 §6.7), written byte by byte into
+// one buffer: upstream concatenated a string per byte and formatted every
+// escape with toString(16).
 const encodeQuotedPrintable = (text) => {
   const bytes = utf8(text);
   // At most three characters per byte, and a soft line break of three per

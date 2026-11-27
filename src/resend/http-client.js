@@ -12,18 +12,9 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-/**
- * Error thrown when a Resend API request fails.
- */
+// Error thrown when a Resend API request fails.
 class ResendApiError extends ProviderApiError {
-  /**
-   * Creates a Resend API error.
-   *
-   * @param message Error message.
-   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
-   * the retry delay from the response; `attempts`, the number of attempts made
-   * before this error; and `cause`, such as the failure of `fetch`.
-   */
+  // Creates a Resend API error.
   constructor(message, options = {}) {
     super(message, { ...options, provider: 'resend' });
     this.name = 'ResendApiError';
@@ -55,12 +46,10 @@ const rejectionOf = (response, read, attempt) => {
 const invalidJson = (error) =>
   new Error(`Invalid JSON response from Resend API: ${error.message}`, { cause: error });
 
-/**
- * HTTP client wrapper for Resend API requests.
- *
- * This class handles authentication, request formatting, error handling,
- * and retry logic for Resend API calls.
- */
+// HTTP client wrapper for Resend API requests.
+//
+// This class handles authentication, request formatting, error handling,
+// and retry logic for Resend API calls.
 class ResendHttpClient {
   config;
   #request;
@@ -84,28 +73,12 @@ class ResendHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a single message via Resend API.
-   *
-   * @param messageData The JSON data to send to Resend.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param idempotencyKey Optional idempotency key for request deduplication.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Resend response.
-   */
+  // Sends a single message via Resend API.
   sendMessage(messageData, signal, idempotencyKey, onRetry) {
     return this.#send('/emails', messageData, signal, idempotencyKey, onRetry);
   }
 
-  /**
-   * Sends multiple messages via Resend batch API.
-   *
-   * @param messagesData Array of message data objects to send.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param idempotencyKey Optional idempotency key for request deduplication.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Resend batch response.
-   */
+  // Sends multiple messages via Resend batch API.
   sendBatch(messagesData, signal, idempotencyKey, onRetry) {
     return this.#send('/emails/batch', messagesData, signal, idempotencyKey, onRetry);
   }

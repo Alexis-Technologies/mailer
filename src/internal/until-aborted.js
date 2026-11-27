@@ -4,17 +4,9 @@
 
 const { abortReason } = require('./abort.js');
 
-/**
- * Waits for a promise until a signal aborts: what one caller waits for, and
- * stops waiting for when its signal aborts, while others may go on waiting
- * for the same promise.
- *
- * @param promise The promise.
- * @param signal The caller's signal, or none.
- * @returns What the promise gives.
- * @throws The reason of the signal if it aborts first.
- * @internal
- */
+// Waits for a promise until a signal aborts: what one caller waits for, and
+// stops waiting for when its signal aborts, while others may go on waiting
+// for the same promise.
 const untilAborted = async (promise, signal) => {
   if (signal === undefined) return promise;
   if (signal.aborted) throw abortReason(signal);

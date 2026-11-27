@@ -119,14 +119,8 @@ const convertMessage = async (message, config, signal) => {
   return sesMessage;
 };
 
-/**
- * The request of a raw message: its bytes as Raw content, its envelope as the
- * destination and the sender.
- *
- * @param raw The envelope and bytes of `readRawMessage`.
- * @param config The configuration.
- * @returns The SES v2 SendEmail request.
- */
+// The request of a raw message: its bytes as Raw content, its envelope as the
+// destination and the sender.
 const convertRawMessage = (raw, config) => {
   const sesMessage = {
     Destination: { ToAddresses: raw.envelope.to },
@@ -184,16 +178,9 @@ const createSimpleContent = async (message, signal) => {
   return content;
 };
 
-/**
- * The custom and threading header fields of a message as SES takes them in
- * Headers: the fields it sets itself left out, a value outside printable
- * ASCII in RFC 2047 encoded words.
- *
- * @param message The message being converted.
- * @returns The fields, as `Name` and `Value`.
- * @throws {RangeError} If there are more fields than SES takes, or one is
- * longer than it takes.
- */
+// The custom and threading header fields of a message as SES takes them in
+// Headers: the fields it sets itself left out, a value outside printable
+// ASCII in RFC 2047 encoded words.
 const convertHeaders = (message) => {
   const headers = [];
   visitCustomHeaders(

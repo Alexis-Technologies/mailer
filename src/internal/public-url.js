@@ -72,23 +72,18 @@ const isPrivateAddress = (address, family) => {
   return isOutside || PRIVATE.check(address, type);
 };
 
-/**
- * The check of the host of a URL as written, the first of those `fromUrl`
- * makes when no `allowUrl` is given, and that of the endpoint of Web Push: no `localhost`, and no IP literal in a loopback, private,
- * link-local, multicast, reserved or documentation range, or in an IPv6 range
- * that carries an IPv4 address (IPv4-compatible, NAT64, 6to4).  The URL parser
- * has already written an address such as `0x7f.1` or `2130706433` as
- * `127.0.0.1`.
- *
- * It resolves no name: `fromUrl`, when no `allowUrl` is given, also checks
- * every address a host name resolves to, but a name that answers the fetch
- * otherwise than it answered the check (DNS rebinding) passes.  A sender that
- * fetches URLs its users give passes a `fetch` that checks the address it
- * connects to.
- *
- * @param url The URL to fetch.
- * @returns Whether to fetch it.
- */
+// The check of the host of a URL as written, the first of those `fromUrl`
+// makes when no `allowUrl` is given, and that of the endpoint of Web Push: no `localhost`, and no IP literal in a loopback, private,
+// link-local, multicast, reserved or documentation range, or in an IPv6 range
+// that carries an IPv4 address (IPv4-compatible, NAT64, 6to4).  The URL parser
+// has already written an address such as `0x7f.1` or `2130706433` as
+// `127.0.0.1`.
+//
+// It resolves no name: `fromUrl`, when no `allowUrl` is given, also checks
+// every address a host name resolves to, but a name that answers the fetch
+// otherwise than it answered the check (DNS rebinding) passes.  A sender that
+// fetches URLs its users give passes a `fetch` that checks the address it
+// connects to.
 const isPublicUrl = (url) => {
   const host = hostOf(url);
   if (host === 'localhost' || host.endsWith('.localhost')) return false;
@@ -96,19 +91,12 @@ const isPublicUrl = (url) => {
   return family === 0 || !isPrivateAddress(host, family);
 };
 
-/**
- * The check `fromUrl` makes when no `allowUrl` is given: `isPublicUrl`, then
- * every address a host name resolves to, so that a name of a private address
- * (`127.0.0.1.nip.io`, `metadata.google.internal`) is refused as its address
- * is.  A name that answers the fetch otherwise than it answered here (DNS
- * rebinding) is caught only by a `fetch` that checks the address it connects
- * to.
- *
- * @param url The URL.
- * @param lookup `dns.promises.lookup`, or one of the application's.
- * @returns Whether to request it.
- * @internal
- */
+// The check `fromUrl` makes when no `allowUrl` is given: `isPublicUrl`, then
+// every address a host name resolves to, so that a name of a private address
+// (`127.0.0.1.nip.io`, `metadata.google.internal`) is refused as its address
+// is.  A name that answers the fetch otherwise than it answered here (DNS
+// rebinding) is caught only by a `fetch` that checks the address it connects
+// to.
 const resolvesPublic = async (url, lookup) => {
   if (!isPublicUrl(url)) return false;
   const host = hostOf(url);

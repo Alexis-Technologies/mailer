@@ -30,12 +30,8 @@ const STATUSES = new Map([
 ]);
 const MESSAGE_TOKEN = /"message_token"\s*:\s*"?(\d{1,24})"?/;
 
-/**
- * The category of the status of an answer, `rejected` for one Viber does not
- * document.
- *
- * @internal
- */
+// The category of the status of an answer, `rejected` for one Viber does not
+// document.
 const classifyStatus = (status) => {
   const category = STATUSES.get(status) ?? 'rejected';
   return { category, retryable: category === 'rate-limit', code: `viber.${status}` };
@@ -57,11 +53,7 @@ const readAnswer = (response, text) => ({
   messageToken: MESSAGE_TOKEN.exec(text)?.[1],
 });
 
-/**
- * The client of the bot.
- *
- * @internal
- */
+// The client of the bot.
 const createViberClient = (config) => {
   const client = createApiClient(config, {
     id: 'viber',

@@ -12,40 +12,21 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-/**
- * Maileroo API error class for API-specific failures.
- */
+// Maileroo API error class for API-specific failures.
 class MailerooApiError extends ProviderApiError {
-  /**
-   * Creates a Maileroo API error.
-   *
-   * @param message Error message.
-   * @param options `statusCode`, the HTTP status code; `retryAfterMilliseconds`,
-   * the retry delay from the response; `attempts`, the number of attempts made
-   * before this error; and `cause`, such as the failure of `fetch`.
-   */
+  // Creates a Maileroo API error.
   constructor(message, options = {}) {
     super(message, { ...options, provider: 'maileroo' });
     this.name = 'MailerooApiError';
   }
 }
 
-/**
- * Maileroo request timeout error.
- */
+// Maileroo request timeout error.
 class MailerooTimeoutError extends ProviderApiError {
-  /**
-   * Request timeout in milliseconds.
-   */
+  // Request timeout in milliseconds.
   timeout;
 
-  /**
-   * Creates a Maileroo request timeout error.
-   *
-   * @param message Error message.
-   * @param options `timeout`, the request timeout in milliseconds, and
-   * `attempts`, the number of attempts made before this error.
-   */
+  // Creates a Maileroo request timeout error.
   constructor(message, options = {}) {
     super(message, {
       ...options,
@@ -104,18 +85,12 @@ const parseResponse = (text) => {
   return response;
 };
 
-/**
- * HTTP client wrapper for Maileroo API requests.
- */
+// HTTP client wrapper for Maileroo API requests.
 class MailerooHttpClient {
   config;
   #request;
 
-  /**
-   * Creates a new Maileroo HTTP client.
-   *
-   * @param config Resolved Maileroo configuration.
-   */
+  // Creates a new Maileroo HTTP client.
   constructor(config) {
     this.config = config;
     const client = createApiClient(config, {
@@ -140,14 +115,7 @@ class MailerooHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a message via Maileroo API.
-   *
-   * @param messageData The JSON data to send to Maileroo.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Maileroo response.
-   */
+  // Sends a message via Maileroo API.
   sendMessage(messageData, signal, onRetry) {
     return this.#request({
       url: `${this.config.baseUrl}/emails`,

@@ -10,13 +10,7 @@ const { parseJson, tokenFailure, tokenSignalOf } = require('../internal/token-fa
 
 const MAX_ANSWER_BYTES = 64 * 1024;
 
-/**
- * Makes the token source of a bot.
- *
- * @param config The configuration: `bot`, `tokenUrl`, `fetch`, `timeout`, `now`.
- * @returns `{ token(signal), invalidate(token) }`.
- * @internal
- */
+// Makes the token source of a bot.
 const createBotAuth = (config) => {
   const make = async () => {
     let response = null;

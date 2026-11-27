@@ -111,18 +111,8 @@ const formatListId = (entry) => {
   return `${formatPhrase(name)} <${id}>`;
 };
 
-/**
- * Turns the `list` of a message into its header fields: `List-Id`, the URL
- * fields of RFC 2369 and, with `oneClick`, `List-Unsubscribe-Post` (RFC 8058).
- *
- * @param list The list fields, or `null`/`undefined` for none.
- * @returns The fields, `{ name, value }` each, in the order of the keys.
- * @throws {TypeError} If a key is unknown, a URL is not an http, https or
- * mailto URL, a comment or name is not printable ASCII, the list ID is not a
- * dot-atom with a namespace, or `oneClick` comes without an https URL to
- * unsubscribe.
- * @internal
- */
+// Turns the `list` of a message into its header fields: `List-Id`, the URL
+// fields of RFC 2369 and, with `oneClick`, `List-Unsubscribe-Post` (RFC 8058).
 const listFieldsOf = (list) => {
   const fields = [];
   if (list === undefined || list === null) return fields;
@@ -159,16 +149,7 @@ const listFieldsOf = (list) => {
   return fields;
 };
 
-/**
- * Adds the list fields of a message to its headers.
- *
- * @param headers The headers given with the message.
- * @param list The list fields.
- * @returns The same headers.
- * @throws {TypeError} If a list field is invalid, or the headers already carry
- * one of the fields the list sets.
- * @internal
- */
+// Adds the list fields of a message to its headers.
 const addListHeaders = (headers, list) => {
   const fields = listFieldsOf(list);
   for (let i = 0; i < fields.length; i++) {

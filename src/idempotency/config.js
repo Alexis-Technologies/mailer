@@ -13,15 +13,7 @@ const STORE_METHODS = ['reserve', 'complete', 'release'];
 const DEFAULT_LEASE_MS = 10 * 60 * 1000;
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Resolves the options of the idempotency decorator.
- *
- * @param config The options.
- * @param transportId The id of the wrapped transport, the default namespace.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the idempotency decorator.
 const createIdempotencyConfig = (config = {}, transportId) => {
   const store = config.store ?? createMemoryIdempotencyStore();
   for (const method of STORE_METHODS) {

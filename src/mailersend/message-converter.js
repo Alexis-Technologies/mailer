@@ -94,15 +94,7 @@ const placeHeaders = (payload, message) => {
   if (headers.length > 0) payload.headers = headers;
 };
 
-/**
- * Converts a message to a request of MailerSend's `/v1/email`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message is over a limit of MailerSend.
- */
+// Converts a message to a request of MailerSend's `/v1/email`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'MailerSend');
   checkLimits(message, config);

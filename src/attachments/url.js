@@ -86,20 +86,7 @@ const filenameOf = (url, contentType) => {
   return name.includes('.') ? name : `${name}.${extensionOfType(contentType)}`;
 };
 
-/**
- * Makes an attachment of what a URL answers, fetched now.
- *
- * @param input The http or https URL.
- * @param options `fetch`, `headers`, `signal`, `timeout` (30 s), `maxBytes`
- * (25 MiB), `maxRedirects` (5) and `allowUrl`, and the fields of the
- * attachment: by default the last segment of the path and the type the
- * server gives.
- * @returns The attachment, its content in memory.
- * @throws {TypeError} If the URL is not http or https, or a field is invalid.
- * @throws {RangeError} If a URL is not allowed (a redirect from https to http
- * never is), or the body is too long.
- * @throws {Error} If the server answers with an error or too many redirects.
- */
+// Makes an attachment of what a URL answers, fetched now.
 const fromUrl = async (input, options = {}) => {
   const maxBytes = checkMaxBytes(options.maxBytes);
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;

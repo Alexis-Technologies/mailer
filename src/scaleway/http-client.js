@@ -33,11 +33,7 @@ const classify = (_status, json) => {
   return { ...classified, code: `scaleway.${type}` };
 };
 
-/**
- * The client of the Transactional Email API of Scaleway.
- *
- * @internal
- */
+// The client of the Transactional Email API of Scaleway.
 const createScalewayClient = (config) => {
   const client = createApiClient(config, {
     id: 'scaleway',

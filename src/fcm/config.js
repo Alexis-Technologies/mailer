@@ -7,14 +7,7 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 // A project id of Google: lowercase letters, digits and hyphens.
 const PROJECT_ID = /^[a-z][a-z0-9-]{4,62}$/;
 
-/**
- * Resolves the options of the FCM transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the FCM transport.
 const createFcmConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account === null || typeof account !== 'object') {

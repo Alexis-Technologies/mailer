@@ -17,18 +17,9 @@ const unquote = (value) => {
 const lineOf = (source, start, end) =>
   source.charCodeAt(end - 1) === 13 ? source.slice(start, end - 1) : source.slice(start, end);
 
-/**
- * Reads the front matter of a template: `---`, lines of `key: value`, `---`,
- * at its very start (after a BOM).  A value may be quoted; a line that is
- * empty or starts with `#` is skipped.
- *
- * @param source The source of the template.
- * @returns `{ body, fields }`: the source after the front matter, and its
- * fields, `undefined` when it has none.
- * @throws {SyntaxError} If the front matter is not closed, a line is not
- * `key: value`, or a key is unknown or repeated.
- * @internal
- */
+// Reads the front matter of a template: `---`, lines of `key: value`, `---`,
+// at its very start (after a BOM).  A value may be quoted; a line that is
+// empty or starts with `#` is skipped.
 const parseFrontMatter = (source) => {
   const start = source.charCodeAt(0) === 0xfeff ? 1 : 0;
   if (!source.startsWith('---', start)) return { body: source, fields: undefined };

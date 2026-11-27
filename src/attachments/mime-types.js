@@ -82,14 +82,7 @@ for (let i = 0; i < TYPES.length; i++) {
   if (!EXTENSION_OF_TYPE.has(entry[1])) EXTENSION_OF_TYPE.set(entry[1], entry[0]);
 }
 
-/**
- * The media type of a file name by its extension.
- *
- * @param filename A file name or a path.
- * @returns The type, or `application/octet-stream` for an extension it does
- * not know.
- * @internal
- */
+// The media type of a file name by its extension.
 const typeOfFilename = (filename) => {
   const dot = filename.lastIndexOf('.');
   const slash = Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\'));
@@ -97,13 +90,7 @@ const typeOfFilename = (filename) => {
   return TYPE_OF_EXTENSION.get(filename.slice(dot + 1).toLowerCase()) ?? DEFAULT_TYPE;
 };
 
-/**
- * The extension written for a media type.
- *
- * @param type A media type, without parameters.
- * @returns The extension, or `bin`.
- * @internal
- */
+// The extension written for a media type.
 const extensionOfType = (type) => EXTENSION_OF_TYPE.get(type.toLowerCase()) ?? 'bin';
 
 module.exports = { DEFAULT_TYPE, extensionOfType, typeOfFilename };

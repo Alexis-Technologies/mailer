@@ -9,22 +9,11 @@ const { refuseScheduledAt } = require('../internal/schedule.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
 
-/**
- * Converts a Upyo message to Plunk API format.
- *
- * This function transforms the standardized Upyo message format into the
- * format expected by the Plunk HTTP API, handling email addresses,
- * content conversion, attachments, and headers.
- *
- * @param message - The Upyo message to convert
- * @param config - Resolved Plunk configuration
- * @returns Promise that resolves to Plunk-formatted email data
- * @throws {TypeError} If the message carries an invalid message identifier, or
- *                     calendar content that is not a single well-formed
- *                     iCalendar object.
- * @throws {RangeError} If a calendar message carries so many attachments that
- *                      one would have to be dropped.
- */
+// Converts a Upyo message to Plunk API format.
+//
+// This function transforms the standardized Upyo message format into the
+// format expected by the Plunk HTTP API, handling email addresses,
+// content conversion, attachments, and headers.
 // The headers that have fields of their own in a Plunk request.
 const DEDICATED_HEADERS = new Set(['to', 'from', 'reply-to', 'subject', 'content-type']);
 const isDedicatedHeader = (name) => DEDICATED_HEADERS.has(name.toLowerCase());
@@ -125,13 +114,7 @@ const convertMessage = async (message, _config, signal) => {
   return plunkEmail;
 };
 
-/**
- * Converts a Upyo attachment to Plunk format.
- *
- * @param attachment - The Upyo attachment to convert
- * @returns Promise that resolves to Plunk attachment
- * @throws The error of reading its content.
- */
+// Converts a Upyo attachment to Plunk format.
 const convertAttachment = async (attachment, signal) => {
   const content = await readAttachmentContent(attachment.content, signal);
   return {

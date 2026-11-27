@@ -138,11 +138,7 @@ const statsOf = async (collection, source, nowMs, name) => {
 // The filter of a write under a lease: the job is still lent to it.
 const leased = (lease) => ({ _id: lease.job.id, token: lease.token, state: 'active' });
 
-/**
- * The source of an outbox in a collection.
- *
- * @internal
- */
+// The source of an outbox in a collection.
 class MongoOutboxSource {
   id = 'mongodb';
   #collection;
@@ -605,21 +601,7 @@ const readersOf = (collection, source, config) => ({
   },
 });
 
-/**
- * Makes a queue in a collection of MongoDB.
- *
- * @param options `collection`, `db.collection('mail_outbox')`;
- * `changeStream` (false), to wake the workers on a change (a replica set);
- * `retainData` ('failed'), the finished jobs whose data is kept; `fairness`
- * ('none'), or 'tenant' for the tenants' jobs in turn;
- * `dedupeWindowSeconds` (a day), the time a completed job is kept, and so
- * the window of its duplicates; `retainFailedSeconds` (a week), that of a
- * failed one; `clockSkewToleranceMilliseconds` (5000), how
- * far the clocks of the workers may be apart; `now`, `logger`, and the
- * options of the polling driver.
- * @returns The driver, with `source`, `ensureIndexes()` and `get(id)`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a queue in a collection of MongoDB.
 const createMongoOutbox = (options = {}) => {
   const config = createOutboxConfig(options);
   const { collection } = config;

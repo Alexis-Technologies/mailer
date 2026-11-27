@@ -178,22 +178,13 @@ const checkBalance = (_status, text) => {
   }
 };
 
-/**
- * A transport of SMS and Viber over the JSON API of AlphaSMS.
- */
+// A transport of SMS and Viber over the JSON API of AlphaSMS.
 class AlphaSmsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createAlphaSmsConfig, createAlphaSmsClient);
   }
 
-  /**
-   * Sends one SMS or message of Viber.
-   *
-   * @param message An SMS, or a message of Viber to a phone number.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `msg_id` its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS or message of Viber.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -205,12 +196,7 @@ class AlphaSmsTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the key by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If AlphaSMS refuses it.
-   */
+  // Checks the key by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'AlphaSMS', this.httpClient.url, options, {
       init: {

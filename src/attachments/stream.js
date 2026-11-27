@@ -8,18 +8,7 @@ const { DEFAULT_TYPE, extensionOfType, typeOfFilename } = require('./mime-types.
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 const { untilAborted } = require('../internal/until-aborted.js');
 
-/**
- * Makes an attachment of what a stream gives, read now.
- *
- * @param source A Node.js `Readable`, a web `ReadableStream` or another async
- * iterable of bytes.
- * @param options `maxBytes` (25 MiB) and `signal`, and the fields of the
- * attachment: by default `attachment.bin` and the type of its extension.
- * @returns The attachment, its content in memory.
- * @throws {TypeError} If the source is not an async iterable of bytes, or a
- * field is invalid.
- * @throws {RangeError} If it gives more than `maxBytes`.
- */
+// Makes an attachment of what a stream gives, read now.
 const fromStream = async (source, options = {}) => {
   const maxBytes = checkMaxBytes(options.maxBytes);
   if (

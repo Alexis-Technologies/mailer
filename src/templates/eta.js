@@ -31,15 +31,7 @@ const cacherOf = (maxEntries) => {
   };
 };
 
-/**
- * Makes the Eta engine.
- *
- * @param options `Eta`, the `Eta` of `eta`; `options` of Eta, such as
- * `autoEscape` (true), `tags` or `varName`; `async` (false), to compile to
- * async functions for `await` and `includeAsync`; `extensions` (`['.eta']`).
- * @returns The engine.
- * @throws {TypeError} If `Eta` is not a class or an option is invalid.
- */
+// Makes the Eta engine.
 const createEtaEngine = (options = {}) => {
   const Eta = checkModule(
     options.Eta,

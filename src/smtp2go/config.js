@@ -31,14 +31,7 @@ const hostOf = (region) => {
   return HOSTS[region];
 };
 
-/**
- * Resolves the options of the SMTP2GO transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the SMTP2GO transport.
 const createSmtp2goConfig = (config = {}) => {
   const host = hostOf(config.region);
   const resolved = {

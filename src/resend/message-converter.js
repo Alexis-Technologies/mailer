@@ -46,29 +46,10 @@ const tagsOf = (message) => {
   return tags;
 };
 
-/**
- * Converts a Upyo Message to Resend API JSON format.
- *
- * This function transforms the standardized Upyo message format into
- * the specific format expected by the Resend API.
- *
- * @param message - The Upyo message to convert
- * @param config - The resolved Resend configuration
- * @param options - Optional conversion options
- * @returns JSON object ready for Resend API submission
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If a key or value of its metadata cannot be a tag.
- *
- * @example
- * ```typescript
- * const emailData = await convertMessage(message, config);
- * const response = await fetch(url, {
- *   method: 'POST',
- *   body: JSON.stringify(emailData),
- *   headers: { 'Content-Type': 'application/json' }
- * });
- * ```
- */
+// Converts a Upyo Message to Resend API JSON format.
+//
+// This function transforms the standardized Upyo message format into
+// the specific format expected by the Resend API.
 const convertMessage = async (message, _config, options = {}) => {
   checkEmailMessage(message, 'Resend');
   const attachments = withCalendarAttachment(message);
@@ -137,17 +118,10 @@ const convertMessage = async (message, _config, options = {}) => {
   return emailData;
 };
 
-/**
- * Converts multiple Upyo Messages to Resend batch API format.
- *
- * This function handles the batch conversion with proper validation
- * for Resend's batch API limitations.
- *
- * @param messages - Array of Upyo messages to convert
- * @param config - The resolved Resend configuration
- * @returns Array of JSON objects ready for Resend batch API
- * @throws {TypeError} If a message carries an invalid message identifier.
- */
+// Converts multiple Upyo Messages to Resend batch API format.
+//
+// This function handles the batch conversion with proper validation
+// for Resend's batch API limitations.
 const convertMessagesBatch = async (messages, _config) => {
   // Resend batch API limitations
   if (messages.length > 100) {
@@ -175,12 +149,7 @@ const convertMessagesBatch = async (messages, _config) => {
   return await Promise.all(converting);
 };
 
-/**
- * Converts a Upyo Attachment to Resend attachment format.
- *
- * @param attachment - The Upyo attachment to convert
- * @returns Resend attachment object
- */
+// Converts a Upyo Attachment to Resend attachment format.
 const convertAttachment = async (attachment, signal) => {
   const content = await readAttachmentContent(attachment.content, signal);
   const resendAttachment = {
@@ -210,25 +179,15 @@ const STANDARD_HEADERS = new Set([
   'message-id',
 ]);
 
-/**
- * Checks if a header is a standard email header that should not be prefixed.
- *
- * @param headerName - The header name to check
- * @returns True if the header is a standard header
- */
+// Checks if a header is a standard email header that should not be prefixed.
 const isStandardHeader = (headerName) => {
   return STANDARD_HEADERS.has(headerName.toLowerCase());
 };
 
-/**
- * Generates a random idempotency key for request deduplication: a UUID from
- * crypto.randomUUID, or what the generator of the application makes, since
- * Resend answers a repeated key with the first answer, and two sends sharing
- * a key by chance would lose one of them.
- *
- * @param generator Optional generator of the application.
- * @returns A unique string suitable for use as an idempotency key
- */
+// Generates a random idempotency key for request deduplication: a UUID from
+// crypto.randomUUID, or what the generator of the application makes, since
+// Resend answers a repeated key with the first answer, and two sends sharing
+// a key by chance would lose one of them.
 const generateIdempotencyKey = (generator) => generateId('idempotency-key', generator);
 
 module.exports = { convertMessage, convertMessagesBatch, generateIdempotencyKey };

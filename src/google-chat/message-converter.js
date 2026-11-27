@@ -59,16 +59,8 @@ const widgetsOf = (message) => {
   return widgets;
 };
 
-/**
- * The body of a message: to the webhook without `to`, or to a space of the
- * app.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns `{ toWebhook, body }`.
- * @throws {InvalidMessageError} If Chat would refuse it.
- * @throws {RefusalError} If it holds what the transport cannot send.
- * @internal
- */
+// The body of a message: to the webhook without `to`, or to a space of the
+// app.
 const convertMessage = (message) => {
   if (message.channel !== 'google-chat') {
     throw unsupported(

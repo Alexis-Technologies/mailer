@@ -147,22 +147,13 @@ const checkAccount = (_status, text) => {
   }
 };
 
-/**
- * A transport of messages of a bot of Viber, over its REST Bot API.
- */
+// A transport of messages of a bot of Viber, over its REST Bot API.
 class ViberTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createViberConfig, createViberClient);
   }
 
-  /**
-   * Sends one message to a user subscribed to the bot.
-   *
-   * @param message A message of Viber.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `message_token` its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message to a user subscribed to the bot.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -173,12 +164,7 @@ class ViberTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token by reading the account of the bot.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Viber refuses it.
-   */
+  // Checks the token by reading the account of the bot.
   verify(options) {
     return verifyByGet(this, 'Viber', this.httpClient.accountUrl, options, {
       init: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' },

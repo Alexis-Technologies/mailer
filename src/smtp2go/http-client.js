@@ -18,11 +18,7 @@ const classify = (_status, json) => {
   return { ...classified, code: `smtp2go.${name}` };
 };
 
-/**
- * The client of the SMTP2GO API.
- *
- * @internal
- */
+// The client of the SMTP2GO API.
 const createSmtp2goClient = (config) => {
   const client = createApiClient(config, {
     id: 'smtp2go',

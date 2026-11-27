@@ -17,13 +17,7 @@ const hasControl = (text) => {
   return false;
 };
 
-/**
- * The media type of a value, without its parameters, if it is one.
- *
- * @param value A `Content-Type` value or a media type.
- * @returns The type in lower case, or `undefined`.
- * @internal
- */
+// The media type of a value, without its parameters, if it is one.
 const mediaTypeOf = (value) => {
   if (typeof value !== 'string') return undefined;
   const end = value.indexOf(';');
@@ -31,14 +25,7 @@ const mediaTypeOf = (value) => {
   return MEDIA_TYPE.test(type) ? type : undefined;
 };
 
-/**
- * Checks a positive whole number of bytes.
- *
- * @param value The option.
- * @returns The bound, `DEFAULT_MAX_BYTES` when it is not given.
- * @throws {TypeError} If it is not a positive whole number.
- * @internal
- */
+// Checks a positive whole number of bytes.
 const checkMaxBytes = (value) => {
   if (value === undefined) return DEFAULT_MAX_BYTES;
   if (!Number.isSafeInteger(value) || value <= 0) {
@@ -49,17 +36,7 @@ const checkMaxBytes = (value) => {
   return value;
 };
 
-/**
- * Makes an attachment of content and the options a helper was given.
- *
- * @param options `filename`, `contentType`, `contentId` and `inline`.
- * @param content The content.
- * @param defaults The `filename` and `contentType` the helper found.
- * @returns The attachment.
- * @throws {TypeError} If a field is invalid, or an inline attachment has no
- * content ID for the HTML to refer to.
- * @internal
- */
+// Makes an attachment of content and the options a helper was given.
 const createAttachment = (options, content, defaults) => {
   const filename = options.filename ?? defaults.filename;
   if (typeof filename !== 'string' || filename === '' || hasControl(filename)) {

@@ -10,23 +10,14 @@ const { createScalewayClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 
-/**
- * A transport over the Transactional Email API of Scaleway.
- */
+// A transport over the Transactional Email API of Scaleway.
 class ScalewayTransport extends ProviderTransport {
   constructor(config) {
     super('scaleway', config, createScalewayConfig, createScalewayClient);
   }
 
-  /**
-   * Sends one message with `/emails`.  Scaleway makes an email of it for each
-   * recipient; the receipt has the id of the first.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `/emails`.  Scaleway makes an email of it for each
+  // recipient; the receipt has the id of the first.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'scaleway',
@@ -41,13 +32,8 @@ class ScalewayTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Verifies the secret key by listing the domains of the project; a key
-   * without that permission is verified too.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Scaleway refuses the key or cannot be reached.
-   */
+  // Verifies the secret key by listing the domains of the project; a key
+  // without that permission is verified too.
   verify(options) {
     const query = `project_id=${encodeURIComponent(this.config.projectId)}&page_size=1`;
     // A key whose policy may send but not read the domains is refused with a 403.

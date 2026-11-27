@@ -14,22 +14,16 @@ const { checkOptionalFunction, checkPositiveInteger } = require('../internal/opt
 // The intervals are measured on a clock no change of the time of day moves.
 const monotonic = () => performance.now();
 
-/**
- * Makes a store of idempotency keys in this process: shared by the
- * transports given it, not by other processes, and lost on a restart.  A key
- * is `pending` for the lease `reserve` gives it, under a token of its own,
- * and `done` for the time `complete` gives it.
- *
- * It holds at most `maxEntries` keys.  To make room it drops the keys whose
- * time has passed, then the oldest `done` ones, while they are still within
- * their time: a message sent again under a key so dropped goes again.  A
- * `pending` key is never dropped before its lease ends, so while more sends
- * than `maxEntries` are in flight the store holds more keys.
- *
- * @param options `maxEntries` (100000) and `now`.
- * @returns The store.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a store of idempotency keys in this process: shared by the
+// transports given it, not by other processes, and lost on a restart.  A key
+// is `pending` for the lease `reserve` gives it, under a token of its own,
+// and `done` for the time `complete` gives it.
+//
+// It holds at most `maxEntries` keys.  To make room it drops the keys whose
+// time has passed, then the oldest `done` ones, while they are still within
+// their time: a message sent again under a key so dropped goes again.  A
+// `pending` key is never dropped before its lease ends, so while more sends
+// than `maxEntries` are in flight the store holds more keys.
 const createMemoryIdempotencyStore = (options = {}) => {
   const maxEntries = checkPositiveInteger(options.maxEntries ?? 100000, 'maxEntries');
   const now = checkOptionalFunction(options.now, 'now') ?? monotonic;

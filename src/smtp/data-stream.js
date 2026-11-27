@@ -7,18 +7,11 @@ const { Buffer } = require('node:buffer');
 const { StringDecoder } = require('node:string_decoder');
 const { timerMs } = require('../internal/sleep.js');
 
-/** Races preparation against source inactivity and remote socket termination. */
-/**
- * Error produced when the connection fails after the end of the message data
- * went out: the server may have accepted the message, so whether it was
- * delivered is unknown, and sending it again may deliver it twice.
- */
+// Races preparation against source inactivity and remote socket termination.
+// Error produced when the connection fails after the end of the message data
+// went out: the server may have accepted the message, so whether it was
+// delivered is unknown, and sending it again may deliver it twice.
 class SmtpDeliveryUnknownError extends Error {
-  /**
-   * @param message What failed.
-   * @param options `cause`, the failure of the connection: a close, a
-   * timeout or a socket error.
-   */
   constructor(message, options = {}) {
     super(message, options);
     this.name = 'SmtpDeliveryUnknownError';
@@ -34,16 +27,10 @@ const deliveryUnknown = (cause) => {
   );
 };
 
-/**
- * Copies a window of message data with a dot doubled at the start of every
- * line (RFC 5321 §4.5.2), finding the line feeds with indexOf rather than
- * looking at every byte.  The copy keeps the producer's bytes out of the
- * socket's queue.
- *
- * @param bytes The bytes to send.
- * @param isLineStart Whether the window starts a line.
- * @returns The bytes to write.
- */
+// Copies a window of message data with a dot doubled at the start of every
+// line (RFC 5321 §4.5.2), finding the line feeds with indexOf rather than
+// looking at every byte.  The copy keeps the producer's bytes out of the
+// socket's queue.
 const stuffDots = (bytes, isLineStart) => {
   const window = Buffer.isBuffer(bytes)
     ? bytes
@@ -116,16 +103,8 @@ const abortable = (promise, signal) => {
   });
 };
 
-/**
- * Writes bytes to the socket and waits until it has taken them and drained,
- * under the signal of the DATA phase.
- *
- * @param socket The connected socket.
- * @param bytes The bytes to write.
- * @param owned The signal of the DATA phase.
- * @param progress Restarts the timeout of the phase.
- * @returns A promise that settles once the write is done and drained.
- */
+// Writes bytes to the socket and waits until it has taken them and drained,
+// under the signal of the DATA phase.
 const writeToSocket = (socket, bytes, owned, progress) => {
   owned.throwIfAborted();
   return abortable(
@@ -173,16 +152,8 @@ const writeToSocket = (socket, bytes, owned, progress) => {
 
 const DATA_WINDOW_BYTES = 32768;
 
-/**
- * Writes the message from its source, dot-stuffed (RFC 5321 §4.5.2), in
- * windows of at most 32 KiB, checking the size as it grows.
- *
- * @param iterator The iterator of the message bytes.
- * @param write Writes bytes to the socket.
- * @param owned The signal of the DATA phase.
- * @param checkSize Throws when the size passes the limit of the server.
- * @param progress Restarts the timeout of the phase.
- */
+// Writes the message from its source, dot-stuffed (RFC 5321 §4.5.2), in
+// windows of at most 32 KiB, checking the size as it grows.
 const writeBody = async (iterator, write, owned, checkSize, progress) => {
   let lineStart = true;
   let size = 0;
@@ -205,15 +176,7 @@ const writeBody = async (iterator, write, owned, checkSize, progress) => {
 
 const MAX_DATA_REPLY_BYTES = 65536;
 
-/**
- * Reads the reply to the end of DATA as its bytes arrive, bounded to 64 KiB.
- *
- * @param isTerminated Whether the terminating dot has been written: a reply
- * before it is premature.
- * @param onReply Takes the reply at its final line.
- * @param fail Takes the error of a premature or oversized reply.
- * @returns The listener of the socket's data.
- */
+// Reads the reply to the end of DATA as its bytes arrive, bounded to 64 KiB.
 const createDataReplyReader = (isTerminated, onReply, fail) => {
   let replyBytes = 0;
   let buffer = '';
@@ -250,7 +213,7 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
   };
 };
 
-/** Writes one DATA body with bounded transparency buffers and backpressure. */
+// Writes one DATA body with bounded transparency buffers and backpressure.
 const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);

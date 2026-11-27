@@ -15,18 +15,8 @@ const ALGORITHMS = new Map([
 
 const base64url = (text) => Buffer.from(text).toString('base64url');
 
-/**
- * Reads the private key of an algorithm, a PEM (PKCS#8, or PKCS#1 for RSA) or
- * a key object, and checks that it is a key of that algorithm.
- *
- * @param key The key.
- * @param algorithm `RS256` or `ES256`.
- * @param name How the error names it.
- * @returns The key object.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if it is no private key of the
- * algorithm.
- * @internal
- */
+// Reads the private key of an algorithm, a PEM (PKCS#8, or PKCS#1 for RSA) or
+// a key object, and checks that it is a key of that algorithm.
 const privateKeyOf = (key, algorithm, name) => {
   const spec = ALGORITHMS.get(algorithm);
   if (spec === undefined) {
@@ -59,16 +49,8 @@ const privateKeyOf = (key, algorithm, name) => {
   return object;
 };
 
-/**
- * Signs a JWT: its header and claims as JSON in base64url, and the signature
- * of the algorithm the header names.
- *
- * @param header The header, `alg` among it.
- * @param claims The claims.
- * @param key The key of `privateKeyOf`.
- * @returns The compact form, `header.claims.signature`.
- * @internal
- */
+// Signs a JWT: its header and claims as JSON in base64url, and the signature
+// of the algorithm the header names.
 const signJwt = (header, claims, key) => {
   const spec = ALGORITHMS.get(header.alg);
   if (spec === undefined) {

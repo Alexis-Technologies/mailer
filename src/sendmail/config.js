@@ -45,14 +45,7 @@ const checkArgs = (args) => {
   return checked;
 };
 
-/**
- * Resolves the options of the sendmail transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if an option is invalid.
- * @internal
- */
+// Resolves the options of the sendmail transport.
 const createSendmailConfig = (config = {}) => {
   const path = config.path ?? 'sendmail';
   if (!isArgument(path) || path === '') throwTypeError('path must name the sendmail command.');

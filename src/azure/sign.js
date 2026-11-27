@@ -11,28 +11,15 @@ const { createHash, createHmac } = require('node:crypto');
 const SIGNED_HEADERS = 'x-ms-date;host;x-ms-content-sha256';
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
-/**
- * Whether a string can be the base64 access key Azure issues.  A key that
- * does not decode signs every request wrong, which Azure answers with a bare
- * 401, so it is checked when the transport is made.
- *
- * @internal
- */
+// Whether a string can be the base64 access key Azure issues.  A key that
+// does not decode signs every request wrong, which Azure answers with a bare
+// 401, so it is checked when the transport is made.
 const isAccessKey = (value) =>
   typeof value === 'string' && value.length > 0 && value.length % 4 === 0 && BASE64.test(value);
 
-/**
- * Signs a request: HMAC-SHA256 with the decoded key over its method, its
- * path and query, and the date, host and SHA-256 of its body, as
- * `HMAC-SHA256 SignedHeaders=…&Signature=…`.
- *
- * @param request `method`, `url`, `body` (a string, or none for a GET) and
- * `date`, the time of the request.
- * @param accessKey The base64 access key.
- * @returns The header fields to add: `x-ms-date`, `x-ms-content-sha256` and
- * `Authorization`.  Host is written by `fetch` from the URL.
- * @internal
- */
+// Signs a request: HMAC-SHA256 with the decoded key over its method, its
+// path and query, and the date, host and SHA-256 of its body, as
+// `HMAC-SHA256 SignedHeaders=…&Signature=…`.
 const signRequest = (request, accessKey) => {
   const url = new URL(request.url);
   // RFC 1123, which `toUTCString` writes.
@@ -53,14 +40,8 @@ const signRequest = (request, accessKey) => {
   };
 };
 
-/**
- * Splits the connection string the Keys blade of a resource shows,
- * `endpoint=https://….communication.azure.com/;accesskey=<base64>`.
- *
- * @param value The connection string.
- * @returns `{ endpoint, accessKey }`, or `undefined` if it is malformed.
- * @internal
- */
+// Splits the connection string the Keys blade of a resource shows,
+// `endpoint=https://….communication.azure.com/;accesskey=<base64>`.
 const parseConnectionString = (value) => {
   let endpoint = '';
   let accessKey = '';

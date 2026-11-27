@@ -9,7 +9,7 @@ const { readJson, readText } = require('../internal/body.js');
 const { Buffer } = require('node:buffer');
 const { timerMs } = require('../internal/sleep.js');
 
-/** Runs a raw operation with a progress-resettable deadline through response parsing. @internal */
+// Runs a raw operation with a progress-resettable deadline through response parsing. @internal
 const rawOperation = async (timeout, operation, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
@@ -47,7 +47,6 @@ const rawOperation = async (timeout, operation, signal) => {
   }
 };
 
-/** @internal */
 const isRecord = (value) => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 };
@@ -64,7 +63,7 @@ const findOnlyResponse = (methodResponses, id) => {
   return found;
 };
 
-/** Streams validated MIME bytes without relying on fetch to cancel its body. @internal */
+// Streams validated MIME bytes without relying on fetch to cancel its body. @internal
 const uploadRawMessage = async (config, uploadUrl, accountId, plan, signal) => {
   return await rawOperation(
     config.timeout,
@@ -112,14 +111,8 @@ const uploadRawMessage = async (config, uploadUrl, accountId, plan, signal) => {
 // a 401, as a network failure, which a buffer avoids, at a bounded cost.
 const MAX_BUFFERED_UPLOAD_BYTES = 4 * 1024 * 1024;
 
-/**
- * Reads the validated bytes of a plan into one buffer, as an upload source of
- * the shape of {@link createRawUploadBody}.
- *
- * @returns The `body`, its `state` (the source ended, its size) and a
- * `dispose()` with nothing to do.
- * @throws {Error} If the source fails or breaks the wire rules.
- */
+// Reads the validated bytes of a plan into one buffer, as an upload source of
+// the shape of createRawUploadBody.
 const bufferRawUpload = async (plan, analysis, outerSignal, progress) => {
   const chunks = [];
   let size = 0;
@@ -138,14 +131,9 @@ const bufferRawUpload = async (plan, analysis, outerSignal, progress) => {
   return { body: Buffer.concat(chunks, size), state, dispose: () => {} };
 };
 
-/**
- * Gives the validated bytes of a plan as a request body that fetch pulls one
- * chunk at a time, under a signal of its own, so that reading the source stops
- * whether or not fetch cancels the body.
- *
- * @returns The `body`, its `state` (whether the source reached its end, the
- * bytes it gave and the error it failed with) and `dispose()`, which stops it.
- */
+// Gives the validated bytes of a plan as a request body that fetch pulls one
+// chunk at a time, under a signal of its own, so that reading the source stops
+// whether or not fetch cancels the body.
 const createRawUploadBody = (plan, analysis, outerSignal, progress) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, outerSignal);
@@ -238,13 +226,8 @@ const uploadHeaders = (config) => {
   return headers;
 };
 
-/**
- * Reads the answer to a raw upload, which must come after the source reached
- * its end and name the blob of the bytes sent.
- *
- * @returns The uploaded blob.
- * @throws {JmapApiError} If the upload failed or its answer does not match.
- */
+// Reads the answer to a raw upload, which must come after the source reached
+// its end and name the blob of the bytes sent.
 const readUploadResult = async (response, accountId, state, outerSignal) => {
   if (!response.ok) {
     throw new JmapApiError(`Raw upload failed: ${response.status}`, {

@@ -52,13 +52,9 @@ const SUBCODES = new Map([
 ]);
 const RETRYABLE = new Set(['rate-limit', 'service-unavailable']);
 
-/**
- * The category of an error of the Graph API: by its subcode, its code (the
- * permissions 200 to 299 are `configuration`, the parameters 100 and 131008
- * to 132999 `validation`), then its status.
- *
- * @internal
- */
+// The category of an error of the Graph API: by its subcode, its code (the
+// permissions 200 to 299 are `configuration`, the parameters 100 and 131008
+// to 132999 `validation`), then its status.
 const classifyMeta = (status, json) => {
   const error = json?.error;
   const code = typeof error?.code === 'number' ? error.code : undefined;
@@ -80,12 +76,8 @@ const classifyMeta = (status, json) => {
   return { category, retryable: RETRYABLE.has(category), code: `meta.${codeOf}` };
 };
 
-/**
- * The client of the Graph API: the messages of a number, a page or an
- * account, each with its token.
- *
- * @internal
- */
+// The client of the Graph API: the messages of a number, a page or an
+// account, each with its token.
 const createMetaClient = (config) => {
   // The token of the request, set by the channel that sends it.
   const client = createApiClient(config, {
@@ -104,7 +96,7 @@ const createMetaClient = (config) => {
   return {
     ...client,
     nodeUrl,
-    /** Sends the messages of the block of a channel. */
+    // Sends the messages of the block of a channel.
     send: (block, body, options) =>
       client.request({
         url: `${nodeUrl(block.id)}/messages`,

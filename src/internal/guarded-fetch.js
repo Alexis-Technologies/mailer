@@ -63,17 +63,7 @@ const responseOf = (message, method) => {
   });
 };
 
-/**
- * Makes a fetch whose connections reach only public addresses.
- *
- * @param options `lookup`, `dns.promises.lookup` or one of the
- * application's; `refusal()`, the error of an address refused; and
- * `isAllowed(address, family)`, for the tests (`!isPrivateAddress` by
- * default).
- * @returns A function of `fetch`'s shape for one request: `method`,
- * `headers`, `body` and `signal` of its init, no redirect followed.
- * @internal
- */
+// Makes a fetch whose connections reach only public addresses.
 const createGuardedFetch = (options) => {
   const isAllowed = options.isAllowed ?? ((address, family) => !isPrivateAddress(address, family));
   const lookup = guardedLookup(options.lookup, isAllowed, options.refusal);

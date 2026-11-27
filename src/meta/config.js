@@ -27,16 +27,7 @@ const checkToken = (value, name) => {
   return value;
 };
 
-/**
- * Resolves the options of the Meta transport.
- *
- * @param config The options.
- * @returns The options with their defaults, `channels` the blocks by channel,
- * a dictionary rather than a Map so that their tokens are redacted.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid, or no
- * channel is given.
- * @internal
- */
+// Resolves the options of the Meta transport.
 const createMetaConfig = (config = {}) => {
   const channels = Object.create(null);
   let count = 0;

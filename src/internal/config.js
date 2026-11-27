@@ -4,15 +4,7 @@
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 const { isLoopbackHost } = require('./loopback.js');
 
-/**
- * Checks the timeout and the retries of a provider's configuration.
- *
- * @param timeoutMs The timeout of an attempt in milliseconds, 0 or `Infinity`
- * for none.
- * @param retries How many times a failed attempt is retried.
- * @throws {RangeError} If either is not a number of that kind.
- * @internal
- */
+// Checks the timeout and the retries of a provider's configuration.
 const checkRequestOptions = (timeoutMs, retries) => {
   if (typeof timeoutMs !== 'number' || !(timeoutMs >= 0)) {
     throw new MailerRangeError(
@@ -27,15 +19,8 @@ const checkRequestOptions = (timeoutMs, retries) => {
   }
 };
 
-/**
- * Checks that a URL of a provider's configuration keeps credentials off the
- * network in clear: HTTPS, or plain HTTP only to a loopback host.
- *
- * @param value The URL, as configured.
- * @param name The option it comes from, for the error.
- * @throws {TypeError} If it is not a URL, or neither HTTPS nor loopback HTTP.
- * @internal
- */
+// Checks that a URL of a provider's configuration keeps credentials off the
+// network in clear: HTTPS, or plain HTTP only to a loopback host.
 const checkSecureUrl = (value, name) => {
   let url = null;
   try {
@@ -60,13 +45,7 @@ const checkSecureUrl = (value, name) => {
   );
 };
 
-/**
- * Checks how many messages a sendMany() of a provider sends at once.
- *
- * @param concurrency The most sends at once.
- * @throws {RangeError} If it is not a positive integer.
- * @internal
- */
+// Checks how many messages a sendMany() of a provider sends at once.
 const checkConcurrency = (concurrency) => {
   if (!Number.isInteger(concurrency) || concurrency < 1) {
     throw new MailerRangeError('`concurrency` must be a positive integer: ' + String(concurrency), {
@@ -75,11 +54,7 @@ const checkConcurrency = (concurrency) => {
   }
 };
 
-/**
- * Checks an option that is a non-empty string when it is given.
- *
- * @internal
- */
+// Checks an option that is a non-empty string when it is given.
 const checkOptionalString = (value, name) => {
   if (value !== undefined && (typeof value !== 'string' || value === '')) {
     throw new MailerTypeError(`${name} must be a non-empty string.`, {
@@ -89,11 +64,7 @@ const checkOptionalString = (value, name) => {
   return value;
 };
 
-/**
- * Checks an option that is a boolean when it is given.
- *
- * @internal
- */
+// Checks an option that is a boolean when it is given.
 const checkOptionalBoolean = (value, name) => {
   if (value !== undefined && typeof value !== 'boolean') {
     throw new MailerTypeError(`${name} must be a boolean.`, { code: 'ALX_ERR_INVALID_CONFIG' });

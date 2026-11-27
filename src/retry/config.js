@@ -4,14 +4,7 @@
 const { sleep } = require('../internal/sleep.js');
 const { MailerRangeError } = require('../core/errors.js');
 
-/**
- * Creates a resolved retry configuration.
- *
- * @param config Retry configuration.
- * @returns The resolved configuration.
- * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if a numeric option is
- * out of range.
- */
+// Creates a resolved retry configuration.
 const createRetryConfig = (config = {}) => {
   const maxAttempts = config.maxAttempts ?? 3;
   const baseDelayMilliseconds = config.backoff?.baseDelayMilliseconds ?? 1000;

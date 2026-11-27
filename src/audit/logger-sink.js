@@ -25,14 +25,7 @@ const DEFAULT_LEVELS = Object.freeze({
 
 const LEVELS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
 
-/**
- * Makes an audit sink of a logger.
- *
- * @param logger A pino-like logger.
- * @param options `levels`, the level of each state, over the defaults.
- * @returns The sink.
- * @throws {TypeError} If the logger is none or a level is unknown.
- */
+// Makes an audit sink of a logger.
 const createLoggerAuditSink = (logger, options = {}) => {
   if (logger === null || typeof logger !== 'object') {
     throw new MailerTypeError('createLoggerAuditSink needs a logger, such as pino().', {

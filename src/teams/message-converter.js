@@ -59,16 +59,8 @@ const isMentioning = (mentions) =>
   mentions !== undefined &&
   (mentions.everyone === true || mentions.users?.length > 0 || mentions.roles?.length > 0);
 
-/**
- * The activity of a message: to the webhook without `to`, or to the
- * conversation of a bot.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns `{ toWebhook, body }`.
- * @throws {InvalidMessageError} If Teams would refuse it.
- * @throws {RefusalError} If it holds what the transport cannot send.
- * @internal
- */
+// The activity of a message: to the webhook without `to`, or to the
+// conversation of a bot.
 const convertMessage = (message) => {
   if (message.channel !== 'teams') {
     throw unsupported(

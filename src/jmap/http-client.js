@@ -8,28 +8,18 @@ const { createLog } = require('../internal/log.js');
 const { readJson, readText } = require('../internal/body.js');
 const { Buffer } = require('node:buffer');
 
-/**
- * HTTP client for JMAP API requests.
- */
+// HTTP client for JMAP API requests.
 class JmapHttpClient {
   config;
   replayableRequests;
 
-  /**
-   * @param config HTTP and authentication settings.
-   * @param replayableRequests Whether request bodies and failed requests may be replayed.
-   */
   constructor(config, replayableRequests = true) {
     this.config = config;
     this.log = createLog(config.logger, { transport: 'jmap' });
     this.replayableRequests = replayableRequests;
   }
 
-  /**
-   * Fetches the JMAP session from the session URL.
-   * @param signal Optional abort signal.
-   * @returns The JMAP session response.
-   */
+  // Fetches the JMAP session from the session URL.
   fetchSession(signal) {
     signal?.throwIfAborted();
 
@@ -52,14 +42,7 @@ class JmapHttpClient {
     });
   }
 
-  /**
-   * Executes a JMAP API request.
-   * @param apiUrl The JMAP API URL.
-   * @param request The JMAP request payload.
-   * @param signal Optional abort signal.
-   * @param onRetry Optional callback of each retry.
-   * @returns The JMAP response.
-   */
+  // Executes a JMAP API request.
   executeRequest(apiUrl, request, signal, onRetry) {
     signal?.throwIfAborted();
     // Serialized once rather than on every attempt.
@@ -106,13 +89,7 @@ class JmapHttpClient {
     });
   }
 
-  /**
-   * Makes an authenticated fetch request.
-   * @param url The URL to fetch.
-   * @param options Fetch options.
-   * @param signal The signal of the attempt, with its deadline.
-   * @returns The fetch response.
-   */
+  // Makes an authenticated fetch request.
   fetchWithAuth(url, options, signal) {
     const headers = new Headers(options.headers);
     if (this.config.bearerToken) {

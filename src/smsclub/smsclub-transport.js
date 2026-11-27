@@ -91,22 +91,13 @@ const receiptOf = (json, message) => {
   return noIdReceipt('SMS Club answered without the id of the SMS.', PROVIDER, 'sms');
 };
 
-/**
- * A transport of SMS over the JSON API of SMS Club.
- */
+// A transport of SMS over the JSON API of SMS Club.
 class SmsClubTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createSmsClubConfig, createSmsClubClient);
   }
 
-  /**
-   * Sends one SMS.
-   *
-   * @param message An SMS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id of the SMS its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -117,12 +108,7 @@ class SmsClubTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If SMS Club refuses it.
-   */
+  // Checks the token by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'SMS Club', this.httpClient.balanceUrl, options, {
       init: { method: 'POST', headers: { Accept: 'application/json' } },

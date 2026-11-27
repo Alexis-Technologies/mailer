@@ -49,18 +49,7 @@ const readFile = (file, filePath, checked, maxBytes) =>
     }
   };
 
-/**
- * Makes an attachment of a file, read when the message is sent.
- *
- * @param filePath The path of the file.
- * @param options The `root` the file must be in, `maxBytes` (25 MiB), and the
- * fields of the attachment: by default its file name and the type of its
- * extension.
- * @returns The attachment.
- * @throws {Error} If the file does not exist or cannot be resolved.
- * @throws {RangeError} If it is outside `root`, or holds more than `maxBytes`.
- * @throws {TypeError} If it is not a regular file, or a field is invalid.
- */
+// Makes an attachment of a file, read when the message is sent.
 const fromPath = async (filePath, options = {}) => {
   if (typeof filePath !== 'string' || filePath === '') {
     throw new MailerTypeError('fromPath() needs the path of a file.', {

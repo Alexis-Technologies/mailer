@@ -4,16 +4,9 @@
 
 const { RefusalError } = require('./refusal.js');
 
-/**
- * Refuses a message of a channel given to a transport of email, through a
- * queue shared with the channels or a router or pool set up wrong, before a
- * field it has not is read: as a transport of a channel refuses an email.
- *
- * @param message The message.
- * @param label The name of the transport.
- * @throws {RefusalError} If the message is of a channel other than email.
- * @internal
- */
+// Refuses a message of a channel given to a transport of email, through a
+// queue shared with the channels or a router or pool set up wrong, before a
+// field it has not is read: as a transport of a channel refuses an email.
 const checkEmailMessage = (message, label) => {
   const channel = message?.channel;
   if (channel !== undefined && channel !== 'email') {

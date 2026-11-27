@@ -18,14 +18,7 @@ const DELIVERY_REPORTS = new Set([
   'per_recipient_final',
 ]);
 
-/**
- * Resolves the options of the Sinch transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
- * @internal
- */
+// Resolves the options of the Sinch transport.
 const createSinchConfig = (config = {}) => {
   const region = config.region ?? 'us';
   if (!REGIONS.has(region)) {

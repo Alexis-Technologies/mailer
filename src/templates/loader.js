@@ -15,14 +15,10 @@ const NAME = /^[A-Za-z0-9_@-][A-Za-z0-9_.@/-]*$/;
 const MAX_NAME_LENGTH = 256;
 const DEFAULT_MAX_BYTES = 1024 * 1024;
 
-/**
- * Whether a value is a template name: `welcome`, `auth/reset-password`,
- * `welcome.uk.hbs`; letters, digits, `_`, `-`, `@`, `.` and `/` between
- * segments, none of them empty or starting with `.` (`..`, `.env`), at most
- * 256 characters.
- *
- * @internal
- */
+// Whether a value is a template name: `welcome`, `auth/reset-password`,
+// `welcome.uk.hbs`; letters, digits, `_`, `-`, `@`, `.` and `/` between
+// segments, none of them empty or starting with `.` (`..`, `.env`), at most
+// 256 characters.
 const isTemplateName = (name) => {
   if (typeof name !== 'string' || name.length > MAX_NAME_LENGTH || !NAME.test(name)) {
     return false;
@@ -37,11 +33,7 @@ const isTemplateName = (name) => {
   }
 };
 
-/**
- * The error of a value that is no template name.
- *
- * @internal
- */
+// The error of a value that is no template name.
 const notTemplateName = (name, what, code) =>
   new MailerTypeError(
     `${what} must be a template name such as "welcome" or "auth/reset-password", ` +
@@ -49,12 +41,7 @@ const notTemplateName = (name, what, code) =>
     { code },
   );
 
-/**
- * Checks a template name.
- *
- * @throws {TypeError} If it is not one.
- * @internal
- */
+// Checks a template name.
 const checkTemplateName = (name, what, code) => {
   if (!isTemplateName(name)) throw notTemplateName(name, what, code);
   return name;
@@ -205,14 +192,7 @@ const loadFileSync = (files, name) => {
   }
 };
 
-/**
- * Makes a loader of the templates in a directory.
- *
- * @param options `dir`, `extensions` (any by default) and `maxBytes` (1 MiB).
- * @returns The loader: `load(name, { signal })`, which stops between its
- * reads when the signal aborts, and `loadSync(name)`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a loader of the templates in a directory.
 const createFileLoader = (options = {}) => {
   const { dir } = options;
   if (typeof dir !== 'string' || dir === '') {
@@ -237,14 +217,7 @@ const createFileLoader = (options = {}) => {
   };
 };
 
-/**
- * Makes a loader of templates held in memory, by name.
- *
- * @param templates The templates by name: their sources, or what an engine
- * takes, such as React components.
- * @returns The loader.
- * @throws {TypeError} If it is not an object or a key is not a template name.
- */
+// Makes a loader of templates held in memory, by name.
 const createMemoryLoader = (templates) => {
   if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
     throw new MailerTypeError('createMemoryLoader needs the templates by name.', {

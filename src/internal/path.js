@@ -4,15 +4,8 @@
 
 const path = require('node:path');
 
-/**
- * Whether a resolved path is the directory or under it; a name such as
- * `..data` under it is, `../data` is not.
- *
- * @param file The resolved path of the file.
- * @param directory The resolved path of the directory.
- * @returns `true` when the file is within the directory.
- * @internal
- */
+// Whether a resolved path is the directory or under it; a name such as
+// `..data` under it is, `../data` is not.
 const isWithin = (file, directory) => {
   const relative = path.relative(directory, file);
   if (path.isAbsolute(relative)) return false;

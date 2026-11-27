@@ -50,13 +50,9 @@ const matchOf = (table, description) => {
   return undefined;
 };
 
-/**
- * The category of a refusal of the Bot API, from its status (the
- * `error_code` of its body, or of the answer) and its description:
- * `{ category, retryable, code, retryAfterMilliseconds }`.
- *
- * @internal
- */
+// The category of a refusal of the Bot API, from its status (the
+// `error_code` of its body, or of the answer) and its description:
+// `{ category, retryable, code, retryAfterMilliseconds }`.
 const classifyTelegram = (status, json) => {
   const code = typeof json?.error_code === 'number' ? json.error_code : status;
   const description = typeof json?.description === 'string' ? json.description : '';
@@ -98,12 +94,8 @@ const classifyTelegram = (status, json) => {
   return undefined;
 };
 
-/**
- * The client of the Bot API: a method of the bot, with the token in its
- * path.
- *
- * @internal
- */
+// The client of the Bot API: a method of the bot, with the token in its
+// path.
 const createTelegramClient = (config) => {
   const client = createApiClient(config, {
     id: 'telegram',
@@ -119,9 +111,7 @@ const createTelegramClient = (config) => {
   return {
     ...client,
     urlOf,
-    /**
-     * Calls a method of the bot with its body: JSON, or FormData with files.
-     */
+    // Calls a method of the bot with its body: JSON, or FormData with files.
     call: (method, body, options) =>
       client.request({
         url: urlOf(method),

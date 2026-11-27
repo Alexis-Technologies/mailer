@@ -1,19 +1,14 @@
 // Ported from upyo v0.7.0 (packages/opentelemetry/src/message-size.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-/**
- * Counts a string in UTF-8 bytes rather than UTF-16 code units.
- *
- * `String.prototype.length` counts code units, which undercounts every
- * character outside the Basic Latin block: a Korean subject is a third of its
- * real size, an emoji a half.  The size these estimates report is in bytes, so
- * they have to be counted that way.
- *
- * Counted with `Buffer.byteLength`, without encoding the text.
- *
- * @param text The string to measure.
- * @returns The number of bytes the string occupies in UTF-8.
- */
+// Counts a string in UTF-8 bytes rather than UTF-16 code units.
+//
+// `String.prototype.length` counts code units, which undercounts every
+// character outside the Basic Latin block: a Korean subject is a third of its
+// real size, an emoji a half.  The size these estimates report is in bytes, so
+// they have to be counted that way.
+//
+// Counted with `Buffer.byteLength`, without encoding the text.
 const utf8Length = (text) => {
   return Buffer.byteLength(text, 'utf8');
 };
@@ -35,18 +30,13 @@ const estimateChannelMessageSize = (message) => {
   return size;
 };
 
-/**
- * Estimates the wire size of a message, in bytes.
- *
- * This is an estimate, not a measurement: the header block is a flat guess, and
- * an attachment contributes only its framing rather than its content, which
- * would mean reading every attachment to report a span attribute.  What it does
- * count, it counts in the units it claims.  A message of a channel counts
- * what its provider is sent of it.
- *
- * @param message The message to measure, of email or of a channel.
- * @returns The estimated size in bytes.
- */
+// Estimates the wire size of a message, in bytes.
+//
+// This is an estimate, not a measurement: the header block is a flat guess, and
+// an attachment contributes only its framing rather than its content, which
+// would mean reading every attachment to report a span attribute.  What it does
+// count, it counts in the units it claims.  A message of a channel counts
+// what its provider is sent of it.
 const estimateMessageSize = (message) => {
   if ((message.channel ?? 'email') !== 'email') return estimateChannelMessageSize(message);
   let size = 0;

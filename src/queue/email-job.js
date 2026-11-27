@@ -197,24 +197,20 @@ const checkAttachments = (attachments) => {
   }
 };
 
-/**
- * The strategy of an email job.
- *
- * @internal
- */
+// The strategy of an email job.
 const emailJob = {
   version: EMAIL_JOB_VERSION,
   keys: V1_KEYS,
-  /** The strings of the data beyond those of every job, and those it needs. */
+  // The strings of the data beyond those of every job, and those it needs.
   strings: ['messageId', 'subject', 'date'],
   required: ['messageId'],
-  /** What is stored and resolved of the message apart from its fields. */
+  // What is stored and resolved of the message apart from its fields.
   part: 'attachment',
 
-  /** The seed of the id of a job of this key. */
+  // The seed of the id of a job of this key.
   seedOf: (scoped) => scoped,
 
-  /** The fields a job of content adds to its kind, checked. */
+  // The fields a job of content adds to its kind, checked.
   contentBodyOf(input) {
     if (typeof input.subject !== 'string') {
       throw new MailerTypeError('A job of content needs its subject.', {
@@ -224,14 +220,8 @@ const emailJob = {
     return { kind: 'content', content: checkContent(input.content) };
   },
 
-  /**
-   * The fields of the message of a job, checked as `createMessage` checks
-   * them, with its Message-ID and Content-IDs fixed.
-   *
-   * @param input The input of the job.
-   * @param context `config`, `idOf(kind, what)` and the `correlationId`.
-   * @returns `{ head, fields, priority }`.
-   */
+  // The fields of the message of a job, checked as `createMessage` checks
+  // them, with its Message-ID and Content-IDs fixed.
   prepare(input, context) {
     const { config, idOf, correlationId } = context;
     const sender = typeof input.from === 'string' ? parseAddress(input.from) : input.from;
@@ -266,10 +256,10 @@ const emailJob = {
 
   nameOf: () => EMAIL_JOB_NAME,
 
-  /** What an enqueue and every audit event of the job tell beside its id. */
+  // What an enqueue and every audit event of the job tell beside its id.
   describe: (data) => ({ messageId: data.messageId }),
 
-  /** Checks what is the job's own of its data as read from its queue. */
+  // Checks what is the job's own of its data as read from its queue.
   check(data) {
     if (data.kind === 'content' && (typeof data.subject !== 'string' || !isObject(data.content))) {
       throw invalid('a content job has no subject or content.');
@@ -282,13 +272,11 @@ const emailJob = {
     checkAttachments(data.attachments);
   },
 
-  /** The rendered fields of a job of content. */
+  // The rendered fields of a job of content.
   contentOf: (data) => ({ subject: data.subject, content: data.content }),
 
-  /**
-   * The rendered fields of a template job, or why it cannot be sent:
-   * `{ failure: { code, reason } }`.
-   */
+  // The rendered fields of a template job, or why it cannot be sent:
+  // `{ failure: { code, reason } }`.
   renderedOf(data, fields) {
     const subject = data.subject ?? fields.subject;
     if (typeof subject !== 'string' || subject === '') {
@@ -302,10 +290,10 @@ const emailJob = {
     return { fields: { subject, content: fields.content } };
   },
 
-  /** What is stored of the message apart from its fields. */
+  // What is stored of the message apart from its fields.
   partsOf: (data) => data.attachments,
 
-  /** A part as the resolver is told it, without its content. */
+  // A part as the resolver is told it, without its content.
   partFieldsOf: (stored) => ({
     filename: stored.filename,
     contentType: stored.contentType,
@@ -315,20 +303,13 @@ const emailJob = {
 
   describePart: (fields) => `the attachment ${fields.filename}`,
 
-  /** The part of a resolver's answer: an attachment, or its content. */
+  // The part of a resolver's answer: an attachment, or its content.
   resolvedOf: (fields, resolved) => {
     const content = isAttachment(resolved) ? resolved.content : resolved;
     return isContent(content) ? { ...fields, content } : undefined;
   },
 
-  /**
-   * The message of a job.
-   *
-   * @param data The data of the job.
-   * @param fields Its rendered fields.
-   * @param parts Its attachments, resolved.
-   * @param job The run of the job.
-   */
+  // The message of a job.
   build: (data, fields, parts, job) =>
     createMessage({
       from: data.from,
