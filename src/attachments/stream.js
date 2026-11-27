@@ -6,6 +6,7 @@ const { joinChunks } = require('../internal/body.js');
 const { checkMaxBytes, createAttachment } = require('./attachment.js');
 const { DEFAULT_TYPE, extensionOfType, typeOfFilename } = require('./mime-types.js');
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 
 /**
  * Makes an attachment of what a stream gives, read now.
@@ -33,21 +34,32 @@ const fromStream = async (source, options = {}) => {
   options.signal?.throwIfAborted();
   const chunks = [];
   let sizeBytes = 0;
-  for await (const chunk of source) {
-    options.signal?.throwIfAborted();
-    if (!(chunk instanceof Uint8Array)) {
-      throw new MailerTypeError(
-        'fromStream() reads bytes; a stream of text needs no encoding set.',
-        { code: 'ALX_ERR_INVALID_ARGUMENT' },
-      );
+  const iterator = source[Symbol.asyncIterator]();
+  try {
+    for (;;) {
+      // A source that gives nothing for a while still hears the abort.
+      const step = await untilAborted(iterator.next(), options.signal);
+      if (step.done) break;
+      const chunk = step.value;
+      if (!(chunk instanceof Uint8Array)) {
+        throw new MailerTypeError(
+          'fromStream() reads bytes; a stream of text needs no encoding set.',
+          { code: 'ALX_ERR_INVALID_ARGUMENT' },
+        );
+      }
+      sizeBytes += chunk.byteLength;
+      if (sizeBytes > maxBytes) {
+        throw new MailerRangeError(`The stream gives more than ${maxBytes} bytes.`, {
+          code: 'ALX_ERR_LIMIT_EXCEEDED',
+        });
+      }
+      chunks.push(chunk);
     }
-    sizeBytes += chunk.byteLength;
-    if (sizeBytes > maxBytes) {
-      throw new MailerRangeError(`The stream gives more than ${maxBytes} bytes.`, {
-        code: 'ALX_ERR_LIMIT_EXCEEDED',
-      });
-    }
-    chunks.push(chunk);
+  } catch (error) {
+    // The source is told to stop, as a for await would tell it; what its
+    // return() throws is not the failure of the read.
+    Promise.resolve(iterator.return?.()).catch(() => {});
+    throw error;
   }
   const filename = `attachment.${extensionOfType(DEFAULT_TYPE)}`;
   return createAttachment(options, joinChunks(chunks, sizeBytes), {

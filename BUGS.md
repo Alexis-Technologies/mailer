@@ -1120,3 +1120,7 @@ that fails without it; C for the channels):
   its caller gave no signal, so one process that never exited held the queue behind it until
   it did. The wait ends at the `timeout` of the transport, a retryable `timeout` failure, and
   `timeout: 0` (none) keeps it unbounded, as it does the process.
+- C87. attachments: `fromStream` checked its signal between the chunks of its source, so a
+  source that gave nothing (a socket that went quiet) held the read past its caller's abort,
+  against the rule that an abort ends a wait. Each `next()` is waited for until the signal
+  aborts, and the source is told to stop (`return()`), as a `for await` tells it.

@@ -495,6 +495,25 @@ describe('Attachments', () => {
     assert.throws(() => fromDataUri('data:,a%G0', { maxBytes: 1000 }), /Invalid data URI/);
   });
 
+  it('should stop reading a stream that gives nothing when the signal aborts', async () => {
+    let stopped = false;
+    const silent = {
+      [Symbol.asyncIterator]: () => ({
+        next: () => new Promise(() => {}),
+        return: async () => {
+          stopped = true;
+          return { done: true, value: undefined };
+        },
+      }),
+    };
+    const controller = new AbortController();
+    const reading = fromStream(silent, { signal: controller.signal });
+    await new Promise(setImmediate);
+    controller.abort(new Error('the caller gave up'));
+    await assert.rejects(reading, /the caller gave up/);
+    assert.strictEqual(stopped, true);
+  });
+
   it('should read a Node stream, a web stream or an async iterable once in fromStream', async () => {
     const node = await fromStream(Readable.from([Buffer.from('ab'), Buffer.from('cd')]), {
       filename: 'n.csv',
