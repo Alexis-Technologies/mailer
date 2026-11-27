@@ -287,10 +287,13 @@ src/
                     api.js for the conversions of the providers of 1.1, api-steps.js for
                     what a provider of any channel shares of them, body.js, unsent.js,
                     delivery-unknown.js, config.js, loopback.js, public-url.js (the check of
-                    ./attachments and of Web Push), validate-ssl.js, verify.js, sigv4.js for
+                    ./attachments and of Web Push) with guarded-fetch.js (their request,
+                    whose socket checks the address it connects to), validate-ssl.js, verify.js, sigv4.js for
                     the services of AWS, jwt.js, token-cache.js, token-failure.js and google-auth.js for the
                     tokens of the channels, http2.js, a fetch over node:http2 for APNs),
-                    receipts (provider.js, refusal.js, email-only.js), message fields (message-checks.js,
+                    receipts (provider.js, refusal.js, email-only.js, delivery-failure.js,
+                    a failure that carries its classification), diagnostics.js (the
+                    channels of node:diagnostics_channel), message fields (message-checks.js,
                     which every channel shares, headers.js, raw.js, schedule.js, tracking.js,
                     capabilities.js, batch.js, base64.js, uuid.js),
                     the decorators of 1.1 (gate.js, callback.js, options.js, decorator.js),
@@ -665,6 +668,17 @@ does otherwise, and it wins.
     give the headers);
   - **a lint rule that upstream code breaks** is suppressed on the line,
     `// oxlint-disable-next-line <rule> -- upstream`, rather than rewritten in the port;
+  - **no JSDoc in `src/`,** ported files included: the public API is documented in the `.d.ts`,
+    and a comment of `src/` is a `//` line that says why (a gotcha, a protocol, a bug it keeps
+    from coming back), never a label that restates the next line, a `@param` or an example
+    (moved there on 2026-11-27, 1233 blocks);
+  - **observers never fail what they watch:** a logger, a listener (`onMirror`, `onVerify`,
+    `onStateChange`, `onRetry`), an instrument of `./otel` and a subscriber's application code
+    run through `callListener` of `src/internal/callback.js` or a guard of their own, which tells
+    a throw and the rejection of a returned promise and goes on; a step that must block (an
+    audit sink under `auditStrict`) is a step, not an observer;
+  - **every wait has a deadline,** the caller's signal or a timeout of the component: a slot of
+    a pool, a place of `./sendmail`, a store passed in, a lookup;
   - **one pass, keyed collections:** whatever a collection gives is computed in one pass with an
     early exit, and no array is made only to be iterated (a spread iterable, `Array.from(string)`,
     `split` only to test); membership goes through a module-level `Set`, keyed lookups through a
@@ -738,6 +752,24 @@ does otherwise, and it wins.
   - the SMTP client keeps upstream's plain `TypeError` for a connection that closed, a timeout
     and a reply out of turn (`smtp-connection.js`, `data-stream.js`): they are failures of a
     send, which become its receipt, not input refused;
+  - timers with an `AbortController`, not `AbortSignal.timeout`, where a deadline restarts on
+    each step of progress (the DATA of SMTP, a raw upload of JMAP, which `AbortSignal.timeout`
+    cannot restart) or where the code must tell its own deadline from the caller's abort (an
+    attempt of `src/internal/http.js` by `isExpired`, the timeout of `./pool` by
+    `abortedByCaller`): each runs through `timerMs`, so 0 and `Infinity` mean none;
+  - `let current` at the top of `src/templates/includes.js` is the one mutable reference of a
+    module: the bounds of the render whose engine runs now, set and restored around each
+    synchronous call of an engine, a dynamic scope rather than state, which `AsyncLocalStorage`
+    would carry past an `await` where no render is running;
+  - `./sendmail` reads `process.env.PATH` to find its command for `verify()`, as `spawn` finds it
+    for a send, so that the check and the child look in the same places; the child gets the
+    environment of the process (see "Platform");
+  - the structural types of drivers passed in (`MongoCollectionLike` of `src/mongodb/index.d.ts`,
+    the child process of `./sendmail`) take `any` where the driver's own types are generic, so
+    that the classes of the real drivers fit them;
+  - three request layers of upstream (`mailtrap`, `lettermint`, `maileroo` `http-client.js`) set
+    `attempts` on an error they did not make, which the readers of a receipt read along its
+    causes; a `WeakMap` would be the rule's form, and is a later refactor;
   - **codes that are data keep their format, for good:** the codes of a job's failure and
     outcome (`queue.*`, `render.*`) and of its audit events, which the outbox, BullMQ and an
     audit sink keep, so a new name would split the records of one failure in two; the

@@ -72,7 +72,8 @@ worker of 1.2 holds reads the same.
   `new TemplateLoadError(message, { template, from, cause })`, and
   `new WebhookVerificationError(message, { reason, statusCode, cause })`.
 - **Answer a refused webhook with `error.statusCode`:** the status a `WebhookVerificationError`
-  asks for was its `status`, the name an error of an HTTP status has in the Alexis libraries.
+  asks for, which was its `status`; `statusCode` is the name an error of an HTTP status has in
+  the Alexis libraries.
 - **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
   `QueueError` an enqueue throws for a key used before for another message.
 - **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
@@ -81,6 +82,33 @@ worker of 1.2 holds reads the same.
   `TemplateRenderError`.
 - **Match `ALX_ERR_TEMPLATE_LOAD`** where you matched `MAILER_TEMPLATE_LOAD`: the `code` of
   `TemplateLoadError`.
+- **Read the spans of `./otel` under `mailer.`:** `operation.name` is `mailer.operation.name`,
+  `email.to.count` `mailer.email.to.count`, `error.count` and `email.error.count`
+  `mailer.error.count`, and so on for every attribute that is not one of the semantic
+  conventions (the table is in the guide of `./otel`); `error.type`, `server.*`, `network.*`,
+  `messaging.*` and `exception.*` keep their names.
+- **Read `mailer.queue.lag` and `mailer.queue.job.duration` in seconds,** as the semantic
+  conventions and `mailer.message.duration` have them: they were milliseconds in 1.2.
+- **Expect `onRetry` to stop nothing:** an error it throws, or a promise it returns that
+  rejects, is told (`MAILER_RETRY_LISTENER_FAILED`) and the retry goes on, where it rejected
+  the send of `./retry` and failed the request of an HTTP provider; stop a send with its signal.
+- **Read the code of a provider's refusal in `verify()` as `receiptCode`:** the error of
+  TurboSMS and Viber kept it in `code` (`turbosms.301`), which is the place of an `ALX_ERR_*`
+  code; it is a `ProviderApiError` with `statusCode` and `receiptCode` now.
+- **Match `ALX_ERR_INVALID_CONFIG` where an option was refused with a plain `Error`:** a pool
+  without transports or with an unknown strategy, a Mailgun region, JMAP without credentials,
+  otel without its providers, a backoff of BullMQ with no fallback, a DKIM key that cannot be
+  imported and sendmail not found throw `MailerTypeError`; `fromUrl` past `maxRedirects` throws
+  `MailerRangeError` with `ALX_ERR_LIMIT_EXCEEDED`. `instanceof Error` still holds.
+- **Give the SMTP transport timeouts above 0:** `connectionTimeout` and `socketTimeout` of 0, a
+  negative number or a string are refused when it is made (`ALX_ERR_INVALID_CONFIG`).
+- **Give `fromUrl` a `fetch` of yours, or an `allowUrl`, to keep the global `fetch`:** without
+  either, the request now goes over `node:https` on an agent of its own whose lookup checks
+  the address it connects to; the same holds for Web Push without a `fetch` or an
+  `allowEndpoint`. An IPv6 address outside `2000::/3` is refused by the default check.
+- **Pass ids of the outbox and of the audit sink as strings:** `get`, `retryFailed` and
+  `failed({ after })`, `has`, `eventsOf`, `stateOf` and `eventsOfProviderMessage` refuse
+  another value (`ALX_ERR_INVALID_ARGUMENT`) before any query.
 
 ### Changed (breaking)
 
@@ -194,6 +222,15 @@ worker of 1.2 holds reads the same.
 
 ### Added
 
+- **Channels of `node:diagnostics_channel`:** `alexify:mailer:http.request` (each attempt of a
+  request of an HTTP provider), `alexify:mailer:queue.job` (each run of a job) and
+  `alexify:mailer:webhook` (each request a verifier takes or refuses), their names in
+  `DIAGNOSTICS_CHANNELS` of the root entry and their messages typed, none holding a recipient,
+  a content, the path of a URL or a secret (the guide's `/guide/diagnostics`).
+- **A `logger` of `./otel`,** which hears a tracer, a meter, an extractor or a classifier
+  that throws (`MAILER_OTEL_FAILED`), for the decorator and for `instrumentHandler`.
+- **A `{ signal }` given to the stores of `./ratelimit` and `./idempotency`:** `take` and
+  `reserve` receive the signal of the send, which the decorator stops waiting at.
 - **`logger: false` on every entry that prints without a logger.** A transport, a decorator,
   the queue and its drivers, the outbox, a webhook verifier, the memory replay store and the
   MJML engine write nothing with it: not the `console.warn` of mail sent without TLS or
@@ -410,6 +447,29 @@ worker of 1.2 holds reads the same.
 What the review of 2.0 found that an email of 1.x meets too (the fixes of the code of the
 channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 
+- **A bug a transport threw is told by its type, code and cause, not by its words:**
+  `this.config.connect is not a function` was retried as a failure of the network, and
+  `reading 'config'` hidden in a receipt.
+- **An instrument of `./otel` that throws fails no send:** a meter that threw after the
+  wrapped transport answered made a sent message a throw, which a queue retried; and in
+  `instrumentHandler` an `ack` a throw, which the driver retried.
+- **A logger whose `child()` or `isLevelEnabled()` throws fails nothing,** and an `async`
+  listener of `./tee`, `./breaker` or a webhook verifier that rejects is told, not left an
+  unhandled rejection; nor is a mirror of `./tee` whose `send` throws.
+- **The polling driver of the outbox and the memory queue** waits its own interval after a
+  `sleep` that fails, keeps a lease with one extend in flight, tells a lane that throws, and
+  closes the change stream when the consumer's signal aborts; the outbox reopens a change
+  stream whose `watch()` throws.
+- **An id given to the outbox or its audit sink is a value, never an operator** of MongoDB.
+- **Every wait has a deadline:** a slot of a full SMTP pool (`connectionTimeout`), a place among
+  the processes of `./sendmail` (`timeout`), and the stores of `./ratelimit` and
+  `./idempotency` (the caller's signal); `fromStream` hears an abort while its source is quiet.
+- **An SMTP timeout of `Infinity` waits** rather than firing after a millisecond, and a reply
+  to DATA whose UTF-8 is split between packets is read whole.
+- **The address `fromUrl` and Web Push check is the address they connect to** (DNS rebinding),
+  an IPv6 address is public only in the global unicast space, and an RSA key of RS256 has 2048
+  bits or more.
+
 - **A request that failed before it was sent is not of unknown delivery:** a provider whose
   credentials or token could not be had, or a header field `Headers` refused, left a receipt of
   unknown delivery, which a queue never retries, though nothing went; it is marked unsent, and
@@ -433,6 +493,11 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 - **An errors guide** (`/guide/errors`): the classes and codes of refused input, which the
   union `ErrorCode` and a test hold to the code, and the codes that are not thrown (of a
   receipt, of the queue, of the templates).
+- **A page of the diagnostics channels** (`/guide/diagnostics`), and in the guide of `./otel`
+  the table of the names of its attributes in 1.x and 2.0, and why `samplingRate` is better
+  left at 1 for the sampler of the SDK.
+- **The outbox's `MongoClient` with its timeouts** (`serverSelectionTimeoutMS`,
+  `waitQueueTimeoutMS`, `timeoutMS`) in the guide of the outbox.
 
 ### Tooling
 
@@ -465,6 +530,15 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   its name, with no mock) on Node 22.0.0, and the aggregate `ci-success` needs it. The unit
   suite runs from 22.12.0, the lowest Node its tools take, then on the newest 22.x and 24;
   `engines` stays `>=22.0.0`.
+- **The review of the code against alexiskills 1.2.0,** with no change of behavior beyond the
+  fixes above: the JSDoc of `src/` goes (1233 blocks, the public API documented in the
+  `.d.ts`), the top of every module reads requires, constants, functions, classes and exports
+  in the order of the file, booleans are named with `is`, `has` and `should` and numbers with
+  their unit, labels that restate the next line go, and every error of a class has every field.
+- **A consumer type test** (`pnpm run check:consumer`): every entry imported by the name of the
+  package under `module: nodenext`, from ESM and from CommonJS, in `prepublishOnly` and CI.
+- **Tests:** `should` in every title, a reason for every skip of the opt-in suites, and
+  `strictEqual` for a comparison.
 
 ## [1.2.1] - 2026-11-07
 

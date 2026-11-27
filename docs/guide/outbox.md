@@ -18,7 +18,14 @@ const {
   createMongoOutbox,
 } = require('@alexify/mailer/mongodb');
 
-const client = new MongoClient(process.env.MONGODB_URL);
+// Every wait of the driver bounded: the choice of a server, a connection of
+// the pool, and the whole of an operation, so that a database that does not
+// answer fails a reserve or an enqueue rather than holding a worker.
+const client = new MongoClient(process.env.MONGODB_URL, {
+  serverSelectionTimeoutMS: 5000,
+  waitQueueTimeoutMS: 5000,
+  timeoutMS: 10_000,
+});
 const db = client.db('app');
 
 const outbox = createMongoOutbox({ collection: db.collection('mail_outbox'), changeStream: true });

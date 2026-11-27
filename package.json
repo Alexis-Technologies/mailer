@@ -340,7 +340,8 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "SECURITY.md"
+    "SECURITY.md",
+    "!**/CLAUDE.md"
   ],
   "publishConfig": {
     "access": "public"
