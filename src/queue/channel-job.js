@@ -69,112 +69,6 @@ const PART_FIELDS = ['url', 'id', 'contentType', 'filename', 'caption'];
 const MAX_REF_LENGTH = 2048;
 const EMPTY = new Uint8Array(0);
 
-// Checks the country a phone number written without its calling code is of.
-const checkDefaultCountry = (country) => {
-  if (country !== undefined && callingCodeOf(country) === undefined) {
-    throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-};
-
-// The media of a job: their bytes or a reference kept, and the stand-ins
-// `createChannelMessage` checks them by.
-const prepareMedia = (given, config) => {
-  if (given === undefined) return { kept: undefined, probes: undefined };
-  if (!Array.isArray(given)) {
-    throw new MailerTypeError('media must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
-  }
-  const kept = [];
-  const probes = [];
-  const counter = { bytes: 0 };
-  for (const medium of given) {
-    if (!isObject(medium)) {
-      throw new MailerTypeError('A medium of a job is { url }, { id }, { content } or { ref }.', {
-        code: 'ALX_ERR_INVALID_MESSAGE',
-      });
-    }
-    if (medium.ref !== undefined) {
-      if (!isText(medium.ref, MAX_REF_LENGTH) || medium.content !== undefined) {
-        throw new MailerTypeError('The ref of a medium of a job is a string, without content.', {
-          code: 'ALX_ERR_INVALID_MESSAGE',
-        });
-      }
-      const { ref, ...probe } = medium;
-      probe.content = EMPTY;
-      kept.push({ ref });
-      probes.push(probe);
-    } else if (medium.content !== undefined) {
-      if (!(medium.content instanceof Uint8Array)) {
-        throw new MailerTypeError(
-          'A medium of a job holds bytes; give a Blob or a stream as { ref }.',
-          { code: 'ALX_ERR_INVALID_MESSAGE' },
-        );
-      }
-      kept.push({ data: storeBytes(medium.content, counter, config, 'media') });
-      probes.push({ ...medium, content: EMPTY });
-    } else {
-      kept.push(undefined);
-      probes.push({ ...medium });
-    }
-  }
-  return { kept, probes };
-};
-
-// The media as the job holds them: a URL or an id as checked, bytes or a
-// reference with what checked them.
-const mediaOf = (kept, checked) => {
-  const media = [];
-  for (let index = 0; index < checked.length; index++) {
-    const medium = checked[index];
-    const stored = kept[index];
-    if (stored === undefined) {
-      media.push(medium);
-      continue;
-    }
-    for (const name of PART_FIELDS) {
-      if (medium[name] !== undefined) stored[name] = medium[name];
-    }
-    media.push(stored);
-  }
-  return media;
-};
-
-// The fields of the message as `createChannelMessage` checked them, as JSON.
-const fieldsOf = (input, probe, media) => {
-  const fields = {};
-  if (probe.to !== undefined) fields.to = probe.to;
-  if (probe.from !== undefined) fields.from = probe.from;
-  if (input.kind === 'content' && probe.text !== undefined) fields.text = probe.text;
-  if (media !== undefined && media.length > 0) fields.media = media;
-  if (probe.buttons !== undefined) fields.buttons = probe.buttons;
-  if (probe.payload !== undefined) fields.payload = probe.payload;
-  if (probe.mentions !== undefined) fields.mentions = probe.mentions;
-  if (probe.template !== undefined) fields.providerTemplate = probe.template;
-  if (probe.thread !== undefined) fields.thread = probe.thread;
-  if (probe.title !== undefined) fields.title = probe.title;
-  if (probe.data !== undefined) fields.data = { ...probe.data };
-  fields.priority = probe.priority;
-  if (probe.tags.length > 0) fields.tags = [...probe.tags];
-  fields.metadata = { ...probe.metadata };
-  return fields;
-};
-
-const checkMedia = (media) => {
-  if (media === undefined) return;
-  if (!Array.isArray(media)) throw invalid('media is no list.');
-  for (const medium of media) {
-    const sources =
-      (typeof medium?.data === 'string' ? 1 : 0) +
-      (typeof medium?.ref === 'string' ? 1 : 0) +
-      (typeof medium?.url === 'string' ? 1 : 0) +
-      (typeof medium?.id === 'string' ? 1 : 0);
-    if (!isObject(medium) || sources !== 1) {
-      throw invalid('a medium is not { url }, { id }, or { data | ref, contentType }.');
-    }
-  }
-};
-
 // The strategy of a job of a channel.
 const channelJob = {
   version: CHANNEL_JOB_VERSION,
@@ -310,6 +204,112 @@ const channelJob = {
       idempotencyKey: job.id,
       expiresAt: data.expiresAt === undefined ? undefined : new Date(data.expiresAt),
     }),
+};
+
+// Checks the country a phone number written without its calling code is of.
+const checkDefaultCountry = (country) => {
+  if (country !== undefined && callingCodeOf(country) === undefined) {
+    throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+};
+
+// The media of a job: their bytes or a reference kept, and the stand-ins
+// `createChannelMessage` checks them by.
+const prepareMedia = (given, config) => {
+  if (given === undefined) return { kept: undefined, probes: undefined };
+  if (!Array.isArray(given)) {
+    throw new MailerTypeError('media must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
+  }
+  const kept = [];
+  const probes = [];
+  const counter = { bytes: 0 };
+  for (const medium of given) {
+    if (!isObject(medium)) {
+      throw new MailerTypeError('A medium of a job is { url }, { id }, { content } or { ref }.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
+    if (medium.ref !== undefined) {
+      if (!isText(medium.ref, MAX_REF_LENGTH) || medium.content !== undefined) {
+        throw new MailerTypeError('The ref of a medium of a job is a string, without content.', {
+          code: 'ALX_ERR_INVALID_MESSAGE',
+        });
+      }
+      const { ref, ...probe } = medium;
+      probe.content = EMPTY;
+      kept.push({ ref });
+      probes.push(probe);
+    } else if (medium.content !== undefined) {
+      if (!(medium.content instanceof Uint8Array)) {
+        throw new MailerTypeError(
+          'A medium of a job holds bytes; give a Blob or a stream as { ref }.',
+          { code: 'ALX_ERR_INVALID_MESSAGE' },
+        );
+      }
+      kept.push({ data: storeBytes(medium.content, counter, config, 'media') });
+      probes.push({ ...medium, content: EMPTY });
+    } else {
+      kept.push(undefined);
+      probes.push({ ...medium });
+    }
+  }
+  return { kept, probes };
+};
+
+// The media as the job holds them: a URL or an id as checked, bytes or a
+// reference with what checked them.
+const mediaOf = (kept, checked) => {
+  const media = [];
+  for (let index = 0; index < checked.length; index++) {
+    const medium = checked[index];
+    const stored = kept[index];
+    if (stored === undefined) {
+      media.push(medium);
+      continue;
+    }
+    for (const name of PART_FIELDS) {
+      if (medium[name] !== undefined) stored[name] = medium[name];
+    }
+    media.push(stored);
+  }
+  return media;
+};
+
+// The fields of the message as `createChannelMessage` checked them, as JSON.
+const fieldsOf = (input, probe, media) => {
+  const fields = {};
+  if (probe.to !== undefined) fields.to = probe.to;
+  if (probe.from !== undefined) fields.from = probe.from;
+  if (input.kind === 'content' && probe.text !== undefined) fields.text = probe.text;
+  if (media !== undefined && media.length > 0) fields.media = media;
+  if (probe.buttons !== undefined) fields.buttons = probe.buttons;
+  if (probe.payload !== undefined) fields.payload = probe.payload;
+  if (probe.mentions !== undefined) fields.mentions = probe.mentions;
+  if (probe.template !== undefined) fields.providerTemplate = probe.template;
+  if (probe.thread !== undefined) fields.thread = probe.thread;
+  if (probe.title !== undefined) fields.title = probe.title;
+  if (probe.data !== undefined) fields.data = { ...probe.data };
+  fields.priority = probe.priority;
+  if (probe.tags.length > 0) fields.tags = [...probe.tags];
+  fields.metadata = { ...probe.metadata };
+  return fields;
+};
+
+const checkMedia = (media) => {
+  if (media === undefined) return;
+  if (!Array.isArray(media)) throw invalid('media is no list.');
+  for (const medium of media) {
+    const sources =
+      (typeof medium?.data === 'string' ? 1 : 0) +
+      (typeof medium?.ref === 'string' ? 1 : 0) +
+      (typeof medium?.url === 'string' ? 1 : 0) +
+      (typeof medium?.id === 'string' ? 1 : 0);
+    if (!isObject(medium) || sources !== 1) {
+      throw invalid('a medium is not { url }, { id }, or { data | ref, contentType }.');
+    }
+  }
 };
 
 module.exports = { CHANNEL_JOB_VERSION, channelJob, checkDefaultCountry };

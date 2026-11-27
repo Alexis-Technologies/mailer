@@ -3,6 +3,22 @@
 // writes nothing, except the warnings of warnDegradation and of
 // internal/callback.js; with `logger: false`, not even those.
 
+const SILENT = Object.freeze({
+  hasLogger: false,
+  quiet: false,
+  isEnabled: () => false,
+  write: () => {},
+});
+
+// `logger: false`: no record, and none of the warnings a component prints
+// without a logger.
+const QUIET = Object.freeze({
+  hasLogger: false,
+  quiet: true,
+  isEnabled: () => false,
+  write: () => {},
+});
+
 // What a logger's failure is, by its name and code alone: its text may name
 // a recipient of the record it failed to write.
 const failureOf = (error) => {
@@ -69,22 +85,6 @@ const createLog = (logger, bindings) => {
     },
   };
 };
-
-const SILENT = Object.freeze({
-  hasLogger: false,
-  quiet: false,
-  isEnabled: () => false,
-  write: () => {},
-});
-
-// `logger: false`: no record, and none of the warnings a component prints
-// without a logger.
-const QUIET = Object.freeze({
-  hasLogger: false,
-  quiet: true,
-  isEnabled: () => false,
-  write: () => {},
-});
 
 // Warns that mail goes out with less protection than was asked for, such as
 // without TLS or without its DKIM signature: through the logger when there is

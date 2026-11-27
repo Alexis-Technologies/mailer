@@ -69,9 +69,9 @@ const formatAddresses = (addresses, format) => {
 };
 
 module.exports = {
-  collectCustomHeaders,
-  convertAttachments,
-  formatAddresses,
-  visitCustomHeaders,
   withCalendarAttachment,
+  convertAttachments,
+  visitCustomHeaders,
+  collectCustomHeaders,
+  formatAddresses,
 };

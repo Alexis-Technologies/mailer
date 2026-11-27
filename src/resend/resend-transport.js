@@ -21,6 +21,15 @@ const { chunks } = require('../internal/batch.js');
 // The most messages a request of the batch API takes.
 const MAX_BATCH_SIZE = 100;
 
+// Resend answers a key that may only send with `restricted_api_key`.
+const isRestrictedKey = (body) => {
+  try {
+    return JSON.parse(body).name === 'restricted_api_key';
+  } catch {
+    return false;
+  }
+};
+
 class ResendTransport {
   id = 'resend';
 
@@ -207,14 +216,5 @@ class ResendTransport {
     return true;
   }
 }
-
-// Resend answers a key that may only send with `restricted_api_key`.
-const isRestrictedKey = (body) => {
-  try {
-    return JSON.parse(body).name === 'restricted_api_key';
-  } catch {
-    return false;
-  }
-};
 
 module.exports = { ResendTransport };

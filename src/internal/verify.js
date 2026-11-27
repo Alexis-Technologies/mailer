@@ -87,4 +87,4 @@ const verifyByGet = async (transport, label, url, options, request = {}) => {
   });
 };
 
-module.exports = { refusedCheck, verifyByGet, verifyByRequest };
+module.exports = { refusedCheck, verifyByRequest, verifyByGet };

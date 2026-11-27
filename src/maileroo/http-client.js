@@ -12,34 +12,6 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-// Maileroo API error class for API-specific failures.
-class MailerooApiError extends ProviderApiError {
-  // Creates a Maileroo API error.
-  constructor(message, options = {}) {
-    super(message, { ...options, provider: 'maileroo' });
-    this.name = 'MailerooApiError';
-  }
-}
-
-// Maileroo request timeout error.
-class MailerooTimeoutError extends ProviderApiError {
-  // Request timeout in milliseconds.
-  timeout;
-
-  // Creates a Maileroo request timeout error.
-  constructor(message, options = {}) {
-    super(message, {
-      ...options,
-      provider: 'maileroo',
-      category: 'timeout',
-      receiptCode: 'timeout',
-      retryable: true,
-    });
-    this.name = 'MailerooTimeoutError';
-    this.timeout = options.timeout;
-  }
-}
-
 const withAttempts = (error, attempts) => {
   if (error instanceof MailerooTimeoutError) {
     return new MailerooTimeoutError(`Maileroo API request timed out after ${error.timeout} ms.`, {
@@ -84,6 +56,34 @@ const parseResponse = (text) => {
   }
   return response;
 };
+
+// Maileroo API error class for API-specific failures.
+class MailerooApiError extends ProviderApiError {
+  // Creates a Maileroo API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'maileroo' });
+    this.name = 'MailerooApiError';
+  }
+}
+
+// Maileroo request timeout error.
+class MailerooTimeoutError extends ProviderApiError {
+  // Request timeout in milliseconds.
+  timeout;
+
+  // Creates a Maileroo request timeout error.
+  constructor(message, options = {}) {
+    super(message, {
+      ...options,
+      provider: 'maileroo',
+      category: 'timeout',
+      receiptCode: 'timeout',
+      retryable: true,
+    });
+    this.name = 'MailerooTimeoutError';
+    this.timeout = options.timeout;
+  }
+}
 
 // HTTP client wrapper for Maileroo API requests.
 class MailerooHttpClient {

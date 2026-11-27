@@ -106,4 +106,4 @@ const outcomeOfFailure = (receipt, job, config) => {
   };
 };
 
-module.exports = { auditErrorOf, expiredStateOf, outcomeOfFailure, reasonOf, retryDelayOf };
+module.exports = { expiredStateOf, reasonOf, auditErrorOf, retryDelayOf, outcomeOfFailure };

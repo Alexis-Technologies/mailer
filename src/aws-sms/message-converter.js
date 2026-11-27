@@ -19,13 +19,14 @@ const TYPES = new Map([
   ['low', 'PROMOTIONAL'],
 ]);
 
-const invalid = (message) => new InvalidMessageError(`AWS SMS: ${message}`);
-const unsupported = (message) => new RefusalError(`AWS SMS: ${message}`);
-
 // What AWS takes of a context: a key of 1 to 100 characters, a value of 1 to
 // 1000 that neither starts nor ends with a space.
 const MAX_CONTEXT_KEY = 100;
 const MAX_CONTEXT_VALUE = 1000;
+
+const invalid = (message) => new InvalidMessageError(`AWS SMS: ${message}`);
+const unsupported = (message) => new RefusalError(`AWS SMS: ${message}`);
+
 const isContextEntry = (key, value) =>
   key.length <= MAX_CONTEXT_KEY &&
   value.length > 0 &&

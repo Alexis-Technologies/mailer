@@ -36,6 +36,18 @@ const { timerMs } = require('../internal/sleep.js');
 const MAX_REPLY_LINE_LENGTH = 8192;
 const MAX_REPLY_LINES = 1000;
 
+// The maximum length of an SMTP command line, including the terminating CRLF,
+// as specified by RFC 5321 §4.5.3.1.4.
+const MAX_COMMAND_LINE_LENGTH = 512;
+
+// The length of the CRLF terminator appended to every command.
+const CRLF_LENGTH = 2;
+
+// How long, in milliseconds, to wait for the graceful `QUIT` to flush during
+// teardown before giving up, so an unresponsive server cannot block shutdown
+// for the full socket timeout.
+const QUIT_TIMEOUT_MS = 5000;
+
 const createReplyLimitError = () =>
   new MailerRangeError(
     `SMTP reply exceeds ${MAX_REPLY_LINE_LENGTH} characters in a line ` +
@@ -168,6 +180,118 @@ const everyRecipientRejected = (rejectedRecipients) => {
   });
 };
 
+// Finds the RFC 1870 SIZE extension and its optional fixed maximum.
+//
+// A zero maximum and an omitted maximum both mean that no fixed limit is in
+// force.  A malformed parameter does not prevent use of the extension, but it
+// cannot be used as a local limit.
+// The capability lines by keyword (up to a space, a tab or the "=" of the
+// old AUTH=LOGIN form, in upper case), the first line of a keyword winning.
+const indexCapabilities = (lines) => {
+  const index = new Map();
+  for (const line of lines) {
+    let end = 0;
+    while (end < line.length) {
+      const code = line.charCodeAt(end);
+      if (code === 0x20 || code === 0x09 || code === 0x3d) break;
+      end++;
+    }
+    const keyword = line.slice(0, end).toUpperCase();
+    if (!index.has(keyword)) index.set(keyword, line);
+  }
+  return index;
+};
+
+const parseSizeCapability = (capability) => {
+  if (capability === undefined) return null;
+
+  const match = /^SIZE(?:[ \t]+([0-9]+))?[ \t]*$/i.exec(capability);
+  if (match?.[1] === undefined) return { maximum: null };
+
+  const maximum = BigInt(match[1]);
+  return { maximum: maximum === 0n ? null : maximum };
+};
+
+// The name a TLS client sends for SNI (RFC 6066 §3): the host without a final
+// dot, and none for an IP address, which SNI does not carry.  Node sends none
+// unless it is given, so a server with a certificate per name could only
+// answer with its default one.
+const serverNameOf = (host) => (isIP(host) === 0 ? host.replace(/\.$/, '') : undefined);
+
+// The commands of a trace: a SASL exchange and the argument of AUTH carry
+// credentials, and an envelope carries addresses, none of which is logged.
+const describeCommands = (commands, authenticating) => {
+  const described = [];
+  for (let i = 0; i < commands.length; i++) {
+    const command = commands[i];
+    if (command.startsWith('AUTH ')) {
+      described.push(`AUTH ${command.slice(5).split(' ')[0]} [REDACTED]`);
+    } else {
+      described.push(authenticating ? '[REDACTED]' : redactRecipients(command));
+    }
+  }
+  return described;
+};
+
+const replyCodes = (responses) => {
+  const codes = [];
+  for (let i = 0; i < responses.length; i++) codes.push(responses[i].code);
+  return codes;
+};
+
+// Whether the SMTP connection is local enough to permit cleartext
+// authentication during development.
+// The TLS handshake of a socket, ended by `secureConnect`, an error, a close
+// or the signal.
+const secureConnectOf = (socket, signal) =>
+  new Promise((resolve, reject) => {
+    const cleanup = () => {
+      socket.off('secureConnect', onSecure);
+      socket.off('error', onError);
+      socket.off('close', onClose);
+      signal.removeEventListener('abort', onAbort);
+    };
+    const onSecure = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = (error) => {
+      cleanup();
+      reject(error);
+    };
+    // Node's TLSSocket reports a peer that leaves during the handshake as an
+    // error before the close, so this guard does not run on Node.
+    /* c8 ignore next */
+    const onClose = () => onError(new TypeError('SMTP connection closed before establishment.'));
+    const onAbort = () => onError(signal.reason);
+    socket.once('secureConnect', onSecure);
+    socket.once('error', onError);
+    socket.once('close', onClose);
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) onAbort();
+  });
+
+const isLoopbackConnection = (socket, host) => {
+  const remoteAddress = socket?.remoteAddress;
+  return remoteAddress === undefined || remoteAddress === null
+    ? isLoopbackHost(host)
+    : isLoopbackAddress(remoteAddress);
+};
+
+// Decodes the Base64 JSON error challenge a server sends after a failed OAuth
+// SASL exchange, falling back to the raw message when it is not valid Base64.
+//
+// The bytes are decoded as UTF-8 (via `TextDecoder`) so non-ASCII challenge
+// messages are not corrupted, unlike decoding `atob`'s Latin-1 output directly.
+const decodeOAuth2Challenge = (message) => {
+  try {
+    // atob refuses text that is not Base64, which Buffer would skip.
+    return Buffer.from(atob(message.trim()), 'latin1').toString('utf8');
+  } catch {
+    return message;
+  }
+};
+
 // Error thrown when a message exceeds the fixed limit advertised through the
 // SMTP SIZE extension.
 //
@@ -246,116 +370,6 @@ class SmtpAuthResponseError extends SmtpAuthError {
     this.response = options.response;
   }
 }
-
-// The maximum length of an SMTP command line, including the terminating CRLF,
-// as specified by RFC 5321 §4.5.3.1.4.
-const MAX_COMMAND_LINE_LENGTH = 512;
-
-// The length of the CRLF terminator appended to every command.
-const CRLF_LENGTH = 2;
-
-// Finds the RFC 1870 SIZE extension and its optional fixed maximum.
-//
-// A zero maximum and an omitted maximum both mean that no fixed limit is in
-// force.  A malformed parameter does not prevent use of the extension, but it
-// cannot be used as a local limit.
-// The capability lines by keyword (up to a space, a tab or the "=" of the
-// old AUTH=LOGIN form, in upper case), the first line of a keyword winning.
-const indexCapabilities = (lines) => {
-  const index = new Map();
-  for (const line of lines) {
-    let end = 0;
-    while (end < line.length) {
-      const code = line.charCodeAt(end);
-      if (code === 0x20 || code === 0x09 || code === 0x3d) break;
-      end++;
-    }
-    const keyword = line.slice(0, end).toUpperCase();
-    if (!index.has(keyword)) index.set(keyword, line);
-  }
-  return index;
-};
-
-const parseSizeCapability = (capability) => {
-  if (capability === undefined) return null;
-
-  const match = /^SIZE(?:[ \t]+([0-9]+))?[ \t]*$/i.exec(capability);
-  if (match?.[1] === undefined) return { maximum: null };
-
-  const maximum = BigInt(match[1]);
-  return { maximum: maximum === 0n ? null : maximum };
-};
-
-// How long, in milliseconds, to wait for the graceful `QUIT` to flush during
-// teardown before giving up, so an unresponsive server cannot block shutdown
-// for the full socket timeout.
-const QUIT_TIMEOUT_MS = 5000;
-
-// The name a TLS client sends for SNI (RFC 6066 §3): the host without a final
-// dot, and none for an IP address, which SNI does not carry.  Node sends none
-// unless it is given, so a server with a certificate per name could only
-// answer with its default one.
-const serverNameOf = (host) => (isIP(host) === 0 ? host.replace(/\.$/, '') : undefined);
-
-// The commands of a trace: a SASL exchange and the argument of AUTH carry
-// credentials, and an envelope carries addresses, none of which is logged.
-const describeCommands = (commands, authenticating) => {
-  const described = [];
-  for (let i = 0; i < commands.length; i++) {
-    const command = commands[i];
-    if (command.startsWith('AUTH ')) {
-      described.push(`AUTH ${command.slice(5).split(' ')[0]} [REDACTED]`);
-    } else {
-      described.push(authenticating ? '[REDACTED]' : redactRecipients(command));
-    }
-  }
-  return described;
-};
-
-const replyCodes = (responses) => {
-  const codes = [];
-  for (let i = 0; i < responses.length; i++) codes.push(responses[i].code);
-  return codes;
-};
-
-// Whether the SMTP connection is local enough to permit cleartext
-// authentication during development.
-// The TLS handshake of a socket, ended by `secureConnect`, an error, a close
-// or the signal.
-const secureConnectOf = (socket, signal) =>
-  new Promise((resolve, reject) => {
-    const cleanup = () => {
-      socket.off('secureConnect', onSecure);
-      socket.off('error', onError);
-      socket.off('close', onClose);
-      signal.removeEventListener('abort', onAbort);
-    };
-    const onSecure = () => {
-      cleanup();
-      resolve();
-    };
-    const onError = (error) => {
-      cleanup();
-      reject(error);
-    };
-    // Node's TLSSocket reports a peer that leaves during the handshake as an
-    // error before the close, so this guard does not run on Node.
-    /* c8 ignore next */
-    const onClose = () => onError(new TypeError('SMTP connection closed before establishment.'));
-    const onAbort = () => onError(signal.reason);
-    socket.once('secureConnect', onSecure);
-    socket.once('error', onError);
-    socket.once('close', onClose);
-    signal.addEventListener('abort', onAbort, { once: true });
-    if (signal.aborted) onAbort();
-  });
-
-const isLoopbackConnection = (socket, host) => {
-  const remoteAddress = socket?.remoteAddress;
-  return remoteAddress === undefined || remoteAddress === null
-    ? isLoopbackHost(host)
-    : isLoopbackAddress(remoteAddress);
-};
 
 class SmtpConnection {
   socket = null;
@@ -1340,20 +1354,6 @@ class SmtpResponseError extends Error {
     this.rejectedRecipients = options.rejectedRecipients;
   }
 }
-
-// Decodes the Base64 JSON error challenge a server sends after a failed OAuth
-// SASL exchange, falling back to the raw message when it is not valid Base64.
-//
-// The bytes are decoded as UTF-8 (via `TextDecoder`) so non-ASCII challenge
-// messages are not corrupted, unlike decoding `atob`'s Latin-1 output directly.
-const decodeOAuth2Challenge = (message) => {
-  try {
-    // atob refuses text that is not Base64, which Buffer would skip.
-    return Buffer.from(atob(message.trim()), 'latin1').toString('utf8');
-  } catch {
-    return message;
-  }
-};
 
 module.exports = {
   SmtpMessageSizeError,

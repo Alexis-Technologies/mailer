@@ -19,6 +19,21 @@ const PRIORITIES = { high: '1', normal: '3', low: '5' };
 // or dashes", at most 256 characters.
 const TAG_TEXT = /^[A-Za-z0-9_-]{1,256}$/;
 
+// Built once, not on every call.
+const STANDARD_HEADERS = new Set([
+  'from',
+  'to',
+  'cc',
+  'bcc',
+  'reply-to',
+  'subject',
+  'content-type',
+  'content-transfer-encoding',
+  'mime-version',
+  'date',
+  'message-id',
+]);
+
 // The tags of a message, `tag1`… for its tags and the keys of its metadata,
 // which Resend returns in its events.
 const tagsOf = (message) => {
@@ -163,21 +178,6 @@ const convertAttachment = async (attachment, signal) => {
 
   return resendAttachment;
 };
-
-// Built once, not on every call.
-const STANDARD_HEADERS = new Set([
-  'from',
-  'to',
-  'cc',
-  'bcc',
-  'reply-to',
-  'subject',
-  'content-type',
-  'content-transfer-encoding',
-  'mime-version',
-  'date',
-  'message-id',
-]);
 
 // Checks if a header is a standard email header that should not be prefixed.
 const isStandardHeader = (headerName) => {

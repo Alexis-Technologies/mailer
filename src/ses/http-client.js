@@ -10,6 +10,24 @@ const { parseRetryAfter } = require('../core/receipt.js');
 const { ProviderApiError, createApiClient } = require('../internal/api-client.js');
 const { createSigV4Signer } = require('../internal/sigv4.js');
 
+const errorDataOf = (response, text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text || `HTTP ${response.status}` };
+  }
+};
+
+const createSesApiError = (response, text, attempt) => {
+  const errorData = errorDataOf(response, text);
+  return new SesApiError(errorData.message || `HTTP ${response.status}`, {
+    statusCode: response.status,
+    errors: errorData.errors,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+  });
+};
+
 class SesHttpClient {
   config;
   #request;
@@ -84,24 +102,6 @@ class SesHttpClient {
     return record;
   }
 }
-
-const errorDataOf = (response, text) => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { message: text || `HTTP ${response.status}` };
-  }
-};
-
-const createSesApiError = (response, text, attempt) => {
-  const errorData = errorDataOf(response, text);
-  return new SesApiError(errorData.message || `HTTP ${response.status}`, {
-    statusCode: response.status,
-    errors: errorData.errors,
-    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
-    attempts: attempt + 1,
-  });
-};
 
 class SesApiError extends ProviderApiError {
   errors;

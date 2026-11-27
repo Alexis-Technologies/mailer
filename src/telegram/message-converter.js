@@ -33,9 +33,10 @@ const ALBUM_GROUPS = new Map([
   ['audio', 'audio'],
 ]);
 
+const TOPIC = /^\d{1,20}$/;
+
 const invalid = (message) => new InvalidMessageError(`Telegram: ${message}`);
 const unsupported = (message) => new RefusalError(`Telegram: ${message}`);
-const TOPIC = /^\d{1,20}$/;
 
 const kindOf = (medium) => {
   const type = medium.contentType ?? '';

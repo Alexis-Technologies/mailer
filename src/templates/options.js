@@ -88,9 +88,9 @@ const checkModule = (value, member, message) => {
 };
 
 module.exports = {
-  checkEngineExtensions,
   checkEngineOptions,
   checkEscaping,
+  checkEngineExtensions,
   checkFunctions,
   checkModule,
 };

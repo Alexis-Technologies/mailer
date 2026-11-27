@@ -8,6 +8,16 @@ const { createCache, memoize } = require('./cache.js');
 const { hasExtension } = require('./environment.js');
 const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
+const READ = 'The name of a template read';
+// A lookup of a name as it is.
+const NO_EXTENSIONS = Object.freeze(['']);
+
+// The bounds of the render whose engine runs now, synchronously: set around
+// each call of an engine, so that the includes it looks up before it returns
+// are counted against that render.  What an engine looks up in a continuation
+// of its own, after an await, is not counted, as no render is running then.
+let current = null;
+
 // The name a path stands for, its segments read in one pass, `.` dropped and
 // `..` taking the one before; undefined when `..` leads out of the root.
 const normalize = (written) => {
@@ -79,22 +89,12 @@ const triedOf = (include, from, extensions, partials) => {
   return tried;
 };
 
-const READ = 'The name of a template read';
-// A lookup of a name as it is.
-const NO_EXTENSIONS = Object.freeze(['']);
-
 // What a loader threw, as an error that names the template: one of
 // ./templates as it is, and any other, such as EMFILE or a database timeout,
 // as a TemplateLoadError, which an engine that wraps it does not make a
 // failure of the template, as it may pass on another attempt.
 const loadFailure = (name, error) =>
   isTemplateError(error) ? error : loadError(name, { cause: error });
-
-// The bounds of the render whose engine runs now, synchronously: set around
-// each call of an engine, so that the includes it looks up before it returns
-// are counted against that render.  What an engine looks up in a continuation
-// of its own, after an await, is not counted, as no render is running then.
-let current = null;
 
 // Calls an engine with the bounds of a render.
 const withBounds = (bounds, step) => {
@@ -238,4 +238,4 @@ const createIncludes = (loader, options) => {
   return { includes, top: depths.top };
 };
 
-module.exports = { createIncludes, joinName, withBounds };
+module.exports = { joinName, withBounds, createIncludes };

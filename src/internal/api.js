@@ -18,18 +18,6 @@ const {
 } = require('./api-client.js');
 const { checkCredential, mergeBatch, sendConverted, sentWith } = require('./api-steps.js');
 
-// The attachments of a message, an iCalendar part among them, each with its
-// content in base64, read concurrently.
-const base64Attachments = (message, signal) =>
-  convertAttachments(
-    withCalendarAttachment(message),
-    async (attachment, readSignal) => ({
-      attachment,
-      content: toBase64(await readAttachmentContent(attachment.content, readSignal)),
-    }),
-    signal,
-  );
-
 // The fields an API sets from its own parameters.
 const STANDARD_HEADERS = new Set([
   'from',
@@ -42,7 +30,6 @@ const STANDARD_HEADERS = new Set([
   'content-transfer-encoding',
   'mime-version',
 ]);
-const isStandardHeader = (name) => STANDARD_HEADERS.has(name.toLowerCase());
 
 const PRIORITY_HEADERS = {
   high: [
@@ -56,6 +43,20 @@ const PRIORITY_HEADERS = {
     ['Importance', 'Low'],
   ],
 };
+
+// The attachments of a message, an iCalendar part among them, each with its
+// content in base64, read concurrently.
+const base64Attachments = (message, signal) =>
+  convertAttachments(
+    withCalendarAttachment(message),
+    async (attachment, readSignal) => ({
+      attachment,
+      content: toBase64(await readAttachmentContent(attachment.content, readSignal)),
+    }),
+    signal,
+  );
+
+const isStandardHeader = (name) => STANDARD_HEADERS.has(name.toLowerCase());
 
 // The header fields a provider is given besides those it sets itself: the
 // priority, the custom fields (List-* among them) and the threading fields,
@@ -101,18 +102,18 @@ const visitMetadataHeaders = (message, visit) => {
 
 module.exports = {
   ProviderApiError,
-  base64Attachments,
-  checkCredential,
   createApiClient,
-  headerFieldsOf,
   isCallerAbort,
-  mailboxOf,
-  mailboxesOf,
-  mergeBatch,
   parseAnswer,
   providerFailure,
+  truncateErrorText,
+  checkCredential,
+  mergeBatch,
   sendConverted,
   sentWith,
-  truncateErrorText,
+  base64Attachments,
+  headerFieldsOf,
+  mailboxOf,
+  mailboxesOf,
   visitMetadataHeaders,
 };

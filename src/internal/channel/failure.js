@@ -29,15 +29,6 @@ const withoutDetails = (errors) => {
   return kept;
 };
 
-// The refusal of a converter of a message the provider's API would refuse
-// whatever transport sent it: a TypeError that only a converter throws, its
-// code `ALX_ERR_INVALID_MESSAGE`.
-class InvalidMessageError extends MailerTypeError {
-  constructor(message, options = {}) {
-    super(message, { ...options, code: 'ALX_ERR_INVALID_MESSAGE' });
-  }
-}
-
 // The receipt of a failure of a transport of a channel.
 const channelFailure = (provider, channel, error) => {
   if (error instanceof InvalidMessageError) {
@@ -81,4 +72,13 @@ const noIdReceipt = (text, provider, channel) =>
     deliveryUnknownReason: 'no-id',
   });
 
-module.exports = { InvalidMessageError, channelFailure, noIdReceipt };
+// The refusal of a converter of a message the provider's API would refuse
+// whatever transport sent it: a TypeError that only a converter throws, its
+// code `ALX_ERR_INVALID_MESSAGE`.
+class InvalidMessageError extends MailerTypeError {
+  constructor(message, options = {}) {
+    super(message, { ...options, code: 'ALX_ERR_INVALID_MESSAGE' });
+  }
+}
+
+module.exports = { channelFailure, noIdReceipt, InvalidMessageError };

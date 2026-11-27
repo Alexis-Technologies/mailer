@@ -9,6 +9,35 @@ const { convertMessage } = require('./message-converter.js');
 const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.js');
 const { sendConcurrently } = require('../internal/batch.js');
 
+const responseToReceipt = (response) => {
+  if (!response.success) {
+    return createFailedReceipt(response.message ?? 'Maileroo reported an unsuccessful response.', {
+      provider: 'maileroo',
+      category: 'rejected',
+      code: 'maileroo.unsuccessful',
+      retryable: false,
+      providerDetails: response,
+    });
+  }
+
+  const messageId = response.data?.reference_id;
+  if (messageId === undefined || messageId === null || messageId === '') {
+    return createFailedReceipt('Maileroo response is missing a reference ID.', {
+      provider: 'maileroo',
+      category: 'unknown',
+      code: 'maileroo.missing_reference_id',
+      retryable: false,
+      providerDetails: response,
+    });
+  }
+
+  return {
+    successful: true,
+    messageId,
+    provider: 'maileroo',
+  };
+};
+
 // Maileroo transport implementation for sending emails via Maileroo API.
 class MailerooTransport {
   id = 'maileroo';
@@ -68,34 +97,5 @@ class MailerooTransport {
     );
   }
 }
-
-const responseToReceipt = (response) => {
-  if (!response.success) {
-    return createFailedReceipt(response.message ?? 'Maileroo reported an unsuccessful response.', {
-      provider: 'maileroo',
-      category: 'rejected',
-      code: 'maileroo.unsuccessful',
-      retryable: false,
-      providerDetails: response,
-    });
-  }
-
-  const messageId = response.data?.reference_id;
-  if (messageId === undefined || messageId === null || messageId === '') {
-    return createFailedReceipt('Maileroo response is missing a reference ID.', {
-      provider: 'maileroo',
-      category: 'unknown',
-      code: 'maileroo.missing_reference_id',
-      retryable: false,
-      providerDetails: response,
-    });
-  }
-
-  return {
-    successful: true,
-    messageId,
-    provider: 'maileroo',
-  };
-};
 
 module.exports = { MailerooTransport };

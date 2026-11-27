@@ -13,15 +13,6 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-// Error thrown when a Mailgun API request fails.
-class MailgunApiError extends ProviderApiError {
-  // Creates a Mailgun API error.
-  constructor(message, options = {}) {
-    super(message, { ...options, provider: 'mailgun' });
-    this.name = 'MailgunApiError';
-  }
-}
-
 const rejectionOf = (response, read, attempt) => {
   const text = read ?? '';
   let errorMessage = '';
@@ -51,6 +42,15 @@ const invalidJson = (error) =>
   new Error(`Successfully received response but failed to parse JSON: ${error.message}`, {
     cause: error,
   });
+
+// Error thrown when a Mailgun API request fails.
+class MailgunApiError extends ProviderApiError {
+  // Creates a Mailgun API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'mailgun' });
+    this.name = 'MailgunApiError';
+  }
+}
 
 // HTTP client wrapper for Mailgun API requests.
 class MailgunHttpClient {
@@ -101,4 +101,4 @@ class MailgunHttpClient {
   }
 }
 
-module.exports = { MailgunHttpClient, MailgunApiError };
+module.exports = { MailgunApiError, MailgunHttpClient };

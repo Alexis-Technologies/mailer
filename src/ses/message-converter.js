@@ -36,6 +36,10 @@ const TAG_TEXT = /^[A-Za-z0-9_-]{1,255}$/;
 // The tags this converter writes of its own.
 const OWN_TAGS = new Set(['category', 'priority']);
 
+// The most fields SES takes in Headers, and the longest field it takes.
+const MAX_SES_HEADERS = 15;
+const MAX_SES_HEADER_LENGTH = 996;
+
 // The metadata of a message as tags, which SES returns in its events.
 const metadataTagsOf = (metadata, tags) => {
   const keys = Object.keys(metadata);
@@ -51,10 +55,6 @@ const metadataTagsOf = (metadata, tags) => {
     tags.push({ Name: key, Value: value });
   }
 };
-
-// The most fields SES takes in Headers, and the longest field it takes.
-const MAX_SES_HEADERS = 15;
-const MAX_SES_HEADER_LENGTH = 996;
 
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'SES');

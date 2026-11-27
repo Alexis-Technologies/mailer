@@ -68,9 +68,9 @@ const createBullMQBackoffStrategy = (fallback) => {
 
 module.exports = {
   MAILER_BACKOFF_TYPE,
-  createBullMQBackoffStrategy,
-  isSettledError,
+  retryError,
   namedError,
   rateLimitError,
-  retryError,
+  isSettledError,
+  createBullMQBackoffStrategy,
 };

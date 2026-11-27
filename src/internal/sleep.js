@@ -4,6 +4,10 @@
 
 const { abortReason, isAbortError, isCallerAbort } = require('./abort.js');
 
+// The longest delay a timer keeps on Node, Bun and Deno: a longer one fires at
+// once (Node and Bun) or throws (AbortSignal.timeout past 2^32 - 1).
+const MAX_TIMER_MS = 2_147_483_647;
+
 // Waits, and stops waiting when the signal aborts, rejecting with its reason.
 const sleep = (milliseconds, signal) =>
   new Promise((resolve, reject) => {
@@ -18,10 +22,6 @@ const sleep = (milliseconds, signal) =>
     }, timerMs(milliseconds));
     signal?.addEventListener('abort', onAbort, { once: true });
   });
-
-// The longest delay a timer keeps on Node, Bun and Deno: a longer one fires at
-// once (Node and Bun) or throws (AbortSignal.timeout past 2^32 - 1).
-const MAX_TIMER_MS = 2_147_483_647;
 
 // A delay a timer can take: one longer than the longest a timer keeps, some
 // 24.8 days, is cut to it, where a timer would fire at once.  A timeout that

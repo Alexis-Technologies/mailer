@@ -1,6 +1,9 @@
 // Ported from upyo v0.7.0 (packages/opentelemetry/src/message-size.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+// The fields of a message of a channel that go as JSON, counted as such.
+const JSON_FIELDS = ['buttons', 'payload', 'template', 'data'];
+
 // Counts a string in UTF-8 bytes rather than UTF-16 code units.
 //
 // `String.prototype.length` counts code units, which undercounts every
@@ -12,9 +15,6 @@
 const utf8Length = (text) => {
   return Buffer.byteLength(text, 'utf8');
 };
-
-// The fields of a message of a channel that go as JSON, counted as such.
-const JSON_FIELDS = ['buttons', 'payload', 'template', 'data'];
 
 // What a message of a channel sends: its text and title, the JSON of its
 // buttons, payload, template and data, and a flat guess per medium, which

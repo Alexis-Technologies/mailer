@@ -47,6 +47,10 @@ const SIGNED_FIELDS = new Map([
   ['UnsubscribeConfirmation', SUBSCRIPTION_FIELDS],
 ]);
 
+// A certificate that could not be read may be read on the provider's next
+// delivery, so the answer asks for one.
+const UNREAD = 503;
+
 // Whether a value is an HTTPS URL on a host the pattern takes, with no port
 // or credentials, and with a path the other pattern takes and no query or
 // fragment when one is given.
@@ -95,10 +99,6 @@ const certificateError = (message, cause, statusCode) => {
   if (cause !== undefined) options.cause = cause;
   return new WebhookVerificationError(message, options);
 };
-
-// A certificate that could not be read may be read on the provider's next
-// delivery, so the answer asks for one.
-const UNREAD = 503;
 
 const loadCertificate = async (fetchOption, url, timeoutMs) => {
   const fetch = fetchOption ?? globalThis.fetch;
@@ -287,4 +287,4 @@ const createSnsVerifier = (options, service) => {
   });
 };
 
-module.exports = { certificateError, createSnsVerifier, isHttpsUrlOf };
+module.exports = { isHttpsUrlOf, certificateError, createSnsVerifier };

@@ -78,4 +78,4 @@ const sentWith = (provider, messageId, missing) =>
         deliveryUnknownReason: 'no-id',
       });
 
-module.exports = { checkCredential, mergeBatch, sendConverted, sentWith };
+module.exports = { mergeBatch, checkCredential, sendConverted, sentWith };

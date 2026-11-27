@@ -20,6 +20,18 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const ASCII_WHITESPACE = /[\t\n\f\r ]+/g;
 const HEX = /^[0-9A-Fa-f]{2}$/;
 
+// nodemailer's pattern, bounded so that no input makes it backtrack long: an
+// <img> whose src is a data URI with a parameter (`;base64`).  Its media type
+// was `[^;]+`, so each `<img src=data:` in an input without a `;` ran to the
+// end of it and the scan was quadratic; a type is a token of at most 127
+// characters (RFC 6838 §4.2) that cannot hold a space or a quote.
+// The longest HTML read, in characters: past it, a message is refused before
+// any scan, whatever its images.
+const DEFAULT_MAX_LENGTH = 64 * 1024 * 1024;
+
+const DATA_IMAGE =
+  /(<img\b[^<>]{0,1024} src\s{0,20}=[\s"']{0,20})(data:([^;"'\s>]{1,127});[^"'>\s]+)/gi;
+
 const invalid = (uri) =>
   new MailerTypeError(`Invalid data URI: ${JSON.stringify(String(uri).slice(0, 64))}`, {
     code: 'ALX_ERR_INVALID_ARGUMENT',
@@ -90,18 +102,6 @@ const fromDataUri = (uri, options = {}) => {
     contentType: type,
   });
 };
-
-// nodemailer's pattern, bounded so that no input makes it backtrack long: an
-// <img> whose src is a data URI with a parameter (`;base64`).  Its media type
-// was `[^;]+`, so each `<img src=data:` in an input without a `;` ran to the
-// end of it and the scan was quadratic; a type is a token of at most 127
-// characters (RFC 6838 §4.2) that cannot hold a space or a quote.
-// The longest HTML read, in characters: past it, a message is refused before
-// any scan, whatever its images.
-const DEFAULT_MAX_LENGTH = 64 * 1024 * 1024;
-
-const DATA_IMAGE =
-  /(<img\b[^<>]{0,1024} src\s{0,20}=[\s"']{0,20})(data:([^;"'\s>]{1,127});[^"'>\s]+)/gi;
 
 // Turns the images of HTML given as data URIs into inline attachments, each
 // referred to by its Content-ID, which most clients show where they block

@@ -45,4 +45,4 @@ const sessionOf = (transaction, options = {}) =>
     ? options
     : { ...options, session: transaction };
 
-module.exports = { checkCollection, documentOf, isDuplicateKey, sessionOf };
+module.exports = { checkCollection, isDuplicateKey, documentOf, sessionOf };

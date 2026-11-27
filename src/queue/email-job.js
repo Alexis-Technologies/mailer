@@ -56,147 +56,6 @@ const V1_KEYS = new Set([
   'trace',
 ]);
 
-const addressOf = (address) =>
-  address.name === undefined || address.name === null
-    ? { address: address.address }
-    : { name: address.name, address: address.address };
-
-const addressesOf = (addresses) => {
-  const list = [];
-  for (const address of addresses) list.push(addressOf(address));
-  return list;
-};
-
-const domainOf = (address) => address.slice(address.lastIndexOf('@') + 1) || 'localhost';
-
-// The attachments of a job: their bytes in base64, bounded, or a reference
-// the worker resolves; and the stand-ins `createMessage` checks them by.
-const prepareAttachments = (given, sender, config, idOf) => {
-  if (given === undefined) return { attachments: undefined, probes: [] };
-  if (!Array.isArray(given)) {
-    throw new MailerTypeError('attachments must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
-  }
-  const attachments = [];
-  const probes = [];
-  const counter = { bytes: 0 };
-  for (const attachment of given) {
-    if (typeof attachment !== 'object' || attachment === null) {
-      throw new MailerTypeError(
-        'An attachment of a job is { filename, content } or { filename, ref }.',
-        { code: 'ALX_ERR_INVALID_MESSAGE' },
-      );
-    }
-    const { filename, content, ref } = attachment;
-    if (!isText(filename, 1024)) {
-      throw new MailerTypeError('An attachment of a job needs its filename.', {
-        code: 'ALX_ERR_INVALID_MESSAGE',
-      });
-    }
-    const contentType = attachment.contentType ?? 'application/octet-stream';
-    const inline = attachment.inline ?? false;
-    const contentId =
-      attachment.contentId ??
-      `${generateId('content-id', idOf('content-id', `content-id\u0000${attachments.length}`))}@${domainOf(sender)}`;
-    if (
-      typeof contentType !== 'string' ||
-      typeof inline !== 'boolean' ||
-      typeof contentId !== 'string'
-    ) {
-      throw new MailerTypeError(
-        `The attachment ${filename} has an invalid contentType, inline or contentId.`,
-        { code: 'ALX_ERR_INVALID_MESSAGE' },
-      );
-    }
-    const stored = { filename, contentType, inline, contentId };
-    if (content instanceof Uint8Array && ref === undefined) {
-      stored.data = storeBytes(content, counter, config, 'attachments');
-    } else if (typeof ref === 'string' && ref !== '' && content === undefined) {
-      stored.ref = ref;
-    } else {
-      throw new MailerTypeError(`The attachment ${filename} needs content as bytes, or a ref.`, {
-        code: 'ALX_ERR_INVALID_MESSAGE',
-      });
-    }
-    attachments.push(stored);
-    probes.push({ filename, contentType, inline, contentId, content: new Uint8Array(0) });
-  }
-  return { attachments, probes };
-};
-
-const checkContent = (content) => {
-  const html = content?.html;
-  const text = content?.text;
-  if (
-    (html !== undefined && typeof html !== 'string') ||
-    (text !== undefined && typeof text !== 'string') ||
-    (html === undefined && text === undefined)
-  ) {
-    throw new MailerTypeError('The content of a job is { html, text }, one of them at least.', {
-      code: 'ALX_ERR_INVALID_MESSAGE',
-    });
-  }
-  if (html === undefined) return { text };
-  return text === undefined ? { html } : { html, text };
-};
-
-// The fields of the message as `createMessage` checked them, as JSON.
-const fieldsOf = (input, probe, attachments, messageId) => {
-  const fields = { from: addressOf(probe.sender), to: addressesOf(probe.recipients) };
-  if (probe.ccRecipients.length > 0) fields.cc = addressesOf(probe.ccRecipients);
-  if (probe.bccRecipients.length > 0) fields.bcc = addressesOf(probe.bccRecipients);
-  if (probe.replyRecipients.length > 0) fields.replyTo = addressesOf(probe.replyRecipients);
-  if (input.subject !== undefined) fields.subject = input.subject;
-  if (attachments !== undefined && attachments.length > 0) fields.attachments = attachments;
-  fields.priority = probe.priority;
-  if (probe.tags.length > 0) fields.tags = [...probe.tags];
-  if (input.headers !== undefined) {
-    fields.headers = {};
-    for (const pair of new Headers(input.headers)) fields.headers[pair[0]] = pair[1];
-  }
-  if (input.list !== undefined) fields.list = JSON.parse(JSON.stringify(input.list));
-  fields.messageId = messageId;
-  if (probe.date !== undefined) fields.date = probe.date.toISOString();
-  if (probe.inReplyTo !== undefined) fields.inReplyTo = [...probe.inReplyTo];
-  if (probe.references !== undefined) fields.references = [...probe.references];
-  if (probe.calendar !== undefined) fields.calendar = { ...probe.calendar };
-  if (probe.tracking !== undefined) fields.tracking = { ...probe.tracking };
-  fields.metadata = { ...probe.metadata };
-  return fields;
-};
-
-const checkAddress = (value, name) => {
-  if (!isObject(value) || typeof value.address !== 'string') {
-    throw invalid(`${name} is no address.`);
-  }
-};
-
-const checkAddresses = (value, name, required) => {
-  if (value === undefined && !required) return;
-  if (!Array.isArray(value) || (required && value.length === 0)) {
-    throw invalid(`${name} is no list of addresses.`);
-  }
-  for (const address of value) checkAddress(address, name);
-};
-
-const checkAttachments = (attachments) => {
-  if (attachments === undefined) return;
-  if (!Array.isArray(attachments)) throw invalid('attachments is no list.');
-  for (const attachment of attachments) {
-    if (
-      !isObject(attachment) ||
-      typeof attachment.filename !== 'string' ||
-      typeof attachment.contentType !== 'string' ||
-      typeof attachment.contentId !== 'string' ||
-      typeof attachment.inline !== 'boolean' ||
-      (typeof attachment.data === 'string') === (typeof attachment.ref === 'string')
-    ) {
-      throw invalid(
-        'an attachment is not { filename, contentType, inline, contentId, data | ref }.',
-      );
-    }
-  }
-};
-
 // The strategy of an email job.
 const emailJob = {
   version: EMAIL_JOB_VERSION,
@@ -339,4 +198,145 @@ const emailJob = {
     }),
 };
 
-module.exports = { EMAIL_JOB_NAME, EMAIL_JOB_VERSION, emailJob };
+const addressOf = (address) =>
+  address.name === undefined || address.name === null
+    ? { address: address.address }
+    : { name: address.name, address: address.address };
+
+const addressesOf = (addresses) => {
+  const list = [];
+  for (const address of addresses) list.push(addressOf(address));
+  return list;
+};
+
+const domainOf = (address) => address.slice(address.lastIndexOf('@') + 1) || 'localhost';
+
+// The attachments of a job: their bytes in base64, bounded, or a reference
+// the worker resolves; and the stand-ins `createMessage` checks them by.
+const prepareAttachments = (given, sender, config, idOf) => {
+  if (given === undefined) return { attachments: undefined, probes: [] };
+  if (!Array.isArray(given)) {
+    throw new MailerTypeError('attachments must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
+  }
+  const attachments = [];
+  const probes = [];
+  const counter = { bytes: 0 };
+  for (const attachment of given) {
+    if (typeof attachment !== 'object' || attachment === null) {
+      throw new MailerTypeError(
+        'An attachment of a job is { filename, content } or { filename, ref }.',
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
+      );
+    }
+    const { filename, content, ref } = attachment;
+    if (!isText(filename, 1024)) {
+      throw new MailerTypeError('An attachment of a job needs its filename.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
+    const contentType = attachment.contentType ?? 'application/octet-stream';
+    const inline = attachment.inline ?? false;
+    const contentId =
+      attachment.contentId ??
+      `${generateId('content-id', idOf('content-id', `content-id\u0000${attachments.length}`))}@${domainOf(sender)}`;
+    if (
+      typeof contentType !== 'string' ||
+      typeof inline !== 'boolean' ||
+      typeof contentId !== 'string'
+    ) {
+      throw new MailerTypeError(
+        `The attachment ${filename} has an invalid contentType, inline or contentId.`,
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
+      );
+    }
+    const stored = { filename, contentType, inline, contentId };
+    if (content instanceof Uint8Array && ref === undefined) {
+      stored.data = storeBytes(content, counter, config, 'attachments');
+    } else if (typeof ref === 'string' && ref !== '' && content === undefined) {
+      stored.ref = ref;
+    } else {
+      throw new MailerTypeError(`The attachment ${filename} needs content as bytes, or a ref.`, {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
+    attachments.push(stored);
+    probes.push({ filename, contentType, inline, contentId, content: new Uint8Array(0) });
+  }
+  return { attachments, probes };
+};
+
+const checkContent = (content) => {
+  const html = content?.html;
+  const text = content?.text;
+  if (
+    (html !== undefined && typeof html !== 'string') ||
+    (text !== undefined && typeof text !== 'string') ||
+    (html === undefined && text === undefined)
+  ) {
+    throw new MailerTypeError('The content of a job is { html, text }, one of them at least.', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
+  }
+  if (html === undefined) return { text };
+  return text === undefined ? { html } : { html, text };
+};
+
+// The fields of the message as `createMessage` checked them, as JSON.
+const fieldsOf = (input, probe, attachments, messageId) => {
+  const fields = { from: addressOf(probe.sender), to: addressesOf(probe.recipients) };
+  if (probe.ccRecipients.length > 0) fields.cc = addressesOf(probe.ccRecipients);
+  if (probe.bccRecipients.length > 0) fields.bcc = addressesOf(probe.bccRecipients);
+  if (probe.replyRecipients.length > 0) fields.replyTo = addressesOf(probe.replyRecipients);
+  if (input.subject !== undefined) fields.subject = input.subject;
+  if (attachments !== undefined && attachments.length > 0) fields.attachments = attachments;
+  fields.priority = probe.priority;
+  if (probe.tags.length > 0) fields.tags = [...probe.tags];
+  if (input.headers !== undefined) {
+    fields.headers = {};
+    for (const pair of new Headers(input.headers)) fields.headers[pair[0]] = pair[1];
+  }
+  if (input.list !== undefined) fields.list = JSON.parse(JSON.stringify(input.list));
+  fields.messageId = messageId;
+  if (probe.date !== undefined) fields.date = probe.date.toISOString();
+  if (probe.inReplyTo !== undefined) fields.inReplyTo = [...probe.inReplyTo];
+  if (probe.references !== undefined) fields.references = [...probe.references];
+  if (probe.calendar !== undefined) fields.calendar = { ...probe.calendar };
+  if (probe.tracking !== undefined) fields.tracking = { ...probe.tracking };
+  fields.metadata = { ...probe.metadata };
+  return fields;
+};
+
+const checkAddress = (value, name) => {
+  if (!isObject(value) || typeof value.address !== 'string') {
+    throw invalid(`${name} is no address.`);
+  }
+};
+
+const checkAddresses = (value, name, required) => {
+  if (value === undefined && !required) return;
+  if (!Array.isArray(value) || (required && value.length === 0)) {
+    throw invalid(`${name} is no list of addresses.`);
+  }
+  for (const address of value) checkAddress(address, name);
+};
+
+const checkAttachments = (attachments) => {
+  if (attachments === undefined) return;
+  if (!Array.isArray(attachments)) throw invalid('attachments is no list.');
+  for (const attachment of attachments) {
+    if (
+      !isObject(attachment) ||
+      typeof attachment.filename !== 'string' ||
+      typeof attachment.contentType !== 'string' ||
+      typeof attachment.contentId !== 'string' ||
+      typeof attachment.inline !== 'boolean' ||
+      (typeof attachment.data === 'string') === (typeof attachment.ref === 'string')
+    ) {
+      throw invalid(
+        'an attachment is not { filename, contentType, inline, contentId, data | ref }.',
+      );
+    }
+  }
+};
+
+module.exports = { EMAIL_JOB_VERSION, EMAIL_JOB_NAME, emailJob };

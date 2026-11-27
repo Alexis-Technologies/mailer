@@ -4,6 +4,15 @@
 const metadata = require('../version.js');
 const { estimateMessageSize } = require('./message-size.js');
 
+// A code as an attribute of a metric: the code of a provider, which its answer
+// gives, as it is when it looks like one, and `other` when it does not, so
+// that an answer cannot make series without end.
+const CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
+
+// The states a receipt of a channel names: `accepted` by a provider that
+// tells its delivery later, `sent` by one that tells none (a chat, a push).
+const STATES = new Set(['accepted', 'sent']);
+
 // A batch with no failure succeeded, one with no success failed, and the rest
 // failed in part.
 const batchStatus = (successCount, failureCount) => {
@@ -11,15 +20,7 @@ const batchStatus = (successCount, failureCount) => {
   return successCount === 0 ? 'failure' : 'partial_failure';
 };
 
-// A code as an attribute of a metric: the code of a provider, which its answer
-// gives, as it is when it looks like one, and `other` when it does not, so
-// that an answer cannot make series without end.
-const CODE = /^[A-Za-z0-9_.:-]{1,64}$/;
 const codeAttribute = (code) => (CODE.test(code) ? code : 'other');
-
-// The states a receipt of a channel names: `accepted` by a provider that
-// tells its delivery later, `sent` by one that tells none (a chat, a push).
-const STATES = new Set(['accepted', 'sent']);
 
 // The attributes of a transport and of the channel of its messages, which a
 // batch of several channels (`null`), or one not read yet, goes without.

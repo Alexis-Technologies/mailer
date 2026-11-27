@@ -15,6 +15,13 @@ const MAX_RECORDED_ERROR_MESSAGES = 10;
 
 const HTTP_SCHEMES = new Set(['http:', 'https:']);
 
+// What a receipt the batch has no message for is recorded with.
+const UNANSWERED = { priority: 'unknown', channel: undefined };
+
+// A failure the provider may have taken: the message is to be reconciled
+// from its events, not sent again.
+const DELIVERY_UNKNOWN = { 'mailer.delivery_unknown': true };
+
 // A message without a channel is email, as 1.x made them.
 const channelOf = (message) => message.channel ?? 'email';
 
@@ -48,6 +55,22 @@ const observeMessages = async function* (messages, onMessage) {
     onMessage(message);
     yield message;
   }
+};
+
+// Keeps the messages of a failed receipt while fewer than the bound are kept,
+// each redacted of the recipient of the message it answers, as the span of a
+// send is of its own, and counts all of them.
+const keepErrorMessages = (kept, count, receipt, span, answered) => {
+  let total = count;
+  for (const errorMessage of receipt.errorMessages) {
+    if (total++ >= MAX_RECORDED_ERROR_MESSAGES) continue;
+    kept.push(
+      span?.attributeExtractor === undefined
+        ? errorMessage
+        : span.attributeExtractor.describeError(errorMessage, { to: answered.to }),
+    );
+  }
+  return total;
 };
 
 // OpenTelemetry decorator transport that adds observability to any existing transport.
@@ -505,28 +528,5 @@ class OpenTelemetryTransport {
     return this.classifyError(syntheticError);
   }
 }
-
-// What a receipt the batch has no message for is recorded with.
-const UNANSWERED = { priority: 'unknown', channel: undefined };
-
-// A failure the provider may have taken: the message is to be reconciled
-// from its events, not sent again.
-const DELIVERY_UNKNOWN = { 'mailer.delivery_unknown': true };
-
-// Keeps the messages of a failed receipt while fewer than the bound are kept,
-// each redacted of the recipient of the message it answers, as the span of a
-// send is of its own, and counts all of them.
-const keepErrorMessages = (kept, count, receipt, span, answered) => {
-  let total = count;
-  for (const errorMessage of receipt.errorMessages) {
-    if (total++ >= MAX_RECORDED_ERROR_MESSAGES) continue;
-    kept.push(
-      span?.attributeExtractor === undefined
-        ? errorMessage
-        : span.attributeExtractor.describeError(errorMessage, { to: answered.to }),
-    );
-  }
-  return total;
-};
 
 module.exports = { OpenTelemetryTransport };

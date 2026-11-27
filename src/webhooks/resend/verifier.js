@@ -145,4 +145,4 @@ const createResendWebhookVerifier = (options = {}) => {
   };
 };
 
-module.exports = { checkSvixSignature, createResendWebhookVerifier, svixKeyOf };
+module.exports = { svixKeyOf, checkSvixSignature, createResendWebhookVerifier };

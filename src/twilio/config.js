@@ -108,4 +108,4 @@ const createTwilioConfig = (config = {}) => {
   return resolved;
 };
 
-module.exports = { createTwilioConfig, hostOf };
+module.exports = { hostOf, createTwilioConfig };

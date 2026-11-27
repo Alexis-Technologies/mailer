@@ -6,6 +6,23 @@ const { toAsciiAddress } = require('../core/address.js');
 const { parseMessageId } = require('../core/message-id.js');
 const { MailerRangeError, MailerTypeError } = require('../core/errors.js');
 
+// Header field names that must not be written as a raw header property.
+//
+// RFC 8621 §4.6 forbids two properties representing the same header field, and
+// the `Email` here already carries a structured property for each of these.
+// `Bcc` matters most: it travels in the submission envelope, so writing it into
+// the message would disclose recipients meant to stay hidden.  `Content-*`
+// belongs on an `EmailBodyPart` rather than on the `Email`.
+const structuredHeaders = new Set([
+  'bcc',
+  'cc',
+  'from',
+  'mime-version',
+  'reply-to',
+  'subject',
+  'to',
+]);
+
 // Formats an Upyo Address to JMAP email address format.
 const formatAddress = (address) => {
   const result = {
@@ -36,23 +53,6 @@ const getPriorityHeaders = (priority) => {
       return [];
   }
 };
-
-// Header field names that must not be written as a raw header property.
-//
-// RFC 8621 §4.6 forbids two properties representing the same header field, and
-// the `Email` here already carries a structured property for each of these.
-// `Bcc` matters most: it travels in the submission envelope, so writing it into
-// the message would disclose recipients meant to stay hidden.  `Content-*`
-// belongs on an `EmailBodyPart` rather than on the `Email`.
-const structuredHeaders = new Set([
-  'bcc',
-  'cc',
-  'from',
-  'mime-version',
-  'reply-to',
-  'subject',
-  'to',
-]);
 
 // Extracts the custom headers of a message, dropping those the `Email` object
 // expresses through a structured property of its own.

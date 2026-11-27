@@ -178,4 +178,4 @@ const convertMessage = async (message, config, signal) => {
   };
 };
 
-module.exports = { convertMessage, nonceOf };
+module.exports = { nonceOf, convertMessage };

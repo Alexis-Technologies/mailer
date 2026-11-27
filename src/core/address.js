@@ -9,6 +9,14 @@ const { domainToASCII } = require('node:url');
 const { ATEXT, isDotAtomText } = require('./text.js');
 const { MailerTypeError } = require('./errors.js');
 
+// domainToASCII is a WHATWG host parser rather than a plain IDNA mapper: it
+// cuts the host at "/", "\\", "?" and "#", drops controls and percent-decodes,
+// so "evil.example/mail.corp.example" would come back as the deliverable
+// "evil.example".  None of these belongs in a domain, and a domain holding one
+// is left as it is.
+// oxlint-disable-next-line no-control-regex -- the controls are what it finds
+const URL_PARSER_UNSAFE = /[/\\?#%\x00-\x20\x7f]/;
+
 // Formats an address object into a string representation.  This function is
 // an inverse of the parseAddress function.
 const formatAddress = (address) => {
@@ -269,14 +277,6 @@ const isEmailAddress = (email) => {
   return typeof email === 'string' && isValidEmail(email);
 };
 
-// domainToASCII is a WHATWG host parser rather than a plain IDNA mapper: it
-// cuts the host at "/", "\\", "?" and "#", drops controls and percent-decodes,
-// so "evil.example/mail.corp.example" would come back as the deliverable
-// "evil.example".  None of these belongs in a domain, and a domain holding one
-// is left as it is.
-// oxlint-disable-next-line no-control-regex -- the controls are what it finds
-const URL_PARSER_UNSAFE = /[/\\?#%\x00-\x20\x7f]/;
-
 const hasNonAscii = (text) => {
   for (let i = 0; i < text.length; i++) {
     if (text.charCodeAt(i) > 0x7f) return true;
@@ -303,8 +303,8 @@ const toAsciiAddress = (address) => {
 
 module.exports = {
   formatAddress,
-  formatMailbox,
   formatPhrase,
+  formatMailbox,
   formatQuotedMailbox,
   parseAddress,
   isEmailAddress,

@@ -10,6 +10,56 @@ const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.
 
 const MAX_BATCH_SIZE = 500;
 
+const responseToReceipt = (response) => {
+  return toReceipt(response, {
+    unsuccessfulMessage: 'Mailtrap reported send failure.',
+    unsuccessfulCode: 'mailtrap.unsuccessful',
+    missingMessageIdMessage: 'Mailtrap response is missing a message ID.',
+  });
+};
+
+const itemResponseToReceipt = (response) => {
+  return toReceipt(response, {
+    unsuccessfulMessage: 'Mailtrap reported batch item failure.',
+    unsuccessfulCode: 'mailtrap.batch_item_failed',
+    missingMessageIdMessage: 'Mailtrap batch response is missing a message ID.',
+  });
+};
+
+const toReceipt = (response, options) => {
+  if (response?.success === false) {
+    return createFailedReceipt(formatErrors(response.errors) ?? options.unsuccessfulMessage, {
+      provider: 'mailtrap',
+      category: 'rejected',
+      code: options.unsuccessfulCode,
+      retryable: false,
+      providerDetails: response,
+    });
+  }
+
+  const messageId = response?.message_ids?.[0];
+  if (messageId === undefined || messageId === null || messageId === '') {
+    return createFailedReceipt(options.missingMessageIdMessage, {
+      provider: 'mailtrap',
+      category: 'unknown',
+      code: 'mailtrap.missing_message_id',
+      retryable: false,
+      providerDetails: response,
+    });
+  }
+
+  return {
+    successful: true,
+    messageId,
+    provider: 'mailtrap',
+  };
+};
+
+const formatErrors = (errors) => {
+  if (errors === undefined || errors === null || errors.length === 0) return undefined;
+  return errors.join('; ');
+};
+
 // Mailtrap transport implementation for sending emails via Mailtrap API.
 class MailtrapTransport {
   id = 'mailtrap';
@@ -149,55 +199,5 @@ class MailtrapTransport {
     }
   }
 }
-
-const responseToReceipt = (response) => {
-  return toReceipt(response, {
-    unsuccessfulMessage: 'Mailtrap reported send failure.',
-    unsuccessfulCode: 'mailtrap.unsuccessful',
-    missingMessageIdMessage: 'Mailtrap response is missing a message ID.',
-  });
-};
-
-const itemResponseToReceipt = (response) => {
-  return toReceipt(response, {
-    unsuccessfulMessage: 'Mailtrap reported batch item failure.',
-    unsuccessfulCode: 'mailtrap.batch_item_failed',
-    missingMessageIdMessage: 'Mailtrap batch response is missing a message ID.',
-  });
-};
-
-const toReceipt = (response, options) => {
-  if (response?.success === false) {
-    return createFailedReceipt(formatErrors(response.errors) ?? options.unsuccessfulMessage, {
-      provider: 'mailtrap',
-      category: 'rejected',
-      code: options.unsuccessfulCode,
-      retryable: false,
-      providerDetails: response,
-    });
-  }
-
-  const messageId = response?.message_ids?.[0];
-  if (messageId === undefined || messageId === null || messageId === '') {
-    return createFailedReceipt(options.missingMessageIdMessage, {
-      provider: 'mailtrap',
-      category: 'unknown',
-      code: 'mailtrap.missing_message_id',
-      retryable: false,
-      providerDetails: response,
-    });
-  }
-
-  return {
-    successful: true,
-    messageId,
-    provider: 'mailtrap',
-  };
-};
-
-const formatErrors = (errors) => {
-  if (errors === undefined || errors === null || errors.length === 0) return undefined;
-  return errors.join('; ');
-};
 
 module.exports = { MailtrapTransport };

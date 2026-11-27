@@ -40,6 +40,163 @@ const { RefusalError } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
 const { timerMs } = require('../internal/sleep.js');
 
+// Failures found before or without a reply of the server, which no retry
+// fixes: the code and category of each, and what the receipt tells of it.  A
+// message over the server's SIZE, or one it cannot schedule, is `unsupported`:
+// another transport of a pool may send it.
+const LOCAL_FAILURES = [
+  { type: RefusalError, code: 'smtp.unsupported', category: 'unsupported' },
+  {
+    type: Smtp8BitMimeUnsupportedError,
+    code: 'smtp.8bitmime-unsupported',
+    category: 'configuration',
+    details: () => ({ missingCapability: '8BITMIME' }),
+  },
+  { type: SmtpEnvelopeValidationError, code: 'smtp.envelope-invalid', category: 'validation' },
+  { type: SmtpDsnValidationError, code: 'smtp.dsn-invalid', category: 'validation' },
+  { type: SmtpDsnUnsupportedError, code: 'smtp.dsn-unsupported', category: 'configuration' },
+  {
+    type: SmtpAttachmentReplayError,
+    code: 'smtp.attachment-replay-mismatch',
+    category: 'validation',
+  },
+  {
+    type: SmtpMessageSizeError,
+    code: 'smtp.message-size-exceeded',
+    category: 'unsupported',
+    details: (error) => ({
+      actualSize: error.actualSize,
+      maximumSize: error.maximumSize.toString(),
+    }),
+  },
+  {
+    type: SmtpUtf8UnsupportedError,
+    code: 'smtp.smtputf8-unsupported',
+    category: 'configuration',
+    details: (error) => ({ missingCapability: error.missingCapability }),
+  },
+];
+
+const sentReceipt = (result) => ({
+  successful: true,
+  messageId: result.messageId,
+  provider: 'smtp',
+  rejectedRecipients: result.rejectedRecipients,
+});
+
+const failureOf = (error) =>
+  createSmtpFailure(error instanceof Error ? error.message : String(error), error);
+
+const createSmtpFailure = (message, error) => {
+  if (error instanceof SmtpDeliveryUnknownError) {
+    return createFailedReceipt(message, {
+      provider: 'smtp',
+      code: 'smtp.delivery-unknown',
+      category: classifyReceiptError(error.cause).category,
+      deliveryUnknown: true,
+      deliveryUnknownReason: 'lost-answer',
+      attempts: 1,
+    });
+  }
+  if (error instanceof RawMessageValidationError) {
+    return createFailedReceipt(message, {
+      provider: 'smtp',
+      category: 'validation',
+      retryable: false,
+      attempts: 1,
+      code: error.field === 'envelope' ? 'smtp.envelope-invalid' : 'smtp.raw-message-invalid',
+    });
+  }
+  for (const failure of LOCAL_FAILURES) {
+    if (error instanceof failure.type) {
+      return createFailedReceipt(message, {
+        provider: 'smtp',
+        code: failure.code,
+        category: failure.category,
+        retryable: false,
+        attempts: 1,
+        providerDetails: failure.details?.(error),
+      });
+    }
+  }
+  if (error instanceof SmtpResponseError || error instanceof SmtpAuthResponseError) {
+    return createReplyFailure(message, error);
+  }
+  // No reply to read: what the error is, by the code along its causes (a
+  // refused certificate, a reset), and only then by its words.
+  const { category, retryable } = classifyReceiptError(error);
+  return createFailedReceipt(message, { provider: 'smtp', category, retryable, attempts: 1 });
+};
+
+// A failure the server replied with, classified by its reply code and the
+// enhanced status code in its text.
+const createReplyFailure = (message, error) => {
+  const enhancedStatusCode = parseEnhancedSmtpStatusCode(error.code, error.response);
+  const classification = classifySmtpReply(error.code, enhancedStatusCode);
+  return createFailedReceipt(message, {
+    provider: 'smtp',
+    code: `smtp.${error.code}`,
+    category: classification.category,
+    retryable: classification.retryable,
+    attempts: 1,
+    providerDetails: {
+      command: error.command,
+      response: error.response,
+      rejectedRecipients: error instanceof SmtpResponseError ? error.rejectedRecipients : undefined,
+      ...(enhancedStatusCode === undefined ? {} : { enhancedStatusCode }),
+    },
+  });
+};
+
+const isReusableLocalFailure = (error) => {
+  return (
+    (error instanceof SmtpMessageSizeError && error.phase === 'preflight') ||
+    error instanceof SmtpUtf8UnsupportedError ||
+    error instanceof Smtp8BitMimeUnsupportedError ||
+    error instanceof RawMessageValidationError ||
+    error instanceof SmtpEnvelopeValidationError ||
+    error instanceof SmtpDsnValidationError ||
+    error instanceof SmtpDsnUnsupportedError
+  );
+};
+
+const resolveEnvelopeOption = (message, option, index) => {
+  let override = undefined;
+  if (typeof option === 'function') {
+    try {
+      override = option(message, index);
+    } catch (error) {
+      const failure = new SmtpEnvelopeValidationError(
+        `SMTP envelope resolver failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      failure.cause = error;
+      throw failure;
+    }
+  } else {
+    override = option;
+  }
+  return resolveSmtpEnvelope(message, override);
+};
+
+const classifySmtpReply = (code, enhancedStatusCode) => {
+  const retryable =
+    enhancedStatusCode === undefined ? code >= 400 && code < 500 : enhancedStatusCode.class === 4;
+
+  if (enhancedStatusCode?.subject === 1 || enhancedStatusCode?.subject === 6) {
+    return { category: 'validation', retryable };
+  }
+  if (enhancedStatusCode?.subject === 4) {
+    return { category: 'network', retryable };
+  }
+  if (code >= 400 && code < 500) {
+    return { category: 'service-unavailable', retryable };
+  }
+  if (code >= 500 && code < 600) {
+    return { category: 'rejected', retryable };
+  }
+  return { category: 'unknown', retryable: false };
+};
+
 // SMTP transport implementation for sending emails via SMTP protocol.
 //
 // This transport provides efficient email delivery with connection pooling,
@@ -647,162 +804,5 @@ class SmtpTransport {
     await this.closeAllConnections();
   }
 }
-
-const sentReceipt = (result) => ({
-  successful: true,
-  messageId: result.messageId,
-  provider: 'smtp',
-  rejectedRecipients: result.rejectedRecipients,
-});
-
-const failureOf = (error) =>
-  createSmtpFailure(error instanceof Error ? error.message : String(error), error);
-
-const createSmtpFailure = (message, error) => {
-  if (error instanceof SmtpDeliveryUnknownError) {
-    return createFailedReceipt(message, {
-      provider: 'smtp',
-      code: 'smtp.delivery-unknown',
-      category: classifyReceiptError(error.cause).category,
-      deliveryUnknown: true,
-      deliveryUnknownReason: 'lost-answer',
-      attempts: 1,
-    });
-  }
-  if (error instanceof RawMessageValidationError) {
-    return createFailedReceipt(message, {
-      provider: 'smtp',
-      category: 'validation',
-      retryable: false,
-      attempts: 1,
-      code: error.field === 'envelope' ? 'smtp.envelope-invalid' : 'smtp.raw-message-invalid',
-    });
-  }
-  for (const failure of LOCAL_FAILURES) {
-    if (error instanceof failure.type) {
-      return createFailedReceipt(message, {
-        provider: 'smtp',
-        code: failure.code,
-        category: failure.category,
-        retryable: false,
-        attempts: 1,
-        providerDetails: failure.details?.(error),
-      });
-    }
-  }
-  if (error instanceof SmtpResponseError || error instanceof SmtpAuthResponseError) {
-    return createReplyFailure(message, error);
-  }
-  // No reply to read: what the error is, by the code along its causes (a
-  // refused certificate, a reset), and only then by its words.
-  const { category, retryable } = classifyReceiptError(error);
-  return createFailedReceipt(message, { provider: 'smtp', category, retryable, attempts: 1 });
-};
-
-// Failures found before or without a reply of the server, which no retry
-// fixes: the code and category of each, and what the receipt tells of it.  A
-// message over the server's SIZE, or one it cannot schedule, is `unsupported`:
-// another transport of a pool may send it.
-const LOCAL_FAILURES = [
-  { type: RefusalError, code: 'smtp.unsupported', category: 'unsupported' },
-  {
-    type: Smtp8BitMimeUnsupportedError,
-    code: 'smtp.8bitmime-unsupported',
-    category: 'configuration',
-    details: () => ({ missingCapability: '8BITMIME' }),
-  },
-  { type: SmtpEnvelopeValidationError, code: 'smtp.envelope-invalid', category: 'validation' },
-  { type: SmtpDsnValidationError, code: 'smtp.dsn-invalid', category: 'validation' },
-  { type: SmtpDsnUnsupportedError, code: 'smtp.dsn-unsupported', category: 'configuration' },
-  {
-    type: SmtpAttachmentReplayError,
-    code: 'smtp.attachment-replay-mismatch',
-    category: 'validation',
-  },
-  {
-    type: SmtpMessageSizeError,
-    code: 'smtp.message-size-exceeded',
-    category: 'unsupported',
-    details: (error) => ({
-      actualSize: error.actualSize,
-      maximumSize: error.maximumSize.toString(),
-    }),
-  },
-  {
-    type: SmtpUtf8UnsupportedError,
-    code: 'smtp.smtputf8-unsupported',
-    category: 'configuration',
-    details: (error) => ({ missingCapability: error.missingCapability }),
-  },
-];
-
-// A failure the server replied with, classified by its reply code and the
-// enhanced status code in its text.
-const createReplyFailure = (message, error) => {
-  const enhancedStatusCode = parseEnhancedSmtpStatusCode(error.code, error.response);
-  const classification = classifySmtpReply(error.code, enhancedStatusCode);
-  return createFailedReceipt(message, {
-    provider: 'smtp',
-    code: `smtp.${error.code}`,
-    category: classification.category,
-    retryable: classification.retryable,
-    attempts: 1,
-    providerDetails: {
-      command: error.command,
-      response: error.response,
-      rejectedRecipients: error instanceof SmtpResponseError ? error.rejectedRecipients : undefined,
-      ...(enhancedStatusCode === undefined ? {} : { enhancedStatusCode }),
-    },
-  });
-};
-
-const isReusableLocalFailure = (error) => {
-  return (
-    (error instanceof SmtpMessageSizeError && error.phase === 'preflight') ||
-    error instanceof SmtpUtf8UnsupportedError ||
-    error instanceof Smtp8BitMimeUnsupportedError ||
-    error instanceof RawMessageValidationError ||
-    error instanceof SmtpEnvelopeValidationError ||
-    error instanceof SmtpDsnValidationError ||
-    error instanceof SmtpDsnUnsupportedError
-  );
-};
-
-const resolveEnvelopeOption = (message, option, index) => {
-  let override = undefined;
-  if (typeof option === 'function') {
-    try {
-      override = option(message, index);
-    } catch (error) {
-      const failure = new SmtpEnvelopeValidationError(
-        `SMTP envelope resolver failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      failure.cause = error;
-      throw failure;
-    }
-  } else {
-    override = option;
-  }
-  return resolveSmtpEnvelope(message, override);
-};
-
-const classifySmtpReply = (code, enhancedStatusCode) => {
-  const retryable =
-    enhancedStatusCode === undefined ? code >= 400 && code < 500 : enhancedStatusCode.class === 4;
-
-  if (enhancedStatusCode?.subject === 1 || enhancedStatusCode?.subject === 6) {
-    return { category: 'validation', retryable };
-  }
-  if (enhancedStatusCode?.subject === 4) {
-    return { category: 'network', retryable };
-  }
-  if (code >= 400 && code < 500) {
-    return { category: 'service-unavailable', retryable };
-  }
-  if (code >= 500 && code < 600) {
-    return { category: 'rejected', retryable };
-  }
-  return { category: 'unknown', retryable: false };
-};
 
 module.exports = { SmtpTransport };

@@ -24,4 +24,4 @@ const isDeliveryUnknown = (error) =>
 const deliveryUnknownReasonOf = (error) =>
   typeof error === 'object' && error !== null ? unknownDeliveries.get(error) : undefined;
 
-module.exports = { deliveryUnknownReasonOf, isDeliveryUnknown, markDeliveryUnknown };
+module.exports = { markDeliveryUnknown, isDeliveryUnknown, deliveryUnknownReasonOf };

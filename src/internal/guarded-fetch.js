@@ -32,7 +32,6 @@ const allowedAddresses = async (lookup, isAllowed, refusal, hostname) => {
   }
   return addresses;
 };
-const lookupAllowed = callbackify(allowedAddresses);
 
 // A lookup in the callback form a socket calls, over the promise form the
 // application may pass.
@@ -96,5 +95,7 @@ const createGuardedFetch = (options) => {
       else request.end(init.body);
     });
 };
+
+const lookupAllowed = callbackify(allowedAddresses);
 
 module.exports = { createGuardedFetch };

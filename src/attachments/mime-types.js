@@ -93,4 +93,4 @@ const typeOfFilename = (filename) => {
 // The extension written for a media type.
 const extensionOfType = (type) => EXTENSION_OF_TYPE.get(type.toLowerCase()) ?? 'bin';
 
-module.exports = { DEFAULT_TYPE, extensionOfType, typeOfFilename };
+module.exports = { DEFAULT_TYPE, typeOfFilename, extensionOfType };

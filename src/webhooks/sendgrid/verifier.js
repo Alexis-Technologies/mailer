@@ -83,6 +83,14 @@ const OWN_FIELDS = new Set([
   'newsletter',
 ]);
 
+// A bounce is hard, a block or a message that expired after its retries soft;
+// one of no type does not say.
+const SENDGRID_BOUNCE_KINDS = new Map([
+  ['bounce', 'hard'],
+  ['blocked', 'soft'],
+  ['expired', 'soft'],
+]);
+
 const publicKeyOf = (value) => {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new MailerTypeError('publicKey is the verification key of the Signed Event Webhook.', {
@@ -119,14 +127,6 @@ const messageIdOf = (record) => {
   const dot = id.indexOf('.');
   return dot > 0 ? id.slice(0, dot) : id;
 };
-
-// A bounce is hard, a block or a message that expired after its retries soft;
-// one of no type does not say.
-const SENDGRID_BOUNCE_KINDS = new Map([
-  ['bounce', 'hard'],
-  ['blocked', 'soft'],
-  ['expired', 'soft'],
-]);
 
 const eventOf = (record, index, timestamp) => {
   const type = TYPES.get(record.event) ?? 'unknown';

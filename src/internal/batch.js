@@ -71,4 +71,4 @@ const sendManyConcurrently = (transport, messages, options) =>
     options?.signal,
   );
 
-module.exports = { chunks, jsonBytes, readItems, sendConcurrently, sendManyConcurrently };
+module.exports = { readItems, chunks, sendConcurrently, jsonBytes, sendManyConcurrently };

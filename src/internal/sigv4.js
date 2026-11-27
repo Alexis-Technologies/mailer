@@ -7,12 +7,13 @@ const { createHash, createHmac } = require('node:crypto');
 
 const ALGORITHM = 'AWS4-HMAC-SHA256';
 
-const sha256Hex = (data) => createHash('sha256').update(data).digest('hex');
-
 // A name or a value of the query as SigV4 encodes it: every byte but the
 // unreserved characters of RFC 3986, which encodeURIComponent leaves `!'()*`
 // of too.
 const RESERVED = /[!'()*]/g;
+
+const sha256Hex = (data) => createHash('sha256').update(data).digest('hex');
+
 const encodeQueryPart = (text) =>
   encodeURIComponent(text).replace(
     RESERVED,

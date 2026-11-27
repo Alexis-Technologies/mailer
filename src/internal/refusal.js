@@ -7,15 +7,6 @@ const { createFailedReceipt, isCertificateFailure } = require('../core/receipt.j
 const { deliveryUnknownReasonOf, isDeliveryUnknown } = require('./delivery-unknown.js');
 const { MailerRangeError } = require('../core/errors.js');
 
-// The refusal of a converter, a RangeError that only a converter throws, so
-// that another, such as a body over its limit, keeps its own receipt; its
-// code `ALX_ERR_UNSUPPORTED`.
-class RefusalError extends MailerRangeError {
-  constructor(message, options = {}) {
-    super(message, { ...options, code: 'ALX_ERR_UNSUPPORTED' });
-  }
-}
-
 // The receipt of a refusal before any request, a non-retryable `unsupported`
 // failure: this transport cannot send the message as it is, and another one
 // may, so `./pool` fails over with it; or `undefined` for another error.
@@ -41,4 +32,13 @@ const certificateFailure = (provider, message, error) =>
       })
     : undefined;
 
-module.exports = { RefusalError, certificateFailure, refusalFailure };
+// The refusal of a converter, a RangeError that only a converter throws, so
+// that another, such as a body over its limit, keeps its own receipt; its
+// code `ALX_ERR_UNSUPPORTED`.
+class RefusalError extends MailerRangeError {
+  constructor(message, options = {}) {
+    super(message, { ...options, code: 'ALX_ERR_UNSUPPORTED' });
+  }
+}
+
+module.exports = { refusalFailure, certificateFailure, RefusalError };

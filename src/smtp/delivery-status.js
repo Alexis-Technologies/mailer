@@ -1,29 +1,6 @@
 // Ported from upyo v0.7.0 (packages/smtp/src/delivery-status.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-// Error produced when SMTP delivery status notification settings are invalid.
-class SmtpDsnValidationError extends TypeError {
-  // Creates a delivery status notification validation error.
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'SmtpDsnValidationError';
-  }
-}
-
-// Error produced when delivery status notifications were requested from an
-// SMTP server that did not advertise the RFC 3461 `DSN` extension.
-class SmtpDsnUnsupportedError extends Error {
-  // Creates an error for a server without the `DSN` extension.
-  constructor(
-    message = 'Delivery status notifications were requested, but the server does ' +
-      'not advertise the DSN extension.',
-    options = {},
-  ) {
-    super(message, options);
-    this.name = 'SmtpDsnUnsupportedError';
-  }
-}
-
 const NOTIFICATION_CONDITIONS = new Set(['never', 'success', 'failure', 'delay']);
 
 // Validates and serializes the RFC 3461 envelope parameters for a message.
@@ -161,4 +138,27 @@ const assertParameterLength = (parameter, maximum, name) => {
   }
 };
 
-module.exports = { SmtpDsnValidationError, SmtpDsnUnsupportedError, resolveSmtpDsn };
+// Error produced when SMTP delivery status notification settings are invalid.
+class SmtpDsnValidationError extends TypeError {
+  // Creates a delivery status notification validation error.
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'SmtpDsnValidationError';
+  }
+}
+
+// Error produced when delivery status notifications were requested from an
+// SMTP server that did not advertise the RFC 3461 `DSN` extension.
+class SmtpDsnUnsupportedError extends Error {
+  // Creates an error for a server without the `DSN` extension.
+  constructor(
+    message = 'Delivery status notifications were requested, but the server does ' +
+      'not advertise the DSN extension.',
+    options = {},
+  ) {
+    super(message, options);
+    this.name = 'SmtpDsnUnsupportedError';
+  }
+}
+
+module.exports = { resolveSmtpDsn, SmtpDsnValidationError, SmtpDsnUnsupportedError };

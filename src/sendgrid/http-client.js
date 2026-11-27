@@ -7,19 +7,6 @@
 const { parseRetryAfter } = require('../core/receipt.js');
 const { ProviderApiError, createApiClient } = require('../internal/api-client.js');
 
-// Error thrown when a SendGrid API request fails.
-class SendGridApiError extends ProviderApiError {
-  // Provider-supplied SendGrid error details.
-  errors;
-
-  // Creates a SendGrid API error.
-  constructor(message, options = {}) {
-    super(message, { ...options, provider: 'sendgrid', providerDetails: options.errors });
-    this.name = 'SendGridApiError';
-    this.errors = options.errors;
-  }
-}
-
 const errorDataOf = (response, text) => {
   try {
     return JSON.parse(text);
@@ -46,6 +33,19 @@ const headersToRecord = (headers) => {
   }
   return record;
 };
+
+// Error thrown when a SendGrid API request fails.
+class SendGridApiError extends ProviderApiError {
+  // Provider-supplied SendGrid error details.
+  errors;
+
+  // Creates a SendGrid API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'sendgrid', providerDetails: options.errors });
+    this.name = 'SendGridApiError';
+    this.errors = options.errors;
+  }
+}
 
 // HTTP client wrapper for SendGrid API requests.
 //
@@ -93,4 +93,4 @@ class SendGridHttpClient {
   }
 }
 
-module.exports = { SendGridHttpClient, SendGridApiError };
+module.exports = { SendGridApiError, SendGridHttpClient };

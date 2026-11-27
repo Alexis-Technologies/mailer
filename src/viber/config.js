@@ -42,4 +42,4 @@ const createViberConfig = (config = {}) => {
   return resolved;
 };
 
-module.exports = { createViberConfig, MAX_SENDER_NAME };
+module.exports = { MAX_SENDER_NAME, createViberConfig };

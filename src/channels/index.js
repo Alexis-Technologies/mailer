@@ -19,13 +19,13 @@ const { countSegments } = require('../internal/channel/segments.js');
 
 module.exports = {
   checkChannelMessage,
-  countSegments,
   createChannelMessage,
+  isChannelMessage,
   escapeDiscordMarkdown,
   escapeSlackText,
   escapeTelegramHtml,
-  isChannelMessage,
-  isE164,
   neutralizeMentions,
+  isE164,
   normalizePhone,
+  countSegments,
 };

@@ -37,4 +37,4 @@ const computeBackoff = (attempt, backoff, jitter, random) => {
   return Math.floor(random() * computedDelay);
 };
 
-module.exports = { computeBackoff, isReceiptError, retryAfterOf };
+module.exports = { isReceiptError, retryAfterOf, computeBackoff };

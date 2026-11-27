@@ -7,6 +7,18 @@
 
 const { MailerTypeError } = require('../core/errors.js');
 
+// A key may become the name of a header field (`X-Metadata-<key>`) or of a
+// form field (`v:<key>`), so it holds no more than letters, digits, `_`, `-`
+// and `.`; a value no control character.
+const METADATA_KEY = /^[A-Za-z0-9_.-]{1,128}$/;
+// Every provider bounds what it keeps (Postmark 10 fields of 80 characters,
+// SendGrid 10,000 bytes); these bounds keep a value meant for an event from
+// making a message of any size, and leave each provider's own to it.
+const MAX_METADATA_KEYS = 64;
+const MAX_METADATA_VALUE = 1024;
+
+const MAX_KEY_LENGTH = 256;
+
 const throwTypeError = (message) => {
   throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
@@ -28,16 +40,6 @@ const checkScheduledAt = (date) => {
   if (Number.isNaN(time)) throwTypeError(`Invalid scheduledAt: ${JSON.stringify(date)}`);
   return new Date(time);
 };
-
-// A key may become the name of a header field (`X-Metadata-<key>`) or of a
-// form field (`v:<key>`), so it holds no more than letters, digits, `_`, `-`
-// and `.`; a value no control character.
-const METADATA_KEY = /^[A-Za-z0-9_.-]{1,128}$/;
-// Every provider bounds what it keeps (Postmark 10 fields of 80 characters,
-// SendGrid 10,000 bytes); these bounds keep a value meant for an event from
-// making a message of any size, and leave each provider's own to it.
-const MAX_METADATA_KEYS = 64;
-const MAX_METADATA_VALUE = 1024;
 
 // Checks the metadata of a message and copies it into a frozen dictionary.
 const checkMetadata = (metadata) => {
@@ -65,8 +67,6 @@ const checkMetadata = (metadata) => {
   return Object.freeze(checked);
 };
 
-const MAX_KEY_LENGTH = 256;
-
 // Checks a key of a message or a job, such as its tenant or its idempotency
 // key: what a store keys a job by and a log writes as it is.
 const checkKey = (value, name, code = 'ALX_ERR_INVALID_MESSAGE') => {
@@ -84,10 +84,4 @@ const checkKey = (value, name, code = 'ALX_ERR_INVALID_MESSAGE') => {
   return value;
 };
 
-module.exports = {
-  MAX_KEY_LENGTH,
-  checkKey,
-  checkMetadata,
-  checkScheduledAt,
-  hasControl,
-};
+module.exports = { MAX_KEY_LENGTH, hasControl, checkScheduledAt, checkMetadata, checkKey };

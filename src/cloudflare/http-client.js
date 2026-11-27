@@ -39,4 +39,4 @@ const createCloudflareClient = (config) => {
   };
 };
 
-module.exports = { createCloudflareClient, errorCodeOf };
+module.exports = { errorCodeOf, createCloudflareClient };

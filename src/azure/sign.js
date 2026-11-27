@@ -60,4 +60,4 @@ const parseConnectionString = (value) => {
   return { endpoint, accessKey };
 };
 
-module.exports = { isAccessKey, parseConnectionString, signRequest };
+module.exports = { isAccessKey, signRequest, parseConnectionString };

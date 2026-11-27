@@ -15,6 +15,49 @@ const {
 const sandboxRateLimitWindowMilliseconds = 10_000;
 const sandboxRateLimitMessage = 'too many emails per second';
 
+const withAttempts = (error, attempts) => {
+  if (error instanceof MailtrapTimeoutError) {
+    return new MailtrapTimeoutError(`Mailtrap API request timed out after ${error.timeout} ms.`, {
+      timeout: error.timeout,
+      attempts,
+    });
+  }
+  if (error instanceof MailtrapApiError) {
+    return new MailtrapApiError(error.message, {
+      statusCode: error.statusCode,
+      retryAfterMilliseconds: error.retryAfterMilliseconds,
+      attempts,
+    });
+  }
+  return Object.assign(error, { attempts });
+};
+
+const inferSandboxRetryAfter = (message, statusCode, sandbox) => {
+  if (sandbox && statusCode === 429 && message.toLowerCase().includes(sandboxRateLimitMessage)) {
+    return sandboxRateLimitWindowMilliseconds;
+  }
+  return undefined;
+};
+
+const parseErrorMessage = (text, statusCode) => {
+  try {
+    const errorBody = JSON.parse(text);
+    if (typeof errorBody.message === 'string' && errorBody.message !== '') {
+      return truncateErrorText(errorBody.message);
+    }
+    if (Array.isArray(errorBody.errors) && errorBody.errors.length > 0) {
+      return truncateErrorText(errorBody.errors.join('; '));
+    }
+  } catch {
+    // Ignore if JSON parsing fails, as the body may be non-JSON.
+  }
+
+  return truncateErrorText(text) || `HTTP ${statusCode}`;
+};
+
+const invalidJson = (error) =>
+  new SyntaxError(`Invalid JSON response from Mailtrap API: ${error.message}.`, { cause: error });
+
 // Mailtrap API error class for API-specific failures.
 class MailtrapApiError extends ProviderApiError {
   // Creates a Mailtrap API error.
@@ -59,49 +102,6 @@ class MailtrapResponseError extends ProviderApiError {
     this.name = 'MailtrapResponseError';
   }
 }
-
-const withAttempts = (error, attempts) => {
-  if (error instanceof MailtrapTimeoutError) {
-    return new MailtrapTimeoutError(`Mailtrap API request timed out after ${error.timeout} ms.`, {
-      timeout: error.timeout,
-      attempts,
-    });
-  }
-  if (error instanceof MailtrapApiError) {
-    return new MailtrapApiError(error.message, {
-      statusCode: error.statusCode,
-      retryAfterMilliseconds: error.retryAfterMilliseconds,
-      attempts,
-    });
-  }
-  return Object.assign(error, { attempts });
-};
-
-const inferSandboxRetryAfter = (message, statusCode, sandbox) => {
-  if (sandbox && statusCode === 429 && message.toLowerCase().includes(sandboxRateLimitMessage)) {
-    return sandboxRateLimitWindowMilliseconds;
-  }
-  return undefined;
-};
-
-const parseErrorMessage = (text, statusCode) => {
-  try {
-    const errorBody = JSON.parse(text);
-    if (typeof errorBody.message === 'string' && errorBody.message !== '') {
-      return truncateErrorText(errorBody.message);
-    }
-    if (Array.isArray(errorBody.errors) && errorBody.errors.length > 0) {
-      return truncateErrorText(errorBody.errors.join('; '));
-    }
-  } catch {
-    // Ignore if JSON parsing fails, as the body may be non-JSON.
-  }
-
-  return truncateErrorText(text) || `HTTP ${statusCode}`;
-};
-
-const invalidJson = (error) =>
-  new SyntaxError(`Invalid JSON response from Mailtrap API: ${error.message}.`, { cause: error });
 
 // HTTP client wrapper for Mailtrap API requests.
 class MailtrapHttpClient {

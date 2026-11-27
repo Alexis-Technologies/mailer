@@ -41,4 +41,4 @@ const callListener = (log, what, code, call) => {
   }
 };
 
-module.exports = { callListener, describeThrown, warnProcess, warnThrown };
+module.exports = { warnProcess, describeThrown, warnThrown, callListener };

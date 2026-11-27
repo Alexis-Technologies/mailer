@@ -8,4 +8,4 @@ const { fromPath } = require('./path.js');
 const { fromStream } = require('./stream.js');
 const { fromUrl, isPublicUrl } = require('./url.js');
 
-module.exports = { fromDataUri, fromPath, fromStream, fromUrl, inlineDataUrls, isPublicUrl };
+module.exports = { fromDataUri, inlineDataUrls, fromPath, fromStream, fromUrl, isPublicUrl };

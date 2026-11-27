@@ -29,6 +29,28 @@ const { checkOptionalFunction } = require('../internal/options.js');
 const HOOK_FAILED = 'MAILER_HOOK_FAILED';
 const HOOKS = ['beforeSend', 'beforeSendRaw', 'afterSend', 'onRetry', 'onError'];
 
+// What a hook may hand on in place of the message: one of `createMessage`
+// or of `createChannelMessage` for beforeSend, which the converters of the
+// providers rely on to have checked its fields, and a raw message with its
+// envelope for beforeSendRaw.
+const isShaped = (name, value) => {
+  if (value === null || typeof value !== 'object') return false;
+  if (name === 'beforeSendRaw') {
+    return typeof value.envelope === 'object' && value.envelope !== null;
+  }
+  if (isChannelMessage(value)) return true;
+  return typeof value.sender?.address === 'string' && Array.isArray(value.recipients);
+};
+
+const warnRetryHook = (log, error) =>
+  warnThrown(log, 'The onRetry hook of HooksTransport', error, HOOK_FAILED);
+
+const abandonedError = () =>
+  new DOMException(
+    'The batch was left before the message was answered; it may have been sent.',
+    'AbortError',
+  );
+
 // A transport that calls the hooks of the application around each send of
 // the one it wraps.
 class HooksTransport {
@@ -211,27 +233,5 @@ class HooksTransport {
     }
   }
 }
-
-// What a hook may hand on in place of the message: one of `createMessage`
-// or of `createChannelMessage` for beforeSend, which the converters of the
-// providers rely on to have checked its fields, and a raw message with its
-// envelope for beforeSendRaw.
-const isShaped = (name, value) => {
-  if (value === null || typeof value !== 'object') return false;
-  if (name === 'beforeSendRaw') {
-    return typeof value.envelope === 'object' && value.envelope !== null;
-  }
-  if (isChannelMessage(value)) return true;
-  return typeof value.sender?.address === 'string' && Array.isArray(value.recipients);
-};
-
-const warnRetryHook = (log, error) =>
-  warnThrown(log, 'The onRetry hook of HooksTransport', error, HOOK_FAILED);
-
-const abandonedError = () =>
-  new DOMException(
-    'The batch was left before the message was answered; it may have been sent.',
-    'AbortError',
-  );
 
 module.exports = { HooksTransport };

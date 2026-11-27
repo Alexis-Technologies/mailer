@@ -5,13 +5,13 @@ const { MailerTypeError } = require('../core/errors.js');
 const { checkRequestOptions } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
+// An AWS region, such as us-east-1, eu-central-1 or us-gov-west-1.
+const AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
+
 // Creates a resolved SES configuration with default values applied.
 //
 // This function takes a partial SES configuration and fills in default values
 // for all optional fields, ensuring the transport has all necessary configuration.
-// An AWS region, such as us-east-1, eu-central-1 or us-gov-west-1.
-const AWS_REGION = /^[a-z]{2}(?:-[a-z]+)+-\d+$/;
-
 const createSesConfig = (config) => {
   checkValidateSsl(config.validateSsl);
   const resolved = {

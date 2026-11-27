@@ -11,15 +11,15 @@ const { createMemoryQueue } = require('./memory-queue.js');
 const { parseJob } = require('./parse.js');
 
 module.exports = {
+  QueueLeaseLostError,
+  createPollingDriver,
+  QueueError,
+  createJobHandler,
   CHANNEL_JOB_VERSION,
   EMAIL_JOB_NAME,
   EMAIL_JOB_VERSION,
-  QueueError,
-  QueueLeaseLostError,
-  createJobHandler,
+  prepareJob,
   createQueue,
   createMemoryQueue,
-  createPollingDriver,
   parseJob,
-  prepareJob,
 };

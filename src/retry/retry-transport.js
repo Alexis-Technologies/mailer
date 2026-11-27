@@ -13,6 +13,50 @@ const { computeBackoff, isReceiptError, retryAfterOf } = require('../internal/ba
 const { isProgrammerError, receiptOfThrown } = require('../internal/thrown.js');
 const { callListener } = require('../internal/callback.js');
 
+// Creates a retrying transport around another transport.
+const createRetryTransport = (baseTransport, config = {}) => {
+  return new RetryTransport(baseTransport, config);
+};
+
+// The next read of an iterator, a rejection when next() throws.
+const nextOf = (iterator) => {
+  try {
+    return Promise.resolve(iterator.next());
+  } catch (error) {
+    return Promise.reject(error);
+  }
+};
+
+const raceWithAbort = (promise, signal) => {
+  if (signal.aborted) return Promise.reject(abortReason(signal));
+
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      cleanup();
+      reject(abortReason(signal));
+    };
+    const cleanup = () => {
+      signal.removeEventListener('abort', abort);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(
+      // oxlint-disable-next-line promise/always-return -- upstream
+      (value) => {
+        cleanup();
+        resolve(value);
+      },
+      (error) => {
+        cleanup();
+        reject(error);
+      },
+    );
+  });
+};
+
+const toReceiptError = (value) => {
+  return isReceiptError(value) ? value : undefined;
+};
+
 // Transport decorator that retries transient delivery failures.
 class RetryTransport {
   id;
@@ -290,11 +334,6 @@ class RetryTransport {
   }
 }
 
-// Creates a retrying transport around another transport.
-const createRetryTransport = (baseTransport, config = {}) => {
-  return new RetryTransport(baseTransport, config);
-};
-
 // The state of one sendMany() of the retry decorator.  Messages are read and
 // sent up to `maxConcurrent` at a time, and a slot freed by a later message
 // is refilled while an earlier one is still out; a send that finishes waits
@@ -436,43 +475,4 @@ class SendManyRun {
   }
 }
 
-// The next read of an iterator, a rejection when next() throws.
-const nextOf = (iterator) => {
-  try {
-    return Promise.resolve(iterator.next());
-  } catch (error) {
-    return Promise.reject(error);
-  }
-};
-
-const raceWithAbort = (promise, signal) => {
-  if (signal.aborted) return Promise.reject(abortReason(signal));
-
-  return new Promise((resolve, reject) => {
-    const abort = () => {
-      cleanup();
-      reject(abortReason(signal));
-    };
-    const cleanup = () => {
-      signal.removeEventListener('abort', abort);
-    };
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(
-      // oxlint-disable-next-line promise/always-return -- upstream
-      (value) => {
-        cleanup();
-        resolve(value);
-      },
-      (error) => {
-        cleanup();
-        reject(error);
-      },
-    );
-  });
-};
-
-const toReceiptError = (value) => {
-  return isReceiptError(value) ? value : undefined;
-};
-
-module.exports = { RetryTransport, createRetryTransport };
+module.exports = { createRetryTransport, RetryTransport };

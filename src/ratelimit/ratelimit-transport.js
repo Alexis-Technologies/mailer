@@ -20,6 +20,10 @@ const { abortReason, sleep, timerMs } = require('../internal/sleep.js');
 const { createRateLimitConfig } = require('./config.js');
 const { untilAborted } = require('../internal/until-aborted.js');
 
+// What a send waiting for tokens rejects with when the transport is disposed of.
+const disposedError = () =>
+  new DOMException('The rate limit transport was disposed of.', 'AbortError');
+
 // A transport that sends through the one it wraps at most `limit` messages
 // every `intervalMs`, with bursts up to `burst`, a bucket per `key`.
 class RateLimitTransport {
@@ -325,9 +329,5 @@ class RateLimitTransport {
     }
   }
 }
-
-// What a send waiting for tokens rejects with when the transport is disposed of.
-const disposedError = () =>
-  new DOMException('The rate limit transport was disposed of.', 'AbortError');
 
 module.exports = { RateLimitTransport };

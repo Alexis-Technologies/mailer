@@ -5,36 +5,6 @@
 
 const { iteratorOf } = require('./iterate.js');
 
-// A first-in first-out queue whose `shift` takes constant time.
-class Fifo {
-  #items = [];
-  #head = 0;
-
-  get size() {
-    return this.#items.length - this.#head;
-  }
-
-  push(item) {
-    this.#items.push(item);
-  }
-
-  peek() {
-    return this.#items[this.#head];
-  }
-
-  shift() {
-    const item = this.#items[this.#head];
-    this.#items[this.#head] = undefined;
-    this.#head++;
-    // The consumed half is dropped once it is the larger part.
-    if (this.#head > 1024 && this.#head * 2 > this.#items.length) {
-      this.#items = this.#items.slice(this.#head);
-      this.#head = 0;
-    }
-    return item;
-  }
-}
-
 // The most answers in place a run holds while the messages handed to the
 // wrapped transport before them wait for their receipts: past it, the run
 // ends, so that a circuit open over an endless input is not read ahead
@@ -144,4 +114,34 @@ const sendRun = async function* (transport, run, options, gate) {
   }
 };
 
-module.exports = { Fifo, gatedSendMany };
+// A first-in first-out queue whose `shift` takes constant time.
+class Fifo {
+  #items = [];
+  #head = 0;
+
+  get size() {
+    return this.#items.length - this.#head;
+  }
+
+  push(item) {
+    this.#items.push(item);
+  }
+
+  peek() {
+    return this.#items[this.#head];
+  }
+
+  shift() {
+    const item = this.#items[this.#head];
+    this.#items[this.#head] = undefined;
+    this.#head++;
+    // The consumed half is dropped once it is the larger part.
+    if (this.#head > 1024 && this.#head * 2 > this.#items.length) {
+      this.#items = this.#items.slice(this.#head);
+      this.#head = 0;
+    }
+    return item;
+  }
+}
+
+module.exports = { gatedSendMany, Fifo };

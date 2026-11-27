@@ -4,26 +4,9 @@
 const { isEmailAddress } = require('./address.js');
 const { iterateAttachmentContent } = require('./attachment.js');
 
-// Invalid raw-message metadata or wire structure. @since 0.6.0
-class RawMessageValidationError extends TypeError {
-  // The invalid message field.
-  field;
-  // Zero-based byte offset, when the error refers to content.
-  byteOffset;
-  // One-based line number, when the error refers to content.
-  lineNumber;
-
-  // Creates a raw-message validation error.  Its fields are its options, as
-  // of every error class of mailer, where upstream took them as positional
-  // arguments.
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'RawMessageValidationError';
-    this.field = options.field;
-    this.byteOffset = options.byteOffset;
-    this.lineNumber = options.lineNumber;
-  }
-}
+const RAW_WINDOW_BYTES = 32768;
+// Bytes after which the traversal lets the event loop run.
+const RAW_YIELD_BYTES = 1024 * 1024;
 
 // Snapshots metadata and observes promised bytes before any asynchronous work.
 const areEmailAddresses = (addresses) => {
@@ -123,10 +106,6 @@ const iterateRawMessage = async function* (plan, options = {}) {
   }
 };
 
-const RAW_WINDOW_BYTES = 32768;
-// Bytes after which the traversal lets the event loop run.
-const RAW_YIELD_BYTES = 1024 * 1024;
-
 const rawError = (message, offset, line, field = 'content') =>
   new RawMessageValidationError(message, { field, byteOffset: offset, lineNumber: line });
 
@@ -196,9 +175,30 @@ const analyzeRawMessage = async (plan, signal, onProgress) => {
   return result;
 };
 
+// Invalid raw-message metadata or wire structure. @since 0.6.0
+class RawMessageValidationError extends TypeError {
+  // The invalid message field.
+  field;
+  // Zero-based byte offset, when the error refers to content.
+  byteOffset;
+  // One-based line number, when the error refers to content.
+  lineNumber;
+
+  // Creates a raw-message validation error.  Its fields are its options, as
+  // of every error class of mailer, where upstream took them as positional
+  // arguments.
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'RawMessageValidationError';
+    this.field = options.field;
+    this.byteOffset = options.byteOffset;
+    this.lineNumber = options.lineNumber;
+  }
+}
+
 module.exports = {
-  RawMessageValidationError,
   createRawMessagePlan,
   iterateRawMessage,
   analyzeRawMessage,
+  RawMessageValidationError,
 };

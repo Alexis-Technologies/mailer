@@ -42,17 +42,40 @@ const STATUSES = new Map([
   ['payload', 400],
 ]);
 
-// A request a verifier refused: `reason` says why, and `statusCode` what to
-// answer the provider with.
-class WebhookVerificationError extends Error {
-  constructor(message, options = {}) {
-    const { reason, statusCode } = options;
-    super(message, options);
-    this.name = 'WebhookVerificationError';
-    this.reason = reason;
-    this.statusCode = statusCode ?? STATUSES.get(reason) ?? 401;
-  }
-}
+// A provider that signs no time leaves no window to hold a request to, so an
+// option of one would be taken and never read.
+const UNTIMED = ['toleranceMs', 'now'];
+
+// A provider that signs no id keeps none, so an option of a store would be
+// taken and never read.
+const STORELESS = ['replayStore', 'leaseMs'];
+
+// The calls to a store go out a window at a time, so that a batch of a
+// thousand events waits for a few round trips rather than a thousand.
+const STORE_WINDOW = 64;
+
+// A key of this process: the digests of two secrets compare in a time that
+// tells nothing of their length, as the secrets themselves would.
+const COMPARE_KEY = randomBytes(32);
+
+const OPTIONAL_FIELDS = [
+  'messageId',
+  'rfcMessageId',
+  'recipient',
+  'occurredAt',
+  'bounce',
+  'reason',
+  'url',
+];
+
+const SES_BOUNCE_KINDS = new Map([
+  ['Permanent', 'hard'],
+  ['Transient', 'soft'],
+]);
+
+const METADATA_HEADER = /^x-metadata-(.+)$/i;
+
+const NUMBERED_TAG = /^tag(\d+)$/;
 
 // Makes a store of the ids of the requests taken, in this process: an id is
 // `pending` for the lease of the request that reserved it, under its token,
@@ -204,12 +227,6 @@ const observed = (common, provider, verify) => {
   };
 };
 
-// Resolves the options of a verifier of a provider that signs neither a time
-// nor an id: its credentials stand for a request, and nothing is kept of it.
-// A provider that signs no time leaves no window to hold a request to, so an
-// option of one would be taken and never read.
-const UNTIMED = ['toleranceMs', 'now'];
-
 // Resolves the options of a verifier whose provider signs no time: an id is
 // kept a day and an hour, and `toleranceMs` or `now` is refused.
 const resolveUntimedOptions = (options) => {
@@ -223,10 +240,8 @@ const resolveUntimedOptions = (options) => {
   return resolveCommonOptions(options, DAY_REPLAY_TTL_MS);
 };
 
-// A provider that signs no id keeps none, so an option of a store would be
-// taken and never read.
-const STORELESS = ['replayStore', 'leaseMs'];
-
+// Resolves the options of a verifier of a provider that signs neither a time
+// nor an id: its credentials stand for a request, and nothing is kept of it.
 const resolveCredentialOptions = (options) => {
   for (const name of STORELESS) {
     if (options[name] !== undefined) {
@@ -248,10 +263,6 @@ const storeKeyOf = (key) => {
   return `${key.slice(0, colon + 1)}${digest}`;
 };
 
-// The calls to a store go out a window at a time, so that a batch of a
-// thousand events waits for a few round trips rather than a thousand.
-const STORE_WINDOW = 64;
-
 // Calls `call` for each key and its index, a window of them at a time, and
 // settles every call of a window before the next.
 const callEach = async (keys, call) => {
@@ -269,81 +280,6 @@ const callEach = async (keys, call) => {
   }
   return { succeeded, failure };
 };
-
-// The events of a verified request, whose ids stay reserved in the replay
-// store until the application commits them, or releases them so that the
-// provider's next delivery is taken again.  A lease that runs out releases
-// them too.
-class WebhookDelivery {
-  events = [];
-  #store;
-  #ttlMs;
-  // The token the ids were reserved under, which a commit and a release give.
-  #token;
-  // The reserved ids, each with the number of its events not committed.
-  #left = new Map();
-  #keyOf = new WeakMap();
-
-  constructor(fields, store, ttlMs, token) {
-    const names = Object.keys(fields);
-    for (let i = 0; i < names.length; i++) {
-      const name = names[i];
-      this[name] = fields[name];
-    }
-    this.#store = store;
-    this.#ttlMs = ttlMs;
-    this.#token = token;
-  }
-
-  add(key, events) {
-    for (const event of events) this.events.push(event);
-    if (this.#store === null) return;
-    this.#left.set(key, events.length);
-    for (const event of events) this.#keyOf.set(event, key);
-  }
-
-  get reserved() {
-    return this.#left.size;
-  }
-
-  // Keeps the ids of the events handled as taken, so that the provider's
-  // next delivery of them is a replay: of every event of the request, or of
-  // those given.  An id that several events share is kept once all of them
-  // are committed.
-  async commit(events) {
-    if (this.#store === null) return;
-    const keys = [];
-    if (events === undefined) {
-      for (const key of this.#left.keys()) keys.push(key);
-    } else {
-      for (const event of events) {
-        const key = this.#keyOf.get(event);
-        const left = key === undefined ? undefined : this.#left.get(key);
-        if (left === undefined) continue;
-        this.#keyOf.delete(event);
-        if (left > 1) this.#left.set(key, left - 1);
-        else keys.push(key);
-      }
-    }
-    await this.#settle(keys, (key) => this.#store.commit(key, this.#ttlMs, this.#token));
-  }
-
-  // Frees the ids of the events not committed, so that the provider's next
-  // delivery of them is taken: call it when handling the events failed.
-  async release() {
-    if (this.#store === null) return;
-    const keys = [];
-    for (const key of this.#left.keys()) keys.push(key);
-    await this.#settle(keys, (key) => this.#store.release(key, this.#token));
-  }
-
-  // A key whose call failed stays, to be committed or released again.
-  async #settle(keys, call) {
-    const { succeeded, failure } = await callEach(keys, call);
-    for (const key of succeeded) this.#left.delete(key);
-    if (failure !== null) throw failure.error;
-  }
-}
 
 // Reserves the ids of the records of a verified request and makes the
 // delivery of the events of those that are new.  A record whose id was taken
@@ -483,9 +419,6 @@ const checkSignedSeconds = (value, common, label) => {
 // Compares two digests in constant time; a length apart is unequal.
 const equalBytes = (a, b) => a.length === b.length && timingSafeEqual(a, b);
 
-// A key of this process: the digests of two secrets compare in a time that
-// tells nothing of their length, as the secrets themselves would.
-const COMPARE_KEY = randomBytes(32);
 const digestOf = (bytes) => createHmac('sha256', COMPARE_KEY).update(bytes).digest();
 
 // Compares a secret given with the one expected, in constant time whatever
@@ -530,16 +463,6 @@ const dateOf = (value) => {
   else if (typeof value === 'string' && value !== '') date = new Date(value);
   return date !== null && Number.isFinite(date.getTime()) ? date : undefined;
 };
-
-const OPTIONAL_FIELDS = [
-  'messageId',
-  'rfcMessageId',
-  'recipient',
-  'occurredAt',
-  'bounce',
-  'reason',
-  'url',
-];
 
 // An address with its domain in lower case, as a domain has no case: the
 // same recipient reads the same in the events of every provider, for a list
@@ -639,11 +562,6 @@ const stringsOf = (list) => {
 const stringListOf = (value) =>
   typeof value === 'string' && value !== '' ? [value] : stringsOf(value);
 
-const SES_BOUNCE_KINDS = new Map([
-  ['Permanent', 'hard'],
-  ['Transient', 'soft'],
-]);
-
 // How a bounce of one of the types of SES went, which Resend passes on too.
 const bounceKindOf = (type) => SES_BOUNCE_KINDS.get(type) ?? 'undetermined';
 
@@ -675,8 +593,6 @@ const headerValueOf = (headers, name) => {
   }
   return undefined;
 };
-
-const METADATA_HEADER = /^x-metadata-(.+)$/i;
 
 // The metadata the transports send as `X-Metadata-<key>` header fields, from
 // the headers an event carries: a record, or a list of `{ name | key, value }`.
@@ -722,8 +638,6 @@ const tokenCheckOf = (options, label) => {
   };
 };
 
-const NUMBERED_TAG = /^tag(\d+)$/;
-
 // The tags and metadata of a record of named tags, as the transports send
 // them where a provider has named tags only: `tag1`, `tag2`… hold the tags of
 // the message, in order, and the other names its metadata.
@@ -745,42 +659,129 @@ const splitNamedTags = (named) => {
   return { tags, metadata };
 };
 
+// A request a verifier refused: `reason` says why, and `statusCode` what to
+// answer the provider with.
+class WebhookVerificationError extends Error {
+  constructor(message, options = {}) {
+    const { reason, statusCode } = options;
+    super(message, options);
+    this.name = 'WebhookVerificationError';
+    this.reason = reason;
+    this.statusCode = statusCode ?? STATUSES.get(reason) ?? 401;
+  }
+}
+
+// The events of a verified request, whose ids stay reserved in the replay
+// store until the application commits them, or releases them so that the
+// provider's next delivery is taken again.  A lease that runs out releases
+// them too.
+class WebhookDelivery {
+  events = [];
+  #store;
+  #ttlMs;
+  // The token the ids were reserved under, which a commit and a release give.
+  #token;
+  // The reserved ids, each with the number of its events not committed.
+  #left = new Map();
+  #keyOf = new WeakMap();
+
+  constructor(fields, store, ttlMs, token) {
+    const names = Object.keys(fields);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      this[name] = fields[name];
+    }
+    this.#store = store;
+    this.#ttlMs = ttlMs;
+    this.#token = token;
+  }
+
+  add(key, events) {
+    for (const event of events) this.events.push(event);
+    if (this.#store === null) return;
+    this.#left.set(key, events.length);
+    for (const event of events) this.#keyOf.set(event, key);
+  }
+
+  get reserved() {
+    return this.#left.size;
+  }
+
+  // Keeps the ids of the events handled as taken, so that the provider's
+  // next delivery of them is a replay: of every event of the request, or of
+  // those given.  An id that several events share is kept once all of them
+  // are committed.
+  async commit(events) {
+    if (this.#store === null) return;
+    const keys = [];
+    if (events === undefined) {
+      for (const key of this.#left.keys()) keys.push(key);
+    } else {
+      for (const event of events) {
+        const key = this.#keyOf.get(event);
+        const left = key === undefined ? undefined : this.#left.get(key);
+        if (left === undefined) continue;
+        this.#keyOf.delete(event);
+        if (left > 1) this.#left.set(key, left - 1);
+        else keys.push(key);
+      }
+    }
+    await this.#settle(keys, (key) => this.#store.commit(key, this.#ttlMs, this.#token));
+  }
+
+  // Frees the ids of the events not committed, so that the provider's next
+  // delivery of them is taken: call it when handling the events failed.
+  async release() {
+    if (this.#store === null) return;
+    const keys = [];
+    for (const key of this.#left.keys()) keys.push(key);
+    await this.#settle(keys, (key) => this.#store.release(key, this.#token));
+  }
+
+  // A key whose call failed stays, to be committed or released again.
+  async #settle(keys, call) {
+    const { succeeded, failure } = await callEach(keys, call);
+    for (const key of succeeded) this.#left.delete(key);
+    if (failure !== null) throw failure.error;
+  }
+}
+
 module.exports = {
-  DAY_REPLAY_TTL_MS,
   DEFAULT_TOLERANCE_MS,
-  WebhookDelivery,
-  WebhookVerificationError,
-  basicCredentialsOf,
-  bodyBytesOf,
-  bounceKindOf,
-  checkBasicCredentials,
-  checkBodyHmac,
-  checkHexSignature,
-  checkSignedSeconds,
-  checkTime,
-  claimDelivery,
-  createEvent,
+  DAY_REPLAY_TTL_MS,
   createMemoryReplayStore,
-  dateOf,
+  resolveCommonOptions,
+  observed,
+  resolveUntimedOptions,
+  resolveCredentialOptions,
+  claimDelivery,
   deliveryOf,
+  bodyBytesOf,
+  parseJsonOf,
+  headerOf,
+  checkTime,
+  checkSignedSeconds,
   equalBytes,
   equalSecrets,
-  headerOf,
-  headerValueOf,
   hmacOf,
-  isRecord,
-  jsonRecordOf,
-  metadataFromHeaders,
-  observed,
-  parseJsonOf,
+  checkHexSignature,
   requireSecret,
-  resolveCommonOptions,
-  resolveCredentialOptions,
-  resolveUntimedOptions,
-  splitNamedTags,
-  stringListOf,
+  dateOf,
+  createEvent,
+  isRecord,
   stringOf,
+  checkBodyHmac,
+  basicCredentialsOf,
+  checkBasicCredentials,
   stringRecordOf,
   stringsOf,
+  stringListOf,
+  bounceKindOf,
+  jsonRecordOf,
+  headerValueOf,
+  metadataFromHeaders,
   tokenCheckOf,
+  splitNamedTags,
+  WebhookVerificationError,
+  WebhookDelivery,
 };

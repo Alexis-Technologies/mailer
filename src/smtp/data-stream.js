@@ -7,16 +7,9 @@ const { Buffer } = require('node:buffer');
 const { StringDecoder } = require('node:string_decoder');
 const { timerMs } = require('../internal/sleep.js');
 
-// Races preparation against source inactivity and remote socket termination.
-// Error produced when the connection fails after the end of the message data
-// went out: the server may have accepted the message, so whether it was
-// delivered is unknown, and sending it again may deliver it twice.
-class SmtpDeliveryUnknownError extends Error {
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'SmtpDeliveryUnknownError';
-  }
-}
+const DATA_WINDOW_BYTES = 32768;
+
+const MAX_DATA_REPLY_BYTES = 65536;
 
 // The failure of a connection after the end of the message data went out.
 const deliveryUnknown = (cause) => {
@@ -150,8 +143,6 @@ const writeToSocket = (socket, bytes, owned, progress) => {
   );
 };
 
-const DATA_WINDOW_BYTES = 32768;
-
 // Writes the message from its source, dot-stuffed (RFC 5321 §4.5.2), in
 // windows of at most 32 KiB, checking the size as it grows.
 const writeBody = async (iterator, write, owned, checkSize, progress) => {
@@ -173,8 +164,6 @@ const writeBody = async (iterator, write, owned, checkSize, progress) => {
     }
   }
 };
-
-const MAX_DATA_REPLY_BYTES = 65536;
 
 // Reads the reply to the end of DATA as its bytes arrive, bounded to 64 KiB.
 const createDataReplyReader = (isTerminated, onReply, fail) => {
@@ -281,4 +270,15 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   }
 };
 
-module.exports = { SmtpDeliveryUnknownError, prepareOnSocket, writeMessageData };
+// Races preparation against source inactivity and remote socket termination.
+// Error produced when the connection fails after the end of the message data
+// went out: the server may have accepted the message, so whether it was
+// delivered is unknown, and sending it again may deliver it twice.
+class SmtpDeliveryUnknownError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'SmtpDeliveryUnknownError';
+  }
+}
+
+module.exports = { prepareOnSocket, writeMessageData, SmtpDeliveryUnknownError };

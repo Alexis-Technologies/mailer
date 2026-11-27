@@ -18,6 +18,128 @@ const { PriorityStrategy } = require('./strategies/priority-strategy.js');
 const { SelectorStrategy } = require('./strategies/selector-strategy.js');
 const { isAbortError, isCallerAbort, timerMs } = require('../internal/sleep.js');
 
+// The failures another transport of the channel would meet too: the message
+// itself refused (`validation`, `rejected`), or its recipient, who is no
+// recipient of the channel, opted out, blocked the bot, is outside the 24
+// hours of Meta, is gone from push, or is not on the channel at all (a reason
+// to fall back to another channel, ./fallback of 2.1, not for another
+// provider of this one).
+// A failure of the transport (authentication, rate limit, outage), of what it
+// can express (`unsupported`), or a handset `unreachable`, which another
+// route may reach, fails over.
+const STOP_FAILOVER = new Set([
+  'validation',
+  'rejected',
+  'invalid-recipient',
+  'opted-out',
+  'outside-window',
+  'blocked',
+  'unregistered',
+  'not-on-channel',
+]);
+
+const noop = () => {};
+
+const createAbortError = () => {
+  return new DOMException('The operation was aborted.', 'AbortError');
+};
+
+// Appends the structured errors of a failed receipt, or ones made from its
+// messages, each naming the transport.
+const appendReceiptErrors = (target, receipt, provider) => {
+  if (receipt.errors !== undefined && receipt.errors !== null && receipt.errors.length > 0) {
+    for (const error of receipt.errors) target.push(withReceiptErrorProvider(error, provider));
+    return;
+  }
+  for (const message of receipt.errorMessages) {
+    target.push(
+      createReceiptError(message, {
+        provider: receipt.provider ?? provider,
+        retryable: receipt.retryable,
+      }),
+    );
+  }
+};
+
+const getThrownReceiptErrors = (error, provider) => {
+  const errors = [];
+  if (isReceiptError(error)) errors.push(withReceiptErrorProvider(error, provider));
+  else if (isFailedReceipt(error)) appendReceiptErrors(errors, error, provider);
+  return errors;
+};
+
+// Records what a transport threw: a receipt error or a failed receipt as it
+// is, anything else as an error of its own, and the pool's timeout as a send
+// whose delivery is unknown.
+const recordThrown = (failure, error, transportId) => {
+  const thrownErrors = getThrownReceiptErrors(error, transportId);
+  if (thrownErrors.length > 0) {
+    for (const item of thrownErrors) {
+      failure.errorMessages.push(item.message);
+      failure.errors.push(item);
+    }
+    failure.checkCallerAbort = true;
+    failure.isRejected = hasMessageRejection(thrownErrors);
+    return;
+  }
+  const abortError = isAbortError(error);
+  let errorMessage = 'Transport send timed out.';
+  if (!abortError) errorMessage = error instanceof Error ? error.message : String(error);
+  failure.errorMessages.push(errorMessage);
+  failure.errors.push(
+    createReceiptError(errorMessage, {
+      provider: transportId,
+      category: abortError ? 'timeout' : undefined,
+      retryable: abortError ? false : undefined,
+    }),
+  );
+  failure.checkCallerAbort ||= !abortError;
+  // A send cut short by the pool's timeout may already have been accepted:
+  // switching transports could deliver the message twice.
+  if (abortError) failure.deliveryUnknown = true;
+};
+
+const withReceiptErrorProvider = (error, provider) => {
+  return {
+    message: error.message,
+    code: error.code,
+    category: error.category,
+    retryable: error.retryable,
+    provider: error.provider ?? provider,
+    statusCode: error.statusCode,
+    retryAfterMilliseconds: error.retryAfterMilliseconds,
+    providerDetails: error.providerDetails,
+  };
+};
+
+const isReceiptError = (value) => {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof value.message === 'string' &&
+    typeof value.code === 'string' &&
+    typeof value.retryable === 'boolean' &&
+    typeof value.category === 'string'
+  );
+};
+
+const isFailedReceipt = (value) => {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    value.successful === false &&
+    Array.isArray(value.errorMessages)
+  );
+};
+
+const hasMessageRejection = (errors) => {
+  if (errors === undefined || errors === null) return false;
+  for (const error of errors) {
+    if (STOP_FAILOVER.has(error.category)) return true;
+  }
+  return false;
+};
+
 // Pool transport that combines multiple transports with various load balancing
 // and failover strategies.
 //
@@ -358,127 +480,5 @@ class PoolTransport {
     };
   }
 }
-
-const noop = () => {};
-
-const createAbortError = () => {
-  return new DOMException('The operation was aborted.', 'AbortError');
-};
-
-// Appends the structured errors of a failed receipt, or ones made from its
-// messages, each naming the transport.
-const appendReceiptErrors = (target, receipt, provider) => {
-  if (receipt.errors !== undefined && receipt.errors !== null && receipt.errors.length > 0) {
-    for (const error of receipt.errors) target.push(withReceiptErrorProvider(error, provider));
-    return;
-  }
-  for (const message of receipt.errorMessages) {
-    target.push(
-      createReceiptError(message, {
-        provider: receipt.provider ?? provider,
-        retryable: receipt.retryable,
-      }),
-    );
-  }
-};
-
-const getThrownReceiptErrors = (error, provider) => {
-  const errors = [];
-  if (isReceiptError(error)) errors.push(withReceiptErrorProvider(error, provider));
-  else if (isFailedReceipt(error)) appendReceiptErrors(errors, error, provider);
-  return errors;
-};
-
-// Records what a transport threw: a receipt error or a failed receipt as it
-// is, anything else as an error of its own, and the pool's timeout as a send
-// whose delivery is unknown.
-const recordThrown = (failure, error, transportId) => {
-  const thrownErrors = getThrownReceiptErrors(error, transportId);
-  if (thrownErrors.length > 0) {
-    for (const item of thrownErrors) {
-      failure.errorMessages.push(item.message);
-      failure.errors.push(item);
-    }
-    failure.checkCallerAbort = true;
-    failure.isRejected = hasMessageRejection(thrownErrors);
-    return;
-  }
-  const abortError = isAbortError(error);
-  let errorMessage = 'Transport send timed out.';
-  if (!abortError) errorMessage = error instanceof Error ? error.message : String(error);
-  failure.errorMessages.push(errorMessage);
-  failure.errors.push(
-    createReceiptError(errorMessage, {
-      provider: transportId,
-      category: abortError ? 'timeout' : undefined,
-      retryable: abortError ? false : undefined,
-    }),
-  );
-  failure.checkCallerAbort ||= !abortError;
-  // A send cut short by the pool's timeout may already have been accepted:
-  // switching transports could deliver the message twice.
-  if (abortError) failure.deliveryUnknown = true;
-};
-
-const withReceiptErrorProvider = (error, provider) => {
-  return {
-    message: error.message,
-    code: error.code,
-    category: error.category,
-    retryable: error.retryable,
-    provider: error.provider ?? provider,
-    statusCode: error.statusCode,
-    retryAfterMilliseconds: error.retryAfterMilliseconds,
-    providerDetails: error.providerDetails,
-  };
-};
-
-const isReceiptError = (value) => {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof value.message === 'string' &&
-    typeof value.code === 'string' &&
-    typeof value.retryable === 'boolean' &&
-    typeof value.category === 'string'
-  );
-};
-
-const isFailedReceipt = (value) => {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    value.successful === false &&
-    Array.isArray(value.errorMessages)
-  );
-};
-
-// The failures another transport of the channel would meet too: the message
-// itself refused (`validation`, `rejected`), or its recipient, who is no
-// recipient of the channel, opted out, blocked the bot, is outside the 24
-// hours of Meta, is gone from push, or is not on the channel at all (a reason
-// to fall back to another channel, ./fallback of 2.1, not for another
-// provider of this one).
-// A failure of the transport (authentication, rate limit, outage), of what it
-// can express (`unsupported`), or a handset `unreachable`, which another
-// route may reach, fails over.
-const STOP_FAILOVER = new Set([
-  'validation',
-  'rejected',
-  'invalid-recipient',
-  'opted-out',
-  'outside-window',
-  'blocked',
-  'unregistered',
-  'not-on-channel',
-]);
-
-const hasMessageRejection = (errors) => {
-  if (errors === undefined || errors === null) return false;
-  for (const error of errors) {
-    if (STOP_FAILOVER.has(error.category)) return true;
-  }
-  return false;
-};
 
 module.exports = { PoolTransport };

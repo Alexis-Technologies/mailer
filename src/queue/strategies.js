@@ -7,6 +7,9 @@ const { channelJob } = require('./channel-job.js');
 const { emailJob } = require('./email-job.js');
 const { MailerTypeError } = require('../core/errors.js');
 
+// The latest version of a job this package reads.
+const LATEST_VERSION = channelJob.version;
+
 // The strategy of the input of a job: email unless it names another channel.
 const strategyOfInput = (input) => {
   const { channel } = input;
@@ -26,7 +29,4 @@ const strategyOfData = (data) => {
   return data.v === channelJob.version ? channelJob : undefined;
 };
 
-// The latest version of a job this package reads.
-const LATEST_VERSION = channelJob.version;
-
-module.exports = { LATEST_VERSION, strategyOfData, strategyOfInput };
+module.exports = { LATEST_VERSION, strategyOfInput, strategyOfData };

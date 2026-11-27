@@ -17,4 +17,4 @@ const iteratorOf = (values) =>
     ? values[Symbol.asyncIterator]()
     : values[Symbol.iterator]();
 
-module.exports = { iteratorOf, readItems };
+module.exports = { readItems, iteratorOf };

@@ -9,6 +9,12 @@ const { warnProcess } = require('./warn.js');
 const { createLog } = require('./log.js');
 const { MailerTypeError } = require('../core/errors.js');
 
+// A new token is made this long before the one held ends, so that none is
+// sent as it runs out.
+const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
+// The pause after a refresh that failed while the token held still served.
+const RETRY_PAUSE_MS = 30 * 1000;
+
 // A failure of its own for each caller that waited for one token: the cache
 // gives every caller the one error, and a mark a request puts on it (of
 // unknown delivery, after an earlier attempt of that request) is not another
@@ -19,12 +25,6 @@ const ownFailureOf = (error) => {
   Object.defineProperties(copy, Object.getOwnPropertyDescriptors(error));
   return isUnsentRequestError(error) ? markUnsent(copy) : copy;
 };
-
-// A new token is made this long before the one held ends, so that none is
-// sent as it runs out.
-const DEFAULT_REFRESH_MS = 5 * 60 * 1000;
-// The pause after a refresh that failed while the token held still served.
-const RETRY_PAUSE_MS = 30 * 1000;
 
 // Makes a cache of one token.
 const createTokenCache = (make, options = {}) => {

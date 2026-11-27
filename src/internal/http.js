@@ -12,6 +12,17 @@ const { callListener } = require('./callback.js');
 const { createLog } = require('./log.js');
 const { channels, publish } = require('./diagnostics.js');
 
+// The longest Retry-After a send waits for between two attempts; beyond it the
+// failure is thrown with its delay, for the caller or a queue to schedule.
+const MAX_RETRY_AFTER_WAIT_MS = 30_000;
+// A number of 7 to 15 digits with no + before it, which this layer, knowing no
+// message, cannot tell from the recipient a provider wrote so (a number of an
+// SMS without its +, a chat id of Telegram): redacted in the log of a retry.
+const BARE_NUMBER = /(?<![\d+])\d{7,15}(?!\d)/g;
+// The log of a request made without one: a listener that throws is a process
+// warning.
+const NO_LOG = createLog(undefined, {});
+
 // The delay before retry `attempt` (from 0): one second, doubled each time.
 const exponentialDelayMs = (attempt) => 1000 * 2 ** attempt;
 
@@ -31,17 +42,6 @@ const isRetryableStatus = (statusCode) =>
 // one with a status, only as isRetryableStatus() says.
 const isRetryableFailure = (error) =>
   error.statusCode === undefined || isRetryableStatus(error.statusCode);
-
-// The longest Retry-After a send waits for between two attempts; beyond it the
-// failure is thrown with its delay, for the caller or a queue to schedule.
-const MAX_RETRY_AFTER_WAIT_MS = 30_000;
-// A number of 7 to 15 digits with no + before it, which this layer, knowing no
-// message, cannot tell from the recipient a provider wrote so (a number of an
-// SMS without its +, a chat id of Telegram): redacted in the log of a retry.
-const BARE_NUMBER = /(?<![\d+])\d{7,15}(?!\d)/g;
-// The log of a request made without one: a listener that throws is a process
-// warning.
-const NO_LOG = createLog(undefined, {});
 
 // `onRetry` hears a retry and decides nothing: what it throws is told, and the
 // retry goes on.
@@ -205,11 +205,11 @@ const requestWithRetry = async (request) => {
 
 module.exports = {
   abortReason,
-  exponentialDelayMs,
   isAbortError,
-  isRetryableFailure,
-  isRetryableStatus,
-  jitteredDelayMs,
-  requestWithRetry,
   sleep,
+  exponentialDelayMs,
+  jitteredDelayMs,
+  isRetryableStatus,
+  isRetryableFailure,
+  requestWithRetry,
 };

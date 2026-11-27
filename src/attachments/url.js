@@ -161,4 +161,4 @@ const fromUrl = async (input, options = {}) => {
   }
 };
 
-module.exports = { fromUrl, isPublicUrl };
+module.exports = { isPublicUrl, fromUrl };

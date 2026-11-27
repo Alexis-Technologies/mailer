@@ -79,4 +79,4 @@ const createViberClient = (config) => {
   };
 };
 
-module.exports = { classifyStatus, createViberClient, parse };
+module.exports = { classifyStatus, parse, createViberClient };

@@ -18,10 +18,13 @@ const { createTemplateRenderer } = require('./renderer.js');
 module.exports = {
   createCssInliner,
   createEjsEngine,
+  TemplateLoadError,
+  TemplateNotFoundError,
+  TemplateRenderError,
   createEtaEngine,
-  createFileLoader,
   createHandlebarsEngine,
   createLiquidEngine,
+  createFileLoader,
   createMemoryLoader,
   createMjmlEngine,
   createMustacheEngine,
@@ -29,7 +32,4 @@ module.exports = {
   createPugEngine,
   createReactEmailEngine,
   createTemplateRenderer,
-  TemplateLoadError,
-  TemplateNotFoundError,
-  TemplateRenderError,
 };

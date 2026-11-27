@@ -19,4 +19,4 @@ const refuseScheduledAt = (message, provider) => {
   }
 };
 
-module.exports = { refuseScheduledAt, schedulingRefusal };
+module.exports = { schedulingRefusal, refuseScheduledAt };

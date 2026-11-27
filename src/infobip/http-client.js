@@ -104,4 +104,4 @@ const createInfobipClient = (config) => {
   };
 };
 
-module.exports = { classifyStatus, createInfobipClient, isFailedStatus };
+module.exports = { isFailedStatus, classifyStatus, createInfobipClient };

@@ -28,4 +28,4 @@ const storeBytes = (content, counter, config, what) => {
 // The bytes a job keeps in base64.
 const bytesOf = (data) => new Uint8Array(Buffer.from(data, 'base64'));
 
-module.exports = { bytesOf, isContent, isObject, isText, storeBytes };
+module.exports = { isContent, isObject, isText, storeBytes, bytesOf };

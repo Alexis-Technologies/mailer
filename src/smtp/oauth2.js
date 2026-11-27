@@ -5,15 +5,20 @@ const { MailerTypeError } = require('../core/errors.js');
 const { isLoopbackHost } = require('../internal/loopback.js');
 const { readText } = require('../internal/body.js');
 
-// An error thrown when SMTP authentication fails, including OAuth 2.0 token
-// acquisition and SASL exchange failures.
-class SmtpAuthError extends Error {
-  // Creates a new SmtpAuthError.
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'SmtpAuthError';
-  }
-}
+// The number of milliseconds before a cached access token's expiry at which it
+// is considered stale and eligible for refresh.
+const REFRESH_SAFETY_MARGIN_MS = 60_000;
+
+// The default access token lifetime (in seconds) assumed when the token
+// endpoint omits `expires_in`.
+const DEFAULT_EXPIRES_IN_SECONDS = 3600;
+
+// How long to wait for the token endpoint before aborting the request, so a
+// stalled endpoint cannot block authentication indefinitely.
+const TOKEN_REQUEST_TIMEOUT_MS = 60_000;
+
+// Maximum number of response-body characters to include in error messages.
+const MAX_ERROR_BODY_LENGTH = 500;
 
 // Encodes a string as Base64 in a cross-runtime, UTF-8-safe manner.
 //
@@ -98,21 +103,6 @@ const assertSecureTokenEndpoint = (endpoint) => {
   );
 };
 
-// The number of milliseconds before a cached access token's expiry at which it
-// is considered stale and eligible for refresh.
-const REFRESH_SAFETY_MARGIN_MS = 60_000;
-
-// The default access token lifetime (in seconds) assumed when the token
-// endpoint omits `expires_in`.
-const DEFAULT_EXPIRES_IN_SECONDS = 3600;
-
-// How long to wait for the token endpoint before aborting the request, so a
-// stalled endpoint cannot block authentication indefinitely.
-const TOKEN_REQUEST_TIMEOUT_MS = 60_000;
-
-// Maximum number of response-body characters to include in error messages.
-const MAX_ERROR_BODY_LENGTH = 500;
-
 // Truncates a token-endpoint response body so an oversized payload (e.g. a
 // large proxy/CDN error page) does not bloat error messages and logs.
 const truncateErrorBody = (text) => {
@@ -154,6 +144,49 @@ const abortable = (promise, signal) => {
     );
   });
 };
+
+// Reads the access token and its lifetime from the answer of a token endpoint.
+const readTokenResponse = (response, text) => {
+  const safeText = truncateErrorBody(text);
+  if (!response.ok) {
+    throw new SmtpAuthError(
+      `OAuth 2.0 token endpoint responded with HTTP ${response.status}: ${safeText}`,
+    );
+  }
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new SmtpAuthError(`OAuth 2.0 token endpoint returned a non-JSON response: ${safeText}`);
+  }
+  if (typeof json !== 'object' || json === null || typeof json.access_token !== 'string') {
+    throw new SmtpAuthError(
+      `OAuth 2.0 token endpoint response did not include an access_token: ${safeText}`,
+    );
+  }
+  return { accessToken: json.access_token, expiresInSeconds: readExpiresIn(json.expires_in) };
+};
+
+// Accepts `expires_in` only as a finite, non-negative number of seconds.  Some
+// providers send it as a numeric string; `Number()` (unlike `parseInt`)
+// rejects partial parses like "100abc".  Negative, NaN, and Infinity values
+// fall back to the default lifetime.
+const readExpiresIn = (value) => {
+  let seconds = NaN;
+  if (typeof value === 'number') seconds = value;
+  else if (typeof value === 'string' && value.trim() !== '') seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_EXPIRES_IN_SECONDS;
+};
+
+// An error thrown when SMTP authentication fails, including OAuth 2.0 token
+// acquisition and SASL exchange failures.
+class SmtpAuthError extends Error {
+  // Creates a new SmtpAuthError.
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'SmtpAuthError';
+  }
+}
 
 // Acquires and caches OAuth 2.0 access tokens for SMTP authentication.
 //
@@ -282,43 +315,10 @@ class OAuth2TokenManager {
   }
 }
 
-// Reads the access token and its lifetime from the answer of a token endpoint.
-const readTokenResponse = (response, text) => {
-  const safeText = truncateErrorBody(text);
-  if (!response.ok) {
-    throw new SmtpAuthError(
-      `OAuth 2.0 token endpoint responded with HTTP ${response.status}: ${safeText}`,
-    );
-  }
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new SmtpAuthError(`OAuth 2.0 token endpoint returned a non-JSON response: ${safeText}`);
-  }
-  if (typeof json !== 'object' || json === null || typeof json.access_token !== 'string') {
-    throw new SmtpAuthError(
-      `OAuth 2.0 token endpoint response did not include an access_token: ${safeText}`,
-    );
-  }
-  return { accessToken: json.access_token, expiresInSeconds: readExpiresIn(json.expires_in) };
-};
-
-// Accepts `expires_in` only as a finite, non-negative number of seconds.  Some
-// providers send it as a numeric string; `Number()` (unlike `parseInt`)
-// rejects partial parses like "100abc".  Negative, NaN, and Infinity values
-// fall back to the default lifetime.
-const readExpiresIn = (value) => {
-  let seconds = NaN;
-  if (typeof value === 'number') seconds = value;
-  else if (typeof value === 'string' && value.trim() !== '') seconds = Number(value);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds : DEFAULT_EXPIRES_IN_SECONDS;
-};
-
 module.exports = {
-  SmtpAuthError,
   formatXoauth2,
   formatOauthbearer,
   selectOAuth2Mechanism,
+  SmtpAuthError,
   OAuth2TokenManager,
 };

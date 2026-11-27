@@ -48,4 +48,4 @@ const rawMessageText = (bytes, label) => {
   }
 };
 
-module.exports = { rawMessageFailure, rawMessageText, readRawMessage };
+module.exports = { readRawMessage, rawMessageFailure, rawMessageText };

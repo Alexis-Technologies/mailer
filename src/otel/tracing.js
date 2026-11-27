@@ -1,14 +1,15 @@
 // Ported from upyo v0.7.0 (packages/opentelemetry/src/tracing.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
+const { messageOf } = require('../internal/decorator.js');
+const { EmailAttributeExtractor } = require('./attributes.js');
+const metadata = require('../version.js');
+
 // SpanKind.CLIENT and SpanStatusCode.OK and ERROR of the OpenTelemetry API:
 // the providers are passed in, and @opentelemetry/api is never required.
 const SPAN_KIND_CLIENT = 2;
 const SPAN_STATUS_OK = 1;
 const SPAN_STATUS_ERROR = 2;
-const { messageOf } = require('../internal/decorator.js');
-const { EmailAttributeExtractor } = require('./attributes.js');
-const metadata = require('../version.js');
 
 // The stack of an error for the `exception.stacktrace` of the semantic
 // conventions, with its message described as the status and the events

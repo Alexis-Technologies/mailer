@@ -4,19 +4,6 @@
 const { domainToASCII } = require('node:url');
 const { MailerTypeError } = require('../../core/errors.js');
 
-// Validates the runtime body-mode option without changing config identity.
-const validateDkimBodyMode = (config) => {
-  if (
-    config?.bodyMode !== undefined &&
-    config.bodyMode !== 'buffered' &&
-    config.bodyMode !== 'streaming'
-  ) {
-    throw new MailerTypeError('Expected DKIM bodyMode to be buffered or streaming.', {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-};
-
 // The tags that go into the DKIM-Signature field as they are.  A domain or a
 // selector is dot-separated labels of letters, digits and hyphens (RFC 6376
 // §3.5, sub-domain of RFC 5321), in A-labels once converted, since RFC 8616
@@ -39,6 +26,50 @@ const CANONICALIZATIONS = new Set([
 // line break and all, went into the DKIM-Signature field as given.
 // oxlint-disable-next-line no-control-regex -- the controls are what it finds
 const URL_PARSER_UNSAFE = /[/\\?#%\x00-\x20\x7f]/;
+
+// Default header fields to sign if not specified: those a reader trusts or a
+// client renders, present or not, since a field absent when signed cannot be
+// added afterwards without breaking the signature.  The two of one-click
+// unsubscription are among them, as RFC 8058 §4 asks.  From, Reply-To and
+// Subject are listed once more than they can appear, so that a second
+// instance cannot be added either (over-signing, RFC 6376 §8.15).
+const DEFAULT_SIGNED_HEADERS = [
+  'from',
+  'from',
+  'reply-to',
+  'reply-to',
+  'subject',
+  'subject',
+  'to',
+  'cc',
+  'date',
+  'message-id',
+  'in-reply-to',
+  'references',
+  'mime-version',
+  'content-type',
+  'list-unsubscribe',
+  'list-unsubscribe-post',
+];
+
+// Default DKIM algorithm.
+const DEFAULT_ALGORITHM = 'rsa-sha256';
+
+// Default canonicalization method.
+const DEFAULT_CANONICALIZATION = 'relaxed/relaxed';
+
+// Validates the runtime body-mode option without changing config identity.
+const validateDkimBodyMode = (config) => {
+  if (
+    config?.bodyMode !== undefined &&
+    config.bodyMode !== 'buffered' &&
+    config.bodyMode !== 'streaming'
+  ) {
+    throw new MailerTypeError('Expected DKIM bodyMode to be buffered or streaming.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+};
 
 const isDomainName = (value) => {
   if (typeof value !== 'string' || value.length === 0) return false;
@@ -80,41 +111,10 @@ const refuse = (what, value) => {
   });
 };
 
-// Default header fields to sign if not specified: those a reader trusts or a
-// client renders, present or not, since a field absent when signed cannot be
-// added afterwards without breaking the signature.  The two of one-click
-// unsubscription are among them, as RFC 8058 §4 asks.  From, Reply-To and
-// Subject are listed once more than they can appear, so that a second
-// instance cannot be added either (over-signing, RFC 6376 §8.15).
-const DEFAULT_SIGNED_HEADERS = [
-  'from',
-  'from',
-  'reply-to',
-  'reply-to',
-  'subject',
-  'subject',
-  'to',
-  'cc',
-  'date',
-  'message-id',
-  'in-reply-to',
-  'references',
-  'mime-version',
-  'content-type',
-  'list-unsubscribe',
-  'list-unsubscribe-post',
-];
-
-// Default DKIM algorithm.
-const DEFAULT_ALGORITHM = 'rsa-sha256';
-
-// Default canonicalization method.
-const DEFAULT_CANONICALIZATION = 'relaxed/relaxed';
-
 module.exports = {
-  checkDkimConfig,
-  validateDkimBodyMode,
   DEFAULT_SIGNED_HEADERS,
   DEFAULT_ALGORITHM,
   DEFAULT_CANONICALIZATION,
+  validateDkimBodyMode,
+  checkDkimConfig,
 };

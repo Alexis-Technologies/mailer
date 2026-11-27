@@ -9,6 +9,16 @@ const os = require('node:os');
 const { MailerTypeError } = require('../core/errors.js');
 const { checkDkimConfig } = require('../mime/dkim/types.js');
 
+// A host name of letters, digits and hyphens, in labels of up to 63, with a
+// dot: one a server checking `reject_non_fqdn_helo_hostname` takes.
+const FQDN =
+  /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+
+// The mechanisms of each kind of credentials; an unknown one is refused when
+// the transport is made rather than at the first send.
+const PASSWORD_METHODS = new Set(['plain', 'login']);
+const OAUTH2_METHODS = new Set(['xoauth2', 'oauthbearer']);
+
 // A timeout in milliseconds above zero; Infinity is the longest a timer of
 // Node waits (timerMs), not none.
 const checkTimeout = (value, name) => {
@@ -57,11 +67,6 @@ const createSmtpConfig = (config) => {
     logger: config.logger,
   };
 };
-
-// A host name of letters, digits and hyphens, in labels of up to 63, with a
-// dot: one a server checking `reject_non_fqdn_helo_hostname` takes.
-const FQDN =
-  /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 
 // The name EHLO gives when `localName` is not set, as nodemailer finds it: the
 // host name of this machine when it is a fully qualified domain name, its
@@ -126,11 +131,6 @@ const checkConnect = (connect) => {
   return connect;
 };
 
-// The mechanisms of each kind of credentials; an unknown one is refused when
-// the transport is made rather than at the first send.
-const PASSWORD_METHODS = new Set(['plain', 'login']);
-const OAUTH2_METHODS = new Set(['xoauth2', 'oauthbearer']);
-
 const checkAuthMethod = (auth) => {
   if (auth?.method === undefined || auth.method === null) return;
   const methods =
@@ -143,12 +143,12 @@ const checkAuthMethod = (auth) => {
 };
 
 module.exports = {
-  checkAuthMethod,
-  checkConnect,
-  checkLocalAddress,
-  checkLocalName,
-  checkMaxMessages,
   checkTimeout,
   createSmtpConfig,
   defaultLocalName,
+  checkLocalName,
+  checkMaxMessages,
+  checkLocalAddress,
+  checkConnect,
+  checkAuthMethod,
 };

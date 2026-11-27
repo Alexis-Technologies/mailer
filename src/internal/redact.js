@@ -95,4 +95,4 @@ const redactSecrets = (value) => copyRedacted(value, new WeakSet());
 const inspectRedacted = (value, options, inspect) =>
   `${value.constructor.name} ${inspect(redactSecrets(value), options)}`;
 
-module.exports = { INSPECT, inspectRedacted, redactSecrets };
+module.exports = { INSPECT, redactSecrets, inspectRedacted };

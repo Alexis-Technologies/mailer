@@ -15,6 +15,55 @@ const { certificateFailure, refusalFailure } = require('../internal/refusal.js')
 const { verifyByRequest } = require('../internal/verify.js');
 const { isCallerAbort } = require('../internal/sleep.js');
 
+const isFilled = (value) => typeof value === 'string' && value !== '';
+
+// A wrong authentication is refused when the transport is made: found at the
+// first send, it was retried like an outage before it failed.
+const checkAuthentication = (authentication) => {
+  const type = authentication?.type;
+  if (type !== 'credentials' && type !== 'session') {
+    throw new MailerTypeError(`Unsupported authentication type: ${type}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  if (!isFilled(authentication.accessKeyId) || !isFilled(authentication.secretAccessKey)) {
+    throw new MailerTypeError('SES authentication needs an accessKeyId and a secretAccessKey.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  if (type === 'session' && !isFilled(authentication.sessionToken)) {
+    throw new MailerTypeError('SES session authentication needs its sessionToken.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+};
+
+const createSesFailure = (message, error) => {
+  const known = refusalFailure('ses', error) ?? certificateFailure('ses', message, error);
+  if (known !== undefined) return known;
+  if (error instanceof SesApiError) {
+    return createFailedReceipt(message, {
+      deliveryUnknown: isDeliveryUnknown(error),
+      deliveryUnknownReason: deliveryUnknownReasonOf(error),
+      provider: 'ses',
+      statusCode: error.statusCode,
+      retryAfterMilliseconds: error.retryAfterMilliseconds,
+      providerDetails: error.errors,
+      attempts: error.attempts,
+    });
+  }
+
+  // By the codes along its causes first, then by its words.
+  const { category, retryable } = classifyReceiptError(error);
+  return createFailedReceipt(message, {
+    deliveryUnknown: isDeliveryUnknown(error),
+    deliveryUnknownReason: deliveryUnknownReasonOf(error),
+    provider: 'ses',
+    category,
+    retryable,
+  });
+};
+
 // Amazon SES email transport implementation.
 //
 // This transport sends emails through the AWS Simple Email Service (SES) using
@@ -169,54 +218,5 @@ class SesTransport {
     return `ses-${generateId('receipt-id', this.config.generateId)}`;
   }
 }
-
-const isFilled = (value) => typeof value === 'string' && value !== '';
-
-// A wrong authentication is refused when the transport is made: found at the
-// first send, it was retried like an outage before it failed.
-const checkAuthentication = (authentication) => {
-  const type = authentication?.type;
-  if (type !== 'credentials' && type !== 'session') {
-    throw new MailerTypeError(`Unsupported authentication type: ${type}`, {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  if (!isFilled(authentication.accessKeyId) || !isFilled(authentication.secretAccessKey)) {
-    throw new MailerTypeError('SES authentication needs an accessKeyId and a secretAccessKey.', {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  if (type === 'session' && !isFilled(authentication.sessionToken)) {
-    throw new MailerTypeError('SES session authentication needs its sessionToken.', {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-};
-
-const createSesFailure = (message, error) => {
-  const known = refusalFailure('ses', error) ?? certificateFailure('ses', message, error);
-  if (known !== undefined) return known;
-  if (error instanceof SesApiError) {
-    return createFailedReceipt(message, {
-      deliveryUnknown: isDeliveryUnknown(error),
-      deliveryUnknownReason: deliveryUnknownReasonOf(error),
-      provider: 'ses',
-      statusCode: error.statusCode,
-      retryAfterMilliseconds: error.retryAfterMilliseconds,
-      providerDetails: error.errors,
-      attempts: error.attempts,
-    });
-  }
-
-  // By the codes along its causes first, then by its words.
-  const { category, retryable } = classifyReceiptError(error);
-  return createFailedReceipt(message, {
-    deliveryUnknown: isDeliveryUnknown(error),
-    deliveryUnknownReason: deliveryUnknownReasonOf(error),
-    provider: 'ses',
-    category,
-    retryable,
-  });
-};
 
 module.exports = { SesTransport };

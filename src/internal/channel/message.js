@@ -12,10 +12,6 @@ const { CHANNELS } = require('./channels.js');
 const { isE164, normalizePhone } = require('./phone.js');
 const { MailerTypeError } = require('../../core/errors.js');
 
-const throwTypeError = (message) => {
-  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
-};
-
 const PHONE = new Set(['sms', 'rcs', 'whatsapp']);
 const SCOPED = new Set(['messenger', 'instagram', 'viber']);
 const WEBHOOK = new Set(['slack', 'discord', 'google-chat']);
@@ -55,6 +51,30 @@ const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 const LANGUAGE = /^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})*$/;
 const MEDIA_TYPE = /^[\w.+-]+\/[\w.+-]+$/;
 
+const HTTP = new Set(['http:', 'https:']);
+const HTTPS = new Set(['https:']);
+
+// The id of a conversation of Teams goes into the path of its activities,
+// which `encodeURIComponent` leaves `.` and `..` in, as segments that would
+// move the request, and the token of the bot, to another path.
+const DOT_SEGMENTS = new Set(['.', '..']);
+
+const MEDIA_FIELDS = new Set(['url', 'id', 'content', 'contentType', 'filename', 'caption']);
+
+const BUTTON_FIELDS = new Map([
+  ['url', new Set(['type', 'text', 'url'])],
+  ['reply', new Set(['type', 'text', 'id'])],
+  ['call', new Set(['type', 'text', 'phone'])],
+]);
+
+const MENTION_FIELDS = new Set(['everyone', 'users', 'roles']);
+
+const TEMPLATE_FIELDS = new Set(['name', 'language', 'components']);
+
+const throwTypeError = (message) => {
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
+};
+
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // An id of a recipient, a sender or a button: printable, no space.
@@ -71,8 +91,6 @@ const isUrl = (value, protocols) => {
   if (typeof value !== 'string' || !URL.canParse(value)) return false;
   return protocols.has(new URL(value).protocol);
 };
-const HTTP = new Set(['http:', 'https:']);
-const HTTPS = new Set(['https:']);
 
 const checkFields = (value, allowed, what) => {
   const keys = Object.keys(value);
@@ -133,11 +151,6 @@ const hasNoUserinfo = (value) => {
   return url.username === '' && url.password === '';
 };
 
-// The id of a conversation of Teams goes into the path of its activities,
-// which `encodeURIComponent` leaves `.` and `..` in, as segments that would
-// move the request, and the token of the bot, to another path.
-const DOT_SEGMENTS = new Set(['.', '..']);
-
 const teamsRecipientOf = (to) => {
   if (to === undefined) return undefined;
   if (
@@ -182,8 +195,6 @@ const pushRecipientOf = (to) => {
   return { endpoint: to.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 };
 
-const MEDIA_FIELDS = new Set(['url', 'id', 'content', 'contentType', 'filename', 'caption']);
-
 const isContent = (content) =>
   content instanceof Uint8Array ||
   content instanceof Blob ||
@@ -223,12 +234,6 @@ const mediumOf = (medium) => {
   return copy;
 };
 
-const BUTTON_FIELDS = new Map([
-  ['url', new Set(['type', 'text', 'url'])],
-  ['reply', new Set(['type', 'text', 'id'])],
-  ['call', new Set(['type', 'text', 'phone'])],
-]);
-
 const buttonOf = (button) => {
   const fields = isObject(button) ? BUTTON_FIELDS.get(button.type) : undefined;
   if (fields === undefined) throwTypeError("A button's type is url, reply or call.");
@@ -261,8 +266,6 @@ const listOf = (value, name, item) => {
 const idsOf = (value, name) =>
   listOf(value, name, (id) => (isId(id) ? id : throwTypeError(`${name} must hold ids.`)));
 
-const MENTION_FIELDS = new Set(['everyone', 'users', 'roles']);
-
 const mentionsOf = (mentions) => {
   if (mentions === undefined) return undefined;
   if (!isObject(mentions)) throwTypeError('mentions is { everyone, users, roles }.');
@@ -278,8 +281,6 @@ const mentionsOf = (mentions) => {
   if (roles !== undefined) copy.roles = roles;
   return copy;
 };
-
-const TEMPLATE_FIELDS = new Set(['name', 'language', 'components']);
 
 const templateOf = (template) => {
   if (template === undefined) return undefined;
@@ -405,9 +406,9 @@ const checkChannelMessage = (message) => {
 const isChannelMessage = (value) => isObject(value) && CHANNELS.has(value.channel);
 
 module.exports = {
-  checkChannelMessage,
-  createChannelMessage,
-  isChannelMessage,
-  isContent,
   isObject,
+  isContent,
+  createChannelMessage,
+  checkChannelMessage,
+  isChannelMessage,
 };

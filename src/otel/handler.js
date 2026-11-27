@@ -175,4 +175,4 @@ const instrumentHandler = (handler, options = {}) => {
   };
 };
 
-module.exports = { instrumentHandler, spanContextOf };
+module.exports = { spanContextOf, instrumentHandler };

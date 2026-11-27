@@ -30,6 +30,12 @@ const STANDARD_HEADERS = new Set([
   'x-priority',
 ]);
 
+// "Maximum key length is 128 characters, and maximum value length is 768".
+const MAX_TAG_VALUE = 768;
+const NUMBERED_TAG = /^tag\d+$/;
+
+const PRIORITIES = { high: '1', normal: '3', low: '5' };
+
 // Converts an Upyo message to Maileroo API JSON format.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Maileroo');
@@ -139,10 +145,6 @@ const convertOptionalAddressList = (addresses) => {
   return addresses.length === 0 ? undefined : convertAddressList(addresses);
 };
 
-// "Maximum key length is 128 characters, and maximum value length is 768".
-const MAX_TAG_VALUE = 768;
-const NUMBERED_TAG = /^tag\d+$/;
-
 // The tags of the configuration, the metadata of the message over them, then
 // `tag1`… of its tags, which a key of the metadata may not take.
 const convertTags = (message, config) => {
@@ -180,8 +182,6 @@ const convertHeaders = (message) => {
   });
   return headers;
 };
-
-const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
 const convertAttachment = async (attachment, signal) => {
   signal?.throwIfAborted();

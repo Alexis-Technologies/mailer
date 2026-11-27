@@ -162,4 +162,4 @@ const addListHeaders = (headers, list) => {
   return headers;
 };
 
-module.exports = { addListHeaders, listFieldsOf };
+module.exports = { listFieldsOf, addListHeaders };

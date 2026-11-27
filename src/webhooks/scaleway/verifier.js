@@ -16,7 +16,7 @@ const { MailerTypeError } = require('../../core/errors.js');
 
 const DEFAULT_TOLERANCE_MS = 60 * 60 * 1000;
 const SCALEWAY_HOST = /(^|\.)(scw\.cloud|scaleway\.com)$/;
-const isScalewayUrl = (value) => isHttpsUrlOf(value, SCALEWAY_HOST);
+
 const PEM_CERTIFICATE = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g;
 const TYPES = new Map([
   ['email_queued', 'accepted'],
@@ -27,6 +27,8 @@ const TYPES = new Map([
   ['email_blocklisted', 'rejected'],
   ['email_spam', 'complained'],
 ]);
+
+const isScalewayUrl = (value) => isHttpsUrlOf(value, SCALEWAY_HOST);
 
 // The certificates of the trust chain the application pins, as Scaleway
 // asks a certificate to be checked against it rather than trusted.

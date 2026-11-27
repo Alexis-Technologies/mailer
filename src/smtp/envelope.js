@@ -3,15 +3,6 @@
 
 const { isEmailAddress, toAsciiAddress } = require('../core/address.js');
 
-// Error produced when an effective SMTP envelope is invalid.
-class SmtpEnvelopeValidationError extends TypeError {
-  // Creates an SMTP envelope validation error.
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'SmtpEnvelopeValidationError';
-  }
-}
-
 // The addresses of To, Cc and Bcc, in that order.
 const recipientAddresses = (message) => {
   const addresses = [];
@@ -107,10 +98,19 @@ const toAsciiEnvelope = (envelope) => {
   };
 };
 
+// Error produced when an effective SMTP envelope is invalid.
+class SmtpEnvelopeValidationError extends TypeError {
+  // Creates an SMTP envelope validation error.
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'SmtpEnvelopeValidationError';
+  }
+}
+
 module.exports = {
-  SmtpEnvelopeValidationError,
+  resolveSmtpEnvelope,
   checkSmtpPath,
   hasNonAsciiAddress,
-  resolveSmtpEnvelope,
   toAsciiEnvelope,
+  SmtpEnvelopeValidationError,
 };

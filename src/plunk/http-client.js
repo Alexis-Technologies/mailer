@@ -13,15 +13,6 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-// Plunk API error class for handling API-specific errors.
-class PlunkApiError extends ProviderApiError {
-  // Creates a Plunk API error.
-  constructor(message, options = {}) {
-    super(message, { ...options, provider: 'plunk' });
-    this.name = 'PlunkApiError';
-  }
-}
-
 const invalidJson = (error) => new Error('Invalid JSON response from Plunk API', { cause: error });
 
 const parseResponse = (response, text) => {
@@ -53,6 +44,15 @@ const parseResponse = (response, text) => {
     timestamp: responseData.timestamp,
   };
 };
+
+// Plunk API error class for handling API-specific errors.
+class PlunkApiError extends ProviderApiError {
+  // Creates a Plunk API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'plunk' });
+    this.name = 'PlunkApiError';
+  }
+}
 
 // HTTP client wrapper for Plunk API requests.
 class PlunkHttpClient {

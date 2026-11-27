@@ -42,4 +42,4 @@ const checkString = (value, name) => {
   return value;
 };
 
-module.exports = { checkOptionalFunction, checkPositiveInteger, checkPositiveNumber, checkString };
+module.exports = { checkOptionalFunction, checkPositiveNumber, checkPositiveInteger, checkString };

@@ -1,29 +1,6 @@
 // Ported from upyo v0.7.0 (packages/core/src/receipt.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-// Classifies an HTTP status code for delivery error handling.
-const classifyHttpStatus = (statusCode) => {
-  if (statusCode === 401 || statusCode === 403) {
-    return { category: 'auth', retryable: false };
-  }
-  if (statusCode === 408 || statusCode === 504) {
-    return { category: 'timeout', retryable: true };
-  }
-  if (statusCode === 429) {
-    return { category: 'rate-limit', retryable: true };
-  }
-  if (statusCode === 503) {
-    return { category: 'service-unavailable', retryable: true };
-  }
-  if (statusCode >= 400 && statusCode < 500) {
-    return { category: 'validation', retryable: false };
-  }
-  if (statusCode >= 500 && statusCode < 600) {
-    return { category: 'server-error', retryable: true };
-  }
-  return { category: 'unknown', retryable: false };
-};
-
 // System and undici codes of a failure without a response.
 const TIMEOUT_CODES = new Set([
   'ETIMEDOUT',
@@ -102,6 +79,64 @@ const WORD_RULES = [
   { category: 'configuration', retryable: false, words: ['config', 'unsupported'] },
 ];
 
+// Deno's fetch, on rustls, gives a refused certificate no code, only the text
+// of its cause: "… client error (Connect): invalid peer certificate: …".
+const CERTIFICATE_TEXT = /\binvalid peer certificate\b/i;
+
+// The categories of the channels, each retryable or not whatever the words
+// of the error: a phone out of reach may be reached later, a number that
+// opted out or a token no longer registered never. No word of a message
+// leads to them, so that no failure of email is classified anew.
+const CHANNEL_RETRYABLE = new Map([
+  ['invalid-recipient', false],
+  ['opted-out', false],
+  ['outside-window', false],
+  ['blocked', false],
+  ['not-on-channel', false],
+  ['unregistered', false],
+  ['unreachable', true],
+]);
+
+// Why a delivery is unknown: the request went and no answer came before its
+// deadline, or its connection was lost; the provider answered with a status
+// after which it may have taken the message; a 2xx could not be read; the
+// provider took it and named no id; it says it took the same message before;
+// or another send of its idempotency key is under way.
+const DELIVERY_UNKNOWN_REASONS = new Set([
+  'timeout',
+  'lost-answer',
+  'server-error',
+  'unreadable-answer',
+  'no-id',
+  'duplicate',
+  'in-flight',
+]);
+
+const MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
+
+// Classifies an HTTP status code for delivery error handling.
+const classifyHttpStatus = (statusCode) => {
+  if (statusCode === 401 || statusCode === 403) {
+    return { category: 'auth', retryable: false };
+  }
+  if (statusCode === 408 || statusCode === 504) {
+    return { category: 'timeout', retryable: true };
+  }
+  if (statusCode === 429) {
+    return { category: 'rate-limit', retryable: true };
+  }
+  if (statusCode === 503) {
+    return { category: 'service-unavailable', retryable: true };
+  }
+  if (statusCode >= 400 && statusCode < 500) {
+    return { category: 'validation', retryable: false };
+  }
+  if (statusCode >= 500 && statusCode < 600) {
+    return { category: 'server-error', retryable: true };
+  }
+  return { category: 'unknown', retryable: false };
+};
+
 const matchesWordRule = (rule, text, name) => {
   for (const word of rule.words) {
     if (text.includes(word)) return true;
@@ -116,10 +151,6 @@ const matchesWordRule = (rule, text, name) => {
 // none and is the one Node and Bun report for a CA they do not know.
 const isCertificateCode = (code) =>
   typeof code === 'string' && (code.includes('CERT') || code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE');
-
-// Deno's fetch, on rustls, gives a refused certificate no code, only the text
-// of its cause: "… client error (Connect): invalid peer certificate: …".
-const CERTIFICATE_TEXT = /\binvalid peer certificate\b/i;
 
 // Whether a failure is a TLS certificate refused in the handshake: by the code
 // along its causes on Node and Bun, by their text on Deno.  No retry passes
@@ -176,20 +207,6 @@ const classifyReceiptError = (error) => {
   }
   return { category: 'unknown', retryable: false, code: 'unknown' };
 };
-
-// The categories of the channels, each retryable or not whatever the words
-// of the error: a phone out of reach may be reached later, a number that
-// opted out or a token no longer registered never. No word of a message
-// leads to them, so that no failure of email is classified anew.
-const CHANNEL_RETRYABLE = new Map([
-  ['invalid-recipient', false],
-  ['opted-out', false],
-  ['outside-window', false],
-  ['blocked', false],
-  ['not-on-channel', false],
-  ['unregistered', false],
-  ['unreachable', true],
-]);
 
 // Creates structured information about a delivery failure.
 const createReceiptError = (message, options = {}) => {
@@ -251,21 +268,6 @@ const isAnyRetryable = (errors) => {
 };
 
 // Creates a failed receipt with human-readable and structured errors.
-// Why a delivery is unknown: the request went and no answer came before its
-// deadline, or its connection was lost; the provider answered with a status
-// after which it may have taken the message; a 2xx could not be read; the
-// provider took it and named no id; it says it took the same message before;
-// or another send of its idempotency key is under way.
-const DELIVERY_UNKNOWN_REASONS = new Set([
-  'timeout',
-  'lost-answer',
-  'server-error',
-  'unreadable-answer',
-  'no-id',
-  'duplicate',
-  'in-flight',
-]);
-
 const createFailedReceipt = (error, options = {}) => {
   // When delivery is unknown, the message may have been accepted, so sending
   // it again may deliver it twice: neither the receipt nor the errors made for
@@ -314,8 +316,6 @@ const parseRetryAfter = (value, now = new Date()) => {
   return delayMs > 0 ? Math.min(delayMs, MAX_RETRY_AFTER_MS) : undefined;
 };
 
-const MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000;
-
 const getStringProperty = (value, property) => {
   if (value instanceof Error) {
     return value[property];
@@ -341,9 +341,9 @@ const omitUndefined = (value) => {
 
 module.exports = {
   classifyHttpStatus,
+  isCertificateFailure,
   classifyReceiptError,
   createReceiptError,
   createFailedReceipt,
-  isCertificateFailure,
   parseRetryAfter,
 };

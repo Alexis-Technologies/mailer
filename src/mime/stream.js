@@ -10,15 +10,6 @@ const { BodyHasher } = require('./dkim/body-hash.js');
 const { createLog, warnDegradation } = require('../internal/log.js');
 const { signWithBodyHash } = require('./dkim/sign.js');
 
-// A replayable attachment changed between DKIM body reads.
-class MimeAttachmentReplayError extends RawMessageValidationError {
-  // Creates a replay validation failure.
-  constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
-    super(message, { ...options, field: 'content' });
-    this.name = 'MimeAttachmentReplayError';
-  }
-}
-
 // Prepares signatures without speculative unsigned attachment reads. @internal
 const prepareMimeStream = async (plan, options = {}) => {
   const { knownSize, signal } = options;
@@ -146,4 +137,13 @@ const replayBody = async function* (plan, body, signal, progress) {
   }
 };
 
-module.exports = { MimeAttachmentReplayError, prepareMimeStream };
+// A replayable attachment changed between DKIM body reads.
+class MimeAttachmentReplayError extends RawMessageValidationError {
+  // Creates a replay validation failure.
+  constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
+    super(message, { ...options, field: 'content' });
+    this.name = 'MimeAttachmentReplayError';
+  }
+}
+
+module.exports = { prepareMimeStream, MimeAttachmentReplayError };

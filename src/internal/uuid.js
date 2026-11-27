@@ -29,4 +29,4 @@ const toUuid = (key) => {
 const toKeyedUuid = (key, secret) =>
   uuidOf(createHmac('sha256', secret).update(key, 'utf8').digest());
 
-module.exports = { toKeyedUuid, toUuid };
+module.exports = { toUuid, toKeyedUuid };

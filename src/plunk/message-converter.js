@@ -9,11 +9,6 @@ const { refuseScheduledAt } = require('../internal/schedule.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
 
-// Converts a Upyo message to Plunk API format.
-//
-// This function transforms the standardized Upyo message format into the
-// format expected by the Plunk HTTP API, handling email addresses,
-// content conversion, attachments, and headers.
 // The headers that have fields of their own in a Plunk request.
 const DEDICATED_HEADERS = new Set(['to', 'from', 'reply-to', 'subject', 'content-type']);
 const isDedicatedHeader = (name) => DEDICATED_HEADERS.has(name.toLowerCase());
@@ -31,6 +26,11 @@ const bodyOf = (content) => {
   return '';
 };
 
+// Converts a Upyo message to Plunk API format.
+//
+// This function transforms the standardized Upyo message format into the
+// format expected by the Plunk HTTP API, handling email addresses,
+// content conversion, attachments, and headers.
 const convertMessage = async (message, _config, signal) => {
   checkEmailMessage(message, 'Plunk');
   refuseScheduledAt(message, 'plunk');

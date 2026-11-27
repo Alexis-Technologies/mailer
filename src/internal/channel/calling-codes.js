@@ -85,6 +85,13 @@ for (let start = 0; start < TABLE.length;) {
   start = end + 1;
 }
 
+// The codes of the countries whose numbers keep their leading 0 (those of no
+// trunk above): a 0 after any other code is a trunk written by mistake.
+const KEEPS_ZERO = new Set();
+for (const entry of TRUNKS) {
+  if (entry[1].length === 0) KEEPS_ZERO.add(COUNTRIES.get(entry[0]));
+}
+
 // The calling code of a country, by its ISO 3166-1 alpha-2 code.
 const callingCodeOf = (country) => COUNTRIES.get(country);
 
@@ -99,13 +106,6 @@ const nationalLengthOf = (country) => NATIONAL_LENGTHS.get(country);
 // The international prefixes of a country beside 00, longest first.
 const prefixesOf = (country) =>
   PREFIXES.get(country) ?? (COUNTRIES.get(country) === '1' ? NANP_PREFIXES : NO_PREFIXES);
-
-// The codes of the countries whose numbers keep their leading 0 (those of no
-// trunk above): a 0 after any other code is a trunk written by mistake.
-const KEEPS_ZERO = new Set();
-for (const entry of TRUNKS) {
-  if (entry[1].length === 0) KEEPS_ZERO.add(COUNTRIES.get(entry[0]));
-}
 
 // Whether the numbers of a calling code keep a 0 after it (Italy, Côte
 // d'Ivoire…), where of the others it is a trunk prefix written by mistake.
@@ -122,12 +122,12 @@ const callingCodeIn = (digits) => {
 };
 
 module.exports = {
-  CODES,
   COUNTRIES,
-  callingCodeIn,
+  CODES,
   callingCodeOf,
-  keepsZero,
+  trunksOf,
   nationalLengthOf,
   prefixesOf,
-  trunksOf,
+  keepsZero,
+  callingCodeIn,
 };

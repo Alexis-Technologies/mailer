@@ -68,4 +68,4 @@ const fetchDroppingRefused = (fetch, auth) => async (url, init) => {
   return response;
 };
 
-module.exports = { fetchDroppingRefused, parseJson, tokenFailure, tokenSignalOf };
+module.exports = { tokenFailure, tokenSignalOf, parseJson, fetchDroppingRefused };

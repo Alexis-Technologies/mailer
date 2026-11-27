@@ -145,4 +145,4 @@ const convertMessage = async (message, config, signal) => {
   return entry;
 };
 
-module.exports = { MAX_RECIPIENTS, convertMessage, recipientCount };
+module.exports = { MAX_RECIPIENTS, recipientCount, convertMessage };

@@ -15,6 +15,11 @@ const {
   DEFAULT_SIGNED_HEADERS,
 } = require('./types.js');
 
+// Imported keys by the signature configuration that holds their PEM: a key is
+// parsed and imported once per configuration rather than once per message, and
+// goes with the configuration.
+const importedKeys = new WeakMap();
+
 // Signs frozen headers using a body hash computed by the MIME reader.
 const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
   signal?.throwIfAborted();
@@ -99,11 +104,6 @@ const parseHeaders = (headerSection) => {
 
   return headers;
 };
-
-// Imported keys by the signature configuration that holds their PEM: a key is
-// parsed and imported once per configuration rather than once per message, and
-// goes with the configuration.
-const importedKeys = new WeakMap();
 
 // Gives the private key of a signature configuration: its CryptoKey, or the
 // import of its PEM, started once per configuration object and algorithm.
@@ -248,4 +248,4 @@ const signData = async (data, privateKey, algorithm) => {
 
 const arrayBufferToBase64 = (buffer) => Buffer.from(buffer).toString('base64');
 
-module.exports = { checkDkimKeys, resolvePrivateKey, signWithBodyHash };
+module.exports = { signWithBodyHash, resolvePrivateKey, checkDkimKeys };

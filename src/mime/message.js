@@ -22,6 +22,85 @@ const { resolvePrivateKey } = require('./dkim/sign.js');
 const { attachmentEncodedSize, encodeAttachment } = require('./mime-stream.js');
 const { base64, hasLineLongerThan, utf8 } = require('./bytes.js');
 
+// Names written by pushHeaderFields, plus Cc and Reply-To even when the
+// message carries no such recipients: a custom header there would list
+// addresses the envelope never receives.  The identity and threading names are
+// here unconditionally too, even when nothing was written: each of them has had
+// its one chance to be emitted, from the typed field or from the very custom
+// header that would otherwise be written again.
+const COMPOSED_HEADERS = new Set([
+  'from',
+  'to',
+  'cc',
+  'reply-to',
+  'subject',
+  'date',
+  'message-id',
+  'in-reply-to',
+  'references',
+]);
+const PRIORITY_HEADERS = new Set(['x-priority', 'x-msmail-priority']);
+const THREADING_FIELDS = ['In-Reply-To', 'References'];
+
+// A text body in the canonical form of RFC 2046 §4.1.1, every line ended by
+// CRLF: a bare LF or CR is a line break the writer of the text meant, which
+// quoted-printable would otherwise carry as an escaped =0A.
+const BARE_LINE_BREAK = /\r(?!\n)|(?<!\r)\n/;
+
+// Header fields the composer owns but writes after the custom headers, or
+// deliberately omits.  A custom header with one of these names is dropped
+// rather than appended: the structured `Message` fields are authoritative,
+// RFC 5322 §3.6 allows at most one of each, and a duplicate placed before the
+// composer's own field makes parsers that take the first occurrence read the
+// wrong value.
+const reservedHeaders = new Set([
+  // Bcc recipients travel in the SMTP envelope only, so a Bcc header would
+  // disclose them to every recipient.
+  'bcc',
+  'content-transfer-encoding',
+  'content-type',
+  'mime-version',
+]);
+
+const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+// An encoded word holds at most 45 bytes of text: `=?UTF-8?B?` and `?=` take
+// 12 of its 75 characters, and 45 bytes are 60 in base64.
+const MAX_ENCODED_WORD_BYTES = 45;
+
+// Each byte as an RFC 2231 extended value carries it: an attribute-char as it
+// is, any other byte percent-encoded.
+const EXTENDED_VALUE_BYTES = [];
+for (let byte = 0; byte < 256; byte++) {
+  const character = String.fromCharCode(byte);
+  EXTENDED_VALUE_BYTES.push(
+    /^[A-Za-z0-9!#$&+.^_`|~-]$/.test(character)
+      ? character
+      : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`,
+  );
+}
+
+const MAX_ENCODED_LINE_LENGTH = 76;
+const ENCODED_WORD = /^=\?UTF-8\?B\?([A-Za-z0-9+/=]*)\?=$/;
+
+// The digits of an escaped byte, as character codes.
+const HEX_DIGITS = Buffer.from('0123456789ABCDEF', 'latin1');
+
 // Freezes message metadata without reading attachment content.
 const prepareMimeMessage = (message, dkimConfig, options = {}) => {
   // Observe every promise before validation can throw or an earlier reader stalls.
@@ -111,26 +190,6 @@ const resolveSignatures = (signatures) => {
   }
   return resolved;
 };
-
-// Names written by pushHeaderFields, plus Cc and Reply-To even when the
-// message carries no such recipients: a custom header there would list
-// addresses the envelope never receives.  The identity and threading names are
-// here unconditionally too, even when nothing was written: each of them has had
-// its one chance to be emitted, from the typed field or from the very custom
-// header that would otherwise be written again.
-const COMPOSED_HEADERS = new Set([
-  'from',
-  'to',
-  'cc',
-  'reply-to',
-  'subject',
-  'date',
-  'message-id',
-  'in-reply-to',
-  'references',
-]);
-const PRIORITY_HEADERS = new Set(['x-priority', 'x-msmail-priority']);
-const THREADING_FIELDS = ['In-Reply-To', 'References'];
 
 const buildMimeParts = (message, generateId) => {
   const lines = [];
@@ -356,10 +415,6 @@ const buildAlternatives = (message) => {
   return alternatives;
 };
 
-// A text body in the canonical form of RFC 2046 §4.1.1, every line ended by
-// CRLF: a bare LF or CR is a line break the writer of the text meant, which
-// quoted-printable would otherwise carry as an escaped =0A.
-const BARE_LINE_BREAK = /\r(?!\n)|(?<!\r)\n/;
 const toCrlf = (text) => (BARE_LINE_BREAK.test(text) ? text.replace(/\r\n|\r|\n/g, '\r\n') : text);
 
 // Chooses the transfer encoding of a text body, as nodemailer does: 7bit for
@@ -439,21 +494,6 @@ const overridden = (message, name) => {
   return value;
 };
 
-// Header fields the composer owns but writes after the custom headers, or
-// deliberately omits.  A custom header with one of these names is dropped
-// rather than appended: the structured `Message` fields are authoritative,
-// RFC 5322 §3.6 allows at most one of each, and a duplicate placed before the
-// composer's own field makes parsers that take the first occurrence read the
-// wrong value.
-const reservedHeaders = new Set([
-  // Bcc recipients travel in the SMTP envelope only, so a Bcc header would
-  // disclose them to every recipient.
-  'bcc',
-  'content-transfer-encoding',
-  'content-type',
-  'mime-version',
-]);
-
 // Tells whether a value contains a character outside ASCII, which a message
 // can only carry with the SMTPUTF8 extension (RFC 6531).
 const hasNonAscii = (value) => {
@@ -496,23 +536,6 @@ const resolveMessageId = (message, generateId) => {
   if (custom !== undefined) return custom;
   return formatMessageId(generateSenderMessageId(message.sender.address, generateId));
 };
-
-const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 const pad = (value) => value.toString().padStart(2, '0');
 
@@ -569,10 +592,6 @@ const hasWordLongerThan = (value, limit) => {
   return false;
 };
 
-// An encoded word holds at most 45 bytes of text: `=?UTF-8?B?` and `?=` take
-// 12 of its 75 characters, and 45 bytes are 60 in base64.
-const MAX_ENCODED_WORD_BYTES = 45;
-
 const encodeWord = (text) => `=?UTF-8?B?${base64(utf8(text))}?=`;
 
 const encodeHeaderValue = (value, encodeLongAsciiWords = false) => {
@@ -608,18 +627,6 @@ const utf8Length = (codePoint) => {
   if (codePoint < 0x800) return 2;
   return codePoint < 0x10000 ? 3 : 4;
 };
-
-// Each byte as an RFC 2231 extended value carries it: an attribute-char as it
-// is, any other byte percent-encoded.
-const EXTENDED_VALUE_BYTES = [];
-for (let byte = 0; byte < 256; byte++) {
-  const character = String.fromCharCode(byte);
-  EXTENDED_VALUE_BYTES.push(
-    /^[A-Za-z0-9!#$&+.^_`|~-]$/.test(character)
-      ? character
-      : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`,
-  );
-}
 
 const formatParameterSegment = (name, index, segment) =>
   index === 0 ? `${name}*0*=UTF-8''${segment}` : `; ${name}*${index}*=${segment}`;
@@ -716,9 +723,6 @@ const foldHeader = (name, value) => {
   return folded;
 };
 
-const MAX_ENCODED_LINE_LENGTH = 76;
-const ENCODED_WORD = /^=\?UTF-8\?B\?([A-Za-z0-9+/=]*)\?=$/;
-
 // Splits the encoded word a value starts with when it would not fit on the
 // first line after the field name, so that the first line keeps text and
 // stays within 76 characters; the rest of the word folds to the next line.
@@ -738,9 +742,6 @@ const fitFirstEncodedWord = (prefix, value) => {
   const rest = `=?UTF-8?B?${base64(bytes.subarray(cut))}?=`;
   return `${first} ${rest}${value.slice(end)}`;
 };
-
-// The digits of an escaped byte, as character codes.
-const HEX_DIGITS = Buffer.from('0123456789ABCDEF', 'latin1');
 
 // Encodes text as quoted-printable (RFC 2045 §6.7), written byte by byte into
 // one buffer: upstream concatenated a string per byte and formatted every

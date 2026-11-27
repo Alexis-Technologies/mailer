@@ -94,4 +94,4 @@ const openJob = async (data, codec) => {
   return opened;
 };
 
-module.exports = { checkCodec, openJob, sealJob };
+module.exports = { checkCodec, sealJob, openJob };

@@ -5,6 +5,16 @@
 const { checkPositiveInteger } = require('./options.js');
 const { MailerTypeError } = require('../core/errors.js');
 
+// What a queue keeps of the data of a finished job: all of it, that of the
+// failed ones (for a retry by hand), or none.
+const RETAIN_DATA = new Set(['all', 'failed', 'none']);
+
+// How long a store keeps a job done with: a completed one is its key's
+// memory, the window in which an enqueue again is a duplicate; a failed one
+// waits for a retry by hand. The same for every driver.
+const DEFAULT_DEDUPE_WINDOW_SECONDS = 24 * 60 * 60;
+const DEFAULT_RETAIN_FAILED_SECONDS = 7 * 24 * 60 * 60;
+
 // Checks a whole number of zero or more.
 const checkNonNegativeInteger = (value, name) => {
   if (!Number.isInteger(value) || value < 0) {
@@ -15,10 +25,6 @@ const checkNonNegativeInteger = (value, name) => {
   return value;
 };
 
-// What a queue keeps of the data of a finished job: all of it, that of the
-// failed ones (for a retry by hand), or none.
-const RETAIN_DATA = new Set(['all', 'failed', 'none']);
-
 // Checks `retainData` of a queue, `'failed'` by default.
 const checkRetainData = (value = 'failed') => {
   if (!RETAIN_DATA.has(value)) {
@@ -28,12 +34,6 @@ const checkRetainData = (value = 'failed') => {
   }
   return value;
 };
-
-// How long a store keeps a job done with: a completed one is its key's
-// memory, the window in which an enqueue again is a duplicate; a failed one
-// waits for a retry by hand. The same for every driver.
-const DEFAULT_DEDUPE_WINDOW_SECONDS = 24 * 60 * 60;
-const DEFAULT_RETAIN_FAILED_SECONDS = 7 * 24 * 60 * 60;
 
 // Checks the retention of a queue: `dedupeWindowSeconds` (a day) and
 // `retainFailedSeconds` (a week).

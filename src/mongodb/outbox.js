@@ -28,7 +28,7 @@ const { MailerTypeError } = require('../core/errors.js');
 // The documents of the pauses, of the whole queue and of one tenant's jobs:
 // their ids in one range of _id, which no job id, with no colon, falls in.
 const PAUSE_ID = 'mailer:pause';
-const pauseIdOf = (tenantId) => (tenantId === undefined ? PAUSE_ID : `${PAUSE_ID}:${tenantId}`);
+
 const PAUSES = { _id: { $gte: PAUSE_ID, $lt: `${PAUSE_ID};` } };
 // A pause is dropped by the index of expiry an hour after its end, so that the
 // pauses of every tenant ever paused do not pile up in the collection.
@@ -41,6 +41,24 @@ const FAIRNESS = new Set(['none', 'tenant']);
 // that long after it ran out by the clock of the worker that takes it.
 const DEFAULT_CLOCK_SKEW_MS = 5000;
 const DEFAULT_LEASE_MS = 60_000;
+
+// The changes after which a job may be ready: a job enqueued, retried, given
+// back or whose lease was taken back. The outbox's own leases, extensions and
+// settlings, most of its writes, wake no worker.
+const READY_CHANGES = [
+  {
+    $match: {
+      $or: [
+        { operationType: 'insert', 'fullDocument.state': 'ready' },
+        { operationType: 'update', 'updateDescription.updatedFields.state': 'ready' },
+        { operationType: 'replace', 'fullDocument.state': 'ready' },
+      ],
+    },
+  },
+];
+const MAX_RESUBSCRIBE_MS = 30_000;
+
+const pauseIdOf = (tenantId) => (tenantId === undefined ? PAUSE_ID : `${PAUSE_ID}:${tenantId}`);
 
 // A job id has no colon, which the pause's id has.
 const isRequest = (request) => isJobRequest(request) && !request.id.includes(':');
@@ -137,6 +155,225 @@ const statsOf = async (collection, source, nowMs, name) => {
 
 // The filter of a write under a lease: the job is still lent to it.
 const leased = (lease) => ({ _id: lease.job.id, token: lease.token, state: 'active' });
+
+const closeStream = async (stream) => {
+  try {
+    await stream.close();
+  } catch {
+    // Closed already, or the connection is gone: nothing to close.
+  }
+};
+
+// Wakes the readers on a change of the collection, where MongoDB has change
+// streams (a replica set); the polling goes on without them. A stream that
+// fails (a failover the driver could not resume) is opened again, a second
+// later, then up to every 30 seconds, and so is one whose watch() threw.
+const subscribe = (collection, listener, config) => {
+  const stopped = new AbortController();
+  let stream = null;
+  let failures = 0;
+  const warn = (error, message) =>
+    config.log.write('warn', () => ({ error: describeThrown(error), failures }), message);
+  const open = () => {
+    const current = collection.watch(READY_CHANGES, { fullDocument: 'default' });
+    stream = current;
+    let hasFailed = false;
+    current.on('change', () => {
+      failures = 0;
+      listener();
+    });
+    current.on('error', (error) => {
+      if (hasFailed) return;
+      hasFailed = true;
+      warn(error, 'queue.change_stream_failed');
+      restart(current);
+    });
+  };
+  const restart = (current) =>
+    reopen(current).catch((failure) => warn(failure, 'queue.change_stream_failed'));
+  // Closes a stream that failed and opens another after the wait, again
+  // while watch() throws.
+  const reopen = async (current) => {
+    if (stream === current) stream = null;
+    await closeStream(current);
+    while (!stopped.signal.aborted) {
+      const delayMs = Math.min(MAX_RESUBSCRIBE_MS, 1000 * 2 ** failures);
+      failures += 1;
+      try {
+        await config.sleep(delayMs, stopped.signal);
+      } catch (error) {
+        // Stopped; or a sleep that failed, after which the polling goes on alone.
+        if (!stopped.signal.aborted) warn(error, 'queue.change_stream_abandoned');
+        return;
+      }
+      if (stopped.signal.aborted) return;
+      try {
+        return void open();
+      } catch (error) {
+        warn(error, 'queue.change_stream_failed');
+      }
+    }
+  };
+  open();
+  return () => {
+    stopped.abort();
+    if (stream !== null) closeStream(stream);
+  };
+};
+
+// The options of an outbox, checked.
+const createOutboxConfig = (options) => {
+  const fairness = options.fairness ?? 'none';
+  if (!FAIRNESS.has(fairness)) {
+    throw new MailerTypeError("fairness must be 'none' or 'tenant'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  const collection = checkCollection(options.collection, 'createMongoOutbox');
+  if (fairness === 'tenant' && typeof collection.distinct !== 'function') {
+    throw new MailerTypeError("fairness 'tenant' needs a collection with distinct().", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  const changeStream = options.changeStream ?? false;
+  if (typeof changeStream !== 'boolean') {
+    throw new MailerTypeError('changeStream must be a boolean.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  if (changeStream && typeof collection.watch !== 'function') {
+    throw new MailerTypeError('changeStream needs a collection with watch().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  const clockSkewToleranceMilliseconds = checkNonNegativeInteger(
+    options.clockSkewToleranceMilliseconds ?? DEFAULT_CLOCK_SKEW_MS,
+    'clockSkewToleranceMilliseconds',
+  );
+  // A lease shorter than the skew would be extended within the skew.
+  if ((options.leaseMilliseconds ?? DEFAULT_LEASE_MS) <= 3 * clockSkewToleranceMilliseconds) {
+    throw new MailerTypeError(
+      'leaseMilliseconds must be more than 3 times clockSkewToleranceMilliseconds.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
+  }
+  return {
+    collection,
+    now: checkOptionalFunction(options.now, 'now') ?? Date.now,
+    sleep: checkOptionalFunction(options.sleep, 'sleep') ?? sleep,
+    // The polling driver checks it; the pause is read again as often.
+    pauseReadMilliseconds: options.pollIntervalMilliseconds ?? 1000,
+    fairness,
+    // The lease of the workers: none of theirs runs out sooner.
+    leaseMilliseconds: options.leaseMilliseconds ?? DEFAULT_LEASE_MS,
+    retainData: checkRetainData(options.retainData),
+    clockSkewToleranceMilliseconds,
+    changeStream,
+    ...retentionOf(options),
+    log: createLog(options.logger, { component: 'queue', queue: 'mongodb' }),
+  };
+};
+
+// What the outbox holds, for its readers: a job, the counts, the failed jobs
+// and a retry of one by hand.
+const readersOf = (collection, source, config) => ({
+  async get(id) {
+    const document = await collection.findOne({ _id: { $eq: checkString(id, 'id') } });
+    // The pauses of the queue are no jobs.
+    if (document === null || document === undefined || id.startsWith(PAUSE_ID)) return undefined;
+    return viewOf(document);
+  },
+  stats: async (statsOptions = {}) =>
+    statsOf(collection, source, config.now(), checkName(statsOptions.name)),
+  async failed(failedOptions = {}) {
+    const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
+    const name = checkName(failedOptions.name);
+    const filter = ofName(
+      failedOptions.after === undefined
+        ? { state: 'failed' }
+        : { state: 'failed', _id: { $gt: checkString(failedOptions.after, 'after') } },
+      name,
+    );
+    const documents = await collection
+      // oxlint-disable-next-line no-restricted-properties -- a MongoDB collection, not an array
+      .find(filter)
+      .sort({ _id: 1 })
+      .limit(limit)
+      .toArray();
+    const jobs = [];
+    for (const document of documents) jobs.push(viewOf(document));
+    return jobs;
+  },
+  async retryFailed(id) {
+    checkString(id, 'id');
+    const held = await collection.findOne(
+      { _id: { $eq: id } },
+      { projection: { state: 1, data: 1 } },
+    );
+    if (held?.state !== 'failed') return false;
+    if (held.data === undefined) {
+      throw new MailerTypeError(
+        `The job ${id} keeps no data to send again: retainData dropped it.`,
+        { code: 'ALX_ERR_INVALID_ARGUMENT' },
+      );
+    }
+    const now = new Date(config.now());
+    const result = await collection.updateOne(
+      { _id: { $eq: id }, state: 'failed' },
+      {
+        $set: {
+          state: 'ready',
+          availableAt: now,
+          attempts: 0,
+          redeliveries: 0,
+          redelivered: false,
+          updatedAt: now,
+        },
+        $unset: { failure: '', finishedAt: '', expireAt: '' },
+      },
+    );
+    return (result?.matchedCount ?? 0) > 0;
+  },
+});
+
+// Makes a queue in a collection of MongoDB.
+const createMongoOutbox = (options = {}) => {
+  const config = createOutboxConfig(options);
+  const { collection } = config;
+  const source = new MongoOutboxSource(collection, config);
+  const driver = createPollingDriver(source, { ...options, now: config.now });
+  return {
+    ...driver,
+    // An enqueue writes in the transaction it is given.
+    transactional: true,
+    source,
+    resume: (scope) => source.resume(scope),
+    async ensureIndexes() {
+      await collection.createIndex(
+        { state: 1, rank: 1, availableAt: 1, enqueuedAt: 1 },
+        { name: 'mailer_ready' },
+      );
+      await collection.createIndex({ state: 1, leaseUntil: 1 }, { name: 'mailer_leases' });
+      // When the next job is due, read when none is: sorted by time alone,
+      // which the index of the ready jobs, by priority first, cannot give.
+      await collection.createIndex({ state: 1, availableAt: 1 }, { name: 'mailer_due' });
+      // The tenants with jobs ready, and the jobs of one, for fairness.
+      await collection.createIndex(
+        { state: 1, tenantId: 1, rank: 1, availableAt: 1, enqueuedAt: 1 },
+        { name: 'mailer_tenant' },
+      );
+      // The jobs of one channel, for the stats and the failed jobs of one.
+      await collection.createIndex({ state: 1, name: 1 }, { name: 'mailer_name' });
+      // A finished job goes at its time, a completed one and with it the
+      // memory of its key after the window of duplicates, a failed one later.
+      await collection.createIndex(
+        { expireAt: 1 },
+        { name: 'mailer_expire', expireAfterSeconds: 0 },
+      );
+    },
+    ...readersOf(collection, source, config),
+  };
+};
 
 // The source of an outbox in a collection.
 class MongoOutboxSource {
@@ -404,240 +641,5 @@ class MongoOutboxSource {
     this.#tenants.readAt = -Infinity;
   }
 }
-
-// The changes after which a job may be ready: a job enqueued, retried, given
-// back or whose lease was taken back. The outbox's own leases, extensions and
-// settlings, most of its writes, wake no worker.
-const READY_CHANGES = [
-  {
-    $match: {
-      $or: [
-        { operationType: 'insert', 'fullDocument.state': 'ready' },
-        { operationType: 'update', 'updateDescription.updatedFields.state': 'ready' },
-        { operationType: 'replace', 'fullDocument.state': 'ready' },
-      ],
-    },
-  },
-];
-const MAX_RESUBSCRIBE_MS = 30_000;
-
-const closeStream = async (stream) => {
-  try {
-    await stream.close();
-  } catch {
-    // Closed already, or the connection is gone: nothing to close.
-  }
-};
-
-// Wakes the readers on a change of the collection, where MongoDB has change
-// streams (a replica set); the polling goes on without them. A stream that
-// fails (a failover the driver could not resume) is opened again, a second
-// later, then up to every 30 seconds, and so is one whose watch() threw.
-const subscribe = (collection, listener, config) => {
-  const stopped = new AbortController();
-  let stream = null;
-  let failures = 0;
-  const warn = (error, message) =>
-    config.log.write('warn', () => ({ error: describeThrown(error), failures }), message);
-  const open = () => {
-    const current = collection.watch(READY_CHANGES, { fullDocument: 'default' });
-    stream = current;
-    let hasFailed = false;
-    current.on('change', () => {
-      failures = 0;
-      listener();
-    });
-    current.on('error', (error) => {
-      if (hasFailed) return;
-      hasFailed = true;
-      warn(error, 'queue.change_stream_failed');
-      restart(current);
-    });
-  };
-  const restart = (current) =>
-    reopen(current).catch((failure) => warn(failure, 'queue.change_stream_failed'));
-  // Closes a stream that failed and opens another after the wait, again
-  // while watch() throws.
-  const reopen = async (current) => {
-    if (stream === current) stream = null;
-    await closeStream(current);
-    while (!stopped.signal.aborted) {
-      const delayMs = Math.min(MAX_RESUBSCRIBE_MS, 1000 * 2 ** failures);
-      failures += 1;
-      try {
-        await config.sleep(delayMs, stopped.signal);
-      } catch (error) {
-        // Stopped; or a sleep that failed, after which the polling goes on alone.
-        if (!stopped.signal.aborted) warn(error, 'queue.change_stream_abandoned');
-        return;
-      }
-      if (stopped.signal.aborted) return;
-      try {
-        return void open();
-      } catch (error) {
-        warn(error, 'queue.change_stream_failed');
-      }
-    }
-  };
-  open();
-  return () => {
-    stopped.abort();
-    if (stream !== null) closeStream(stream);
-  };
-};
-
-// The options of an outbox, checked.
-const createOutboxConfig = (options) => {
-  const fairness = options.fairness ?? 'none';
-  if (!FAIRNESS.has(fairness)) {
-    throw new MailerTypeError("fairness must be 'none' or 'tenant'.", {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  const collection = checkCollection(options.collection, 'createMongoOutbox');
-  if (fairness === 'tenant' && typeof collection.distinct !== 'function') {
-    throw new MailerTypeError("fairness 'tenant' needs a collection with distinct().", {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  const changeStream = options.changeStream ?? false;
-  if (typeof changeStream !== 'boolean') {
-    throw new MailerTypeError('changeStream must be a boolean.', {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  if (changeStream && typeof collection.watch !== 'function') {
-    throw new MailerTypeError('changeStream needs a collection with watch().', {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  const clockSkewToleranceMilliseconds = checkNonNegativeInteger(
-    options.clockSkewToleranceMilliseconds ?? DEFAULT_CLOCK_SKEW_MS,
-    'clockSkewToleranceMilliseconds',
-  );
-  // A lease shorter than the skew would be extended within the skew.
-  if ((options.leaseMilliseconds ?? DEFAULT_LEASE_MS) <= 3 * clockSkewToleranceMilliseconds) {
-    throw new MailerTypeError(
-      'leaseMilliseconds must be more than 3 times clockSkewToleranceMilliseconds.',
-      { code: 'ALX_ERR_INVALID_CONFIG' },
-    );
-  }
-  return {
-    collection,
-    now: checkOptionalFunction(options.now, 'now') ?? Date.now,
-    sleep: checkOptionalFunction(options.sleep, 'sleep') ?? sleep,
-    // The polling driver checks it; the pause is read again as often.
-    pauseReadMilliseconds: options.pollIntervalMilliseconds ?? 1000,
-    fairness,
-    // The lease of the workers: none of theirs runs out sooner.
-    leaseMilliseconds: options.leaseMilliseconds ?? DEFAULT_LEASE_MS,
-    retainData: checkRetainData(options.retainData),
-    clockSkewToleranceMilliseconds,
-    changeStream,
-    ...retentionOf(options),
-    log: createLog(options.logger, { component: 'queue', queue: 'mongodb' }),
-  };
-};
-
-// What the outbox holds, for its readers: a job, the counts, the failed jobs
-// and a retry of one by hand.
-const readersOf = (collection, source, config) => ({
-  async get(id) {
-    const document = await collection.findOne({ _id: { $eq: checkString(id, 'id') } });
-    // The pauses of the queue are no jobs.
-    if (document === null || document === undefined || id.startsWith(PAUSE_ID)) return undefined;
-    return viewOf(document);
-  },
-  stats: async (statsOptions = {}) =>
-    statsOf(collection, source, config.now(), checkName(statsOptions.name)),
-  async failed(failedOptions = {}) {
-    const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
-    const name = checkName(failedOptions.name);
-    const filter = ofName(
-      failedOptions.after === undefined
-        ? { state: 'failed' }
-        : { state: 'failed', _id: { $gt: checkString(failedOptions.after, 'after') } },
-      name,
-    );
-    const documents = await collection
-      // oxlint-disable-next-line no-restricted-properties -- a MongoDB collection, not an array
-      .find(filter)
-      .sort({ _id: 1 })
-      .limit(limit)
-      .toArray();
-    const jobs = [];
-    for (const document of documents) jobs.push(viewOf(document));
-    return jobs;
-  },
-  async retryFailed(id) {
-    checkString(id, 'id');
-    const held = await collection.findOne(
-      { _id: { $eq: id } },
-      { projection: { state: 1, data: 1 } },
-    );
-    if (held?.state !== 'failed') return false;
-    if (held.data === undefined) {
-      throw new MailerTypeError(
-        `The job ${id} keeps no data to send again: retainData dropped it.`,
-        { code: 'ALX_ERR_INVALID_ARGUMENT' },
-      );
-    }
-    const now = new Date(config.now());
-    const result = await collection.updateOne(
-      { _id: { $eq: id }, state: 'failed' },
-      {
-        $set: {
-          state: 'ready',
-          availableAt: now,
-          attempts: 0,
-          redeliveries: 0,
-          redelivered: false,
-          updatedAt: now,
-        },
-        $unset: { failure: '', finishedAt: '', expireAt: '' },
-      },
-    );
-    return (result?.matchedCount ?? 0) > 0;
-  },
-});
-
-// Makes a queue in a collection of MongoDB.
-const createMongoOutbox = (options = {}) => {
-  const config = createOutboxConfig(options);
-  const { collection } = config;
-  const source = new MongoOutboxSource(collection, config);
-  const driver = createPollingDriver(source, { ...options, now: config.now });
-  return {
-    ...driver,
-    // An enqueue writes in the transaction it is given.
-    transactional: true,
-    source,
-    resume: (scope) => source.resume(scope),
-    async ensureIndexes() {
-      await collection.createIndex(
-        { state: 1, rank: 1, availableAt: 1, enqueuedAt: 1 },
-        { name: 'mailer_ready' },
-      );
-      await collection.createIndex({ state: 1, leaseUntil: 1 }, { name: 'mailer_leases' });
-      // When the next job is due, read when none is: sorted by time alone,
-      // which the index of the ready jobs, by priority first, cannot give.
-      await collection.createIndex({ state: 1, availableAt: 1 }, { name: 'mailer_due' });
-      // The tenants with jobs ready, and the jobs of one, for fairness.
-      await collection.createIndex(
-        { state: 1, tenantId: 1, rank: 1, availableAt: 1, enqueuedAt: 1 },
-        { name: 'mailer_tenant' },
-      );
-      // The jobs of one channel, for the stats and the failed jobs of one.
-      await collection.createIndex({ state: 1, name: 1 }, { name: 'mailer_name' });
-      // A finished job goes at its time, a completed one and with it the
-      // memory of its key after the window of duplicates, a failed one later.
-      await collection.createIndex(
-        { expireAt: 1 },
-        { name: 'mailer_expire', expireAfterSeconds: 0 },
-      );
-    },
-    ...readersOf(collection, source, config),
-  };
-};
 
 module.exports = { PAUSE_ID, createMongoOutbox };

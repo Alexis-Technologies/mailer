@@ -14,6 +14,14 @@ const { addListHeaders } = require('./list.js');
 const { checkKey, checkMetadata, checkScheduledAt } = require('../internal/message-checks.js');
 const { MailerTypeError } = require('./errors.js');
 
+// The lists of addresses of a message and how its errors name them.
+const ADDRESS_LISTS = [
+  ['recipients', 'recipient'],
+  ['ccRecipients', 'CC'],
+  ['bccRecipients', 'BCC'],
+  ['replyRecipients', 'reply-to'],
+];
+
 // Creates a new email Message based on the provided constructor
 // parameters, its `channel` `email`.  This function provides a more convenient API for creating
 // messages compared to constructing a Message object directly.
@@ -187,14 +195,6 @@ const ensureArray = (value) => {
   return value === undefined || value === null ? [] : [value];
 };
 
-// The lists of addresses of a message and how its errors name them.
-const ADDRESS_LISTS = [
-  ['recipients', 'recipient'],
-  ['ccRecipients', 'CC'],
-  ['bccRecipients', 'BCC'],
-  ['replyRecipients', 'reply-to'],
-];
-
 // Checks again what `createMessage` checks of a message already made, such
 // as one a hook of `./hooks` gives in place of another: a copy with fields
 // changed (`{ ...message, to }`) skips `createMessage`, and the transports
@@ -225,4 +225,4 @@ const checkMessage = (message) => {
   checkMetadata(message.metadata);
 };
 
-module.exports = { checkAttachment, checkMessage, createMessage };
+module.exports = { createMessage, checkAttachment, checkMessage };

@@ -15,8 +15,6 @@ const {
 const { checkOptionalFunction } = require('../internal/options.js');
 const { boundedRecord, perIncludes } = require('./environment.js');
 
-const isRelative = (name) => name.startsWith('./') || name.startsWith('../');
-
 // The options of the Environment that turn off its escaping: a falsy
 // `autoescape`, null and undefined keeping the default.
 const UNESCAPED = new Map([
@@ -25,6 +23,8 @@ const UNESCAPED = new Map([
 
 // What Nunjucks says of a template no loader has.
 const NOT_FOUND = 'template not found: ';
+
+const isRelative = (name) => name.startsWith('./') || name.startsWith('../');
 
 // The template Nunjucks found missing, by its error, whose message ends a
 // line with `template not found: <name>`: the error is made anew, without

@@ -32,4 +32,4 @@ const refuseUnlessRaw = (transport, options) => {
   return isRawTransport(transport) ? undefined : refuseRaw(transport);
 };
 
-module.exports = { disposeOf, isCallerAbort, messageOf, refuseUnlessRaw, verifyWrapped };
+module.exports = { isCallerAbort, disposeOf, verifyWrapped, messageOf, refuseUnlessRaw };

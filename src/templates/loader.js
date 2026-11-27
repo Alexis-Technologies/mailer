@@ -15,6 +15,11 @@ const NAME = /^[A-Za-z0-9_@-][A-Za-z0-9_.@/-]*$/;
 const MAX_NAME_LENGTH = 256;
 const DEFAULT_MAX_BYTES = 1024 * 1024;
 
+// A file is opened without following a link its last segment became after
+// its real path was checked, where the system can say so.
+const OPEN_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+const CHUNK = 64 * 1024;
+
 // Whether a value is a template name: `welcome`, `auth/reset-password`,
 // `welcome.uk.hbs`; letters, digits, `_`, `-`, `@`, `.` and `/` between
 // segments, none of them empty or starting with `.` (`..`, `.env`), at most
@@ -48,11 +53,6 @@ const checkTemplateName = (name, what, code) => {
 };
 
 const isMissing = (error) => error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
-
-// A file is opened without following a link its last segment became after
-// its real path was checked, where the system can say so.
-const OPEN_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
-const CHUNK = 64 * 1024;
 
 // The reads of an open file of `size` bytes, up to `limit`, through the
 // descriptor its size was taken from, so that a file that grew since is not
@@ -234,9 +234,9 @@ const createMemoryLoader = (templates) => {
 };
 
 module.exports = {
+  isTemplateName,
+  notTemplateName,
   checkTemplateName,
   createFileLoader,
   createMemoryLoader,
-  isTemplateName,
-  notTemplateName,
 };

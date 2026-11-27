@@ -79,4 +79,4 @@ const joinChunks = (chunks, sizeBytes) => {
   return bytes;
 };
 
-module.exports = { joinChunks, readBytes, readJson, readText };
+module.exports = { readText, readJson, readBytes, joinChunks };

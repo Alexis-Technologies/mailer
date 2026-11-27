@@ -15,6 +15,13 @@ SEPARATOR[0x7f] = 1;
 // is at most 64 octets (RFC 5321 §4.5.3.1.1), plus its quotes or brackets.
 const MAX_BRACKETED_LENGTH = 66;
 
+// A phone number in E.164: a `+` not after a letter or a digit, then 7 to 15
+// digits, up to two spaces, dashes, dots or parentheses between two of them
+// (`+38 (067) 123-45-67`), and no digit after. Its quantifiers are bounded,
+// so a match tried at a `+` reads some 45 characters at most, and the whole
+// text in linear time.
+const PHONE = /(?<![A-Za-z0-9])\+\d(?:[ .()-]{0,2}\d){6,14}(?!\d)/g;
+
 const isAddressCharacter = (code) => code > 0x7f || SEPARATOR[code] !== 1;
 
 // The index where a quoted local part ending right before `at` opens, or `at`.
@@ -59,13 +66,6 @@ const redactAddresses = (text) => {
   }
   return copied === 0 ? text : result + text.slice(copied);
 };
-
-// A phone number in E.164: a `+` not after a letter or a digit, then 7 to 15
-// digits, up to two spaces, dashes, dots or parentheses between two of them
-// (`+38 (067) 123-45-67`), and no digit after. Its quantifiers are bounded,
-// so a match tried at a `+` reads some 45 characters at most, and the whole
-// text in linear time.
-const PHONE = /(?<![A-Za-z0-9])\+\d(?:[ .()-]{0,2}\d){6,14}(?!\d)/g;
 
 // Replaces every email address and every phone number in E.164 (a `+` and 7
 // to 15 digits, spaces, dashes, dots or parentheses between them) in a text

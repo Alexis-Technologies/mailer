@@ -9,6 +9,11 @@ const { readJson, readText } = require('../internal/body.js');
 const { Buffer } = require('node:buffer');
 const { timerMs } = require('../internal/sleep.js');
 
+// A raw message up to this size is uploaded from one buffer rather than a
+// stream: Node 24's fetch reports an early answer to a streamed body, such as
+// a 401, as a network failure, which a buffer avoids, at a bounded cost.
+const MAX_BUFFERED_UPLOAD_BYTES = 4 * 1024 * 1024;
+
 // Runs a raw operation with a progress-resettable deadline through response parsing. @internal
 const rawOperation = async (timeout, operation, signal) => {
   const controller = new AbortController();
@@ -105,11 +110,6 @@ const uploadRawMessage = async (config, uploadUrl, accountId, plan, signal) => {
     signal,
   );
 };
-
-// A raw message up to this size is uploaded from one buffer rather than a
-// stream: Node 24's fetch reports an early answer to a streamed body, such as
-// a 401, as a network failure, which a buffer avoids, at a bounded cost.
-const MAX_BUFFERED_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 // Reads the validated bytes of a plan into one buffer, as an upload source of
 // the shape of createRawUploadBody.
@@ -258,9 +258,4 @@ const readUploadResult = async (response, accountId, state, outerSignal) => {
   };
 };
 
-module.exports = {
-  findOnlyResponse,
-  rawOperation,
-  isRecord,
-  uploadRawMessage,
-};
+module.exports = { rawOperation, isRecord, findOnlyResponse, uploadRawMessage };

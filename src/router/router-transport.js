@@ -82,6 +82,10 @@ const runOf = async function* (iterator, state, channel) {
   }
 };
 
+// Makes a router: a transport of every channel, which sends each message
+// through the transport of its channel.
+const createRouter = (routes) => new RouterTransport(routes);
+
 class RouterTransport {
   id = 'router';
   #routes;
@@ -183,8 +187,4 @@ class RouterTransport {
   }
 }
 
-// Makes a router: a transport of every channel, which sends each message
-// through the transport of its channel.
-const createRouter = (routes) => new RouterTransport(routes);
-
-module.exports = { RouterTransport, createRouter };
+module.exports = { createRouter, RouterTransport };

@@ -5,6 +5,18 @@ const { generateId } = require('./id.js');
 const { isDotAtomText, isDtextBetween } = require('./text.js');
 const { MailerTypeError } = require('./errors.js');
 
+// The shape a domain has to have before normalizeIdRight hands it to
+// `URL` for IDNA conversion.  Anything else, such as an address literal or a
+// dot-atom using punctuation `URL` would read as a delimiter, is left alone,
+// since the conversion would silently truncate it.  Combining marks are
+// allowed: a decomposed spelling is as much a DNS name as its precomposed
+// equivalent, and IDNA normalizes the two to the same label.
+const dnsNamePattern = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}\-.]*$/u;
+
+// The copies of messages pinned to one Message-ID, keyed weakly: a copy lives
+// as long as the caller's message does.
+const pinnedMessages = new WeakMap();
+
 // Generates a globally unique message identifier rooted in a domain.
 //
 // The identifier is a random UUID followed by `@` and the domain, which makes
@@ -92,14 +104,6 @@ const normalizeIdRight = (domain) => {
   const ascii = url.hostname;
   return url.host === ascii && url.pathname === '/' && isIdRight(ascii) ? ascii : domain;
 };
-
-// The shape a domain has to have before normalizeIdRight hands it to
-// `URL` for IDNA conversion.  Anything else, such as an address literal or a
-// dot-atom using punctuation `URL` would read as a delimiter, is left alone,
-// since the conversion would silently truncate it.  Combining marks are
-// allowed: a decomposed spelling is as much a DNS name as its precomposed
-// equivalent, and IDNA normalizes the two to the same label.
-const dnsNamePattern = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}\-.]*$/u;
 
 // Tells whether a value is a valid `id-right`.
 const isIdRight = (value) => {
@@ -194,10 +198,6 @@ const domainOf = (address) => {
   return address;
 };
 
-// The copies of messages pinned to one Message-ID, keyed weakly: a copy lives
-// as long as the caller's message does.
-const pinnedMessages = new WeakMap();
-
 // A message of a channel has no Message-ID: what every attempt carries alike
 // is its client reference, its idempotency key, which a provider takes as the
 // `messageId` of RBM, the `requestId` of a Chat app or the `nonce` of
@@ -239,9 +239,9 @@ const pinMessageId = (message, generator) => {
 
 module.exports = {
   generateMessageId,
-  generateSenderMessageId,
   parseMessageId,
-  pinMessageId,
   formatMessageId,
   resolveThreadingHeaders,
+  generateSenderMessageId,
+  pinMessageId,
 };

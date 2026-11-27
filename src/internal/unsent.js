@@ -41,4 +41,4 @@ const isUnsentRequestError = (error) => {
   return false;
 };
 
-module.exports = { isUnsentRequestError, markUnsent };
+module.exports = { markUnsent, isUnsentRequestError };

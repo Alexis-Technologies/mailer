@@ -8,6 +8,21 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 
 const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
+// Built once, not on every call.
+const STANDARD_HEADERS = new Set([
+  'from',
+  'to',
+  'cc',
+  'bcc',
+  'reply-to',
+  'subject',
+  'date',
+  'message-id',
+  'content-type',
+  'content-transfer-encoding',
+  'mime-version',
+]);
+
 // Converts a Upyo Message to Mailgun API FormData format.
 //
 // This function transforms the standardized Upyo message format into
@@ -129,21 +144,6 @@ const appendAttachment = async (formData, attachment, signal) => {
     formData.append('attachment', blob, attachment.filename);
   }
 };
-
-// Built once, not on every call.
-const STANDARD_HEADERS = new Set([
-  'from',
-  'to',
-  'cc',
-  'bcc',
-  'reply-to',
-  'subject',
-  'date',
-  'message-id',
-  'content-type',
-  'content-transfer-encoding',
-  'mime-version',
-]);
 
 // Checks if a header is a standard email header that should not be prefixed with 'h:'.
 const isStandardHeader = (headerName) => {

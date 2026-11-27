@@ -46,4 +46,4 @@ const stateOf = (events) => {
   return state;
 };
 
-module.exports = { isFinalState, rankOf, stateOf };
+module.exports = { rankOf, isFinalState, stateOf };

@@ -73,9 +73,9 @@ const checkOptionalBoolean = (value, name) => {
 };
 
 module.exports = {
-  checkConcurrency,
-  checkOptionalBoolean,
-  checkOptionalString,
   checkRequestOptions,
   checkSecureUrl,
+  checkConcurrency,
+  checkOptionalString,
+  checkOptionalBoolean,
 };

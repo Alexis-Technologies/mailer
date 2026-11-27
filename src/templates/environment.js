@@ -65,4 +65,4 @@ const checkExtensions = (extensions, what) => {
   return Object.freeze([...extensions]);
 };
 
-module.exports = { boundedRecord, checkExtensions, hasExtension, missingTemplate, perIncludes };
+module.exports = { perIncludes, boundedRecord, missingTemplate, hasExtension, checkExtensions };

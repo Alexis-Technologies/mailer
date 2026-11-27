@@ -93,8 +93,8 @@ const createErrorClassifier = (options = {}) => {
 };
 
 module.exports = {
-  instrumentHandler,
   OpenTelemetryTransport,
+  instrumentHandler,
   defaultErrorClassifier,
   createOpenTelemetryTransport,
   createEmailAttributeExtractor,

@@ -23,4 +23,4 @@ const isJobRequest = (request) =>
   Number.isInteger(request.maxAttempts) &&
   request.maxAttempts >= 1;
 
-module.exports = { isJobRequest, rankOf };
+module.exports = { rankOf, isJobRequest };

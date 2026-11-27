@@ -17,16 +17,6 @@ const DEFAULTS = Object.freeze({
   defaultRetryDelayMilliseconds: 1000,
 });
 
-// The reason a job's signal aborts when its lease is lost: another worker
-// may run it now.
-class QueueLeaseLostError extends Error {
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'QueueLeaseLostError';
-    this.jobId = options.jobId;
-  }
-}
-
 const leaseLost = (jobId) =>
   new QueueLeaseLostError(`The lease of job ${jobId} was lost.`, { jobId });
 
@@ -310,4 +300,14 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
   };
 };
 
-module.exports = { QueueLeaseLostError, createPollingDriver };
+// The reason a job's signal aborts when its lease is lost: another worker
+// may run it now.
+class QueueLeaseLostError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'QueueLeaseLostError';
+    this.jobId = options.jobId;
+  }
+}
+
+module.exports = { createPollingDriver, QueueLeaseLostError };

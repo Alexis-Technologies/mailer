@@ -69,4 +69,4 @@ const createAttachment = (options, content, defaults) => {
   return checkAttachment({ inline, filename, content, contentType, contentId });
 };
 
-module.exports = { DEFAULT_MAX_BYTES, checkMaxBytes, createAttachment, mediaTypeOf };
+module.exports = { DEFAULT_MAX_BYTES, mediaTypeOf, checkMaxBytes, createAttachment };

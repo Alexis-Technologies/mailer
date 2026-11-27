@@ -16,6 +16,29 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 // `send_at` may be at most 72 hours ahead.
 const SCHEDULE_WINDOW_MS = 72 * 60 * 60 * 1000;
 
+const PRIORITY_HEADERS = {
+  high: { 'X-Priority': '1', 'X-MSMail-Priority': 'High', Importance: 'High' },
+  low: { 'X-Priority': '5', 'X-MSMail-Priority': 'Low', Importance: 'Low' },
+};
+
+// Built once, not on every call.
+const STANDARD_HEADERS = new Set([
+  'from',
+  'to',
+  'cc',
+  'bcc',
+  'reply-to',
+  'subject',
+  'date',
+  'message-id',
+  'content-type',
+  'content-transfer-encoding',
+  'mime-version',
+  'x-priority',
+  'x-msmail-priority',
+  'importance',
+]);
+
 // Converts a Upyo Message to SendGrid API JSON format.
 //
 // This function transforms the standardized Upyo message format into
@@ -78,11 +101,6 @@ const convertMessage = async (message, config, signal) => {
   if (message.metadata !== undefined) sendGridMail.custom_args = { ...message.metadata };
 
   return sendGridMail;
-};
-
-const PRIORITY_HEADERS = {
-  high: { 'X-Priority': '1', 'X-MSMail-Priority': 'High', Importance: 'High' },
-  low: { 'X-Priority': '5', 'X-MSMail-Priority': 'Low', Importance: 'Low' },
 };
 
 // The plain text part, unless the message has only HTML, then the HTML part.
@@ -159,24 +177,6 @@ const convertAttachment = async (attachment, signal) => {
 
   return sendGridAttachment;
 };
-
-// Built once, not on every call.
-const STANDARD_HEADERS = new Set([
-  'from',
-  'to',
-  'cc',
-  'bcc',
-  'reply-to',
-  'subject',
-  'date',
-  'message-id',
-  'content-type',
-  'content-transfer-encoding',
-  'mime-version',
-  'x-priority',
-  'x-msmail-priority',
-  'importance',
-]);
 
 // Checks if a header is a standard email header that should not be added as custom header.
 const isStandardHeader = (headerName) => {

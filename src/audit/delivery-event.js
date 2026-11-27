@@ -55,4 +55,4 @@ const auditEventOfDeliveryEvent = (event, options = {}) => {
   return audit;
 };
 
-module.exports = { auditEventOfDeliveryEvent, stateOfDeliveryEvent };
+module.exports = { stateOfDeliveryEvent, auditEventOfDeliveryEvent };

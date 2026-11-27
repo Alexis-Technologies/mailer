@@ -19,6 +19,9 @@ const { createSmsClubClient } = require('./http-client.js');
 const PROVIDER = 'smsclub';
 const OWN_FIELDS = new Set(['phone', 'message']);
 
+const MAX_REASONS = 3;
+const MAX_REASON_LENGTH = 200;
+
 const invalid = (message) => new InvalidMessageError(`SMS Club: ${message}`);
 
 const bodyOf = (message, config) => {
@@ -45,9 +48,6 @@ const bodyOf = (message, config) => {
   }
   return body;
 };
-
-const MAX_REASONS = 3;
-const MAX_REASON_LENGTH = 200;
 
 // The reasons of an `add_info`, without its keys, which are the numbers it
 // refused: a receipt, and the audit after it, never holds a recipient.

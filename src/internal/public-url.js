@@ -52,16 +52,16 @@ PRIVATE.addSubnet('fe80::', 10, 'ipv6');
 PRIVATE.addSubnet('fec0::', 10, 'ipv6');
 PRIVATE.addSubnet('ff00::', 8, 'ipv6');
 
+const GLOBAL_UNICAST = new net.BlockList();
+GLOBAL_UNICAST.addSubnet('2000::', 3, 'ipv6');
+const IPV4_MAPPED = new net.BlockList();
+IPV4_MAPPED.addSubnet('::ffff:0:0', 96, 'ipv6');
+
 const hostOf = (url) => {
   let host = url.hostname.toLowerCase();
   if (host.startsWith('[')) host = host.slice(1, -1);
   return host.endsWith('.') ? host.slice(0, -1) : host;
 };
-
-const GLOBAL_UNICAST = new net.BlockList();
-GLOBAL_UNICAST.addSubnet('2000::', 3, 'ipv6');
-const IPV4_MAPPED = new net.BlockList();
-IPV4_MAPPED.addSubnet('::ffff:0:0', 96, 'ipv6');
 
 const isPrivateAddress = (address, family) => {
   const type = family === 6 || family === 'IPv6' ? 'ipv6' : 'ipv4';

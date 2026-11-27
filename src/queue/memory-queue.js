@@ -62,6 +62,100 @@ const dropHead = (list) => {
   }
 };
 
+const viewOf = (entry, now) => {
+  const view = {
+    id: entry.id,
+    name: entry.name,
+    state: entry.state === 'waiting' && entry.availableAt > now ? 'delayed' : entry.state,
+    priority: entry.priority,
+    attempt: entry.attempt,
+    maxAttempts: entry.maxAttempts,
+    availableAt: entry.availableAt,
+  };
+  // Dropped once the job is done with, by `retainData`.
+  if (entry.data !== undefined) view.data = stored(entry.data);
+  if (entry.failure !== undefined) view.failure = entry.failure;
+  if (entry.result !== undefined) view.result = entry.result;
+  return view;
+};
+
+// Makes a queue in memory: a driver, and what it holds.
+const createMemoryQueue = (options = {}) => {
+  const config = {
+    now: checkOptionalFunction(options.now, 'now') ?? Date.now,
+    maxJobs: checkPositiveInteger(options.maxJobs ?? 100_000, 'maxJobs'),
+    retainFinished: checkPositiveInteger(options.retainFinished ?? 10_000, 'retainFinished'),
+    retainData: checkRetainData(options.retainData),
+    fairness: options.fairness ?? 'none',
+    ...retentionOf(options),
+  };
+  if (config.fairness !== 'none' && config.fairness !== 'tenant') {
+    throw new MailerTypeError("fairness must be 'none' or 'tenant'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  const source = new MemorySource(config);
+  const driver = createPollingDriver(source, { ...options, now: config.now });
+  return {
+    ...driver,
+    source,
+    list() {
+      source.prune();
+      const views = [];
+      const now = config.now();
+      for (const entry of source.jobs.values()) views.push(viewOf(entry, now));
+      return views;
+    },
+    get(id) {
+      checkString(id, 'id');
+      source.prune();
+      const entry = source.jobs.get(id);
+      return entry === undefined ? undefined : viewOf(entry, config.now());
+    },
+    drain: () => source.drain(),
+    resume: (scope) => source.resume(scope),
+    stats() {
+      source.prune();
+      const now = config.now();
+      const stats = { ready: 0, delayed: 0, active: 0, completed: 0, failed: 0 };
+      let oldest = undefined;
+      for (const entry of source.jobs.values()) {
+        if (entry.state !== 'waiting') {
+          stats[entry.state] += 1;
+        } else if (entry.availableAt > now) {
+          stats.delayed += 1;
+        } else {
+          stats.ready += 1;
+          if (oldest === undefined || entry.availableAt < oldest) oldest = entry.availableAt;
+        }
+      }
+      if (oldest !== undefined) stats.oldestReadyMilliseconds = now - oldest;
+      const pauses = source.pausesAt(now);
+      if (pauses.until > now) stats.pausedUntil = pauses.until;
+      if (pauses.tenants.length > 0) stats.pausedTenants = pauses.tenants;
+      return stats;
+    },
+    failed(failedOptions = {}) {
+      const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
+      if (failedOptions.after !== undefined) checkString(failedOptions.after, 'after');
+      source.prune();
+      const ids = [];
+      for (const entry of source.jobs.values()) {
+        if (entry.state !== 'failed') continue;
+        if (failedOptions.after === undefined || entry.id > failedOptions.after) ids.push(entry.id);
+      }
+      const jobs = [];
+      for (const id of ids.toSorted()) {
+        if (jobs.length === limit) break;
+        jobs.push(viewOf(source.jobs.get(id), config.now()));
+      }
+      return jobs;
+    },
+    retryFailed: (id) => source.retryFailed(checkString(id, 'id')),
+    wake: () => source.wake(),
+  };
+};
+
 class MemorySource {
   id = 'memory';
   jobs = new Map();
@@ -512,99 +606,5 @@ class MemorySource {
     this.#notify();
   }
 }
-
-const viewOf = (entry, now) => {
-  const view = {
-    id: entry.id,
-    name: entry.name,
-    state: entry.state === 'waiting' && entry.availableAt > now ? 'delayed' : entry.state,
-    priority: entry.priority,
-    attempt: entry.attempt,
-    maxAttempts: entry.maxAttempts,
-    availableAt: entry.availableAt,
-  };
-  // Dropped once the job is done with, by `retainData`.
-  if (entry.data !== undefined) view.data = stored(entry.data);
-  if (entry.failure !== undefined) view.failure = entry.failure;
-  if (entry.result !== undefined) view.result = entry.result;
-  return view;
-};
-
-// Makes a queue in memory: a driver, and what it holds.
-const createMemoryQueue = (options = {}) => {
-  const config = {
-    now: checkOptionalFunction(options.now, 'now') ?? Date.now,
-    maxJobs: checkPositiveInteger(options.maxJobs ?? 100_000, 'maxJobs'),
-    retainFinished: checkPositiveInteger(options.retainFinished ?? 10_000, 'retainFinished'),
-    retainData: checkRetainData(options.retainData),
-    fairness: options.fairness ?? 'none',
-    ...retentionOf(options),
-  };
-  if (config.fairness !== 'none' && config.fairness !== 'tenant') {
-    throw new MailerTypeError("fairness must be 'none' or 'tenant'.", {
-      code: 'ALX_ERR_INVALID_CONFIG',
-    });
-  }
-  const source = new MemorySource(config);
-  const driver = createPollingDriver(source, { ...options, now: config.now });
-  return {
-    ...driver,
-    source,
-    list() {
-      source.prune();
-      const views = [];
-      const now = config.now();
-      for (const entry of source.jobs.values()) views.push(viewOf(entry, now));
-      return views;
-    },
-    get(id) {
-      checkString(id, 'id');
-      source.prune();
-      const entry = source.jobs.get(id);
-      return entry === undefined ? undefined : viewOf(entry, config.now());
-    },
-    drain: () => source.drain(),
-    resume: (scope) => source.resume(scope),
-    stats() {
-      source.prune();
-      const now = config.now();
-      const stats = { ready: 0, delayed: 0, active: 0, completed: 0, failed: 0 };
-      let oldest = undefined;
-      for (const entry of source.jobs.values()) {
-        if (entry.state !== 'waiting') {
-          stats[entry.state] += 1;
-        } else if (entry.availableAt > now) {
-          stats.delayed += 1;
-        } else {
-          stats.ready += 1;
-          if (oldest === undefined || entry.availableAt < oldest) oldest = entry.availableAt;
-        }
-      }
-      if (oldest !== undefined) stats.oldestReadyMilliseconds = now - oldest;
-      const pauses = source.pausesAt(now);
-      if (pauses.until > now) stats.pausedUntil = pauses.until;
-      if (pauses.tenants.length > 0) stats.pausedTenants = pauses.tenants;
-      return stats;
-    },
-    failed(failedOptions = {}) {
-      const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
-      if (failedOptions.after !== undefined) checkString(failedOptions.after, 'after');
-      source.prune();
-      const ids = [];
-      for (const entry of source.jobs.values()) {
-        if (entry.state !== 'failed') continue;
-        if (failedOptions.after === undefined || entry.id > failedOptions.after) ids.push(entry.id);
-      }
-      const jobs = [];
-      for (const id of ids.toSorted()) {
-        if (jobs.length === limit) break;
-        jobs.push(viewOf(source.jobs.get(id), config.now()));
-      }
-      return jobs;
-    },
-    retryFailed: (id) => source.retryFailed(checkString(id, 'id')),
-    wake: () => source.wake(),
-  };
-};
 
 module.exports = { createMemoryQueue };

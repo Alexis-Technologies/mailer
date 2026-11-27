@@ -18,26 +18,6 @@ const { isUnsentRequestError, markUnsent } = require('./unsent.js');
 
 const MAX_ERROR_TEXT = 500;
 
-// An error of a provider's API: its status, its own code and the category the
-// provider gives it, the wait it asks for, and the attempts made.  The public
-// errors of the providers ported from upyo (`SendGridApiError`…) extend it.
-class ProviderApiError extends Error {
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'ProviderApiError';
-    this.provider = options.provider;
-    this.statusCode = options.statusCode;
-    this.retryAfterMilliseconds = options.retryAfterMilliseconds;
-    this.attempts = options.attempts;
-    this.category = options.category;
-    this.retryable = options.retryable;
-    this.providerDetails = options.providerDetails;
-    // The code of the receipt, apart from `code`, which classifyReceiptError
-    // reads as a system error code.
-    this.receiptCode = options.receiptCode;
-  }
-}
-
 const parseJson = (text) => {
   try {
     return JSON.parse(text);
@@ -291,12 +271,32 @@ const parseAnswer = (text, invalid) => {
 const truncateErrorText = (text) =>
   text.length > MAX_ERROR_TEXT ? `${text.slice(0, MAX_ERROR_TEXT)}...` : text;
 
+// An error of a provider's API: its status, its own code and the category the
+// provider gives it, the wait it asks for, and the attempts made.  The public
+// errors of the providers ported from upyo (`SendGridApiError`…) extend it.
+class ProviderApiError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'ProviderApiError';
+    this.provider = options.provider;
+    this.statusCode = options.statusCode;
+    this.retryAfterMilliseconds = options.retryAfterMilliseconds;
+    this.attempts = options.attempts;
+    this.category = options.category;
+    this.retryable = options.retryable;
+    this.providerDetails = options.providerDetails;
+    // The code of the receipt, apart from `code`, which classifyReceiptError
+    // reads as a system error code.
+    this.receiptCode = options.receiptCode;
+  }
+}
+
 module.exports = {
-  ProviderApiError,
-  categoryOf,
-  createApiClient,
   isCallerAbort,
-  parseAnswer,
+  createApiClient,
   providerFailure,
+  categoryOf,
+  parseAnswer,
   truncateErrorText,
+  ProviderApiError,
 };

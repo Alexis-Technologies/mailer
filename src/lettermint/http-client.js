@@ -7,34 +7,6 @@
 const { parseRetryAfter } = require('../core/receipt.js');
 const { ProviderApiError, createApiClient, parseAnswer } = require('../internal/api-client.js');
 
-// Lettermint API error class for API-specific failures.
-class LettermintApiError extends ProviderApiError {
-  // Creates a Lettermint API error.
-  constructor(message, options = {}) {
-    super(message, { ...options, provider: 'lettermint' });
-    this.name = 'LettermintApiError';
-  }
-}
-
-// Lettermint request timeout error.
-class LettermintTimeoutError extends ProviderApiError {
-  // Request timeout in milliseconds.
-  timeout;
-
-  // Creates a Lettermint request timeout error.
-  constructor(message, options = {}) {
-    super(message, {
-      ...options,
-      provider: 'lettermint',
-      category: 'timeout',
-      receiptCode: 'timeout',
-      retryable: true,
-    });
-    this.name = 'LettermintTimeoutError';
-    this.timeout = options.timeout;
-  }
-}
-
 const withAttempts = (error, attempts) => {
   if (error instanceof LettermintTimeoutError) {
     return new LettermintTimeoutError(
@@ -71,6 +43,34 @@ const invalidJson = (error) =>
   new SyntaxError(`Invalid JSON response from Lettermint API: ${error.message}.`, {
     cause: error,
   });
+
+// Lettermint API error class for API-specific failures.
+class LettermintApiError extends ProviderApiError {
+  // Creates a Lettermint API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'lettermint' });
+    this.name = 'LettermintApiError';
+  }
+}
+
+// Lettermint request timeout error.
+class LettermintTimeoutError extends ProviderApiError {
+  // Request timeout in milliseconds.
+  timeout;
+
+  // Creates a Lettermint request timeout error.
+  constructor(message, options = {}) {
+    super(message, {
+      ...options,
+      provider: 'lettermint',
+      category: 'timeout',
+      receiptCode: 'timeout',
+      retryable: true,
+    });
+    this.name = 'LettermintTimeoutError';
+    this.timeout = options.timeout;
+  }
+}
 
 // HTTP client wrapper for Lettermint API requests.
 class LettermintHttpClient {

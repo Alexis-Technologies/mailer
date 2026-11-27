@@ -22,6 +22,45 @@ const isRawMessage = (message) =>
 // A message without a channel is email, as 1.x made them.
 const channelOf = (message) => message.channel ?? 'email';
 
+// Unless the message itself is logged, a failure is logged without the
+// addresses and numbers its error text names, such as the recipient of an
+// SMTP rejection, without the recipient of the message of a channel, which
+// may be an id or a token, and without the provider's raw response.
+// A receipt of a message of a channel, its id redacted of the recipient it
+// may name: a chat of Telegram (`<chat>:<message>`), a space of Google Chat.
+// The id of an email names none.
+const redactSuccess = (receipt, message) => {
+  const channel = message?.channel;
+  if (typeof receipt.messageId !== 'string' || channel === undefined || channel === 'email') {
+    return receipt;
+  }
+  return { ...receipt, messageId: redactMessageRecipient(receipt.messageId, message) };
+};
+
+const redactFailure = (receipt, message) => {
+  const errorMessages = [];
+  for (const text of receipt.errorMessages) {
+    errorMessages.push(redactMessageRecipient(text, message));
+  }
+  let errors = receipt.errors;
+  if (errors !== undefined && errors !== null) {
+    errors = [];
+    for (const error of receipt.errors) {
+      errors.push({
+        ...error,
+        message: redactMessageRecipient(error.message, message),
+        providerDetails: undefined,
+      });
+    }
+  }
+  return { ...receipt, errorMessages, errors };
+};
+
+// What LogTape rendered for {error}: an Error as "TypeError: message", any
+// other value inspected.
+const describe = (value) =>
+  value instanceof Error ? `${value.name}: ${value.message}` : inspect(value);
+
 // Transport that records the delivery lifecycle of messages, of email or of a
 // channel, through a logger the application passes in: any pino-like logger
 // whose methods take the properties first and the message second
@@ -376,44 +415,5 @@ class LoggerTransport {
     }
   }
 }
-
-// Unless the message itself is logged, a failure is logged without the
-// addresses and numbers its error text names, such as the recipient of an
-// SMTP rejection, without the recipient of the message of a channel, which
-// may be an id or a token, and without the provider's raw response.
-// A receipt of a message of a channel, its id redacted of the recipient it
-// may name: a chat of Telegram (`<chat>:<message>`), a space of Google Chat.
-// The id of an email names none.
-const redactSuccess = (receipt, message) => {
-  const channel = message?.channel;
-  if (typeof receipt.messageId !== 'string' || channel === undefined || channel === 'email') {
-    return receipt;
-  }
-  return { ...receipt, messageId: redactMessageRecipient(receipt.messageId, message) };
-};
-
-const redactFailure = (receipt, message) => {
-  const errorMessages = [];
-  for (const text of receipt.errorMessages) {
-    errorMessages.push(redactMessageRecipient(text, message));
-  }
-  let errors = receipt.errors;
-  if (errors !== undefined && errors !== null) {
-    errors = [];
-    for (const error of receipt.errors) {
-      errors.push({
-        ...error,
-        message: redactMessageRecipient(error.message, message),
-        providerDetails: undefined,
-      });
-    }
-  }
-  return { ...receipt, errorMessages, errors };
-};
-
-// What LogTape rendered for {error}: an Error as "TypeError: message", any
-// other value inspected.
-const describe = (value) =>
-  value instanceof Error ? `${value.name}: ${value.message}` : inspect(value);
 
 module.exports = { LoggerTransport };

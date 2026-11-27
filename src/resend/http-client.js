@@ -12,15 +12,6 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-// Error thrown when a Resend API request fails.
-class ResendApiError extends ProviderApiError {
-  // Creates a Resend API error.
-  constructor(message, options = {}) {
-    super(message, { ...options, provider: 'resend' });
-    this.name = 'ResendApiError';
-  }
-}
-
 const messageOf = (text) => {
   try {
     return JSON.parse(text).message;
@@ -45,6 +36,15 @@ const rejectionOf = (response, read, attempt) => {
 
 const invalidJson = (error) =>
   new Error(`Invalid JSON response from Resend API: ${error.message}`, { cause: error });
+
+// Error thrown when a Resend API request fails.
+class ResendApiError extends ProviderApiError {
+  // Creates a Resend API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'resend' });
+    this.name = 'ResendApiError';
+  }
+}
 
 // HTTP client wrapper for Resend API requests.
 //

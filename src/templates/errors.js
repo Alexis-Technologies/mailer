@@ -9,13 +9,16 @@
 // for, as the template of the error is the one that failed.
 const FIELDS = ['phase', 'engine', 'requested', 'locale'];
 
+// The names a message lists, of all those tried.
+const MAX_NAMES = 8;
+
+// The errors a loader throws for a bug of its own, or of its caller.
+const BUGS = [TypeError, RangeError, ReferenceError, SyntaxError];
+
 // Every error of ./templates has each of these fields, set or `undefined`.
 const describe = (error, options) => {
   for (const field of FIELDS) error[field] = options[field];
 };
-
-// The names a message lists, of all those tried.
-const MAX_NAMES = 8;
 
 const listOf = (names) => {
   let text = '';
@@ -26,21 +29,6 @@ const listOf = (names) => {
   return names.length > MAX_NAMES ? `${text} and ${names.length - MAX_NAMES} more` : text;
 };
 
-// No template, include, partial or layout by that name.
-class TemplateNotFoundError extends Error {
-  constructor(message, options = {}) {
-    const { tried = [] } = options;
-    super(message, options);
-    this.name = 'TemplateNotFoundError';
-    this.code = 'ALX_ERR_TEMPLATE_NOT_FOUND';
-    this.retryable = false;
-    this.template = options.template;
-    this.from = options.from;
-    this.tried = Object.freeze([...tried]);
-    describe(this, options);
-  }
-}
-
 // The error of a name not found, with its message.
 const notFoundError = (template, tried, options = {}) => {
   const from = options.from === undefined ? '' : ` (included by ${options.from})`;
@@ -49,21 +37,6 @@ const notFoundError = (template, tried, options = {}) => {
   return new TemplateNotFoundError(message, { ...options, template, tried });
 };
 
-// A template that does not render: its syntax, a value it cannot read, a
-// helper that threw, MJML that does not validate.  The engine's error is its
-// cause.  It is not retryable, but for a render that ran out of time, whose
-// loader or helper may answer on another attempt.
-class TemplateRenderError extends Error {
-  constructor(message, options = {}) {
-    super(message, options);
-    this.name = 'TemplateRenderError';
-    this.code = 'ALX_ERR_TEMPLATE_RENDER';
-    this.retryable = options.phase === 'timeout';
-    this.template = options.template;
-    describe(this, options);
-  }
-}
-
 // The error of a template that did not render, with its message.
 const renderError = (template, phase, what, options = {}) => {
   const failed = phase === 'timeout' ? 'did not render in time' : `failed to ${phase}`;
@@ -71,33 +44,12 @@ const renderError = (template, phase, what, options = {}) => {
   return new TemplateRenderError(message, { ...options, template, phase });
 };
 
-// The errors a loader throws for a bug of its own, or of its caller.
-const BUGS = [TypeError, RangeError, ReferenceError, SyntaxError];
-
 const isBug = (error) => {
   for (const type of BUGS) {
     if (error instanceof type) return true;
   }
   return false;
 };
-
-// A loader that failed to read a template: a file system that refused it, a
-// database that timed out.  The loader's error is its cause.  It is
-// retryable, as it may pass on another attempt, unless the loader's error is
-// a bug or says it is not, when `retryable` is left unset for a queue to
-// classify by the cause.
-class TemplateLoadError extends Error {
-  constructor(message, options = {}) {
-    const { cause } = options;
-    super(message, options);
-    this.name = 'TemplateLoadError';
-    this.code = 'ALX_ERR_TEMPLATE_LOAD';
-    this.retryable = cause?.retryable !== false && !isBug(cause) ? true : undefined;
-    this.template = options.template;
-    this.from = options.from;
-    describe(this, options);
-  }
-}
 
 // The error of a loader that failed, with its message.
 const loadError = (template, options = {}) => {
@@ -155,15 +107,63 @@ const forRender = (error, requested, locale) => {
   return copy;
 };
 
+// No template, include, partial or layout by that name.
+class TemplateNotFoundError extends Error {
+  constructor(message, options = {}) {
+    const { tried = [] } = options;
+    super(message, options);
+    this.name = 'TemplateNotFoundError';
+    this.code = 'ALX_ERR_TEMPLATE_NOT_FOUND';
+    this.retryable = false;
+    this.template = options.template;
+    this.from = options.from;
+    this.tried = Object.freeze([...tried]);
+    describe(this, options);
+  }
+}
+
+// A template that does not render: its syntax, a value it cannot read, a
+// helper that threw, MJML that does not validate.  The engine's error is its
+// cause.  It is not retryable, but for a render that ran out of time, whose
+// loader or helper may answer on another attempt.
+class TemplateRenderError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'TemplateRenderError';
+    this.code = 'ALX_ERR_TEMPLATE_RENDER';
+    this.retryable = options.phase === 'timeout';
+    this.template = options.template;
+    describe(this, options);
+  }
+}
+
+// A loader that failed to read a template: a file system that refused it, a
+// database that timed out.  The loader's error is its cause.  It is
+// retryable, as it may pass on another attempt, unless the loader's error is
+// a bug or says it is not, when `retryable` is left unset for a queue to
+// classify by the cause.
+class TemplateLoadError extends Error {
+  constructor(message, options = {}) {
+    const { cause } = options;
+    super(message, options);
+    this.name = 'TemplateLoadError';
+    this.code = 'ALX_ERR_TEMPLATE_LOAD';
+    this.retryable = cause?.retryable !== false && !isBug(cause) ? true : undefined;
+    this.template = options.template;
+    this.from = options.from;
+    describe(this, options);
+  }
+}
+
 module.exports = {
-  forRender,
-  inPhase,
-  isTemplateError,
-  loadError,
   notFoundError,
   renderError,
-  TemplateLoadError,
+  loadError,
+  templateErrorOf,
+  isTemplateError,
+  inPhase,
+  forRender,
   TemplateNotFoundError,
   TemplateRenderError,
-  templateErrorOf,
+  TemplateLoadError,
 };

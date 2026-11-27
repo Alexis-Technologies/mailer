@@ -10,6 +10,78 @@ const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.
 
 const MAX_BATCH_SIZE = 500;
 
+const normalizeIdempotencyKey = (idempotencyKey, generator) => {
+  return idempotencyKey !== undefined && idempotencyKey !== null && idempotencyKey !== ''
+    ? idempotencyKey
+    : generateIdempotencyKey(generator);
+};
+
+const hasIdempotencyKey = (message) => {
+  return (
+    message.idempotencyKey !== undefined &&
+    message.idempotencyKey !== null &&
+    message.idempotencyKey !== ''
+  );
+};
+
+const anyHasIdempotencyKey = (messages) => {
+  for (const message of messages) {
+    if (hasIdempotencyKey(message)) return true;
+  }
+  return false;
+};
+
+const responseToReceipt = (response) => {
+  if (
+    response?.message_id === undefined ||
+    response.message_id === null ||
+    response.message_id === ''
+  ) {
+    return createFailedReceipt('Lettermint response is missing a message ID.', {
+      provider: 'lettermint',
+      category: 'unknown',
+      code: 'lettermint.missing_message_id',
+      retryable: false,
+    });
+  }
+
+  if (isSuccessfulStatus(response.status)) {
+    return {
+      successful: true,
+      messageId: response.message_id,
+      provider: 'lettermint',
+    };
+  }
+
+  return createFailedReceipt(`Lettermint reported message status "${response.status}".`, {
+    provider: 'lettermint',
+    category: 'rejected',
+    code: `lettermint.${response.status}`,
+    retryable: response.status === 'soft_bounced',
+  });
+};
+
+const isSuccessfulStatus = (status) => {
+  switch (status) {
+    case 'pending':
+    case 'queued':
+    case 'processed':
+    case 'delivered':
+    case 'opened':
+    case 'clicked':
+      return true;
+    case 'suppressed':
+    case 'soft_bounced':
+    case 'hard_bounced':
+    case 'spam_complaint':
+    case 'failed':
+    case 'blocked':
+    case 'policy_rejected':
+    case 'unsubscribed':
+      return false;
+  }
+};
+
 // Lettermint transport implementation for sending emails via Lettermint API.
 class LettermintTransport {
   id = 'lettermint';
@@ -147,77 +219,5 @@ class LettermintTransport {
     }
   }
 }
-
-const normalizeIdempotencyKey = (idempotencyKey, generator) => {
-  return idempotencyKey !== undefined && idempotencyKey !== null && idempotencyKey !== ''
-    ? idempotencyKey
-    : generateIdempotencyKey(generator);
-};
-
-const hasIdempotencyKey = (message) => {
-  return (
-    message.idempotencyKey !== undefined &&
-    message.idempotencyKey !== null &&
-    message.idempotencyKey !== ''
-  );
-};
-
-const anyHasIdempotencyKey = (messages) => {
-  for (const message of messages) {
-    if (hasIdempotencyKey(message)) return true;
-  }
-  return false;
-};
-
-const responseToReceipt = (response) => {
-  if (
-    response?.message_id === undefined ||
-    response.message_id === null ||
-    response.message_id === ''
-  ) {
-    return createFailedReceipt('Lettermint response is missing a message ID.', {
-      provider: 'lettermint',
-      category: 'unknown',
-      code: 'lettermint.missing_message_id',
-      retryable: false,
-    });
-  }
-
-  if (isSuccessfulStatus(response.status)) {
-    return {
-      successful: true,
-      messageId: response.message_id,
-      provider: 'lettermint',
-    };
-  }
-
-  return createFailedReceipt(`Lettermint reported message status "${response.status}".`, {
-    provider: 'lettermint',
-    category: 'rejected',
-    code: `lettermint.${response.status}`,
-    retryable: response.status === 'soft_bounced',
-  });
-};
-
-const isSuccessfulStatus = (status) => {
-  switch (status) {
-    case 'pending':
-    case 'queued':
-    case 'processed':
-    case 'delivered':
-    case 'opened':
-    case 'clicked':
-      return true;
-    case 'suppressed':
-    case 'soft_bounced':
-    case 'hard_bounced':
-    case 'spam_complaint':
-    case 'failed':
-    case 'blocked':
-    case 'policy_rejected':
-    case 'unsubscribed':
-      return false;
-  }
-};
 
 module.exports = { LettermintTransport };
