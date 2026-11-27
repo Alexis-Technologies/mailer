@@ -20,7 +20,7 @@
   "./webhooks/smtp2go": 5.5,
   "./webhooks/azure": 6,
   "./webhooks/scaleway": 8,
-  "./smtp": 24,
+  "./smtp": 24.5,
   "./sendmail": 12.5,
   "./jmap": 14,
   "./ses": 10.5,

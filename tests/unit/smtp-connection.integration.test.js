@@ -744,7 +744,11 @@ describe('SMTP Connection Integration Tests', () => {
               raw,
             }),
           ),
-          new SmtpMessageSizeError(messageSize, BigInt(messageSize - 1)),
+          new SmtpMessageSizeError(
+            `Message size ${messageSize} octets exceeds the server's maximum of ` +
+              `${messageSize - 1} octets.`,
+            { actualSize: messageSize, maximumSize: BigInt(messageSize - 1) },
+          ),
         );
         assert.ok(
           !server.getReceivedCommands().some((command) => command.startsWith('MAIL FROM:')),

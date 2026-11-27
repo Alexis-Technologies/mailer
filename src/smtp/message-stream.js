@@ -5,9 +5,13 @@ const { MimeAttachmentReplayError, prepareMimeStream } = require('../mime/stream
 
 /** A replayable attachment changed between DKIM body reads. @since 0.6.0 */
 class SmtpAttachmentReplayError extends TypeError {
-  /** Creates a replay validation failure. */
-  constructor() {
-    super('Attachment content changed between DKIM body reads.');
+  /**
+   * Creates a replay validation failure.
+   * @param message What failed, upstream's message unless given.
+   * @param options `cause`.
+   */
+  constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
+    super(message, options);
     this.name = 'SmtpAttachmentReplayError';
   }
 }

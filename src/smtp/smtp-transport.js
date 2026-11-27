@@ -637,12 +637,11 @@ class SmtpTransport {
     // Wait for server greeting
     const greeting = await connection.greeting(signal);
     if (greeting.code !== 220) {
-      throw new SmtpResponseError(
-        `Server greeting failed: ${greeting.message}`,
-        greeting.code,
-        'GREETING',
-        greeting.message,
-      );
+      throw new SmtpResponseError(`Server greeting failed: ${greeting.message}`, {
+        code: greeting.code,
+        command: 'GREETING',
+        response: greeting.message,
+      });
     }
 
     signal?.throwIfAborted();

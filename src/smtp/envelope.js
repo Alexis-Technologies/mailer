@@ -11,9 +11,10 @@ class SmtpEnvelopeValidationError extends TypeError {
    * Creates an SMTP envelope validation error.
    *
    * @param message A description of the invalid envelope.
+   * @param options `cause`.
    */
-  constructor(message) {
-    super(message);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpEnvelopeValidationError';
   }
 }

@@ -9,9 +9,10 @@ class SmtpDsnValidationError extends TypeError {
    * Creates a delivery status notification validation error.
    *
    * @param message A description of the invalid setting.
+   * @param options `cause`.
    */
-  constructor(message) {
-    super(message);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpDsnValidationError';
   }
 }
@@ -21,12 +22,17 @@ class SmtpDsnValidationError extends TypeError {
  * SMTP server that did not advertise the RFC 3461 `DSN` extension.
  */
 class SmtpDsnUnsupportedError extends Error {
-  /** Creates an error for a server without the `DSN` extension. */
-  constructor() {
-    super(
-      'Delivery status notifications were requested, but the server does ' +
-        'not advertise the DSN extension.',
-    );
+  /**
+   * Creates an error for a server without the `DSN` extension.
+   * @param message What failed, upstream's message unless given.
+   * @param options `cause`.
+   */
+  constructor(
+    message = 'Delivery status notifications were requested, but the server does ' +
+      'not advertise the DSN extension.',
+    options = {},
+  ) {
+    super(message, options);
     this.name = 'SmtpDsnUnsupportedError';
   }
 }

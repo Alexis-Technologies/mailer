@@ -7,9 +7,13 @@ const { hasNonAsciiAddress, toAsciiEnvelope } = require('./envelope.js');
 
 /** Missing support for explicitly declared 8-bit MIME bodies. @since 0.6.0 */
 class Smtp8BitMimeUnsupportedError extends TypeError {
-  /** Creates an error for a server without 8BITMIME. */
-  constructor() {
-    super('SMTP server does not support 8BITMIME.');
+  /**
+   * Creates an error for a server without 8BITMIME.
+   * @param message What failed, upstream's message unless given.
+   * @param options `cause`.
+   */
+  constructor(message = 'SMTP server does not support 8BITMIME.', options = {}) {
+    super(message, options);
     this.name = 'Smtp8BitMimeUnsupportedError';
   }
 }

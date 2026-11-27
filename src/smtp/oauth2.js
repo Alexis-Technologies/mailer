@@ -13,9 +13,10 @@ class SmtpAuthError extends Error {
   /**
    * Creates a new {@link SmtpAuthError}.
    * @param message A human-readable description of the failure.
+   * @param options `cause`.
    */
-  constructor(message) {
-    super(message);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpAuthError';
   }
 }

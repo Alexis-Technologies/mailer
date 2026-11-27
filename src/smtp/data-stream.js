@@ -14,17 +14,24 @@ const { timerMs } = require('../internal/sleep.js');
  */
 class SmtpDeliveryUnknownError extends Error {
   /**
-   * @param cause The failure of the connection: a close, a timeout or a
-   * socket error.
+   * @param message What failed.
+   * @param options `cause`, the failure of the connection: a close, a
+   * timeout or a socket error.
    */
-  constructor(cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    super(`${reason} The message data had been sent; the server may have accepted it.`, {
-      cause,
-    });
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpDeliveryUnknownError';
   }
 }
+
+// The failure of a connection after the end of the message data went out.
+const deliveryUnknown = (cause) => {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return new SmtpDeliveryUnknownError(
+    `${reason} The message data had been sent; the server may have accepted it.`,
+    { cause },
+  );
+};
 
 /**
  * Copies a window of message data with a dot doubled at the start of every
@@ -253,7 +260,7 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   // no longer tell whether the server accepted the message.
   const fail = (error) => {
     if (!owned.aborted) {
-      controller.abort(terminated ? new SmtpDeliveryUnknownError(error) : error);
+      controller.abort(terminated ? deliveryUnknown(error) : error);
     }
     socket.destroy();
   };

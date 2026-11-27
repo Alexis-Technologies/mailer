@@ -146,7 +146,10 @@ const closedBeforeReplies = (commands, responses) => {
   for (let index = 0; index < responses.length; index++) {
     const response = responses[index];
     if (response.code === 421 || (index === 0 && response.code >= 400)) {
-      return new SmtpPipelineTerminatedError(index, response);
+      return new SmtpPipelineTerminatedError('SMTP pipeline terminated by the server.', {
+        responseIndex: index,
+        response,
+      });
     }
     if (response.code >= 400) {
       failures += `${failures === '' ? '' : '; '}${commands[index]}: ${response.code} ${response.message}`;
@@ -178,13 +181,12 @@ const everyRecipientRejected = (rejectedRecipients) => {
     details += `${details === '' ? '' : '; '}${item.recipient}: ${item.code} ${item.response}`;
   }
   rejection ??= rejectedRecipients[0];
-  return new SmtpResponseError(
-    `RCPT TO failed for every recipient: ${details}`,
-    rejection.code,
-    'RCPT TO',
-    rejection.response,
+  return new SmtpResponseError(`RCPT TO failed for every recipient: ${details}`, {
+    code: rejection.code,
+    command: 'RCPT TO',
+    response: rejection.response,
     rejectedRecipients,
-  );
+  });
 };
 
 /**
@@ -207,19 +209,19 @@ class SmtpMessageSizeError extends RangeError {
   /**
    * Creates an SMTP message-size error.
    *
-   * @param actualSize The encoded message size in octets.
-   * @param maximumSize The fixed maximum advertised by the SMTP server.
-   * @param phase Whether the failure occurred before or during DATA.
+   * @param message What failed.
+   * @param options `actualSize`, the encoded message size in octets;
+   * `maximumSize`, the fixed maximum advertised by the SMTP server; and
+   * `phase`, whether the failure occurred before (`preflight`, unless given)
+   * or during DATA.
    */
-  constructor(actualSize, maximumSize, phase = 'preflight') {
-    super(
-      `Message size ${actualSize} octets exceeds the server's maximum of ` +
-        `${maximumSize} octets.`,
-    );
+  constructor(message, options = {}) {
+    const { phase = 'preflight' } = options;
+    super(message, options);
     this.phase = phase;
     this.name = 'SmtpMessageSizeError';
-    this.actualSize = actualSize;
-    this.maximumSize = maximumSize;
+    this.actualSize = options.actualSize;
+    this.maximumSize = options.maximumSize;
   }
 }
 
@@ -237,16 +239,14 @@ class SmtpUtf8UnsupportedError extends Error {
   /**
    * Creates an SMTPUTF8 support error.
    *
-   * @param missingCapability The required extension that was not advertised.
+   * @param message What failed.
+   * @param options `missingCapability`, the required extension that was not
+   * advertised.
    */
-  constructor(missingCapability) {
-    super(
-      missingCapability === 'SMTPUTF8'
-        ? 'The SMTP server does not advertise SMTPUTF8.'
-        : 'The SMTP server advertises SMTPUTF8 without the required 8BITMIME capability.',
-    );
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpUtf8UnsupportedError';
-    this.missingCapability = missingCapability;
+    this.missingCapability = options.missingCapability;
   }
 }
 
@@ -254,11 +254,16 @@ class SmtpPipelineTerminatedError extends Error {
   responseIndex;
   response;
 
-  constructor(responseIndex, response) {
-    super('SMTP pipeline terminated by the server.');
+  /**
+   * @param message What failed.
+   * @param options `responseIndex`, the index of the reply that ended the
+   * pipeline, and `response`, that reply.
+   */
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpPipelineTerminatedError';
-    this.responseIndex = responseIndex;
-    this.response = response;
+    this.responseIndex = options.responseIndex;
+    this.response = options.response;
   }
 }
 
@@ -282,16 +287,16 @@ class SmtpAuthResponseError extends SmtpAuthError {
    * Creates an authentication response error.
    *
    * @param message A human-readable description of the authentication failure.
-   * @param code The numeric SMTP reply code.
-   * @param command The authentication command that produced the reply.
-   * @param response The textual SMTP reply returned by the server.
+   * @param options `code`, the numeric SMTP reply code; `command`, the
+   * authentication command that produced the reply; `response`, the textual
+   * SMTP reply returned by the server; and `cause`.
    */
-  constructor(message, code, command, response) {
-    super(message);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpAuthResponseError';
-    this.code = code;
-    this.command = command;
-    this.response = response;
+    this.code = options.code;
+    this.command = options.command;
+    this.response = options.response;
   }
 }
 
@@ -693,7 +698,12 @@ class SmtpConnection {
           }
           if (response.code === 421) {
             cleanup();
-            return void reject(new SmtpPipelineTerminatedError(responses.length - 1, response));
+            return void reject(
+              new SmtpPipelineTerminatedError('SMTP pipeline terminated by the server.', {
+                responseIndex: responses.length - 1,
+                response,
+              }),
+            );
           }
           clearTimeout(timer);
           timer = startTimer();
@@ -800,23 +810,21 @@ class SmtpConnection {
     if (response.code === 500 || response.code === 502) {
       const heloResponse = await this.sendCommand(`HELO ${this.config.localName}`, signal);
       if (heloResponse.code !== 250) {
-        throw new SmtpResponseError(
-          `HELO failed: ${heloResponse.message}`,
-          heloResponse.code,
-          'HELO',
-          heloResponse.message,
-        );
+        throw new SmtpResponseError(`HELO failed: ${heloResponse.message}`, {
+          code: heloResponse.code,
+          command: 'HELO',
+          response: heloResponse.message,
+        });
       }
       this.capabilities = [];
       return;
     }
     if (response.code !== 250) {
-      throw new SmtpResponseError(
-        `EHLO failed: ${response.message}`,
-        response.code,
-        'EHLO',
-        response.message,
-      );
+      throw new SmtpResponseError(`EHLO failed: ${response.message}`, {
+        code: response.code,
+        command: 'EHLO',
+        response: response.message,
+      });
     }
 
     // Parse capabilities: the lines of the reply after the greeting line, in
@@ -869,12 +877,11 @@ class SmtpConnection {
     // Send STARTTLS command
     const response = await this.sendCommand('STARTTLS', signal);
     if (response.code !== 220) {
-      throw new SmtpResponseError(
-        `STARTTLS failed: ${response.message}`,
-        response.code,
-        'STARTTLS',
-        response.message,
-      );
+      throw new SmtpResponseError(`STARTTLS failed: ${response.message}`, {
+        code: response.code,
+        command: 'STARTTLS',
+        response: response.message,
+      });
     }
 
     signal?.throwIfAborted();
@@ -996,12 +1003,11 @@ class SmtpConnection {
     const response = await this.sendCommand(`AUTH PLAIN ${credentials}`, signal);
 
     if (response.code !== 235) {
-      throw new SmtpAuthResponseError(
-        `Authentication failed: ${response.message}`,
-        response.code,
-        'AUTH PLAIN',
-        response.message,
-      );
+      throw new SmtpAuthResponseError(`Authentication failed: ${response.message}`, {
+        code: response.code,
+        command: 'AUTH PLAIN',
+        response: response.message,
+      });
     }
   }
 
@@ -1010,32 +1016,29 @@ class SmtpConnection {
 
     let response = await this.sendCommand('AUTH LOGIN', signal);
     if (response.code !== 334) {
-      throw new SmtpAuthResponseError(
-        `AUTH LOGIN failed: ${response.message}`,
-        response.code,
-        'AUTH LOGIN',
-        response.message,
-      );
+      throw new SmtpAuthResponseError(`AUTH LOGIN failed: ${response.message}`, {
+        code: response.code,
+        command: 'AUTH LOGIN',
+        response: response.message,
+      });
     }
 
     response = await this.sendCommand(Buffer.from(user).toString('base64'), signal);
     if (response.code !== 334) {
-      throw new SmtpAuthResponseError(
-        `Username authentication failed: ${response.message}`,
-        response.code,
-        'AUTH LOGIN',
-        response.message,
-      );
+      throw new SmtpAuthResponseError(`Username authentication failed: ${response.message}`, {
+        code: response.code,
+        command: 'AUTH LOGIN',
+        response: response.message,
+      });
     }
 
     response = await this.sendCommand(Buffer.from(pass).toString('base64'), signal);
     if (response.code !== 235) {
-      throw new SmtpAuthResponseError(
-        `Password authentication failed: ${response.message}`,
-        response.code,
-        'AUTH LOGIN',
-        response.message,
-      );
+      throw new SmtpAuthResponseError(`Password authentication failed: ${response.message}`, {
+        code: response.code,
+        command: 'AUTH LOGIN',
+        response: response.message,
+      });
     }
   }
 
@@ -1119,21 +1122,19 @@ class SmtpConnection {
         `${mechanism} authentication failed: ` +
         `${decodeOAuth2Challenge(response.message)}${finalMessage}`;
       if (finalResponse !== null) {
-        throw new SmtpAuthResponseError(
-          message,
-          finalResponse.code,
-          `AUTH ${mechanism}`,
-          finalResponse.message,
-        );
+        throw new SmtpAuthResponseError(message, {
+          code: finalResponse.code,
+          command: `AUTH ${mechanism}`,
+          response: finalResponse.message,
+        });
       }
       throw new SmtpAuthError(message);
     }
-    throw new SmtpAuthResponseError(
-      `${mechanism} authentication failed: ${response.message}`,
-      response.code,
-      `AUTH ${mechanism}`,
-      response.message,
-    );
+    throw new SmtpAuthResponseError(`${mechanism} authentication failed: ${response.message}`, {
+      code: response.code,
+      command: `AUTH ${mechanism}`,
+      response: response.message,
+    });
   }
 
   async sendMessage(message, signal) {
@@ -1198,8 +1199,17 @@ class SmtpConnection {
     let bodyParameters = '';
     const negotiate = (encoding) => {
       if (message.requiresSmtpUtf8 || encoding === 'utf8') {
-        if (!this.hasCapability('SMTPUTF8')) throw new SmtpUtf8UnsupportedError('SMTPUTF8');
-        if (!this.hasCapability('8BITMIME')) throw new SmtpUtf8UnsupportedError('8BITMIME');
+        if (!this.hasCapability('SMTPUTF8')) {
+          throw new SmtpUtf8UnsupportedError('The SMTP server does not advertise SMTPUTF8.', {
+            missingCapability: 'SMTPUTF8',
+          });
+        }
+        if (!this.hasCapability('8BITMIME')) {
+          throw new SmtpUtf8UnsupportedError(
+            'The SMTP server advertises SMTPUTF8 without the required 8BITMIME capability.',
+            { missingCapability: '8BITMIME' },
+          );
+        }
         bodyParameters = ' BODY=8BITMIME SMTPUTF8';
       } else if (encoding === '8bit') {
         if (!this.hasCapability('8BITMIME')) throw new Smtp8BitMimeUnsupportedError();
@@ -1228,7 +1238,11 @@ class SmtpConnection {
         sizeCapability.maximum !== null &&
         BigInt(size) > sizeCapability.maximum
       ) {
-        throw new SmtpMessageSizeError(size, sizeCapability.maximum, phase);
+        throw new SmtpMessageSizeError(
+          `Message size ${size} octets exceeds the server's maximum of ` +
+            `${sizeCapability.maximum} octets.`,
+          { actualSize: size, maximumSize: sizeCapability.maximum, phase },
+        );
       }
     };
     const command = (size) => {
@@ -1265,12 +1279,11 @@ class SmtpConnection {
       : [await this.sendCommand(mailCommand, signal)];
     const mailResponse = replies[0];
     if (mailResponse.code !== 250) {
-      throw new SmtpResponseError(
-        `MAIL FROM failed: ${mailResponse.message}`,
-        mailResponse.code,
-        'MAIL FROM',
-        mailResponse.message,
-      );
+      throw new SmtpResponseError(`MAIL FROM failed: ${mailResponse.message}`, {
+        code: mailResponse.code,
+        command: 'MAIL FROM',
+        response: mailResponse.message,
+      });
     }
 
     const rejectedRecipients = [];
@@ -1281,12 +1294,11 @@ class SmtpConnection {
         ? replies[index + 1]
         : await this.sendCommand(recipientCommands[index], signal);
       if (rcptResponse.code === 421) {
-        throw new SmtpResponseError(
-          `RCPT TO failed for ${recipient}: ${rcptResponse.message}`,
-          rcptResponse.code,
-          'RCPT TO',
-          rcptResponse.message,
-        );
+        throw new SmtpResponseError(`RCPT TO failed for ${recipient}: ${rcptResponse.message}`, {
+          code: rcptResponse.code,
+          command: 'RCPT TO',
+          response: rcptResponse.message,
+        });
       }
       if (rcptResponse.code !== 250 && rcptResponse.code !== 251) {
         rejectedRecipients.push(describeRejection(recipient, rcptResponse));
@@ -1308,20 +1320,18 @@ class SmtpConnection {
       }
       const { response, responseIndex } = error;
       if (responseIndex === 0) {
-        throw new SmtpResponseError(
-          `MAIL FROM failed: ${response.message}`,
-          response.code,
-          'MAIL FROM',
-          response.message,
-        );
+        throw new SmtpResponseError(`MAIL FROM failed: ${response.message}`, {
+          code: response.code,
+          command: 'MAIL FROM',
+          response: response.message,
+        });
       }
       const recipient = envelope.to[responseIndex - 1];
-      throw new SmtpResponseError(
-        `RCPT TO failed for ${recipient}: ${response.message}`,
-        response.code,
-        'RCPT TO',
-        response.message,
-      );
+      throw new SmtpResponseError(`RCPT TO failed for ${recipient}: ${response.message}`, {
+        code: response.code,
+        command: 'RCPT TO',
+        response: response.message,
+      });
     }
   }
 
@@ -1337,12 +1347,11 @@ class SmtpConnection {
   async sendData(stream, checkSize, signal) {
     const dataResponse = await this.sendCommand('DATA', signal);
     if (dataResponse.code !== 354) {
-      throw new SmtpResponseError(
-        `DATA failed: ${dataResponse.message}`,
-        dataResponse.code,
-        'DATA',
-        dataResponse.message,
-      );
+      throw new SmtpResponseError(`DATA failed: ${dataResponse.message}`, {
+        code: dataResponse.code,
+        command: 'DATA',
+        response: dataResponse.message,
+      });
     }
     const finalResponse = await writeMessageData(
       this.socket,
@@ -1353,12 +1362,11 @@ class SmtpConnection {
       signal,
     );
     if (finalResponse.code !== 250) {
-      throw new SmtpResponseError(
-        `Message send failed: ${finalResponse.message}`,
-        finalResponse.code,
-        'DATA_END',
-        finalResponse.message,
-      );
+      throw new SmtpResponseError(`Message send failed: ${finalResponse.message}`, {
+        code: finalResponse.code,
+        command: 'DATA_END',
+        response: finalResponse.message,
+      });
     }
     return finalResponse;
   }
@@ -1456,19 +1464,18 @@ class SmtpResponseError extends Error {
    * Creates an SMTP response error.
    *
    * @param message Human-readable error message.
-   * @param code The numeric SMTP reply code.
-   * @param command The SMTP command that produced the reply.
-   * @param response The textual SMTP reply returned by the server.
-   * @param rejectedRecipients Recipient-level failures collected for the
-   *                           transaction.
+   * @param options `code`, the numeric SMTP reply code; `command`, the SMTP
+   * command that produced the reply; `response`, the textual SMTP reply
+   * returned by the server; `rejectedRecipients`, recipient-level failures
+   * collected for the transaction; and `cause`.
    */
-  constructor(message, code, command, response, rejectedRecipients) {
-    super(message);
+  constructor(message, options = {}) {
+    super(message, options);
     this.name = 'SmtpResponseError';
-    this.code = code;
-    this.command = command;
-    this.response = response;
-    this.rejectedRecipients = rejectedRecipients;
+    this.code = options.code;
+    this.command = options.command;
+    this.response = options.response;
+    this.rejectedRecipients = options.rejectedRecipients;
   }
 }
 
