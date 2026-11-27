@@ -873,7 +873,7 @@ describe('MailgunTransport - Concurrent Error Handling', () => {
       assert.equal(successful.length + failed.length, 4);
 
       // At minimum, we should have processed all messages
-      assert.ok(receipts.length === 4);
+      assert.strictEqual(receipts.length, 4);
     } finally {
       globalThis.fetch = originalFetch;
     }

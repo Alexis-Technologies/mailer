@@ -100,7 +100,7 @@ const TestData = [
 
 describe('Basic tests', () => {
   for (const testMessage of TestData) {
-    it(testMessage.testDescription, () => {
+    it(`should count ${testMessage.testDescription}`, () => {
       const segmented = countSegments(testMessage.body);
       assert.strictEqual(segmented.encoding, testMessage.encoding);
       assert.strictEqual(segmented.segments, testMessage.segments);
@@ -222,7 +222,7 @@ const unicodeTestData = [
 describe('SMS Splitter', () => {
   describe('GSM Message', () => {
     for (const testData of gsmTestData) {
-      it(testData.description, () => {
+      it(`should count ${testData.description}`, () => {
         const result = countSegments(testData.message);
         assert.strictEqual(result.encoding, 'GSM-7');
         assert.strictEqual(result.segments, testData.parts);
@@ -234,7 +234,7 @@ describe('SMS Splitter', () => {
 
   describe('Unicode Message', () => {
     for (const testData of unicodeTestData) {
-      it(testData.description, () => {
+      it(`should count ${testData.description}`, () => {
         const result = countSegments(testData.message);
         if (testData.message !== '') assert.strictEqual(result.encoding, 'UCS-2');
         assert.strictEqual(result.segments, testData.parts);

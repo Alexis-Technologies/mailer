@@ -255,7 +255,7 @@ describe('Decorators', () => {
     shift = 2 * 3_600_000;
     assert.strictEqual((await limiter.send(one)).successful, false);
     assert.ok((await idempotency.reserve('k', 'f', 60_000)).record !== undefined);
-    assert.ok(reserved.token !== undefined);
+    assert.notStrictEqual(reserved.token, undefined);
     assert.strictEqual(replay.reserve('r', 60_000, 'u'), 'pending');
   });
 });

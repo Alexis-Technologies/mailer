@@ -19,7 +19,10 @@ const {
 
 describe(
   'SMTP Transport DKIM Mailpit Tests',
-  { skip: !isMailpitTestingEnabled(), concurrency: false },
+  {
+    skip: !isMailpitTestingEnabled() && 'MAILPIT_SMTP_HOST and MAILPIT_API_URL are not set',
+    concurrency: false,
+  },
   () => {
     if (!isMailpitTestingEnabled()) return;
 

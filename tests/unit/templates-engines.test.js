@@ -1222,7 +1222,7 @@ describe('Templates', () => {
       'i1i2i3i4',
     );
     assert.strictEqual(env.loaders[0].cache['i1.njk'], undefined);
-    assert.ok(env.loaders[0].cache['i4.njk'] !== undefined);
+    assert.notStrictEqual(env.loaders[0].cache['i4.njk'], undefined);
     // Eta: what it includes, compiled again once dropped.
     let compiles = 0;
     class CountingEta extends Eta {
