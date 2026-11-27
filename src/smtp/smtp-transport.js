@@ -38,6 +38,7 @@ const { warnDegradation } = require('../internal/log.js');
 const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
+const { timerMs } = require('../internal/sleep.js');
 
 /**
  * SMTP transport implementation for sending emails via SMTP protocol.
@@ -591,24 +592,36 @@ class SmtpTransport {
    * @throws {DOMException} If `signal` is aborted while waiting.
    */
   waitForCapacity(signal) {
+    // A slot held by a send that never ends (a sendMany() whose reader went
+    // away) would strand every waiter: the wait ends at the connection
+    // timeout, a failure to be retried.
+    const timeoutMs = this.config.connectionTimeout ?? 60000;
     return new Promise((resolve, reject) => {
       const waiters = this.capacityWaiters;
-      const onAbort = () => {
+      let timer = null;
+      const leave = (reason) => {
         // Dropping the waiter from the queue before rejecting keeps it from
         // consuming a wake-up meant for someone still waiting.
         waiters.delete(waiter);
-        waiter.reject(signal?.reason);
+        waiter.reject(reason);
       };
+      const onAbort = () => leave(signal?.reason);
       const waiter = {
         resolve: () => {
+          clearTimeout(timer);
           signal?.removeEventListener('abort', onAbort);
           resolve();
         },
         reject: (reason) => {
+          clearTimeout(timer);
           signal?.removeEventListener('abort', onAbort);
           reject(reason);
         },
       };
+      timer = setTimeout(() => {
+        const text = `No connection of the SMTP pool came free: timed out after ${timeoutMs} ms.`;
+        leave(new DOMException(text, 'TimeoutError'));
+      }, timerMs(timeoutMs));
       signal?.addEventListener('abort', onAbort, { once: true });
       waiters.add(waiter);
     });

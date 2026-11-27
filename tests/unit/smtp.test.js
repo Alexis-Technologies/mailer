@@ -259,6 +259,26 @@ describe('SMTP', () => {
     assert.deepStrictEqual(warnings, []);
   });
 
+  it('should end the wait for a slot of the pool at the connection timeout', async (t) => {
+    const server = new MockSmtpServer();
+    const port = await server.start();
+    t.after(() => server.stop());
+    const transport = new SmtpTransport({
+      host: 'localhost',
+      port,
+      poolSize: 1,
+      connectionTimeout: 200,
+    });
+    // A batch whose reader stalls after its first receipt holds the one slot.
+    const batch = transport.sendMany([message(), message()])[Symbol.asyncIterator]();
+    await batch.next();
+    const receipt = await transport.send(message());
+    assert.strictEqual(receipt.successful, false);
+    assert.strictEqual(receipt.errors[0].category, 'timeout');
+    assert.strictEqual(receipt.errors[0].retryable, true);
+    await batch.return();
+  });
+
   it('should fail the send on a rejection after DATA', async () => {
     const server = new MockSmtpServer();
     const port = await server.start();

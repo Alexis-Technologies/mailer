@@ -350,6 +350,10 @@ fails without it; ported tests that pinned the old behavior say "Changed after t
     after 1 ms with a `TimeoutOverflowWarning` and failed each send as a command timeout. Both
     are numbers above 0 (`ALX_ERR_INVALID_CONFIG`, checked when the transport is made), and
     every timer of the connection waits `timerMs` of its timeout.
+92. smtp: a send waited for a slot of a full pool with no bound when its caller gave no signal,
+    so a slot held by a `sendMany()` whose reader stopped reading (neither going on nor
+    returning) stranded every send behind it, against the rule that every wait has a deadline.
+    The wait ends at `connectionTimeout` (60 s by default) with a retryable `timeout` failure.
 
 ## Code ported from nodemailer, unemail and sently
 
