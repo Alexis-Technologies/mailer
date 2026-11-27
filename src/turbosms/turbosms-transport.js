@@ -18,7 +18,7 @@ const { countSegments } = require('../internal/channel/segments.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { toUuid } = require('../internal/uuid.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createTurboSmsConfig } = require('./config.js');
 const { classifyCode, createTurboSmsClient, parse } = require('./http-client.js');
 
@@ -180,9 +180,10 @@ const receiptOf = (json, message) => {
 const checkBalance = (_status, text) => {
   const json = parse(text);
   if (json?.response_code !== 0) {
-    throw Object.assign(
-      new Error(`TurboSMS refused the token: ${json?.response_status ?? text.slice(0, 200)}`),
-      { statusCode: 200, code: `turbosms.${json?.response_code}` },
+    throw refusedCheck(
+      'TurboSMS',
+      `TurboSMS refused the token: ${json?.response_status ?? text.slice(0, 200)}`,
+      { statusCode: 200, receiptCode: `turbosms.${json?.response_code}` },
     );
   }
 };

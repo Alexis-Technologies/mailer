@@ -14,7 +14,7 @@ const {
 } = require('../internal/channel/failure.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createViberConfig, MAX_SENDER_NAME } = require('./config.js');
 const { classifyStatus, createViberClient, parse } = require('./http-client.js');
 
@@ -139,9 +139,10 @@ const receiptOf = (answer) => {
 const checkAccount = (_status, text) => {
   const json = parse(text);
   if (json?.status !== 0) {
-    throw Object.assign(
-      new Error(`Viber refused the token: ${json?.status_message ?? text.slice(0, 200)}`),
-      { statusCode: 200, code: `viber.${json?.status}` },
+    throw refusedCheck(
+      'Viber',
+      `Viber refused the token: ${json?.status_message ?? text.slice(0, 200)}`,
+      { statusCode: 200, receiptCode: `viber.${json?.status}` },
     );
   }
 };

@@ -1098,3 +1098,11 @@ that fails without it; C for the channels):
   operator: the first job, failed or not, was read, and the first failed one sent again. Each
   id is checked to be a string (`ALX_ERR_INVALID_ARGUMENT`) and matched with `$eq`, and the
   memory queue refuses the same ids.
+- C84. turbosms, viber: `verify()` threw an error whose `code` was the provider's own
+  (`turbosms.301`, `viber.2`), read from its answer, where the `code` of an error mailer throws
+  is an `ALX_ERR_*` one and a provider's code is that of a receipt; and the checks of every
+  provider, the expired message, a bad device token or subscription and a refused token made
+  plain errors and set their fields after (`Object.assign`), each a shape of its own. A refusal
+  of `verify()` is a `ProviderApiError` with `statusCode` and `receiptCode` (`refusedCheck` of
+  `internal/verify.js`), and a failure that carries its classification a `DeliveryFailure`
+  (`internal/delivery-failure.js`), every field set in its constructor.

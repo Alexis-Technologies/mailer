@@ -7,6 +7,7 @@
 
 const { timerMs } = require('./sleep.js');
 const { markUnsent } = require('./unsent.js');
+const { DeliveryFailure } = require('./delivery-failure.js');
 
 // The most of the reason of a refusal kept: its answer may be a page of HTML
 // of 64 KiB.
@@ -41,12 +42,12 @@ const tokenFailure = (refused, status, json, text) => {
     (text.trim() === '' ? `HTTP ${status}` : text.trim());
   const bounded =
     reason.length > MAX_REASON_LENGTH ? `${reason.slice(0, MAX_REASON_LENGTH)}…` : reason;
-  const error = new Error(`${refused}: ${bounded}`);
-  error.statusCode = status;
-  if (status === 400 || status === 401 || status === 403) {
-    error.category = 'auth';
-    error.retryable = false;
-  }
+  const isRefused = status === 400 || status === 401 || status === 403;
+  const error = new DeliveryFailure(`${refused}: ${bounded}`, {
+    statusCode: status,
+    category: isRefused ? 'auth' : undefined,
+    retryable: isRefused ? false : undefined,
+  });
   return markUnsent(error);
 };
 

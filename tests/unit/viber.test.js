@@ -217,7 +217,9 @@ describe('Viber', () => {
       (error) =>
         /Viber refused the token: invalidAuthToken/.test(error.message) &&
         error.statusCode === 200 &&
-        error.code === 'viber.2',
+        // The code of Viber is that of a receipt, never the code of the error.
+        error.receiptCode === 'viber.2' &&
+        error.code === undefined,
     );
     assert.strictEqual(refusals.length, 1);
   });

@@ -7,6 +7,7 @@ const { ProviderTransport } = require('../internal/provider-transport.js');
 const { createFcmConfig } = require('./config.js');
 const { createFcmClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
+const { ProviderApiError } = require('../internal/api-client.js');
 
 const PROVIDER = 'fcm';
 
@@ -67,7 +68,11 @@ class FcmTransport extends ProviderTransport {
       isIdempotent: true,
     });
     if (typeof answer.json?.name !== 'string') {
-      throw new Error('FCM answered the dry run with no name.');
+      throw new ProviderApiError('FCM answered the dry run with no name.', {
+        provider: 'fcm',
+        category: 'server-error',
+        retryable: false,
+      });
     }
   }
 }

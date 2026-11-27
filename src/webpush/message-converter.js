@@ -12,6 +12,7 @@ const { RefusalError } = require('../internal/refusal.js');
 const { timerMs } = require('../internal/sleep.js');
 const { untilAborted } = require('../internal/until-aborted.js');
 const { MAX_PLAINTEXT, encryptPush } = require('./encryption.js');
+const { DeliveryFailure } = require('../internal/delivery-failure.js');
 
 // A Topic of RFC 8030 §5.4: 32 characters of base64url at most.
 const TOPIC = /^[A-Za-z0-9_-]{1,32}$/;
@@ -26,7 +27,7 @@ const unsupported = (message) => new RefusalError(`Web Push: ${message}`);
 // A subscription the transport does not send to, its endpoint or its keys:
 // drop it.
 const badSubscription = (message) =>
-  Object.assign(new Error(`Web Push: ${message}`), { category: 'invalid-recipient' });
+  new DeliveryFailure(`Web Push: ${message}`, { category: 'invalid-recipient' });
 
 // The actions of a notification, as a service worker passes them on.
 const actionsOf = (buttons) => {

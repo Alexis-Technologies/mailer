@@ -23,6 +23,7 @@ const { createCloudflareConfig } = require('./config.js');
 const { createCloudflareClient, errorCodeOf } = require('./http-client.js');
 const { convertMessage, convertRawMessage } = require('./message-converter.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
+const { refusedCheck } = require('../internal/verify.js');
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
@@ -142,7 +143,7 @@ class CloudflareTransport extends ProviderTransport {
       });
       const status = answer.json?.result?.status;
       if (status !== 'active') {
-        throw new Error(`Cloudflare: the API token is ${status ?? 'not active'}.`);
+        throw refusedCheck('Cloudflare', `Cloudflare: the API token is ${status ?? 'not active'}.`);
       }
     };
     try {

@@ -9,6 +9,7 @@ const { createFailedReceipt } = require('../core/receipt.js');
 const { isCallerAbort } = require('./abort.js');
 const { providerFailure } = require('./api-client.js');
 const { refuseScheduledAt } = require('./schedule.js');
+const { DeliveryFailure } = require('./delivery-failure.js');
 
 /**
  * The receipts of a batch in the order of its messages: those of
@@ -48,8 +49,8 @@ const checkCredential = (value, name, label) => {
 // APIs of chats take no time to live, and one of an SMS would drop it later.
 const refuseExpired = (message, provider, now) => {
   if (!(message.expiresAt instanceof Date) || message.expiresAt.getTime() > now()) return;
-  throw Object.assign(
-    new Error(`${provider}: the message expired at ${message.expiresAt.toISOString()}.`),
+  throw new DeliveryFailure(
+    `${provider}: the message expired at ${message.expiresAt.toISOString()}.`,
     { category: 'validation', retryable: false },
   );
 };

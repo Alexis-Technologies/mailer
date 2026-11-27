@@ -14,6 +14,7 @@ const { InvalidMessageError } = require('../internal/channel/failure.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { generateId } = require('../core/id.js');
 const { toUuid } = require('../internal/uuid.js');
+const { DeliveryFailure } = require('../internal/delivery-failure.js');
 
 const MAX_PAYLOAD = 4096;
 const MAX_VOIP_PAYLOAD = 5120;
@@ -28,7 +29,7 @@ const isPlainObject = (value) =>
 
 // A device token that is no token of APNs, refused as its recipient.
 const badToken = () =>
-  Object.assign(new Error('APNs: the token of the device is not of hexadecimal digits.'), {
+  new DeliveryFailure('APNs: the token of the device is not of hexadecimal digits.', {
     category: 'invalid-recipient',
   });
 

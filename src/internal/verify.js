@@ -3,6 +3,7 @@
 
 const { readText } = require('./body.js');
 const { requestWithRetry } = require('./http.js');
+const { ProviderApiError } = require('./api-client.js');
 
 const MAX_DETAIL = 200;
 // The refusals a check reads in a 2xx: an answer of the provider, given once,
@@ -18,10 +19,30 @@ const failureOf = (provider, status, text) => {
   const detail = detailOf(text);
   const reason =
     status === 401 ? 'refused the credentials' : `answered the check with HTTP ${status}`;
-  const error = new Error(`${provider} ${reason}${detail === '' ? '.' : `: ${detail}`}`);
-  error.statusCode = status;
-  return error;
+  return new ProviderApiError(`${provider} ${reason}${detail === '' ? '.' : `: ${detail}`}`, {
+    provider,
+    statusCode: status,
+  });
 };
+
+/**
+ * The refusal a check reads in a 2xx: the provider's answer, its code that of
+ * a receipt (`turbosms.301`), never the `code` of the error.
+ *
+ * @param provider The provider's name.
+ * @param message What it refused.
+ * @param options `statusCode`, that of the answer (a 200 that refuses), and
+ * `receiptCode`.
+ * @internal
+ */
+const refusedCheck = (provider, message, options = {}) =>
+  new ProviderApiError(message, {
+    provider,
+    statusCode: options.statusCode,
+    receiptCode: options.receiptCode,
+    category: 'auth',
+    retryable: false,
+  });
 
 /**
  * Verifies the credentials of an HTTP provider with one read of its API.  A
@@ -93,4 +114,4 @@ const verifyByGet = async (transport, label, url, options, request = {}) => {
   });
 };
 
-module.exports = { verifyByGet, verifyByRequest };
+module.exports = { refusedCheck, verifyByGet, verifyByRequest };

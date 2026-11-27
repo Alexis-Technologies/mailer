@@ -10,7 +10,7 @@ const { sendConverted } = require('../internal/api-steps.js');
 const { channelFailure, noIdReceipt } = require('../internal/channel/failure.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createSlackConfig } = require('./config.js');
 const { classifySlackError, createSlackClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
@@ -114,12 +114,9 @@ class SlackTransport extends ProviderTransport {
       check: (status, body) => {
         const json = parse(body);
         if (status >= 200 && status <= 299 && json?.ok !== true) {
-          throw Object.assign(
-            new Error(`Slack refused the token: ${json?.error ?? 'no answer'}.`),
-            {
-              statusCode: status,
-            },
-          );
+          throw refusedCheck('Slack', `Slack refused the token: ${json?.error ?? 'no answer'}.`, {
+            statusCode: status,
+          });
         }
         return false;
       },

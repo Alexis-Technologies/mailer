@@ -3,7 +3,7 @@
 
 const { generateId } = require('../core/id.js');
 const { createSendGridConfig } = require('./config.js');
-const { verifyByRequest } = require('../internal/verify.js');
+const { refusedCheck, verifyByRequest } = require('../internal/verify.js');
 const { SendGridHttpClient } = require('./http-client.js');
 const { isCallerAbort, providerFailure } = require('../internal/api-client.js');
 const { convertMessage } = require('./message-converter.js');
@@ -96,7 +96,11 @@ class SendGridTransport {
         if (status < 200 || status > 299) return false;
         const scopes = scopesOf(body);
         if (!Array.isArray(scopes) || !scopes.includes('mail.send')) {
-          throw new Error('The SendGrid API key has no mail.send scope, so it may not send mail.');
+          throw refusedCheck(
+            'SendGrid',
+            'The SendGrid API key has no mail.send scope, so it may not send mail.',
+            { statusCode: status },
+          );
         }
         return true;
       },

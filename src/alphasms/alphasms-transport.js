@@ -14,7 +14,7 @@ const {
 } = require('../internal/channel/failure.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createAlphaSmsConfig } = require('./config.js');
 const { classifyError, createAlphaSmsClient } = require('./http-client.js');
 
@@ -170,10 +170,9 @@ const receiptOf = (json, message) => {
 const checkBalance = (_status, text) => {
   const json = parse(text);
   if (json?.success !== true || json.data?.[0]?.success !== true) {
-    throw Object.assign(
-      new Error(
-        `AlphaSMS refused the key: ${json?.error ?? json?.data?.[0]?.error ?? text.slice(0, 200)}`,
-      ),
+    throw refusedCheck(
+      'AlphaSMS',
+      `AlphaSMS refused the key: ${json?.error ?? json?.data?.[0]?.error ?? text.slice(0, 200)}`,
       { statusCode: 200 },
     );
   }

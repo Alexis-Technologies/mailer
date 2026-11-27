@@ -298,6 +298,14 @@ describe('TurboSMS', () => {
     assert.strictEqual(requests[0].headers.get('authorization'), `Bearer ${TOKEN}`);
     t.mock.restoreAll();
     stubFetch(t, () => answer(301, 'INVALID_TOKEN'));
-    await assert.rejects(transport().verify(), /TurboSMS refused the token: INVALID_TOKEN/);
+    // The code of TurboSMS is that of a receipt, never the code of the error.
+    await assert.rejects(transport().verify(), (error) => {
+      assert.strictEqual(error.name, 'ProviderApiError');
+      assert.match(error.message, /TurboSMS refused the token: INVALID_TOKEN/);
+      assert.strictEqual(error.statusCode, 200);
+      assert.strictEqual(error.receiptCode, 'turbosms.301');
+      assert.strictEqual(error.code, undefined);
+      return true;
+    });
   });
 });
