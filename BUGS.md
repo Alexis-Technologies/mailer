@@ -1128,3 +1128,9 @@ that fails without it; C for the channels):
   source that gave nothing (a socket that went quiet) held the read past its caller's abort,
   against the rule that an abort ends a wait. Each `next()` is waited for until the signal
   aborts, and the source is told to stop (`return()`), as a `for await` tells it.
+- C88. attachments, webpush: the check of a public address listed the private and reserved
+  ranges of IPv6 one by one, so an address of a range it did not list passed: the
+  benchmarking range 2001:2::/48, ORCHIDv2 2001:20::/28 and the unallocated space outside
+  2000::/3, against node-security's rule of an allow-list. An IPv6 address is public only in
+  the global unicast space, 2000::/3, less the IETF protocol assignments of 2001::/23 and the
+  ranges listed before; an IPv4-mapped one is judged by its IPv4 address.

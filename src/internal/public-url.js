@@ -17,6 +17,12 @@ const net = require('node:net');
 // address that a gateway on the way may reach, a private one included, so
 // their prefixes are refused whole.  BlockList matches IPv4-mapped IPv6 forms
 // against the IPv4 rules.
+//
+// Beyond the list, an IPv6 address is public only in the global unicast
+// space, 2000::/3, as node-security asks (an allow-list, not a list of the
+// private ranges, which misses what a list forgets), less the IETF protocol
+// assignments of 2001::/23 (Teredo, benchmarking, ORCHID among them); an
+// IPv4-mapped one is judged by its IPv4 address.
 const PRIVATE = new net.BlockList();
 PRIVATE.addSubnet('0.0.0.0', 8, 'ipv4');
 PRIVATE.addSubnet('10.0.0.0', 8, 'ipv4');
@@ -36,7 +42,7 @@ PRIVATE.addSubnet('::', 96, 'ipv6');
 PRIVATE.addSubnet('::ffff:0:0:0', 96, 'ipv6');
 PRIVATE.addSubnet('64:ff9b::', 96, 'ipv6');
 PRIVATE.addSubnet('100::', 64, 'ipv6');
-PRIVATE.addSubnet('2001::', 32, 'ipv6');
+PRIVATE.addSubnet('2001::', 23, 'ipv6');
 PRIVATE.addSubnet('2001:db8::', 32, 'ipv6');
 PRIVATE.addSubnet('3fff::', 20, 'ipv6');
 PRIVATE.addSubnet('64:ff9b:1::', 48, 'ipv6');
@@ -52,8 +58,19 @@ const hostOf = (url) => {
   return host.endsWith('.') ? host.slice(0, -1) : host;
 };
 
-const isPrivateAddress = (address, family) =>
-  PRIVATE.check(address, family === 6 || family === 'IPv6' ? 'ipv6' : 'ipv4');
+const GLOBAL_UNICAST = new net.BlockList();
+GLOBAL_UNICAST.addSubnet('2000::', 3, 'ipv6');
+const IPV4_MAPPED = new net.BlockList();
+IPV4_MAPPED.addSubnet('::ffff:0:0', 96, 'ipv6');
+
+const isPrivateAddress = (address, family) => {
+  const type = family === 6 || family === 'IPv6' ? 'ipv6' : 'ipv4';
+  const isOutside =
+    type === 'ipv6' &&
+    !GLOBAL_UNICAST.check(address, 'ipv6') &&
+    !IPV4_MAPPED.check(address, 'ipv6');
+  return isOutside || PRIVATE.check(address, type);
+};
 
 /**
  * The check of the host of a URL as written, the first of those `fromUrl`

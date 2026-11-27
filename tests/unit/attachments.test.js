@@ -336,6 +336,15 @@ describe('Attachments', () => {
       'http://192.0.2.1/a',
       'http://198.51.100.7/a',
       'http://203.0.113.9/a',
+      // Before (C88): an IPv6 address outside every listed range passed, so the benchmarking
+      // range 2001:2::/48, ORCHIDv2 2001:20::/28 and the unallocated space did. Only the global
+      // unicast space, 2000::/3, less 2001::/23, is public now.
+      'http://[2001:2::1]/a',
+      'http://[2001:20::1]/a',
+      'http://[::1:0:0]/a',
+      'http://[64:ff9a::1]/a',
+      'http://[64:ff9c::1]/a',
+      'http://[4000::1]/a',
     ];
     for (const url of refused) assert.strictEqual(isPublicUrl(new URL(url)), false, url);
     // The edges of the new ranges stay public.
@@ -347,11 +356,12 @@ describe('Attachments', () => {
       'http://198.51.101.1/a',
       'http://203.0.112.1/a',
       'http://203.0.114.1/a',
-      'http://[::1:0:0]/a',
-      'http://[64:ff9a::1]/a',
-      'http://[64:ff9c::1]/a',
       'http://[2003::1]/a',
+      'http://[2001:200::1]/a',
+      'http://[3ffe::1]/a',
       'http://[2606:4700:4700::1111]/a',
+      // An IPv4-mapped address is judged by its IPv4 address.
+      'http://[::ffff:8.8.8.8]/a',
     ];
     for (const url of allowed) assert.strictEqual(isPublicUrl(new URL(url)), true, url);
   });
