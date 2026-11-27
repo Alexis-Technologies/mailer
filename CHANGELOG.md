@@ -98,26 +98,28 @@ worker of 1.2 holds reads the same.
   anew, where `./idempotency`, `./ratelimit` and `./tee` (a mirror that failed) told their
   logger: every one tells it to the logger now, and a process warning stays for a component
   without one.
-- **The errors of the providers take `(message, options)`.** `SendGridApiError`,
-  `MailgunApiError`, `MailerooApiError`, `LettermintApiError`, `MailtrapApiError` and the
-  timeout and response errors of Maileroo, Lettermint and Mailtrap took their fields as
-  positional arguments, as upstream did; they take them in `options` with the `cause`, which is
-  set only when given, as alexiskills 1.2.0 asks of every error class. Their names and fields
-  are those of 1.x, and each subpath declares the type of its options
-  (`SendGridApiErrorOptions`…). So do `JmapApiError` (`JmapApiErrorOptions`) and
-  `RawMessageValidationError` of the root (`RawMessageValidationErrorOptions`), whose
-  `MimeAttachmentReplayError` (`./mime`) takes an optional message and a cause, and the errors
-  of `./smtp`: `SmtpResponseError` and `SmtpAuthResponseError` take the reply in `options`
-  (`SmtpResponseErrorOptions`, `SmtpAuthResponseErrorOptions`), and the others a cause after
-  their message, which is optional where the class had one of its own
-  (`SmtpDsnUnsupportedError`, `SmtpAttachmentReplayError`, `Smtp8BitMimeUnsupportedError`).
-  `QueueError` of `./queue` takes its code in `options` with `jobIds` and `answers`
-  (`QueueErrorOptions`), and `QueueLeaseLostError` its `jobId`, a field it now has. The errors
-  of `./templates` take the message they wrote from their name, the names tried or the phase,
-  and those in `options` (`TemplateNotFoundErrorOptions` holds `template` and `tried`,
-  `TemplateRenderErrorOptions` `template` and `phase`). `WebhookVerificationError` of
-  `./webhooks` takes its `reason` in `options`, and the status to answer with is its
-  `statusCode`, in place of `status`, as alexiskills 1.2.0 names an HTTP status on an error.
+- **Every error class takes `(message, options)`,** as `Error` does and as alexiskills 1.2.0
+  asks: the fields the classes ported from upyo took as positional arguments, and the `cause`,
+  are in `options`, which go to `super` whole, so a cause is set only when given. Their names,
+  fields and messages are those of 1.x, and each subpath declares the type of their options:
+  - the errors of the providers (`SendGridApiError`, `MailgunApiError`, `MailerooApiError`,
+    `LettermintApiError`, `MailtrapApiError`, and the timeout and response errors of Maileroo,
+    Lettermint and Mailtrap; `SendGridApiErrorOptions`…) and `JmapApiError`
+    (`JmapApiErrorOptions`);
+  - `RawMessageValidationError` of the root (`RawMessageValidationErrorOptions`), and
+    `MimeAttachmentReplayError` of `./mime`, which takes an optional message and a cause;
+  - the errors of `./smtp`: `SmtpResponseError` and `SmtpAuthResponseError` take the reply in
+    `options` (`SmtpResponseErrorOptions`, `SmtpAuthResponseErrorOptions`), and the others a
+    cause after their message, which is optional where the class had one of its own
+    (`SmtpDsnUnsupportedError`, `SmtpAttachmentReplayError`, `Smtp8BitMimeUnsupportedError`);
+  - `QueueError` of `./queue`, its code in `options` with `jobIds` and `answers`
+    (`QueueErrorOptions`), and `QueueLeaseLostError`, its `jobId`, a field it now has;
+  - the errors of `./templates`, which take the message they wrote from their name, the names
+    tried or the phase, and those in `options` (`TemplateNotFoundErrorOptions` holds `template`
+    and `tried`, `TemplateRenderErrorOptions` `template` and `phase`);
+  - `WebhookVerificationError` of `./webhooks`, its `reason` in `options`; the status to answer
+    with is its `statusCode`, in place of `status`, as alexiskills names an HTTP status on an
+    error.
 - **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
   that an invalid option, argument or message threw is a `MailerTypeError` or a
   `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:

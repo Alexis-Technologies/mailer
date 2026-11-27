@@ -158,8 +158,9 @@ Copyright 2025 Hong Minhee; the notice is in `LICENSE`): one subpath per upyo pa
   every file the package ships.
 - **The port keeps upstream's behavior.** What changes is the platform: CommonJS and the code
   style below, `node:crypto` instead of `@noble/hashes`, the OpenTelemetry providers and the
-  logger passed in, fallbacks for runtimes older than Node 22 dropped, and the `@since` tags of
-  upyo versions removed. A known upstream bug is fixed afterwards in its own `fix:` commit with a
+  logger passed in, fallbacks for runtimes older than Node 22 dropped, the `@since` tags of
+  upyo versions removed, and, from 2.0, the positional arguments of its error classes moved into
+  their `options` (see "Conventions"). A known upstream bug is fixed afterwards in its own `fix:` commit with a
   test that fails without it, not during the port.
 - **The HTTP clients are this package's, the API of each provider upstream's.** The fixes 24 to
   39 had to land in seven copies of the same client, and one missed a copy (Mailtrap, bug 29), so
@@ -703,6 +704,18 @@ does otherwise, and it wins.
     `docs/guide/errors.md` and the source together (`tests/unit/error-codes.test.js`), and a
     test asserts every code a subpath throws. `InvalidMessageError` and `RefusalError` of
     `src/internal/` are subclasses that tell a converter's refusal from another throw;
+  - **every error class takes `(message, options = {})`,** as `error-handling` of alexiskills
+    1.2.0 asks: its fields and the `cause` are in `options`, passed to `super` whole, so a cause
+    is set only when given, and a call never passes `cause: undefined`. A subclass sets what is
+    fixed in the options it passes on (the code of `RefusalError`, the provider of
+    `SendGridApiError`); a message the constructor used to write is the caller's, written by a
+    helper where several throw it (`notFoundError`, `renderError` and `loadError` of
+    `./templates`, `leaseLost` of the polling driver); a class with a message of its own takes
+    it as the default of `message`. A field is named as the option that sets it
+    (`receiptCode` of `ProviderApiError`, as `code` is the error's), an HTTP status is
+    `statusCode` (`WebhookVerificationError`), and the `code` of an SMTP reply stays its number,
+    a code of the wire. A class with fields declares the type of its options
+    (`QueueErrorOptions`…), the others `ErrorOptions`;
 - Where mailer keeps a way of its own, on purpose:
   - `String(value)` stays where the value may be a symbol: an invalid option or field the caller
     passed, printed in the message of its error, and a value that was thrown, printed in a

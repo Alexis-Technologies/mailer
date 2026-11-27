@@ -30,15 +30,35 @@ Both are exported by the root entry. Each replaces a plain `TypeError` or `Range
 of the same built-in, so a check with `instanceof TypeError` or `instanceof RangeError` holds as
 before; `name` is the name of the class, and `code` tells what failed.
 
-Each takes `(message, options = {})`, as `Error` does: `options` holds the `code`
-(`ALX_ERR_INVALID_ARGUMENT` unless given) and the `cause`, which is set only when given. A
-custom transport that refuses its options throws them the same way:
+## Constructing an error
+
+Every error class of mailer takes `(message, options = {})`, as `Error` does: `options` holds
+the `cause`, which is set only when given, and the fields of the class. For `MailerTypeError`
+and `MailerRangeError` that is the `code`, `ALX_ERR_INVALID_ARGUMENT` unless given; for the
+others, the fields they carry. A custom transport that refuses its options throws them the
+same way:
 
 ```js
 const { MailerTypeError } = require('@alexify/mailer');
 
 throw new MailerTypeError('apiKey must be a string.', { code: 'ALX_ERR_INVALID_CONFIG' });
 ```
+
+A test that fakes an error of a provider, of SMTP or of the queue builds it so:
+
+```js
+const { SendGridApiError } = require('@alexify/mailer/sendgrid');
+const { SmtpResponseError } = require('@alexify/mailer/smtp');
+const { QueueError } = require('@alexify/mailer/queue');
+
+new SendGridApiError('Bad request', { statusCode: 400, attempts: 1 });
+new SmtpResponseError('MAIL FROM failed', { code: 550, command: 'MAIL FROM', response: 'Denied' });
+new QueueError('Invalid job: no data.', { code: 'queue.invalid_job' });
+```
+
+Each subpath declares the type of the options of its classes (`MailerErrorOptions`,
+`SendGridApiErrorOptions`, `SmtpResponseErrorOptions`, `QueueErrorOptions`…). A class with a
+message of its own, such as `SmtpDsnUnsupportedError`, takes an optional one.
 
 ## Codes
 
