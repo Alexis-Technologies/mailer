@@ -83,7 +83,7 @@ const createBullMQProcessor = (handler, options = {}) => {
   // Three parameters, so that BullMQ passes its signal (from 5.7x).
   const processor = async (job, token, signal) => {
     const run = jobOf(job);
-    const aborted = AbortSignal.any(signal === undefined ? signals : [...signals, signal]);
+    const aborted = AbortSignal.any(signal === undefined ? signals : signals.concat(signal));
     let outcome = undefined;
     try {
       outcome = await handler(run, aborted);

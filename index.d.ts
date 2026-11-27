@@ -1986,8 +1986,12 @@ export interface QueueSource {
   pause?(until: number, scope?: { readonly tenantId?: string }): Promise<void>;
   /** Ends a pause of the whole queue, or of one tenant's jobs, before its time. */
   resume?(scope?: { readonly tenantId?: string }): Promise<void>;
-  /** Wakes the readers when a job may be ready: an enqueue, a change stream. */
-  subscribe?(listener: () => void): () => void;
+  /**
+   * Wakes the readers when a job may be ready: an enqueue, a change stream.
+   * The unsubscribe, or `undefined` when the source has nothing to subscribe
+   * to (an outbox without its change stream).
+   */
+  subscribe?(listener: () => void): (() => void) | undefined;
 }
 /**
  * Optional capability for delivering already serialized MIME messages.

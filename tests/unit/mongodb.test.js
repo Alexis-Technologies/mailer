@@ -287,7 +287,11 @@ describe('MongoDB', () => {
     );
     assert.throws(() => createMongoOutbox({ collection, now: 1 }), /now/);
     // Without a change stream, there is nothing to subscribe to.
-    assert.strictEqual(createMongoOutbox({ collection }).source.subscribe, undefined);
+    assert.strictEqual(
+      createMongoOutbox({ collection }).source.subscribe(() => {}),
+      undefined,
+    );
+    assert.deepStrictEqual(collection.streams, []);
   });
 
   it('should run the mail queue on the outbox, its audit in MongoDB', async () => {

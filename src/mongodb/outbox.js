@@ -390,7 +390,13 @@ class MongoOutboxSource {
   constructor(collection, config) {
     this.#collection = collection;
     this.#config = config;
-    if (config.changeStream) this.subscribe = (listener) => subscribe(collection, listener, config);
+  }
+
+  // Wakes the readers on a change, where the outbox has a change stream: the
+  // unsubscribe, or nothing to unsubscribe from without one.
+  subscribe(listener) {
+    if (!this.#config.changeStream) return undefined;
+    return subscribe(this.#collection, listener, this.#config);
   }
 
   async #settle(lease, set, inc, dropData = false) {
