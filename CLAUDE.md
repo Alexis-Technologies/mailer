@@ -635,7 +635,8 @@ differs on them, as of those versions:
   the providers of the channels are tested for it on Deno as the email ones are. Bun's
   `node:http2` (1.4.3) closes a stream the server refused (`REFUSED_STREAM`) with no `rstCode`,
   so a push APNs refused is of unknown delivery there rather than unsent, and sends a `TE` other
-  than `trailers`, which `internal/http2.js` refuses itself.
+  than `trailers`, which `internal/http2.js` refuses itself; Deno's `getPrivateKey()` of ECDH
+  writes every scalar in 32 bytes, where Node drops its leading zeros.
 
 There is no `browser.js` and no `browser` field: sending from a browser would expose the
 credentials, and SMTP needs sockets. `src/` may use `node:*` modules freely. Edge runtimes are not

@@ -372,6 +372,11 @@ describe('Web Push', () => {
     // Before: the check of the endpoint ran outside the deadline of the request,
     // so a resolver that never answered held a send past its timeout and its abort.
     const requests = stubFetch(t, () => new Response(null, { status: 201 }));
+    // A lookup of the system holds the process while it runs, as a promise that
+    // never settles does not; the deadline, an AbortSignal.timeout, holds none,
+    // so without this the event loop of Node 22 drains before it.
+    const holder = setInterval(() => {}, 1000);
+    t.after(() => clearInterval(holder));
     const hanging = transport({ lookup: () => new Promise(() => {}), timeout: 30 });
     const receipt = await hanging.send(push());
     assert.strictEqual(receipt.successful, false);
@@ -389,17 +394,16 @@ describe('Web Push', () => {
 
   it('should read a VAPID key Node wrote without its leading zeros as its 32 bytes', async (t) => {
     // Before: Node's getPrivateKey() writes the scalar without its leading zero
-    // bytes, so one key of some 300 it makes was refused as no key of 32 bytes.
-    let short;
-    while (short === undefined) {
-      const ecdh = createECDH('prime256v1');
-      ecdh.generateKeys();
-      if (ecdh.getPrivateKey().length < 32) short = ecdh;
-    }
+    // bytes, so one key of some 256 it makes was refused as no key of 32 bytes.
+    // The key is made here, as Deno writes every scalar in 32 bytes: a search
+    // for one Node shortens never ended there.
+    const scalar = Buffer.from(`00${'5a'.repeat(31)}`, 'hex');
+    const short = createECDH('prime256v1');
+    short.setPrivateKey(scalar);
     const vapid = {
       subject: 'mailto:ops@example.com',
       publicKey: short.getPublicKey().toString('base64url'),
-      privateKey: short.getPrivateKey().toString('base64url'),
+      privateKey: scalar.subarray(1).toString('base64url'),
     };
     const requests = stubFetch(t, () => created('https://fcm.googleapis.com/m/2'));
     const receipt = await transport({ vapid }).send(push());
