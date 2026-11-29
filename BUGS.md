@@ -1154,3 +1154,7 @@ that fails without it; C for the channels):
   of HTTP/2. A session that closes is held until the server has ended it, its socket (which
   Node's `'connect'` gives) destroyed `pingTimeoutMs` after the last request if the server has
   not.
+- C92. apns: a `TE` field other than `trailers`, which HTTP/2 refuses (RFC 9113 §8.2.2), was
+  left to the runtime: Node refuses it before the request goes, so it is never sent, and Bun
+  1.4.3 sends it, so the server resets the stream after the request reached it, a push of
+  unknown delivery. `internal/http2.js` refuses it itself, on every runtime.

@@ -632,7 +632,10 @@ differs on them, as of those versions:
 - **The channels (2.0):** APNs goes over `node:http2`, which Bun and Deno implement through their
   Node compatibility, so `tests/runtime` sends to a local HTTP/2 server on all three. The replay
   of Deno's `fetch` above would send an SMS twice from a provider without an idempotency key, so
-  the providers of the channels are tested for it on Deno as the email ones are.
+  the providers of the channels are tested for it on Deno as the email ones are. Bun's
+  `node:http2` (1.4.3) closes a stream the server refused (`REFUSED_STREAM`) with no `rstCode`,
+  so a push APNs refused is of unknown delivery there rather than unsent, and sends a `TE` other
+  than `trailers`, which `internal/http2.js` refuses itself.
 
 There is no `browser.js` and no `browser` field: sending from a browser would expose the
 credentials, and SMTP needs sockets. `src/` may use `node:*` modules freely. Edge runtimes are not

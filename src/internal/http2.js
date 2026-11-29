@@ -36,7 +36,13 @@ const NULL_BODY = new Set([204, 205, 304]);
 const headersOf = (init) => {
   const headers = Object.create(null);
   for (const entry of new Headers(init)) {
-    if (!CONNECTION_HEADERS.has(entry[0])) headers[entry[0]] = entry[1];
+    if (CONNECTION_HEADERS.has(entry[0])) continue;
+    // Refused here, before it goes, as Node refuses it and Bun sends it, for
+    // the server to reset the stream after the request reached it.
+    if (entry[0] === 'te' && entry[1] !== 'trailers') {
+      throw new Error('HTTP/2 takes the TE field only as "trailers" (RFC 9113 §8.2.2).');
+    }
+    headers[entry[0]] = entry[1];
   }
   return headers;
 };
