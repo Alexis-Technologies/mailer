@@ -3,6 +3,7 @@
 // Instagram), each with its token or the shared one, and the version of the
 // Graph API.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
 // The version of the Graph API the transport was written against (May
@@ -19,29 +20,27 @@ const BLOCKS = [
 
 const checkToken = (value, name) => {
   if (typeof value !== 'string' || !TOKEN.test(value)) {
-    throw new TypeError(`MetaTransport needs ${name}, a token without spaces.`);
+    throw new MailerTypeError(`MetaTransport needs ${name}, a token without spaces.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return value;
 };
 
-/**
- * Resolves the options of the Meta transport.
- *
- * @param config The options.
- * @returns The options with their defaults, `channels` the blocks by channel,
- * a dictionary rather than a Map so that their tokens are redacted.
- * @throws {TypeError} If an option is invalid, or no channel is given.
- * @internal
- */
+// Resolves the options of the Meta transport.
 const createMetaConfig = (config = {}) => {
   const channels = Object.create(null);
   let count = 0;
-  for (const [channel, idName] of BLOCKS) {
+  for (const entry of BLOCKS) {
+    const channel = entry[0];
+    const idName = entry[1];
     const block = config[channel];
     if (block === undefined) continue;
     const id = block?.[idName];
     if (typeof id !== 'string' || !NUMERIC_ID.test(id)) {
-      throw new TypeError(`MetaTransport needs ${channel}.${idName}, a numeric id.`);
+      throw new MailerTypeError(`MetaTransport needs ${channel}.${idName}, a numeric id.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     const token = block.accessToken ?? config.accessToken;
     channels[channel] = {
@@ -51,12 +50,15 @@ const createMetaConfig = (config = {}) => {
     count++;
   }
   if (count === 0) {
-    throw new TypeError('MetaTransport needs whatsapp, messenger or instagram.');
+    throw new MailerTypeError('MetaTransport needs whatsapp, messenger or instagram.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const graphVersion = config.graphVersion ?? DEFAULT_GRAPH_VERSION;
   if (typeof graphVersion !== 'string' || !VERSION.test(graphVersion)) {
-    throw new TypeError(
+    throw new MailerTypeError(
       `graphVersion of MetaTransport is a version of Graph, such as ${DEFAULT_GRAPH_VERSION}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const resolved = {

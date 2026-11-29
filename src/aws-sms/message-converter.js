@@ -19,13 +19,14 @@ const TYPES = new Map([
   ['low', 'PROMOTIONAL'],
 ]);
 
-const invalid = (message) => new InvalidMessageError(`AWS SMS: ${message}`);
-const unsupported = (message) => new RefusalError(`AWS SMS: ${message}`);
-
 // What AWS takes of a context: a key of 1 to 100 characters, a value of 1 to
 // 1000 that neither starts nor ends with a space.
 const MAX_CONTEXT_KEY = 100;
 const MAX_CONTEXT_VALUE = 1000;
+
+const invalid = (message) => new InvalidMessageError(`AWS SMS: ${message}`);
+const unsupported = (message) => new RefusalError(`AWS SMS: ${message}`);
+
 const isContextEntry = (key, value) =>
   key.length <= MAX_CONTEXT_KEY &&
   value.length > 0 &&
@@ -44,7 +45,9 @@ const contextOf = (metadata) => {
     context.correlationId = correlationId;
     count++;
   }
-  for (const key in metadata) {
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (count === MAX_CONTEXT) break;
     if (key === 'correlationId' || !isContextEntry(key, metadata[key])) continue;
     context[key] = metadata[key];
@@ -53,16 +56,7 @@ const contextOf = (metadata) => {
   return count === 0 ? undefined : context;
 };
 
-/**
- * The body of SendTextMessage.
- *
- * @param message The SMS, of `createChannelMessage`.
- * @param config The configuration.
- * @returns The body.
- * @throws {InvalidMessageError} If the API would refuse it.
- * @throws {RefusalError} If it holds what an SMS cannot carry.
- * @internal
- */
+// The body of SendTextMessage.
 const convertMessage = (message, config) => {
   if (message.channel !== 'sms') {
     throw unsupported(`the transport sends SMS, not messages of ${message.channel ?? 'email'}.`);
@@ -89,7 +83,9 @@ const convertMessage = (message, config) => {
   const context = contextOf(message.metadata);
   if (context !== undefined) body.Context = context;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }

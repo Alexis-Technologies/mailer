@@ -8,7 +8,7 @@ const { createMessage } = require('../../src/core/message.js');
 const { createRetryTransport, RetryTransport } = require('../../src/retry/index.js');
 
 describe('RetryTransport', () => {
-  it('retries retryable failed receipts and returns the later success', async () => {
+  it('should retry retryable failed receipts and return the later success', async () => {
     const delays = [];
     const base = new SequenceTransport([
       createFailedReceipt('Too many requests', {
@@ -40,7 +40,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('does not retry permanent failed receipts', async () => {
+  it('should not retry permanent failed receipts', async () => {
     const waits = [];
     const base = new SequenceTransport([
       createFailedReceipt('Invalid recipient', {
@@ -68,7 +68,7 @@ describe('RetryTransport', () => {
     assert.equal(waits.length, 0);
   });
 
-  it('returns a Retry-After beyond the maximum delay rather than retrying early', async () => {
+  it('should return a Retry-After beyond the maximum delay rather than retry early', async () => {
     const delays = [];
     const base = new SequenceTransport([
       createFailedReceipt(
@@ -103,7 +103,7 @@ describe('RetryTransport', () => {
     assert.equal(receipt.errors?.[0]?.retryAfterMilliseconds, 5_000);
   });
 
-  it('uses Retry-After metadata within the maximum delay before computed backoff', async () => {
+  it('should use Retry-After metadata within the maximum delay before computed backoff', async () => {
     const delays = [];
     const base = new SequenceTransport([
       createFailedReceipt(
@@ -129,7 +129,7 @@ describe('RetryTransport', () => {
     assert.deepEqual(delays, [1_500]);
   });
 
-  it('preserves zero Retry-After metadata', async () => {
+  it('should preserve zero Retry-After metadata', async () => {
     const delays = [];
     const base = new SequenceTransport([
       createFailedReceipt(
@@ -156,7 +156,7 @@ describe('RetryTransport', () => {
     assert.deepEqual(delays, [0]);
   });
 
-  it('ignores invalid Retry-After metadata', async () => {
+  it('should ignore invalid Retry-After metadata', async () => {
     const invalidRetryAfterValues = [NaN, -1, Infinity];
 
     for (const retryAfterMilliseconds of invalidRetryAfterValues) {
@@ -190,7 +190,7 @@ describe('RetryTransport', () => {
     }
   });
 
-  it('retries transient thrown errors and converts exhaustion to a receipt', async () => {
+  it('should retry transient thrown errors and convert exhaustion to a receipt', async () => {
     const base = new SequenceTransport([
       new Error('Connection reset by peer'),
       new Error('Connection reset by peer'),
@@ -212,7 +212,7 @@ describe('RetryTransport', () => {
     assert.equal(receipt.errors?.[0]?.category, 'network');
   });
 
-  it('retries provider AbortError timeouts', async () => {
+  it('should retry provider AbortError timeouts', async () => {
     const base = new SequenceTransport([
       createAbortError('Request timed out.'),
       { successful: true, messageId: 'delivered' },
@@ -231,7 +231,7 @@ describe('RetryTransport', () => {
     assert.equal(receipt.attempts, 2);
   });
 
-  it('retries provider AbortErrors without timeout messages', async () => {
+  it('should retry provider AbortErrors without timeout messages', async () => {
     const base = new SequenceTransport([
       createAbortError(),
       { successful: true, messageId: 'delivered' },
@@ -250,7 +250,7 @@ describe('RetryTransport', () => {
     assert.equal(receipt.attempts, 2);
   });
 
-  it('preserves retryable metadata for exhausted provider AbortErrors', async () => {
+  it('should preserve retryable metadata for exhausted provider AbortErrors', async () => {
     const base = new SequenceTransport([createAbortError(), createAbortError()]);
     const transport = createRetryTransport(base, {
       maxAttempts: 2,
@@ -268,7 +268,7 @@ describe('RetryTransport', () => {
     assert.equal(receipt.attempts, 2);
   });
 
-  it('lets custom retry policy classify provider AbortErrors', async () => {
+  it('should let custom retry policy classify provider AbortErrors', async () => {
     const errors = [];
     const base = new SequenceTransport([
       createAbortError(),
@@ -294,7 +294,7 @@ describe('RetryTransport', () => {
     assert.equal(errors[0], base.results[0]);
   });
 
-  it('does not retry caller cancellation', async () => {
+  it('should not retry caller cancellation', async () => {
     const controller = new AbortController();
     controller.abort();
     const base = new SequenceTransport([{ successful: true, messageId: 'should-not-send' }]);
@@ -306,7 +306,7 @@ describe('RetryTransport', () => {
     assert.equal(base.calls, 0);
   });
 
-  it('rejects caller aborts after wrapped sends', async () => {
+  it('should reject caller aborts after wrapped sends', async () => {
     const controller = new AbortController();
     const reason = new TypeError('Stop after send.');
     const releaseSend = createDeferred();
@@ -323,7 +323,7 @@ describe('RetryTransport', () => {
     await assert.rejects(sending, (error) => error === reason);
   });
 
-  it('stops retrying when aborted during the retry wait', async () => {
+  it('should stop retrying when aborted during the retry wait', async () => {
     const controller = new AbortController();
     const base = new SequenceTransport([
       createFailedReceipt('Service unavailable', {
@@ -348,7 +348,7 @@ describe('RetryTransport', () => {
     assert.equal(base.calls, 1);
   });
 
-  it('propagates custom retry wait rejections', async () => {
+  it('should propagate custom retry wait rejections', async () => {
     const waitError = new TypeError('Retry scheduler failed.');
     const base = new SequenceTransport([
       createFailedReceipt('Service unavailable', {
@@ -367,7 +367,7 @@ describe('RetryTransport', () => {
     assert.equal(base.calls, 1);
   });
 
-  it('preserves custom abort reasons during the default retry wait', async () => {
+  it('should preserve custom abort reasons during the default retry wait', async () => {
     const controller = new AbortController();
     const reason = new TypeError('Stop retrying.');
     const base = new SequenceTransport([
@@ -390,7 +390,7 @@ describe('RetryTransport', () => {
     assert.equal(base.calls, 1);
   });
 
-  it('preserves structured thrown receipt errors', async () => {
+  it('should preserve structured thrown receipt errors', async () => {
     const error = createReceiptError('Rate limited.', {
       provider: 'base',
       statusCode: 429,
@@ -421,7 +421,7 @@ describe('RetryTransport', () => {
     assert.deepEqual(receipt.errors, [error]);
   });
 
-  it('retries sendMany messages in input order', async () => {
+  it('should retry sendMany messages in input order', async () => {
     const base = new SequenceTransport([
       createFailedReceipt('Temporarily unavailable', {
         provider: 'base',
@@ -445,7 +445,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('limits sendMany concurrency and spaces launches', async () => {
+  it('should limit sendMany concurrency and space launches', async () => {
     const events = [];
     let active = 0;
     let maxActive = 0;
@@ -491,7 +491,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('yields completed sendMany receipts before slow async input', async () => {
+  it('should yield completed sendMany receipts before slow async input', async () => {
     const releaseSecond = createDeferred();
     const messages = async function* () {
       yield message('First');
@@ -532,7 +532,7 @@ describe('RetryTransport', () => {
     assert.ok(done.done);
   });
 
-  it('surfaces sendMany input errors after yielding ready receipts', async () => {
+  it('should surface sendMany input errors after yielding ready receipts', async () => {
     const inputError = new TypeError('Input failed.');
     const releaseFailure = createDeferred();
     const messages = async function* () {
@@ -564,7 +564,7 @@ describe('RetryTransport', () => {
     await assert.rejects(() => iterator.next(), inputError);
   });
 
-  it('rejects pending sendMany input pulls when aborted', async () => {
+  it('should reject pending sendMany input pulls when aborted', async () => {
     const controller = new AbortController();
     const reason = new TypeError('Stop reading input.');
     const releaseSecond = createDeferred();
@@ -601,7 +601,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('rejects pending sendMany sends when aborted', async () => {
+  it('should reject pending sendMany sends when aborted', async () => {
     const controller = new AbortController();
     const reason = new TypeError('Stop pending sends.');
     const releaseSend = createDeferred();
@@ -636,7 +636,7 @@ describe('RetryTransport', () => {
     }
   });
 
-  it('yields queued sendMany receipts before launch errors', async () => {
+  it('should yield queued sendMany receipts before launch errors', async () => {
     const inputError = new TypeError('Input failed.');
     const messages = {
       [Symbol.iterator]() {
@@ -673,7 +673,7 @@ describe('RetryTransport', () => {
     await assert.rejects(() => iterator.next(), inputError);
   });
 
-  it('accepts primitive sync iterables in sendMany', async () => {
+  it('should accept primitive sync iterables in sendMany', async () => {
     let calls = 0;
     const base = new TrackingTransport((_message, index) => {
       calls++;
@@ -696,7 +696,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('drains already-launched sendMany receipts before launch errors', async () => {
+  it('should drain already-launched sendMany receipts before launch errors', async () => {
     const inputError = new TypeError('Input failed.');
     const events = [];
     const releaseFirst = createDeferred();
@@ -753,7 +753,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('does not hang when closed with a pending sendMany input pull', async () => {
+  it('should not hang when closed with a pending sendMany input pull', async () => {
     const never = createDeferred();
     const messages = async function* () {
       yield message('First');
@@ -777,11 +777,11 @@ describe('RetryTransport', () => {
     assert.ok(first.value.successful);
 
     const returned = iterator.return?.();
-    assert.ok(returned != null);
+    assert.ok(returned !== undefined && returned !== null);
     assert.ok(await settlesWithin(returned, 50));
   });
 
-  it('closes pending sendMany input pulls when consumers stop early', async () => {
+  it('should close pending sendMany input pulls when consumers stop early', async () => {
     const pendingPullStarted = createDeferred();
     let closed = false;
     const messages = {
@@ -823,7 +823,7 @@ describe('RetryTransport', () => {
     await pendingPullStarted.promise;
 
     const returned = iterator.return?.();
-    assert.ok(returned != null);
+    assert.ok(returned !== undefined && returned !== null);
     assert.ok(await settlesWithin(returned, 50));
     await returned;
     await waitFor(() => closed);
@@ -831,7 +831,7 @@ describe('RetryTransport', () => {
     assert.ok(closed);
   });
 
-  it('yields completed sendMany receipts while throttling launches', async () => {
+  it('should yield completed sendMany receipts while throttling launches', async () => {
     const releaseThrottle = createDeferred();
     const base = new TrackingTransport((_message, index) =>
       Promise.resolve({
@@ -874,7 +874,7 @@ describe('RetryTransport', () => {
     assert.ok(done.done);
   });
 
-  it('refills sendMany concurrency when later messages finish first', async () => {
+  it('should refill sendMany concurrency when later messages finish first', async () => {
     const events = [];
     const releaseFirst = createDeferred();
     const base = new TrackingTransport(async (_message, index) => {
@@ -906,7 +906,7 @@ describe('RetryTransport', () => {
     );
   });
 
-  it('stops launching sendMany messages after queued send failures', async () => {
+  it('should stop launching sendMany messages after queued send failures', async () => {
     const sendError = new TypeError('Retry policy failed.');
     const releaseFirst = createDeferred();
     const events = [];
@@ -946,7 +946,7 @@ describe('RetryTransport', () => {
     assert.deepEqual(events, ['start:0', 'start:1']);
   });
 
-  it('keeps later sendMany thrown failures ordered', async () => {
+  it('should keep later sendMany thrown failures ordered', async () => {
     const releaseFirst = createDeferred();
     const base = new TrackingTransport(async (_message, index) => {
       if (index === 1) throw createAbortError();
@@ -980,7 +980,7 @@ describe('RetryTransport', () => {
     }
   });
 
-  it('closes sendMany input iterators when consumers stop early', async () => {
+  it('should close sendMany input iterators when consumers stop early', async () => {
     let closed = false;
     const messages = async function* () {
       try {
@@ -1008,7 +1008,7 @@ describe('RetryTransport', () => {
     assert.ok(closed);
   });
 
-  it('cancels pending sendMany launch waits when consumers stop early', async () => {
+  it('should cancel pending sendMany launch waits when consumers stop early', async () => {
     const events = [];
     const releaseFirst = createDeferred();
     let waitStarted = false;
@@ -1055,7 +1055,7 @@ describe('RetryTransport', () => {
     assert.deepEqual(events, ['start:0']);
   });
 
-  it('disposes wrapped async disposable transports', async () => {
+  it('should dispose wrapped async disposable transports', async () => {
     const base = new DisposableTransport({ asyncDisposable: true });
     const transport = createRetryTransport(base);
 
@@ -1065,7 +1065,7 @@ describe('RetryTransport', () => {
     assert.ok(!base.disposed);
   });
 
-  it('disposes wrapped sync disposable transports', async () => {
+  it('should dispose wrapped sync disposable transports', async () => {
     const base = new DisposableTransport({ disposable: true });
     const transport = createRetryTransport(base);
 
@@ -1075,7 +1075,7 @@ describe('RetryTransport', () => {
     assert.ok(base.disposed);
   });
 
-  it('prefers wrapped async disposal when both forms are available', async () => {
+  it('should prefer wrapped async disposal when both forms are available', async () => {
     const base = new DisposableTransport({
       asyncDisposable: true,
       disposable: true,
@@ -1112,8 +1112,8 @@ const createDeferred = () => {
     resolve = promiseResolve;
     reject = promiseReject;
   });
-  assert.ok(resolve != null);
-  assert.ok(reject != null);
+  assert.ok(resolve !== undefined && resolve !== null);
+  assert.ok(reject !== undefined && reject !== null);
   return { promise, resolve, reject };
 };
 
@@ -1140,7 +1140,7 @@ const settlesWithin = async (promise, milliseconds = 10) => {
       }),
     ]);
   } finally {
-    if (timeout != null) clearTimeout(timeout);
+    if (timeout !== undefined && timeout !== null) clearTimeout(timeout);
   }
 };
 
@@ -1172,7 +1172,7 @@ class SequenceTransport {
     if (result instanceof Error) return Promise.reject(result);
     if (isReceiptError(result)) return Promise.reject(result);
     if (typeof result === 'function') return Promise.resolve(result(message));
-    if (result == null) {
+    if (result === undefined || result === null) {
       return Promise.resolve({ successful: true, messageId: 'fallback' });
     }
     return Promise.resolve(result);
@@ -1188,7 +1188,8 @@ class SequenceTransport {
 const isReceiptError = (value) => {
   return (
     typeof value === 'object' &&
-    value != null &&
+    value !== undefined &&
+    value !== null &&
     'category' in value &&
     'retryable' in value &&
     'message' in value

@@ -5,6 +5,7 @@
 // Changed in the port: the options of a transport, its credentials (an auth
 // token or an API key), its senders and its status callback.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
@@ -29,50 +30,56 @@ const ACCOUNT_SID = /^AC[0-9a-f]{32}$/;
 const API_KEY_SID = /^SK[0-9a-f]{32}$/;
 const MESSAGING_SERVICE_SID = /^MG[0-9a-f]{32}$/;
 
-/**
- * The host of the Messages API of a region and an edge.
- *
- * @throws {TypeError} If either is not one of Twilio.
- * @internal
- */
+// The host of the Messages API of a region and an edge.
 const hostOf = (region = 'us1', edge) => {
   if (!REGIONS.has(region)) {
-    throw new TypeError(`region of TwilioTransport is us1, ie1 or au1, not ${region}.`);
+    throw new MailerTypeError(`region of TwilioTransport is us1, ie1 or au1, not ${region}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (edge !== undefined && !EDGES.has(edge)) {
-    throw new TypeError(`Unknown edge of Twilio: ${edge}.`);
+    throw new MailerTypeError(`Unknown edge of Twilio: ${edge}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (region === 'us1') return edge === undefined ? 'api.twilio.com' : `api.${edge}.us1.twilio.com`;
   return `api.${edge ?? DEFAULT_EDGES.get(region)}.${region}.twilio.com`;
 };
 
-/**
- * Resolves the options of the Twilio transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// The user and password of the requests: the account and its auth token, or
+// an API key and its secret.
+const credentialsOf = (config, accountSid) => {
+  if (config.apiKey === undefined) {
+    return {
+      username: accountSid,
+      password: checkCredential(config.authToken, 'authToken or apiKey', 'TwilioTransport'),
+    };
+  }
+  if (typeof config.apiKey?.sid !== 'string' || !API_KEY_SID.test(config.apiKey.sid)) {
+    throw new MailerTypeError('apiKey.sid of TwilioTransport is SK and 32 hex digits.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  return {
+    username: config.apiKey.sid,
+    password: checkCredential(config.apiKey.secret, 'apiKey.secret', 'TwilioTransport'),
+  };
+};
+
+// Resolves the options of the Twilio transport.
 const createTwilioConfig = (config = {}) => {
   const accountSid = checkCredential(config.accountSid, 'accountSid', 'TwilioTransport');
   if (!ACCOUNT_SID.test(accountSid)) {
-    throw new TypeError('accountSid of TwilioTransport is AC and 32 hex digits.');
+    throw new MailerTypeError('accountSid of TwilioTransport is AC and 32 hex digits.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
-  let username = accountSid;
-  let password;
-  if (config.apiKey === undefined) {
-    password = checkCredential(config.authToken, 'authToken or apiKey', 'TwilioTransport');
-  } else {
-    if (typeof config.apiKey?.sid !== 'string' || !API_KEY_SID.test(config.apiKey.sid)) {
-      throw new TypeError('apiKey.sid of TwilioTransport is SK and 32 hex digits.');
-    }
-    username = config.apiKey.sid;
-    password = checkCredential(config.apiKey.secret, 'apiKey.secret', 'TwilioTransport');
-  }
+  const { username, password } = credentialsOf(config, accountSid);
   const messagingServiceSid = config.messagingServiceSid;
   if (messagingServiceSid !== undefined && !MESSAGING_SERVICE_SID.test(messagingServiceSid)) {
-    throw new TypeError('messagingServiceSid of TwilioTransport is MG and 32 hex digits.');
+    throw new MailerTypeError('messagingServiceSid of TwilioTransport is MG and 32 hex digits.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     accountSid,
@@ -101,4 +108,4 @@ const createTwilioConfig = (config = {}) => {
   return resolved;
 };
 
-module.exports = { createTwilioConfig, hostOf };
+module.exports = { hostOf, createTwilioConfig };

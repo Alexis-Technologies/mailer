@@ -70,9 +70,9 @@ const pool = new PoolTransport({
 | `resetTimeoutMs` | `30000` | How long it stays open before a probe. |
 | `probeTimeoutMs` | `resetTimeoutMs` | How long a probe may take before it counts as a failure. |
 | `isFailure` | the categories above | Whether a receipt counts as a failure. |
-| `onStateChange` | | Hears each change of state; one that throws becomes a process warning (`MAILER_BREAKER_LISTENER_FAILED`). |
+| `onStateChange` | | Hears each change of state; one that throws, like an `isFailure` or a `now` that throws, is a warning (`MAILER_BREAKER_LISTENER_FAILED`): to `logger`, or a process warning without one. |
 | `now` | `Date.now` | The clock. |
-| `logger` | | A pino-like logger: a change of state (`breaker.open` at `warn`, `breaker.half-open` and `breaker.closed` at `info`), a refused send (`breaker.refused`) at `debug`. |
+| `logger` | | A pino-like logger: a change of state (`breaker.open` at `warn`, `breaker.half-open` and `breaker.closed` at `info`), a refused send (`breaker.refused`) at `debug`; `false` writes nothing, not even the warnings. |
 
 `sendMany()` goes through the `sendMany()` of the wrapped transport while the
 circuit is closed, so its batching is kept; a message read while it is open is

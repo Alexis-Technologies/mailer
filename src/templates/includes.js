@@ -2,10 +2,21 @@
 // template: through the loader of its renderer, so that they are checked and
 // kept as its templates are, and never read from disk by the engine itself.
 
-const { isTemplateError, TemplateLoadError, TemplateNotFoundError } = require('./errors.js');
+const { isTemplateError, loadError, notFoundError } = require('./errors.js');
 const { checkTemplateName, isTemplateName, notTemplateName } = require('./loader.js');
 const { createCache, memoize } = require('./cache.js');
 const { hasExtension } = require('./environment.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
+
+const READ = 'The name of a template read';
+// A lookup of a name as it is.
+const NO_EXTENSIONS = Object.freeze(['']);
+
+// The bounds of the render whose engine runs now, synchronously: set around
+// each call of an engine, so that the includes it looks up before it returns
+// are counted against that render.  What an engine looks up in a continuation
+// of its own, after an await, is not counted, as no render is running then.
+let current = null;
 
 // The name a path stands for, its segments read in one pass, `.` dropped and
 // `..` taking the one before; undefined when `..` leads out of the root.
@@ -35,15 +46,8 @@ const directoryOf = (name) => {
 
 const isRelative = (include) => include.startsWith('./') || include.startsWith('../');
 
-/**
- * The name an include stands for in a template: `./x` and `../x` against the
- * directory of `from`, `/x` from the root, any other as it is.
- *
- * @param from The name of the including template, if known.
- * @param include The name it includes.
- * @returns The name, or `undefined` when it leads out of the root.
- * @internal
- */
+// The name an include stands for in a template: `./x` and `../x` against the
+// directory of `from`, `/x` from the root, any other as it is.
 const joinName = (from, include) => {
   if (typeof include !== 'string' || include === '') return undefined;
   if (include[0] === '/' || !isRelative(include) || from === undefined) return normalize(include);
@@ -57,12 +61,12 @@ const namesOf = function* (base, extensions) {
     yield base;
     return;
   }
-  let empty = false;
+  let isEmpty = false;
   for (const extension of extensions) {
-    if (extension === '') empty = true;
+    if (extension === '') isEmpty = true;
     yield base + extension;
   }
-  if (!empty) yield base;
+  if (!isEmpty) yield base;
 };
 
 // The names an include may be, in the order they are tried: as joined, then
@@ -85,31 +89,14 @@ const triedOf = (include, from, extensions, partials) => {
   return tried;
 };
 
-const READ = 'The name of a template read';
-// A lookup of a name as it is.
-const NO_EXTENSIONS = Object.freeze(['']);
-
 // What a loader threw, as an error that names the template: one of
 // ./templates as it is, and any other, such as EMFILE or a database timeout,
 // as a TemplateLoadError, which an engine that wraps it does not make a
 // failure of the template, as it may pass on another attempt.
 const loadFailure = (name, error) =>
-  isTemplateError(error) ? error : new TemplateLoadError(name, { cause: error });
+  isTemplateError(error) ? error : loadError(name, { cause: error });
 
-// The bounds of the render whose engine runs now, synchronously: set around
-// each call of an engine, so that the includes it looks up before it returns
-// are counted against that render.  What an engine looks up in a continuation
-// of its own, after an await, is not counted, as no render is running then.
-let current;
-
-/**
- * Calls an engine with the bounds of a render.
- *
- * @param bounds `{ includes, maxIncludes }`: the includes read so far.
- * @param step The call of the engine.
- * @returns What it gives.
- * @internal
- */
+// Calls an engine with the bounds of a render.
 const withBounds = (bounds, step) => {
   const outer = current;
   current = bounds;
@@ -121,11 +108,12 @@ const withBounds = (bounds, step) => {
 };
 
 const spend = () => {
-  if (current === undefined) return;
+  if (current === null) return;
   current.includes++;
   if (current.includes > current.maxIncludes) {
-    throw new RangeError(
+    throw new MailerRangeError(
       `The render reads more than ${current.maxIncludes} includes (maxIncludes).`,
+      { code: 'ALX_ERR_LIMIT_EXCEEDED' },
     );
   }
 };
@@ -143,7 +131,9 @@ const readsOf = (loader, options) => {
     return timeout === undefined ? options.signal : AbortSignal.any([timeout, options.signal]);
   };
   const read = (name) => {
-    if (!isTemplateName(name)) return Promise.reject(notTemplateName(name, READ));
+    if (!isTemplateName(name)) {
+      return Promise.reject(notTemplateName(name, READ, 'ALX_ERR_INVALID_ARGUMENT'));
+    }
     return memoize(
       sources,
       name,
@@ -158,15 +148,16 @@ const readsOf = (loader, options) => {
     );
   };
   const readSync = (name) => {
-    checkTemplateName(name, READ);
+    checkTemplateName(name, READ, 'ALX_ERR_INVALID_ARGUMENT');
     if (typeof loader.loadSync !== 'function') {
-      throw new TypeError(
+      throw new MailerTypeError(
         'This engine reads its includes synchronously, and the loader has no loadSync.',
+        { code: 'ALX_ERR_INVALID_CONFIG' },
       );
     }
     const kept = syncSources.get(name);
     if (kept !== undefined) return kept.source;
-    let source;
+    let source = undefined;
     try {
       source = loader.loadSync(name) ?? undefined;
     } catch (error) {
@@ -188,9 +179,10 @@ const depthsOf = (options) => {
     of(include, from) {
       const depth = (from === undefined ? 0 : (depths.get(from) ?? 0)) + 1;
       if (depth > maxIncludeDepth) {
-        throw new RangeError(
+        throw new MailerRangeError(
           `The include ${JSON.stringify(include)} of ${from} is more than ${maxIncludeDepth} ` +
             'includes deep (maxIncludeDepth).',
+          { code: 'ALX_ERR_LIMIT_EXCEEDED' },
         );
       }
       return depth;
@@ -203,20 +195,8 @@ const depthsOf = (options) => {
   };
 };
 
-/**
- * Makes the includes of a renderer: the reads of its loader, kept while its
- * cache is on, and the lookup of a name an engine includes.
- *
- * @param loader The loader of the renderer.
- * @param options `partials`, the directories searched by a bare name after the
- * root, `cache`, `maxEntries`, `maxIncludeDepth`, `timeoutMilliseconds`, after
- * which a read that hangs is aborted and read anew, and `signal`, that of the
- * one render the includes are for, without a cache.
- * @returns `{ includes, top }`: the includes, one object per renderer and per
- * `clear()`, and the mark of a template the renderer compiles itself, which
- * is no include deep.
- * @internal
- */
+// Makes the includes of a renderer: the reads of its loader, kept while its
+// cache is on, and the lookup of a name an engine includes.
 const createIncludes = (loader, options) => {
   const { partials } = options;
   const { read, readSync } = readsOf(loader, options);
@@ -237,7 +217,7 @@ const createIncludes = (loader, options) => {
         depths.reached(source.name, depth);
         return source;
       }
-      throw new TemplateNotFoundError(include, triedOf(include, from, extensions, partials), {
+      throw notFoundError(include, triedOf(include, from, extensions, partials), {
         from,
       });
     },
@@ -250,7 +230,7 @@ const createIncludes = (loader, options) => {
         depths.reached(source.name, depth);
         return source;
       }
-      throw new TemplateNotFoundError(include, triedOf(include, from, extensions, partials), {
+      throw notFoundError(include, triedOf(include, from, extensions, partials), {
         from,
       });
     },
@@ -258,4 +238,4 @@ const createIncludes = (loader, options) => {
   return { includes, top: depths.top };
 };
 
-module.exports = { createIncludes, joinName, withBounds };
+module.exports = { joinName, withBounds, createIncludes };

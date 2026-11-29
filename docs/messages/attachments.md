@@ -79,12 +79,13 @@ const message = createMessage({
   a loopback, private, link-local (the cloud metadata address among them),
   carrier-grade NAT, multicast, reserved, documentation or benchmarking range, or
   in the IPv6 forms that carry an IPv4 address (IPv4-compatible `::/96`, NAT64
-  `64:ff9b::/96` and `64:ff9b:1::/48`, 6to4 `2002::/16`), are refused.  A name
-  that answers the fetch with another address than it gave the check (DNS
-  rebinding) passes, so an application that fetches URLs its users give passes a
-  `fetch` that checks the address it connects to: one of its own on `node:https`
-  whose `lookup` refuses the same ranges, or one that goes through a proxy that
-  does.
+  `64:ff9b::/96` and `64:ff9b:1::/48`, 6to4 `2002::/16`), and in IPv6 every
+  address outside the global unicast space, are refused.  Without a `fetch` of
+  yours the request goes over `node:https` on a socket of its own whose lookup
+  makes that check, so the address checked is the one connected to and a name
+  that answers otherwise the second time (DNS rebinding) is refused too; with
+  one, the addresses are checked before the request, which a name that answers
+  the fetch otherwise passes.
 - **`fromDataUri(uri, options)`** decodes a base64 or percent-encoded `data:` URI
   (RFC 2397) up to `maxBytes`, and refuses one that does not parse.
 - **`fromStream(source, options)`** reads a Node.js `Readable`, a web
@@ -108,7 +109,8 @@ const message = createMessage({ ...fields, content: { html }, attachments });
 ```
 
 Each image holds at most `maxBytes` (25 MiB), and HTML longer than `maxLength`
-(64 Mi characters) is refused with a `RangeError` before it is read.
+(64 Mi characters) is refused with a `MailerRangeError` (`ALX_ERR_LIMIT_EXCEEDED`) before it
+is read.
 
 ## Multiple attachments
 
@@ -271,7 +273,7 @@ If the content type comes from outside your application, pass it to
 The SMTP transport writes the content type and the content ID into the MIME
 part headers as given, so a value carrying a carriage return or line feed would
 end that header field and turn the rest into further header fields.
-`createMessage()` rejects both characters with a `TypeError`.  A browser's
+`createMessage()` rejects both characters with a `MailerTypeError` (`ALX_ERR_INVALID_MESSAGE`).  A browser's
 declared upload type is a common source of such a value.
 
 Whether you're working with simple file uploads or complex inline attachments

@@ -2,6 +2,7 @@
 // https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx contributors
 
 import type { WebhookResult, WebhookVerifier, WebhookVerifyListener } from '../index.js';
+import type { Logger } from '../../../index.js';
 
 /**
  * The options of {@link createBrevoWebhookVerifier}.
@@ -9,6 +10,11 @@ import type { WebhookResult, WebhookVerifier, WebhookVerifyListener } from '../i
 export interface BrevoWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The token the webhook is configured with. */
   readonly token: string;
   /**
@@ -30,7 +36,7 @@ export interface BrevoWebhookVerifierOptions {
  * they are configured with, as Brevo signs nothing; compared in constant
  * time.  The metadata is read from `X-Mailin-custom`, as `./brevo` sends it.
  *
- * @throws {TypeError} If the token is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the token is missing.
  */
 export declare function createBrevoWebhookVerifier(
   options: BrevoWebhookVerifierOptions,

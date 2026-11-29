@@ -19,24 +19,12 @@ const STATES = new Map([
   ['expired', 'expired'],
 ]);
 
-/**
- * The state of a message a delivery event tells.
- *
- * @param event A delivery event of ./webhooks.
- * @returns The state, or `undefined` for engagement and the unknown.
- */
+// The state of a message a delivery event tells.
 const stateOfDeliveryEvent = (event) => STATES.get(event?.type);
 
-/**
- * The audit event of a delivery event: its state, found by the
- * `correlationId` the message's metadata gave back, or by the provider's id
- * of the message when it has none.
- *
- * @param event A delivery event of ./webhooks.
- * @param options `now`, when the event says not when it happened.
- * @returns The audit event, or `undefined` when the event tells no state or
- * names no message.
- */
+// The audit event of a delivery event: its state, found by the
+// `correlationId` the message's metadata gave back, or by the provider's id
+// of the message when it has none.
 const auditEventOfDeliveryEvent = (event, options = {}) => {
   const state = stateOfDeliveryEvent(event);
   const correlationId = event?.correlationId ?? event?.messageId;
@@ -67,4 +55,4 @@ const auditEventOfDeliveryEvent = (event, options = {}) => {
   return audit;
 };
 
-module.exports = { auditEventOfDeliveryEvent, stateOfDeliveryEvent };
+module.exports = { stateOfDeliveryEvent, auditEventOfDeliveryEvent };

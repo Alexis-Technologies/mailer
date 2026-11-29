@@ -70,17 +70,7 @@ const resolvePartials = async (includes, ast, from, extensions) => {
   return found;
 };
 
-/**
- * Makes the Handlebars engine.
- *
- * @param options `handlebars`, the module of `handlebars`; `helpers`; `options`
- * of its `compile`, such as `strict` or `knownHelpersOnly`; `configure(env)`,
- * called with each environment the engine makes; `extensions`
- * (`['.hbs', '.handlebars']`).
- * @returns The engine.
- * @throws {TypeError} If `handlebars` is not Handlebars or an option is
- * invalid.
- */
+// Makes the Handlebars engine.
 const createHandlebarsEngine = (options = {}) => {
   const handlebars = checkModule(
     options.handlebars,

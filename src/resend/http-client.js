@@ -12,30 +12,6 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-/**
- * Error thrown when a Resend API request fails.
- */
-class ResendApiError extends ProviderApiError {
-  /**
-   * Creates a Resend API error.
-   *
-   * @param message Error message.
-   * @param statusCode HTTP status code returned by Resend.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
-   * @param options The cause of the error, such as the failure of `fetch`.
-   */
-  constructor(message, statusCode, retryAfterMilliseconds, attempts, options) {
-    super('resend', message, {
-      statusCode,
-      retryAfterMilliseconds,
-      attempts,
-      cause: options?.cause,
-    });
-    this.name = 'ResendApiError';
-  }
-}
-
 const messageOf = (text) => {
   try {
     return JSON.parse(text).message;
@@ -51,23 +27,29 @@ const rejectionOf = (response, read, attempt) => {
   const parsedErrorMessage = parsed === '' ? undefined : parsed;
   const responseMessage = truncateErrorText(text);
   const fallbackMessage = responseMessage === '' ? undefined : responseMessage;
-  return new ResendApiError(
-    parsedErrorMessage ?? fallbackMessage ?? `HTTP ${response.status}`,
-    response.status,
-    parseRetryAfter(response.headers.get('Retry-After')),
-    attempt + 1,
-  );
+  return new ResendApiError(parsedErrorMessage ?? fallbackMessage ?? `HTTP ${response.status}`, {
+    statusCode: response.status,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+  });
 };
 
 const invalidJson = (error) =>
   new Error(`Invalid JSON response from Resend API: ${error.message}`, { cause: error });
 
-/**
- * HTTP client wrapper for Resend API requests.
- *
- * This class handles authentication, request formatting, error handling,
- * and retry logic for Resend API calls.
- */
+// Error thrown when a Resend API request fails.
+class ResendApiError extends ProviderApiError {
+  // Creates a Resend API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'resend' });
+    this.name = 'ResendApiError';
+  }
+}
+
+// HTTP client wrapper for Resend API requests.
+//
+// This class handles authentication, request formatting, error handling,
+// and retry logic for Resend API calls.
 class ResendHttpClient {
   config;
   #request;
@@ -84,35 +66,19 @@ class ResendHttpClient {
       finalError: (error, attempts) =>
         error instanceof ResendApiError
           ? error
-          : new ResendApiError(error.message, undefined, undefined, attempts, { cause: error }),
+          : new ResendApiError(error.message, { attempts, cause: error }),
     });
     this.log = client.log;
     this.fetchWithAuth = client.fetchWithAuth;
     this.#request = client.request;
   }
 
-  /**
-   * Sends a single message via Resend API.
-   *
-   * @param messageData The JSON data to send to Resend.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param idempotencyKey Optional idempotency key for request deduplication.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Resend response.
-   */
+  // Sends a single message via Resend API.
   sendMessage(messageData, signal, idempotencyKey, onRetry) {
     return this.#send('/emails', messageData, signal, idempotencyKey, onRetry);
   }
 
-  /**
-   * Sends multiple messages via Resend batch API.
-   *
-   * @param messagesData Array of message data objects to send.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param idempotencyKey Optional idempotency key for request deduplication.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Resend batch response.
-   */
+  // Sends multiple messages via Resend batch API.
   sendBatch(messagesData, signal, idempotencyKey, onRetry) {
     return this.#send('/emails/batch', messagesData, signal, idempotencyKey, onRetry);
   }

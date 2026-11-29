@@ -11,22 +11,13 @@ const { createZeptoMailClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 
-/**
- * A transport over the email API of ZeptoMail.
- */
+// A transport over the email API of ZeptoMail.
 class ZeptoMailTransport extends ProviderTransport {
   constructor(config) {
     super('zeptomail', config, createZeptoMailConfig, createZeptoMailClient);
   }
 
-  /**
-   * Sends one message with `/v1.1/email`.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the `request_id` of the answer.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `/v1.1/email`.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'zeptomail',

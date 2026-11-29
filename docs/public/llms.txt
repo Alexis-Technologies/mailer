@@ -23,7 +23,9 @@ Key facts:
   OpenTelemetry providers, the logger, React Email's `render` and the drivers of a queue or a
   database are passed in
 - Root entry `@alexify/mailer`: `createMessage`, the `Transport` contract, receipts,
-  attachments, calendar parts, Message-ID helpers, the `DeliveryEvent` types
+  attachments, calendar parts, Message-ID helpers, the `DeliveryEvent` types, and
+  `DIAGNOSTICS_CHANNELS`, the channels of `node:diagnostics_channel` it publishes on (HTTP
+  requests of the providers, runs of the queue, webhooks)
 - Subpaths: `/mime` (MIME, DKIM), `/attachments`, `/render`, `/webhooks` and a verifier per
   provider, `/webhooks/<provider>` (`/webhooks/ses`); transports `/smtp`,
   `/sendmail`, `/jmap`, `/ses`, `/resend`, `/sendgrid`, `/mailgun`, `/postmark`, `/brevo`,

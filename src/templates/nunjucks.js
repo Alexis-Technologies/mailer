@@ -4,7 +4,7 @@
 // escaped, as Nunjucks does by default.
 
 const { createCache } = require('./cache.js');
-const { TemplateNotFoundError } = require('./errors.js');
+const { notFoundError, TemplateNotFoundError } = require('./errors.js');
 const {
   checkEngineExtensions,
   checkEngineOptions,
@@ -15,14 +15,16 @@ const {
 const { checkOptionalFunction } = require('../internal/options.js');
 const { boundedRecord, perIncludes } = require('./environment.js');
 
-const isRelative = (name) => name.startsWith('./') || name.startsWith('../');
-
 // The options of the Environment that turn off its escaping: a falsy
 // `autoescape`, null and undefined keeping the default.
-const UNESCAPED = new Map([['autoescape', (value) => value != null && !value]]);
+const UNESCAPED = new Map([
+  ['autoescape', (value) => value !== undefined && value !== null && !value],
+]);
 
 // What Nunjucks says of a template no loader has.
 const NOT_FOUND = 'template not found: ';
+
+const isRelative = (name) => name.startsWith('./') || name.startsWith('../');
 
 // The template Nunjucks found missing, by its error, whose message ends a
 // line with `template not found: <name>`: the error is made anew, without
@@ -37,23 +39,14 @@ const missingOf = (error, failures) => {
       const end = message.indexOf('\n', start);
       const name = message.slice(start, end === -1 ? message.length : end);
       const failure = failures.get(name);
-      return new TemplateNotFoundError(name, failure?.tried ?? [name], { cause: error });
+      return notFoundError(name, failure?.tried ?? [name], { cause: error });
     }
     current = current.cause;
   }
   return undefined;
 };
 
-/**
- * Makes the Nunjucks engine.
- *
- * @param options `nunjucks`, the module of `nunjucks`; `options` of its
- * `Environment`, such as `autoescape` (true), `throwOnUndefined` or
- * `trimBlocks`; `filters`; `configure(env)`; `extensions`
- * (`['.njk', '.nunjucks']`).
- * @returns The engine.
- * @throws {TypeError} If `nunjucks` is not Nunjucks or an option is invalid.
- */
+// Makes the Nunjucks engine.
 const createNunjucksEngine = (options = {}) => {
   const nunjucks = checkModule(
     options.nunjucks,
@@ -87,8 +80,7 @@ const createNunjucksEngine = (options = {}) => {
             }),
           (error) => {
             if (!(error instanceof TemplateNotFoundError)) {
-              process.nextTick(callback, error);
-              return;
+              return void process.nextTick(callback, error);
             }
             failures.set(name, error);
             process.nextTick(callback, null, null);
@@ -114,7 +106,7 @@ const createNunjucksEngine = (options = {}) => {
       return (scope) =>
         new Promise((resolve, reject) => {
           template.render(scope, (error, output) => {
-            if (error == null) resolve(output ?? '');
+            if (error === undefined || error === null) resolve(output ?? '');
             else reject(missingOf(error, state.failures) ?? error);
           });
         });

@@ -24,6 +24,8 @@ const { parseJob } = require('./parse.js');
 const { keyringOf } = require('./signing.js');
 const { bytesOf } = require('./stored.js');
 const { strategyOfData } = require('./strategies.js');
+const { MailerTypeError } = require('../core/errors.js');
+const { channels, publish } = require('../internal/diagnostics.js');
 
 const DEFAULT_BACKOFF = Object.freeze({
   baseDelayMilliseconds: 30_000,
@@ -35,7 +37,7 @@ const DEFAULT_OPERATOR_DELAY_MS = 5 * 60_000;
 // event loop blocked) before the job is given up.
 const DEFAULT_MAX_REDELIVERIES = 3;
 // The errors of a template that fails again the same way.
-const TEMPLATE_CODES = new Set(['MAILER_TEMPLATE_NOT_FOUND', 'MAILER_TEMPLATE_RENDER']);
+const TEMPLATE_CODES = new Set(['ALX_ERR_TEMPLATE_NOT_FOUND', 'ALX_ERR_TEMPLATE_RENDER']);
 // The jobs this worker cannot read yet, written by a later version or sealed
 // for a codec it lacks: they are given back, their attempts not spent, for a
 // worker that can, as during a rolling deploy.
@@ -71,11 +73,15 @@ const checkBackoff = (given) => {
   const backoff = { ...DEFAULT_BACKOFF, ...given };
   for (const name of ['baseDelayMilliseconds', 'maxDelayMilliseconds']) {
     if (!Number.isFinite(backoff[name]) || backoff[name] < 0) {
-      throw new TypeError(`backoff.${name} must be a number of milliseconds.`);
+      throw new MailerTypeError(`backoff.${name} must be a number of milliseconds.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
   if (!Number.isFinite(backoff.factor) || backoff.factor < 1) {
-    throw new TypeError('backoff.factor must be at least 1.');
+    throw new MailerTypeError('backoff.factor must be at least 1.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return backoff;
 };
@@ -83,24 +89,32 @@ const checkBackoff = (given) => {
 const createHandlerConfig = (options = {}) => {
   const { transport, renderer, audit } = options;
   if (typeof transport?.send !== 'function') {
-    throw new TypeError('A worker needs a transport.');
+    throw new MailerTypeError('A worker needs a transport.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   if (renderer !== undefined && typeof renderer?.render !== 'function') {
-    throw new TypeError('The renderer of a worker must have render().');
+    throw new MailerTypeError('The renderer of a worker must have render().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (audit !== undefined && typeof audit?.append !== 'function') {
-    throw new TypeError('The audit sink of a worker must have append().');
+    throw new MailerTypeError('The audit sink of a worker must have append().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const rateLimitScope = options.rateLimitScope ?? 'job';
   if (rateLimitScope !== 'job' && rateLimitScope !== 'queue' && rateLimitScope !== 'tenant') {
-    throw new TypeError("rateLimitScope must be 'job', 'queue' or 'tenant'.");
+    throw new MailerTypeError("rateLimitScope must be 'job', 'queue' or 'tenant'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (options.auditStrict !== undefined && typeof options.auditStrict !== 'boolean') {
-    throw new TypeError('auditStrict must be a boolean.');
+    throw new MailerTypeError('auditStrict must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   const redelivered = options.redelivered ?? 'send';
   if (redelivered !== 'send' && redelivered !== 'delivery_unknown') {
-    throw new TypeError("redelivered must be 'send' or 'delivery_unknown'.");
+    throw new MailerTypeError("redelivered must be 'send' or 'delivery_unknown'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   // Checked now, so that a bad key fails the worker, not each job.
   const keyring = keyringOf(options.signingKeys);
@@ -178,7 +192,10 @@ const emit = async (run, state, extra = {}, attempt = run.job.attempt) => {
       () => ({ jobId: job.id, state, code: 'MAILER_AUDIT_FAILED' }),
       'queue.audit.failed',
     );
-    warnThrown('The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
+    // The record above tells the logger; a process warning, the rest.
+    if (!config.log.hasLogger) {
+      warnThrown(config.log, 'The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
+    }
     if (!config.auditStrict || (state !== 'rendered' && state !== 'submitted')) return undefined;
     return {
       type: 'retry',
@@ -242,8 +259,8 @@ const settleFailure = async (run, receipt, code) => {
     message: data,
   });
   let { outcome } = decided;
-  const generic = outcome.code === 'queue.attempts_exhausted' || outcome.code === 'queue.expired';
-  if (code !== undefined && !generic) outcome = { ...outcome, code };
+  const isGeneric = outcome.code === 'queue.attempts_exhausted' || outcome.code === 'queue.expired';
+  if (code !== undefined && !isGeneric) outcome = { ...outcome, code };
   if (outcome.type === 'retry') {
     const retryAt = new Date(config.now() + outcome.delayMilliseconds).toISOString();
     await emit(run, 'queued', { error: decided.error, retryAt }, job.attempt + 1);
@@ -298,7 +315,7 @@ const settleThrown = (run, error, code) => {
 // text to the log at debug.
 const templateFailureOf = (run, error) => {
   // A template not found names only templates.
-  if (error?.code !== 'MAILER_TEMPLATE_RENDER') return error;
+  if (error?.code !== 'ALX_ERR_TEMPLATE_RENDER') return error;
   run.config.log.write(
     'debug',
     () => ({ jobId: run.job.id, code: error.code, reason: reasonOf(messageOf(error)) }),
@@ -324,7 +341,7 @@ const renderStep = async (run) => {
       }),
     };
   }
-  let fields;
+  let fields = null;
   try {
     fields = await renderFields(config.renderer, {
       template: data.template,
@@ -368,7 +385,7 @@ const partsStep = async (run) => {
         }),
       };
     }
-    let resolved;
+    let resolved = undefined;
     try {
       resolved = await config.resolveAttachment(stored.ref, {
         job: data,
@@ -398,7 +415,7 @@ const logIdOf = (id, message) =>
 
 const sendStep = async (run, message) => {
   const { config, job, signal } = run;
-  let receipt;
+  let receipt = undefined;
   try {
     receipt = await config.transport.send(message, { signal });
   } catch (error) {
@@ -465,10 +482,13 @@ const sendStep = async (run, message) => {
 const sentBefore = async (run) => {
   const { audit } = run.config;
   if (typeof audit?.has === 'function') {
-    let submitted;
+    let submitted = undefined;
     try {
       submitted = await audit.has(eventIdOf(run.job, run.job.attempt, 'submitted'));
-    } catch {
+    } catch (error) {
+      // A sink that cannot tell is taken to say it was submitted: the job is
+      // not sent blindly again, and the failure is told.
+      warnThrown(run.config.log, 'The has() of the audit sink', error, 'MAILER_AUDIT_FAILED');
       submitted = true;
     }
     if (!submitted) return undefined;
@@ -516,7 +536,7 @@ const attempt = async (run) => {
   if (rendered.outcome !== undefined) return rendered.outcome;
   const resolved = await partsStep(run);
   if (resolved.outcome !== undefined) return resolved.outcome;
-  let message;
+  let message = null;
   try {
     message = run.strategy.build(data, rendered.fields, resolved.parts, job);
   } catch (error) {
@@ -580,64 +600,75 @@ const readJob = async (config, job) => {
   }
 };
 
-/**
- * Makes the handler of jobs, for any queue driver.
- *
- * @param options `transport`; `renderer`, for template jobs; `audit`,
- * `auditStrict`; `signingKeys`, when only signed jobs are sent; `codec`,
- * which opens sealed jobs;
- * `resolveAttachment(ref, { job, attachment, signal })`;
- * `checkJob(data, job)`; `classify({ receipt, job })`; `backoff`,
- * `operatorDelayMilliseconds` (5 minutes), `rateLimitScope` ('job'),
- * `maxRedeliveries` (3), `redelivered` ('send');
- * `logger`, `random`, `now`.
- * @returns The handler: `(job, signal) => Promise<QueueOutcome>`, which does
- * not throw.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the handler of jobs, for any queue driver.
+// A run on its diagnostics channel: the job, its outcome and its time, no data.
+const publishRun = (job, outcome, startedMs) =>
+  publish(channels.queueJob, () => ({
+    jobId: job?.id,
+    name: job?.name,
+    attempt: job?.attempt,
+    outcome: outcome?.type,
+    code: outcome?.code,
+    durationMs: performance.now() - startedMs,
+  }));
+
 const createJobHandler = (options) => {
   const config = createHandlerConfig(options);
+  const handle = runJob(config);
   return async (job, signal) => {
-    const read = await readJob(config, job);
-    if (read.outcome !== undefined) return read.outcome;
-    const run = {
-      config,
-      job,
-      data: read.data,
-      strategy: read.strategy,
-      signal,
-      started: config.now(),
-      base: baseAuditOf(job, read.data, read.strategy),
-    };
-    if (job.redelivered) {
-      config.log.write(
-        'warn',
-        () => ({ jobId: job.id, attempt: job.attempt, redeliveries: job.redeliveries }),
-        'queue.job.redelivered',
-      );
+    const startedMs = performance.now();
+    const outcome = await handle(job, signal);
+    publishRun(job, outcome, startedMs);
+    return outcome;
+  };
+};
+
+const runJob = (config) => async (job, signal) => {
+  const read = await readJob(config, job);
+  if (read.outcome !== undefined) return read.outcome;
+  const run = {
+    config,
+    job,
+    data: read.data,
+    strategy: read.strategy,
+    signal,
+    started: config.now(),
+    base: baseAuditOf(job, read.data, read.strategy),
+  };
+  if (job.redelivered) {
+    config.log.write(
+      'warn',
+      () => ({ jobId: job.id, attempt: job.attempt, redeliveries: job.redeliveries }),
+      'queue.job.redelivered',
+    );
+  }
+  config.log.write(
+    'debug',
+    () => ({
+      jobId: job.id,
+      attempt: job.attempt,
+      channel: read.data.channel ?? 'email',
+      template: read.data.template,
+      priority: read.data.priority,
+    }),
+    'queue.job.started',
+  );
+  try {
+    return await attempt(run);
+  } catch (error) {
+    // What escaped the steps: a bug of this worker, or a sink or logger
+    // that threw where it is not guarded. Told, not only failed.
+    const reason = reasonOf(messageOf(error), run.data);
+    if (!config.log.hasLogger) {
+      warnThrown(config.log, 'The worker of the queue', error, 'MAILER_QUEUE_WORKER_THREW');
     }
     config.log.write(
-      'debug',
-      () => ({
-        jobId: job.id,
-        attempt: job.attempt,
-        channel: read.data.channel ?? 'email',
-        template: read.data.template,
-        priority: read.data.priority,
-      }),
-      'queue.job.started',
+      'error',
+      () => ({ jobId: job.id, reason, code: 'MAILER_QUEUE_WORKER_THREW' }),
+      'queue.worker.error',
     );
-    try {
-      return await attempt(run);
-    } catch (error) {
-      // What escaped the steps: a bug of this worker, or a sink or logger
-      // that threw where it is not guarded. Told, not only failed.
-      const reason = reasonOf(messageOf(error), run.data);
-      warnThrown('The worker of the queue', error, 'MAILER_QUEUE_WORKER_THREW');
-      config.log.write('error', () => ({ jobId: job.id, reason }), 'queue.worker.error');
-      return { type: 'fail', code: 'queue.thrown', reason };
-    }
-  };
+    return { type: 'fail', code: 'queue.thrown', reason };
+  }
 };
 
 module.exports = { createJobHandler };

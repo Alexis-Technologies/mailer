@@ -182,7 +182,8 @@ Some engines behave a little differently here than they do on their own:
 - **MJML** renders after the engine inside it (`.mjml.hbs`), once the layout is
   applied, so the layout of an MJML template is MJML too. A static `.mjml` is
   rendered once. What MJML finds wrong under `validationLevel: 'soft'` goes to
-  `onErrors`, or to a warning (`MAILER_TEMPLATE_MJML`); `'strict'` fails the
+  `onErrors`, or to a warning (`MAILER_TEMPLATE_MJML`: to the engine's `logger`,
+  a process warning without one, none with `logger: false`); `'strict'` fails the
   render. `mj-include` reads files itself, unchecked, so it is off unless
   `includes: true`. Use the engine's partials instead.
 - **React Email**: its templates are its components, by name (`welcome.uk` for
@@ -321,10 +322,10 @@ them kept). A record is built only when the logger writes `debug`.
 
 | Thrown | When | `retryable` |
 | --- | --- | --- |
-| `TemplateNotFoundError` (`MAILER_TEMPLATE_NOT_FOUND`) | no template, include, partial or layout; `tried` lists the names looked up | `false` |
-| `TemplateRenderError` (`MAILER_TEMPLATE_RENDER`) | syntax, a helper that threw, MJML under `strict`, the inliner; `phase`, `engine`, `cause` | `false` |
-| `TemplateLoadError` (`MAILER_TEMPLATE_LOAD`) | the loader failed (`EMFILE`, a database timeout); `template` names what it read, `cause` is its error | `true`; unset for a bug of the loader (`TypeError`…) |
-| `TypeError`, `RangeError` | a name that is not one, a bad locale or context | — |
+| `TemplateNotFoundError` (`ALX_ERR_TEMPLATE_NOT_FOUND`) | no template, include, partial or layout; `tried` lists the names looked up | `false` |
+| `TemplateRenderError` (`ALX_ERR_TEMPLATE_RENDER`) | syntax, a helper that threw, MJML under `strict`, the inliner; `phase`, `engine`, `cause` | `false` |
+| `TemplateLoadError` (`ALX_ERR_TEMPLATE_LOAD`) | the loader failed (`EMFILE`, a database timeout); `template` names what it read, `cause` is its error | `true`; unset for a bug of the loader (`TypeError`…) |
+| `MailerTypeError` (`ALX_ERR_INVALID_ARGUMENT`, `ALX_ERR_INVALID_CONFIG`), `MailerRangeError` (`ALX_ERR_NOT_ALLOWED`, `ALX_ERR_LIMIT_EXCEEDED`), and Intl's `RangeError` | a name that is not one, a bad locale or context, a template out of its directory, includes over `maxIncludes` | — |
 
 Each of the three tells what a worker needs without reading its message:
 `phase`, the step that failed (`resolve`, `front-matter`, `compile`, `render`,

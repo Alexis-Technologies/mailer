@@ -5,7 +5,7 @@ const { prepareMimeMessage } = require('../mime/message.js');
 const { refuseScheduledAt } = require('../internal/schedule.js');
 const { hasNonAsciiAddress, resolveSmtpEnvelope } = require('./envelope.js');
 
-/** Snapshots MIME metadata and preserves the effective SMTP envelope. */
+// Snapshots MIME metadata and preserves the effective SMTP envelope.
 const prepareMessage = (
   message,
   dkimConfig,

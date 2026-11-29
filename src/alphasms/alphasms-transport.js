@@ -14,7 +14,7 @@ const {
 } = require('../internal/channel/failure.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createAlphaSmsConfig } = require('./config.js');
 const { classifyError, createAlphaSmsClient } = require('./http-client.js');
 
@@ -27,6 +27,14 @@ const OWN_FIELDS = new Set(['id', 'phone']);
 
 const invalid = (message) => new InvalidMessageError(`AlphaSMS: ${message}`);
 const unsupported = (message) => new RefusalError(`AlphaSMS: ${message}`);
+
+const parse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
 // The id of a message, a number: of its idempotency key, or a new one.
 const idOf = (message, config) =>
@@ -58,11 +66,11 @@ const smsOf = (item, message, config) => {
 const viberOf = (item, message, config) => {
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a message of Viber carries one picture.');
-  const [picture] = media;
+  const picture = media[0];
   if (picture !== undefined && picture.url === undefined) {
     throw unsupported('a picture goes by its URL.');
   }
-  const [button] = message.buttons ?? [];
+  const button = message.buttons?.[0];
   if (message.buttons !== undefined && (message.buttons.length > 1 || button.type !== 'url')) {
     throw unsupported('a message of Viber carries one button, a link.');
   }
@@ -112,7 +120,9 @@ const itemOf = (message, config) => {
   else viberOf(item, message, config);
   if (config.hook !== undefined) item.hook = config.hook;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       item[name] = message.payload[name];
     }
@@ -147,7 +157,7 @@ const receiptOf = (json, message) => {
   }
   const receipt = {
     successful: true,
-    messageId: String(id),
+    messageId: `${id}`,
     provider: PROVIDER,
     channel: message.channel,
     state: 'accepted',
@@ -158,38 +168,23 @@ const receiptOf = (json, message) => {
 
 // The balance answers a refused key in a 200 too, by its success.
 const checkBalance = (_status, text) => {
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = undefined;
-  }
+  const json = parse(text);
   if (json?.success !== true || json.data?.[0]?.success !== true) {
-    throw Object.assign(
-      new Error(
-        `AlphaSMS refused the key: ${json?.error ?? json?.data?.[0]?.error ?? text.slice(0, 200)}`,
-      ),
+    throw refusedCheck(
+      'AlphaSMS',
+      `AlphaSMS refused the key: ${json?.error ?? json?.data?.[0]?.error ?? text.slice(0, 200)}`,
       { statusCode: 200 },
     );
   }
 };
 
-/**
- * A transport of SMS and Viber over the JSON API of AlphaSMS.
- */
+// A transport of SMS and Viber over the JSON API of AlphaSMS.
 class AlphaSmsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createAlphaSmsConfig, createAlphaSmsClient);
   }
 
-  /**
-   * Sends one SMS or message of Viber.
-   *
-   * @param message An SMS, or a message of Viber to a phone number.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `msg_id` its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS or message of Viber.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -201,12 +196,7 @@ class AlphaSmsTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the key by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If AlphaSMS refuses it.
-   */
+  // Checks the key by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'AlphaSMS', this.httpClient.url, options, {
       init: {

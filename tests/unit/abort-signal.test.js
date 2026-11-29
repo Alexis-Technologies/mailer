@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 const { combineSignals } = require('../../src/core/abort-signal.js');
 
 describe('combineSignals', () => {
-  it('returns the primary signal when no external signal is provided', () => {
+  it('should return the primary signal when no external signal is provided', () => {
     const controller = new AbortController();
     const combined = combineSignals(controller.signal);
 
@@ -14,7 +14,7 @@ describe('combineSignals', () => {
     combined.cleanup();
   });
 
-  it('aborts when the primary signal aborts', () => {
+  it('should abort when the primary signal aborts', () => {
     const reason = new Error('Timed out.');
     const timeout = new AbortController();
     const external = new AbortController();
@@ -27,7 +27,7 @@ describe('combineSignals', () => {
     combined.cleanup();
   });
 
-  it('aborts when the external signal aborts', () => {
+  it('should abort when the external signal aborts', () => {
     const reason = new Error('Cancelled.');
     const timeout = new AbortController();
     const external = new AbortController();

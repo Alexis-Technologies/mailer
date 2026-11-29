@@ -15,11 +15,7 @@ const STATUSES = new Map([
 // delivery, never a refusal nor retried.
 const DUPLICATE = 453;
 
-/**
- * The category of a refusal of SMS Club, by its status.
- *
- * @internal
- */
+// The category of a refusal of SMS Club, by its status.
 const classifySmsClub = (status) => {
   const category = STATUSES.get(status) ?? (status >= 500 ? 'server-error' : undefined);
   return {
@@ -30,11 +26,7 @@ const classifySmsClub = (status) => {
   };
 };
 
-/**
- * The client of the JSON API.
- *
- * @internal
- */
+// The client of the JSON API.
 const createSmsClubClient = (config) => {
   const client = createApiClient(config, {
     id: 'smsclub',

@@ -83,9 +83,9 @@ export interface PhoneOptions {
  * // { channel: 'sms', to: '+380671234567', text: 'Your code is 1234', tags: [], priority: 'high' }
  * ```
  *
- * @throws {TypeError} If the channel is unknown or `email` (made by
- * `createMessage`), if a field is not one the channel takes or is invalid, or
- * if the message has nothing to send.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` If the channel is
+ * unknown or `email` (made by `createMessage`), if a field is not one the
+ * channel takes or is invalid, or if the message has nothing to send.
  */
 export declare function createChannelMessage<C extends keyof ChannelMessageConstructors>(
   input: ChannelMessageConstructors[C] & { readonly channel: C },
@@ -96,8 +96,8 @@ export declare function createChannelMessage<C extends keyof ChannelMessageConst
  * Checks again a message of a channel already made, such as a copy with a
  * field changed, which skips {@link createChannelMessage}.
  *
- * @throws {TypeError} If a field is one `createChannelMessage` refuses, or
- * `to` is a phone not in E.164.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` If a field is one
+ * `createChannelMessage` refuses, or `to` is a phone not in E.164.
  */
 export declare function checkChannelMessage(message: ChannelMessage): void;
 
@@ -112,7 +112,8 @@ export declare function isChannelMessage(value: unknown): value is ChannelMessag
  *
  * @returns The number, or `undefined` when it is none, or national without
  * `defaultCountry`.
- * @throws {TypeError} If `defaultCountry` is not the code of a country.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `defaultCountry` is
+ * not the code of a country.
  */
 export declare function normalizePhone(input: string, options?: PhoneOptions): E164 | undefined;
 
@@ -141,7 +142,7 @@ export interface SmsSegments {
  * How a text goes as an SMS: its encoding and the segments a carrier bills.
  * Any Cyrillic text, Ukrainian among them, is UCS-2.
  *
- * @throws {TypeError} If the text is not a string.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the text is not a string.
  */
 export declare function countSegments(text: string): SmsSegments;
 

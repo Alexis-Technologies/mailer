@@ -152,7 +152,7 @@ const transport = new LoggerTransport({
 
 The transport checks when it is made that the logger has a method for each of these
 levels, that of `retrying` only when it wraps a transport, and throws a
-`TypeError` otherwise.
+`MailerTypeError` (`ALX_ERR_INVALID_CONFIG`) otherwise.
 
 Every event includes the `channel` of its message (`email` for an email and for
 raw MIME), the operation, transport id, recipient counts, attachment count, and
@@ -246,6 +246,7 @@ text (`MAILER_SMTP_PLAINTEXT`), a DKIM signature skipped under `send-unsigned`
 (`MAILER_DKIM_UNSIGNED`), a pool selector that throws. It never writes a
 credential or an address, nor the failure of a message, which its receipt
 already carries. Without a logger it writes nothing but the two warnings of
-mail sent with less protection than asked, to `console.warn`; and a logger that
+mail sent with less protection than asked, to `console.warn`, which
+`logger: false` silences too; and a logger that
 throws changes nothing of a send, its failure being emitted as a process warning
 with the code `MAILER_LOGGER_FAILED`.

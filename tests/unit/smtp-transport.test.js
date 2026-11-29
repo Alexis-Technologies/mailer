@@ -4,7 +4,7 @@
 const { SmtpTransport } = require('../../src/smtp/index.js');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:net');
-const { before, describe, test } = require('node:test');
+const { before, describe, it } = require('node:test');
 
 // A port nothing listens on, bound and released: a send fails fast with
 // ECONNREFUSED instead of reaching what runs on a fixed port (upstream used
@@ -34,12 +34,12 @@ describe('SmtpTransport', () => {
     },
   };
 
-  test('should create SmtpTransport instance', () => {
+  it('should create SmtpTransport instance', () => {
     const transport = new SmtpTransport(mockConfig);
     assert.strictEqual(transport instanceof SmtpTransport, true);
   });
 
-  test('should handle message conversion', async () => {
+  it('should handle message conversion', async () => {
     const transport = new SmtpTransport(mockConfig);
 
     const message = {
@@ -71,7 +71,7 @@ describe('SmtpTransport', () => {
     }
   });
 
-  test('should handle sendMany method', async () => {
+  it('should handle sendMany method', async () => {
     const transport = new SmtpTransport(mockConfig);
 
     const messages = [
@@ -115,7 +115,7 @@ describe('SmtpTransport', () => {
     }
   });
 
-  test('should cleanup connections properly', async () => {
+  it('should cleanup connections properly', async () => {
     const transport = new SmtpTransport(mockConfig);
 
     try {
@@ -126,7 +126,7 @@ describe('SmtpTransport', () => {
     }
   });
 
-  test('should respect AbortSignal in send method', async () => {
+  it('should respect AbortSignal in send method', async () => {
     const transport = new SmtpTransport(mockConfig);
     const controller = new AbortController();
 
@@ -157,7 +157,7 @@ describe('SmtpTransport', () => {
     }
   });
 
-  test('should respect AbortSignal in sendMany method', async () => {
+  it('should respect AbortSignal in sendMany method', async () => {
     const transport = new SmtpTransport(mockConfig);
     const controller = new AbortController();
 
@@ -193,7 +193,7 @@ describe('SmtpTransport', () => {
     }
   });
 
-  test('should implement AsyncDisposable interface', async () => {
+  it('should implement AsyncDisposable interface', async () => {
     const transport = new SmtpTransport(mockConfig);
 
     // Test that Symbol.asyncDispose method exists
@@ -206,7 +206,7 @@ describe('SmtpTransport', () => {
     assert.strictEqual(true, true);
   });
 
-  test('should work with using statement pattern', async () => {
+  it('should work with using statement pattern', async () => {
     // This test verifies the pattern works even if the environment
     // doesn't fully support using statements yet
 
@@ -227,7 +227,7 @@ describe('SmtpTransport', () => {
   });
 
   describe('Error Boundary Testing', () => {
-    test('should handle connection timeout gracefully', async () => {
+    it('should handle connection timeout gracefully', async () => {
       const timeoutConfig = {
         ...mockConfig,
         host: '192.0.2.1', // TEST-NET-1 address (RFC 5737) - should timeout
@@ -267,7 +267,7 @@ describe('SmtpTransport', () => {
       }
     });
 
-    test('should handle invalid host gracefully', async () => {
+    it('should handle invalid host gracefully', async () => {
       const invalidHostConfig = {
         ...mockConfig,
         host: 'invalid-host-that-does-not-exist.example',
@@ -306,7 +306,7 @@ describe('SmtpTransport', () => {
       }
     });
 
-    test('should handle connection refused error', async () => {
+    it('should handle connection refused error', async () => {
       const refusedConfig = {
         ...mockConfig,
         host: '127.0.0.1',
@@ -345,7 +345,7 @@ describe('SmtpTransport', () => {
       }
     });
 
-    test('should handle multiple rapid abort signals', async () => {
+    it('should handle multiple rapid abort signals', async () => {
       const transport = new SmtpTransport(mockConfig);
       const message = {
         sender: { address: 'sender@example.com' },
@@ -384,7 +384,7 @@ describe('SmtpTransport', () => {
       await Promise.all(promises);
     });
 
-    test('should handle malformed message data gracefully', async () => {
+    it('should handle malformed message data gracefully', async () => {
       const transport = new SmtpTransport(mockConfig);
 
       // Test with extremely long subject
@@ -431,7 +431,7 @@ describe('SmtpTransport', () => {
       assert.ok(!receipt.successful);
     });
 
-    test('should handle connection errors during sendMany', async () => {
+    it('should handle connection errors during sendMany', async () => {
       const badConfig = {
         ...mockConfig,
         host: '192.0.2.1', // Non-routable address
@@ -469,7 +469,7 @@ describe('SmtpTransport', () => {
       });
     });
 
-    test('should handle resource cleanup after errors', async () => {
+    it('should handle resource cleanup after errors', async () => {
       const transport = new SmtpTransport({
         ...mockConfig,
         host: '192.0.2.1', // Non-routable address
@@ -511,7 +511,7 @@ describe('SmtpTransport', () => {
       assert.ok(true);
     });
 
-    test('should handle concurrent connection attempts with errors', async () => {
+    it('should handle concurrent connection attempts with errors', async () => {
       const transport = new SmtpTransport({
         ...mockConfig,
         host: '192.0.2.1', // Non-routable address

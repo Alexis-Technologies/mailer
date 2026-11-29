@@ -44,9 +44,11 @@ export interface FromPathOptions extends AttachmentOptions {
 /** Options of {@link fromUrl}. */
 export interface FromUrlOptions extends AttachmentOptions {
   /**
-   * The `fetch` to use, such as one that checks the address it connects to
-   * (a `node:https` request whose `lookup` refuses the ranges `isPublicUrl`
-   * refuses), which closes the DNS rebinding the default check leaves.
+   * The `fetch` to use, such as one through a proxy. Without it, and
+   * without `allowUrl`, the request goes over `node:http`/`node:https` on a
+   * socket of its own whose lookup refuses every address that is not public,
+   * so the address checked is the one connected to (no DNS rebinding); with
+   * it, every address the name resolves to is checked before the request.
    */
   readonly fetch?: typeof globalThis.fetch;
   /** Request header fields, sent to the origin of the URL only. */
@@ -73,11 +75,12 @@ export interface FromUrlOptions extends AttachmentOptions {
    * Whether to fetch a URL, the first and each one a redirect leads to.  By
    * default, {@link isPublicUrl} of the host as written, then every address
    * its name resolves to through `lookup`: `localhost` and the loopback,
-   * private, link-local and other ranges it lists are refused.  A name that
-   * answers the fetch with another address than it gave the check (DNS
-   * rebinding) passes, so a sender that fetches URLs from users passes a
-   * `fetch` that checks the address it connects to.  A redirect from https to
-   * http is refused whatever this says.
+   * private, link-local and other ranges it lists are refused, and in IPv6
+   * all but the global unicast space.  Without a `fetch` the addresses are
+   * checked by the socket that connects, so a name that answers otherwise the
+   * second time (DNS rebinding) is refused too.  It replaces the check of the
+   * addresses, which the request then leaves to the global `fetch`.  A
+   * redirect from https to http is refused whatever this says.
    */
   readonly allowUrl?: (url: URL) => boolean | Promise<boolean>;
   /**
@@ -120,7 +123,7 @@ export interface InlineDataUrlsOptions {
   readonly maxBytes?: number;
   /**
    * The longest HTML taken, in characters: a longer one is refused with a
-   * `RangeError` before it is read.
+   * `MailerRangeError` (`ALX_ERR_LIMIT_EXCEEDED`) before it is read.
    * @default 67108864
    */
   readonly maxLength?: number;
@@ -144,24 +147,48 @@ export interface InlineDataUrlsOptions {
  * const { fromPath } = require('@alexify/mailer/attachments');
  * const report = await fromPath('./reports/october.pdf');
  * ```
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the path is not that of a file;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_NOT_ALLOWED` If the file is outside `root`, or a reading
+ * finds another file in its place; `ALX_ERR_LIMIT_EXCEEDED` if it holds more than `maxBytes`.
  */
 export declare function fromPath(path: string, options?: FromPathOptions): Promise<Attachment>;
 
 /**
  * Makes an attachment of what an http or https URL answers, fetched now and
  * held in memory.
+ *
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the URL does not parse;
+ * `ALX_ERR_NOT_ALLOWED` if it is not http or https;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_NOT_ALLOWED` If the URL, or one it redirects to, is not
+ * allowed, or a redirect downgrades https to http; `ALX_ERR_LIMIT_EXCEEDED` if the body holds
+ * more than `maxBytes`, or the URL redirects more than `maxRedirects` times.
  */
 export declare function fromUrl(url: string | URL, options?: FromUrlOptions): Promise<Attachment>;
 
 /**
  * Makes an attachment of a `data:` URI (RFC 2397), base64 or
  * percent-encoded.
+ *
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If it is no data URI;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If it holds more than `maxBytes`.
  */
 export declare function fromDataUri(uri: string, options?: FromDataUriOptions): Attachment;
 
 /**
  * Makes an attachment of what a stream gives, read now and held in memory,
  * since a message may be read more than once and a stream cannot be.
+ *
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the source is no async iterable of
+ * bytes;
+ * `ALX_ERR_INVALID_MESSAGE` if a field of the attachment is invalid; `ALX_ERR_INVALID_CONFIG`
+ * if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If it gives more than `maxBytes`.
  */
 export declare function fromStream(
   source: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array>,
@@ -177,6 +204,10 @@ export declare function fromStream(
  * const { html, attachments } = inlineDataUrls('<img src="data:image/png;base64,iVBOR…">');
  * createMessage({ ...fields, content: { html }, attachments });
  * ```
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If `html` is not a string, or the data
+ * URI of an image does not parse; `ALX_ERR_INVALID_CONFIG` if an option is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the HTML is longer than `maxLength`, or
+ * an image holds more than `maxBytes`.
  */
 export declare function inlineDataUrls(
   html: string,
@@ -188,8 +219,7 @@ export declare function inlineDataUrls(
  * reads the host of the URL as written: no `localhost`, and no IP literal in a
  * loopback, private, link-local, multicast, reserved or documentation range,
  * or in an IPv6 range that carries an IPv4 address (IPv4-compatible, NAT64,
- * 6to4).  A host name is not resolved, so one that resolves to such an address
- * passes, and so does one that changes its address between the check and the
- * fetch (DNS rebinding).
+ * 6to4), and in IPv6 none outside the global unicast space.  A host name is not
+ * resolved here: `fromUrl` checks what it resolves to where its socket connects.
  */
 export declare function isPublicUrl(url: URL): boolean;

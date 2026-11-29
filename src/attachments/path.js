@@ -16,9 +16,12 @@ const path = require('node:path');
 const { isWithin } = require('../internal/path.js');
 const { checkMaxBytes, createAttachment } = require('./attachment.js');
 const { typeOfFilename } = require('./mime-types.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 const tooLong = (filePath, maxBytes) =>
-  new RangeError(`${JSON.stringify(filePath)} holds more than ${maxBytes} bytes.`);
+  new MailerRangeError(`${JSON.stringify(filePath)} holds more than ${maxBytes} bytes.`, {
+    code: 'ALX_ERR_LIMIT_EXCEEDED',
+  });
 
 // Opens the file for each reading, so the content can be read again (for
 // DKIM, a retry, another transport of a pool) without holding it.  A reading
@@ -31,7 +34,9 @@ const readFile = (file, filePath, checked, maxBytes) =>
     try {
       const stats = await handle.stat();
       if (stats.dev !== checked.dev || stats.ino !== checked.ino) {
-        throw new RangeError(`${JSON.stringify(filePath)} is no longer the file it was.`);
+        throw new MailerRangeError(`${JSON.stringify(filePath)} is no longer the file it was.`, {
+          code: 'ALX_ERR_NOT_ALLOWED',
+        });
       }
       let size = 0;
       for await (const chunk of handle.createReadStream({ signal, autoClose: false })) {
@@ -44,34 +49,30 @@ const readFile = (file, filePath, checked, maxBytes) =>
     }
   };
 
-/**
- * Makes an attachment of a file, read when the message is sent.
- *
- * @param filePath The path of the file.
- * @param options The `root` the file must be in, `maxBytes` (25 MiB), and the
- * fields of the attachment: by default its file name and the type of its
- * extension.
- * @returns The attachment.
- * @throws {Error} If the file does not exist or cannot be resolved.
- * @throws {RangeError} If it is outside `root`, or holds more than `maxBytes`.
- * @throws {TypeError} If it is not a regular file, or a field is invalid.
- */
+// Makes an attachment of a file, read when the message is sent.
 const fromPath = async (filePath, options = {}) => {
   if (typeof filePath !== 'string' || filePath === '') {
-    throw new TypeError('fromPath() needs the path of a file.');
+    throw new MailerTypeError('fromPath() needs the path of a file.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   const maxBytes = checkMaxBytes(options.maxBytes);
   const file = await fsp.realpath(filePath);
-  if (options.root != null) {
+  if (options.root !== undefined && options.root !== null) {
     const root = await fsp.realpath(options.root);
     if (!isWithin(file, root)) {
-      throw new RangeError(
+      throw new MailerRangeError(
         `${JSON.stringify(filePath)} is outside ${JSON.stringify(options.root)}.`,
+        { code: 'ALX_ERR_NOT_ALLOWED' },
       );
     }
   }
   const stats = await fsp.stat(file);
-  if (!stats.isFile()) throw new TypeError(`${JSON.stringify(filePath)} is not a file.`);
+  if (!stats.isFile()) {
+    throw new MailerTypeError(`${JSON.stringify(filePath)} is not a file.`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+  }
   if (stats.size > maxBytes) throw tooLong(filePath, maxBytes);
   const filename = path.basename(filePath);
   return createAttachment(options, readFile(file, filePath, stats, maxBytes), {

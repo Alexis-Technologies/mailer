@@ -3,7 +3,7 @@
 
 const assert = require('node:assert/strict');
 const { Socket } = require('node:net');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { SmtpConnection } = require('../../src/smtp/smtp-connection.js');
 const { SmtpAuthError } = require('../../src/smtp/oauth2.js');
 const { MockSmtpServer } = require('../helpers/smtp/mock-smtp-server.js');
@@ -40,7 +40,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     return atob(parts[2]);
   };
 
-  test('authenticates with XOAUTH2 using a static token', async () => {
+  it('should authenticate with XOAUTH2 using a static token', async () => {
     const { server, connection } = await setup({
       user: 'user@example.com',
       accessToken: 'the-access-token',
@@ -53,7 +53,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
 
       assert.ok(connection.authenticated);
       const command = server.getLastAuthCommand();
-      assert.ok(command != null);
+      assert.ok(command !== undefined && command !== null);
       assert.ok(command.startsWith('AUTH XOAUTH2 '));
       assert.equal(
         decodeAuthInitialResponse(command),
@@ -64,7 +64,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('authenticates with XOAUTH2 using a synchronous token provider', async () => {
+  it('should authenticate with XOAUTH2 using a synchronous token provider', async () => {
     let called = false;
     const { server, connection } = await setup({
       user: 'user@example.com',
@@ -86,7 +86,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('uses the two-step SASL form for an over-long XOAUTH2 token', async () => {
+  it('should use the two-step SASL form for an over-long XOAUTH2 token', async () => {
     // A long token (e.g. an Outlook JWT) overflows the SMTP command-line limit,
     // so the initial response must be sent on its own line after a 334.
     const longToken = 'x'.repeat(800);
@@ -108,7 +108,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('authenticates with XOAUTH2 using an asynchronous token provider', async () => {
+  it('should authenticate with XOAUTH2 using an asynchronous token provider', async () => {
     const { server, connection } = await setup({
       user: 'user@example.com',
       accessToken: () => Promise.resolve('async-token'),
@@ -125,7 +125,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('rejects XOAUTH2 failure via the 334 challenge continuation', async () => {
+  it('should reject XOAUTH2 failure via the 334 challenge continuation', async () => {
     const { server, connection } = await setup({
       user: 'user@example.com',
       accessToken: 'bad-token',
@@ -151,7 +151,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('authenticates with OAUTHBEARER including host and port', async () => {
+  it('should authenticate with OAUTHBEARER including host and port', async () => {
     const { server, connection } = await setup({
       user: 'user@example.com',
       accessToken: 'the-access-token',
@@ -165,7 +165,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
 
       assert.ok(connection.authenticated);
       const command = server.getLastAuthCommand();
-      assert.ok(command != null);
+      assert.ok(command !== undefined && command !== null);
       assert.ok(command.startsWith('AUTH OAUTHBEARER '));
       const decoded = decodeAuthInitialResponse(command);
       assert.ok(decoded.startsWith('n,a=user@example.com,\x01'));
@@ -177,7 +177,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('rejects OAUTHBEARER failure via the 334 challenge continuation', async () => {
+  it('should reject OAUTHBEARER failure via the 334 challenge continuation', async () => {
     const { server, connection } = await setup({
       user: 'user@example.com',
       accessToken: 'bad-token',
@@ -204,7 +204,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('auto-selects XOAUTH2 when method is omitted', async () => {
+  it('should auto-select XOAUTH2 when method is omitted', async () => {
     const { server, connection } = await setup({
       user: 'user@example.com',
       accessToken: 'the-access-token',
@@ -222,7 +222,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('refuses OAuth over a cleartext non-loopback connection', async () => {
+  it('should refuse OAuth over a cleartext non-loopback connection', async () => {
     const connection = new SmtpConnection({
       host: 'smtp.example.com',
       port: 25,
@@ -245,7 +245,7 @@ describe('SMTP OAuth 2.0 authentication', () => {
     }
   });
 
-  test('throws SmtpAuthError when the server lacks AUTH support', async () => {
+  it('should throw SmtpAuthError when the server lacks AUTH support', async () => {
     const connection = new SmtpConnection({
       host: 'smtp.example.com',
       port: 465,

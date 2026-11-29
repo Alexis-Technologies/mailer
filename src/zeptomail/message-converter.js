@@ -16,6 +16,11 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 
 // At most 500 addresses in each of to, cc and bcc (TM_8001, SM_127).
 const MAX_RECIPIENTS = 500;
+const RECIPIENT_FIELDS = [
+  ['recipients', 'to'],
+  ['ccRecipients', 'cc'],
+  ['bccRecipients', 'bcc'],
+];
 const MAX_ATTACHMENTS = 60;
 const MAX_SUBJECT = 500;
 
@@ -29,11 +34,9 @@ const recipientsOf = (addresses) => {
 
 const checkLimits = (message) => {
   refuseScheduledAt(message, 'zeptomail');
-  for (const [field, name] of [
-    ['recipients', 'to'],
-    ['ccRecipients', 'cc'],
-    ['bccRecipients', 'bcc'],
-  ]) {
+  for (const entry of RECIPIENT_FIELDS) {
+    const field = entry[0];
+    const name = entry[1];
     if (message[field].length > MAX_RECIPIENTS) {
       throw new RefusalError(`ZeptoMail takes at most ${MAX_RECIPIENTS} ${name} recipients.`);
     }
@@ -64,16 +67,7 @@ const headersOf = (message) => {
   return hasHeaders ? headers : undefined;
 };
 
-/**
- * Converts a message to a request of `/v1.1/email`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message is over a limit of ZeptoMail.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to a request of `/v1.1/email`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'ZeptoMail');
   checkLimits(message);

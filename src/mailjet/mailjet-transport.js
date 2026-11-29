@@ -47,9 +47,7 @@ const answersOf = (error) =>
     ? error.providerDetails.Messages
     : undefined;
 
-/**
- * A transport over the Send API v3.1 of Mailjet.
- */
+// A transport over the Send API v3.1 of Mailjet.
 class MailjetTransport extends ProviderTransport {
   constructor(config) {
     super('mailjet', config, createMailjetConfig, createMailjetClient);
@@ -65,14 +63,17 @@ class MailjetTransport extends ProviderTransport {
         // By the status of its error; with none, Mailjet says nothing of it.
         ...(statusCode === undefined && { category: 'unknown' }),
         statusCode,
-        code: errors[0]?.ErrorCode == null ? undefined : `mailjet.${errors[0].ErrorCode}`,
-        deliveryUnknown: entry == null,
+        code:
+          errors[0]?.ErrorCode === undefined || errors[0].ErrorCode === null
+            ? undefined
+            : `mailjet.${errors[0].ErrorCode}`,
+        deliveryUnknown: entry === undefined || entry === null,
         providerDetails: entry ?? undefined,
       });
     }
     const recipient = entry.To?.[0] ?? entry.Cc?.[0] ?? entry.Bcc?.[0];
     let messageId =
-      recipient?.MessageUUID || (recipient?.MessageID ? String(recipient.MessageID) : '');
+      recipient?.MessageUUID || (recipient?.MessageID ? `${recipient.MessageID}` : '');
     // The sandbox checks and drops a message: it has no id of its own.
     if (messageId === '' && this.config.sandbox) {
       messageId = `sandbox-${generateId('receipt-id', this.config.generateId)}`;
@@ -90,7 +91,7 @@ class MailjetTransport extends ProviderTransport {
 
   // Sends entries in one request: the receipt of each, or the failure of all.
   async sendEntries(entries, options) {
-    let answers;
+    let answers = null;
     try {
       const answer = await this.httpClient.send(entries, options);
       answers = Array.isArray(answer.json?.Messages) ? answer.json.Messages : [];
@@ -109,14 +110,7 @@ class MailjetTransport extends ProviderTransport {
     return receipts;
   }
 
-  /**
-   * Sends one message.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the MessageUUID of the first recipient.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     try {
@@ -129,16 +123,10 @@ class MailjetTransport extends ProviderTransport {
     }
   }
 
-  /**
-   * Sends messages in requests of up to 50 recipients and 15 MB, each message
-   * converted as it is read and a request sent as soon as the next one would
-   * not fit, so that no more than a request is held at once; each message
-   * has the receipt of its own answer.
-   *
-   * @param messages The messages.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipts, in the order of the messages.
-   */
+  // Sends messages in requests of up to 50 recipients and 15 MB, each message
+  // converted as it is read and a request sent as soon as the next one would
+  // not fit, so that no more than a request is held at once; each message
+  // has the receipt of its own answer.
   async *sendMany(messages, options) {
     const signal = options?.signal;
     // The messages of the request being filled, in order: the index of an
@@ -149,7 +137,7 @@ class MailjetTransport extends ProviderTransport {
     let bytes = 16;
     for await (const message of messages) {
       signal?.throwIfAborted();
-      let entry;
+      let entry = null;
       try {
         entry = await convertMessage(message, this.config, signal);
       } catch (error) {
@@ -181,12 +169,7 @@ class MailjetTransport extends ProviderTransport {
     yield* mergeBatch(slots, (index) => receipts[index]);
   }
 
-  /**
-   * Verifies the key pair by reading its profile (`GET /v3/REST/myprofile`).
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Mailjet refuses the keys or cannot be reached.
-   */
+  // Verifies the key pair by reading its profile (`GET /v3/REST/myprofile`).
   verify(options) {
     return verifyByGet(this, 'Mailjet', `${this.config.baseUrl}/v3/REST/myprofile`, options);
   }

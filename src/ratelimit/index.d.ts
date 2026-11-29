@@ -29,6 +29,11 @@ export interface RateLimitStore {
     key: string,
     cost: number,
     bucket: { readonly limit: number; readonly intervalMs: number; readonly burst: number },
+    /**
+     * The signal of the send, which the decorator stops waiting at, and of
+     * its close: a store may pass it to its client.
+     */
+    options?: { readonly signal?: AbortSignal },
   ):
     | { readonly taken: boolean; readonly waitMs?: number }
     | Promise<{ readonly taken: boolean; readonly waitMs?: number }>;
@@ -97,8 +102,9 @@ export interface RateLimitConfig<TMessage extends AnyMessage = Message> {
    * with `waitMs`, and `ratelimit.waited`, with `waitedMs`, once it has its
    * tokens), and buckets dropped before they were full at `warn`
    * (`ratelimit.evicted`).
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
   /**
    * The buckets the processes share, in place of the ones of this process:
    * a send waits, while `maxWaitMs` allows, for the time the store says (or,
@@ -156,7 +162,7 @@ export declare class RateLimitTransport<
   /**
    * @param transport The transport to throttle.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config: RateLimitConfig<TMessage>);
   /** Sends one message once its bucket has its tokens. */

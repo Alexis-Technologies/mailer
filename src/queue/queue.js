@@ -13,13 +13,16 @@ const { checkDefaultCountry } = require('./channel-job.js');
 const { checkIdSecret, prepareJob } = require('./job.js');
 const { keyringOf } = require('./signing.js');
 const { strategyOfData } = require('./strategies.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // A W3C traceparent, as `traceContext` gives it.
 const TRACEPARENT = /^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$/;
 
 const checkDriver = (driver) => {
   if (typeof driver?.enqueue !== 'function' || typeof driver?.consume !== 'function') {
-    throw new TypeError('A queue needs a driver, with enqueue() and consume().');
+    throw new MailerTypeError('A queue needs a driver, with enqueue() and consume().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return driver;
 };
@@ -47,14 +50,11 @@ const queuedEventOf = (data, request) => {
 // The refusal of keys used before for other messages, with what the other
 // jobs of the call gave.
 const keyReused = (jobIds, answers) =>
-  Object.assign(
-    new QueueError(
-      'queue.key_reused',
-      jobIds.length === 1
-        ? `The key of job ${jobIds[0]} was used before for another message.`
-        : `The keys of ${jobIds.length} jobs were used before for other messages: ${jobIds.join(', ')}.`,
-    ),
-    { jobIds, answers },
+  new QueueError(
+    jobIds.length === 1
+      ? `The key of job ${jobIds[0]} was used before for another message.`
+      : `The keys of ${jobIds.length} jobs were used before for other messages: ${jobIds.join(', ')}.`,
+    { code: 'ALX_ERR_QUEUE_KEY_REUSED', jobIds, answers },
   );
 
 // Tells the sink of a first enqueue. Without a transaction it is told before
@@ -74,7 +74,7 @@ const appendQueued = async (queue, jobs, transaction) => {
     }
   } catch (error) {
     if (queue.auditStrict) throw error;
-    warnThrown('The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
+    warnThrown(queue.log, 'The audit sink of the queue', error, 'MAILER_AUDIT_FAILED');
   }
 };
 
@@ -84,8 +84,9 @@ const transactionOf = (driver, enqueueOptions) => {
   const { transaction } = enqueueOptions;
   if (transaction === undefined || transaction === null) return undefined;
   if (driver.transactional !== true) {
-    throw new TypeError(
+    throw new MailerTypeError(
       `The ${driver.id} driver writes no transaction: the job would not go with yours.`,
+      { code: 'ALX_ERR_INVALID_ARGUMENT' },
     );
   }
   return transaction;
@@ -120,15 +121,31 @@ const answerOf = (queue, prepared, result) => {
   return { ...answer, duplicate: result?.duplicate };
 };
 
+// What the driver answers for each job, in one call where it can.
+const enqueueAll = async (driver, prepared, enqueueOptions) => {
+  if (typeof driver.enqueueMany === 'function') {
+    const requests = [];
+    for (const job of prepared) requests.push(job.request);
+    return driver.enqueueMany(requests, enqueueOptions);
+  }
+  const results = [];
+  for (const job of prepared) results.push(await driver.enqueue(job.request, enqueueOptions));
+  return results;
+};
+
 // The options of a queue, checked: a bad one fails the queue, not an enqueue.
 const createQueueConfig = (options) => {
   const driver = checkDriver(options.driver);
   const { audit } = options;
   if (audit !== undefined && typeof audit?.append !== 'function') {
-    throw new TypeError('The audit sink of a queue must have append().');
+    throw new MailerTypeError('The audit sink of a queue must have append().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const auditStrict = options.auditStrict ?? false;
-  if (typeof auditStrict !== 'boolean') throw new TypeError('auditStrict must be a boolean.');
+  if (typeof auditStrict !== 'boolean') {
+    throw new MailerTypeError('auditStrict must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
+  }
   keyringOf(options.signingKeys);
   checkIdSecret(options.idSecret);
   checkDefaultCountry(options.defaultCountry);
@@ -173,21 +190,7 @@ const prepareEntry = async (queue, input) => {
   return { data: prepared.data, request: { ...prepared.request, data } };
 };
 
-/**
- * Makes a queue of messages over a driver.
- *
- * @param options `driver`; `audit` and `auditStrict`; `namespace` ('mail'),
- * the scope of the keys; `maxAttempts` (5), `maxJobBytes` and
- * `maxInlineAttachmentBytes` (256 KiB); `signingKeys`, which sign each job
- * and which its workers verify; `codec`, which seals the fields of each job
- * in its store and opens them in its workers; `idSecret`, under which the id
- * of a job is derived from its key; `deriveId(kind, seed)`, which makes the
- * identifiers a job derives of their hash; `traceContext`, which gives the W3C
- * traceparent of the producer each job carries; `logger`, `generateId`,
- * `now`.
- * @returns `{ driver, enqueue, enqueueMany, createWorker }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a queue of messages over a driver.
 const createQueue = (options = {}) => {
   const queue = createQueueConfig(options);
   const { driver, codec } = queue;
@@ -215,15 +218,7 @@ const createQueue = (options = {}) => {
       const prepared = [];
       for (const input of inputs) prepared.push(await prepareEntry(queue, input));
       if (transaction === undefined) await appendQueued(queue, prepared, undefined);
-      let results;
-      if (typeof driver.enqueueMany === 'function') {
-        const requests = [];
-        for (const job of prepared) requests.push(job.request);
-        results = await driver.enqueueMany(requests, enqueueOptions);
-      } else {
-        results = [];
-        for (const job of prepared) results.push(await driver.enqueue(job.request, enqueueOptions));
-      }
+      const results = await enqueueAll(driver, prepared, enqueueOptions);
       // Every job the driver took is told to the sink, a key used before for
       // another message refused once all are.
       const answers = [];
@@ -235,7 +230,7 @@ const createQueue = (options = {}) => {
           answers.push(answer);
           if (answer.duplicate !== true) firsts.push(prepared[index]);
         } catch (error) {
-          if (error?.code !== 'queue.key_reused') throw error;
+          if (error?.code !== 'ALX_ERR_QUEUE_KEY_REUSED') throw error;
           reused.push(prepared[index].request.id);
         }
       }

@@ -17,6 +17,12 @@ const net = require('node:net');
 // address that a gateway on the way may reach, a private one included, so
 // their prefixes are refused whole.  BlockList matches IPv4-mapped IPv6 forms
 // against the IPv4 rules.
+//
+// Beyond the list, an IPv6 address is public only in the global unicast
+// space, 2000::/3, as node-security asks (an allow-list, not a list of the
+// private ranges, which misses what a list forgets), less the IETF protocol
+// assignments of 2001::/23 (Teredo, benchmarking, ORCHID among them); an
+// IPv4-mapped one is judged by its IPv4 address.
 const PRIVATE = new net.BlockList();
 PRIVATE.addSubnet('0.0.0.0', 8, 'ipv4');
 PRIVATE.addSubnet('10.0.0.0', 8, 'ipv4');
@@ -36,7 +42,7 @@ PRIVATE.addSubnet('::', 96, 'ipv6');
 PRIVATE.addSubnet('::ffff:0:0:0', 96, 'ipv6');
 PRIVATE.addSubnet('64:ff9b::', 96, 'ipv6');
 PRIVATE.addSubnet('100::', 64, 'ipv6');
-PRIVATE.addSubnet('2001::', 32, 'ipv6');
+PRIVATE.addSubnet('2001::', 23, 'ipv6');
 PRIVATE.addSubnet('2001:db8::', 32, 'ipv6');
 PRIVATE.addSubnet('3fff::', 20, 'ipv6');
 PRIVATE.addSubnet('64:ff9b:1::', 48, 'ipv6');
@@ -46,32 +52,38 @@ PRIVATE.addSubnet('fe80::', 10, 'ipv6');
 PRIVATE.addSubnet('fec0::', 10, 'ipv6');
 PRIVATE.addSubnet('ff00::', 8, 'ipv6');
 
+const GLOBAL_UNICAST = new net.BlockList();
+GLOBAL_UNICAST.addSubnet('2000::', 3, 'ipv6');
+const IPV4_MAPPED = new net.BlockList();
+IPV4_MAPPED.addSubnet('::ffff:0:0', 96, 'ipv6');
+
 const hostOf = (url) => {
   let host = url.hostname.toLowerCase();
   if (host.startsWith('[')) host = host.slice(1, -1);
   return host.endsWith('.') ? host.slice(0, -1) : host;
 };
 
-const isPrivateAddress = (address, family) =>
-  PRIVATE.check(address, family === 6 || family === 'IPv6' ? 'ipv6' : 'ipv4');
+const isPrivateAddress = (address, family) => {
+  const type = family === 6 || family === 'IPv6' ? 'ipv6' : 'ipv4';
+  const isOutside =
+    type === 'ipv6' &&
+    !GLOBAL_UNICAST.check(address, 'ipv6') &&
+    !IPV4_MAPPED.check(address, 'ipv6');
+  return isOutside || PRIVATE.check(address, type);
+};
 
-/**
- * The check of the host of a URL as written, the first of those `fromUrl`
- * makes when no `allowUrl` is given, and that of the endpoint of Web Push: no `localhost`, and no IP literal in a loopback, private,
- * link-local, multicast, reserved or documentation range, or in an IPv6 range
- * that carries an IPv4 address (IPv4-compatible, NAT64, 6to4).  The URL parser
- * has already written an address such as `0x7f.1` or `2130706433` as
- * `127.0.0.1`.
- *
- * It resolves no name: `fromUrl`, when no `allowUrl` is given, also checks
- * every address a host name resolves to, but a name that answers the fetch
- * otherwise than it answered the check (DNS rebinding) passes.  A sender that
- * fetches URLs its users give passes a `fetch` that checks the address it
- * connects to.
- *
- * @param url The URL to fetch.
- * @returns Whether to fetch it.
- */
+// The check of the host of a URL as written, the first of those `fromUrl`
+// makes when no `allowUrl` is given, and that of the endpoint of Web Push: no `localhost`, and no IP literal in a loopback, private,
+// link-local, multicast, reserved or documentation range, or in an IPv6 range
+// that carries an IPv4 address (IPv4-compatible, NAT64, 6to4).  The URL parser
+// has already written an address such as `0x7f.1` or `2130706433` as
+// `127.0.0.1`.
+//
+// It resolves no name: `fromUrl`, when no `allowUrl` is given, also checks
+// every address a host name resolves to, but a name that answers the fetch
+// otherwise than it answered the check (DNS rebinding) passes.  A sender that
+// fetches URLs its users give passes a `fetch` that checks the address it
+// connects to.
 const isPublicUrl = (url) => {
   const host = hostOf(url);
   if (host === 'localhost' || host.endsWith('.localhost')) return false;
@@ -79,19 +91,12 @@ const isPublicUrl = (url) => {
   return family === 0 || !isPrivateAddress(host, family);
 };
 
-/**
- * The check `fromUrl` makes when no `allowUrl` is given: `isPublicUrl`, then
- * every address a host name resolves to, so that a name of a private address
- * (`127.0.0.1.nip.io`, `metadata.google.internal`) is refused as its address
- * is.  A name that answers the fetch otherwise than it answered here (DNS
- * rebinding) is caught only by a `fetch` that checks the address it connects
- * to.
- *
- * @param url The URL.
- * @param lookup `dns.promises.lookup`, or one of the application's.
- * @returns Whether to request it.
- * @internal
- */
+// The check `fromUrl` makes when no `allowUrl` is given: `isPublicUrl`, then
+// every address a host name resolves to, so that a name of a private address
+// (`127.0.0.1.nip.io`, `metadata.google.internal`) is refused as its address
+// is.  A name that answers the fetch otherwise than it answered here (DNS
+// rebinding) is caught only by a `fetch` that checks the address it connects
+// to.
 const resolvesPublic = async (url, lookup) => {
   if (!isPublicUrl(url)) return false;
   const host = hostOf(url);
@@ -104,4 +109,4 @@ const resolvesPublic = async (url, lookup) => {
   return true;
 };
 
-module.exports = { isPublicUrl, resolvesPublic };
+module.exports = { isPrivateAddress, isPublicUrl, resolvesPublic };

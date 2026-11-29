@@ -18,25 +18,6 @@ const {
 } = require('./api-client.js');
 const { checkCredential, mergeBatch, sendConverted, sentWith } = require('./api-steps.js');
 
-/**
- * The attachments of a message, an iCalendar part among them, each with its
- * content in base64, read concurrently.
- *
- * @param message The message.
- * @param signal Cancels the reads.
- * @returns `{ attachment, content }` of each.
- * @internal
- */
-const base64Attachments = (message, signal) =>
-  convertAttachments(
-    withCalendarAttachment(message),
-    async (attachment, readSignal) => ({
-      attachment,
-      content: toBase64(await readAttachmentContent(attachment.content, readSignal)),
-    }),
-    signal,
-  );
-
 // The fields an API sets from its own parameters.
 const STANDARD_HEADERS = new Set([
   'from',
@@ -49,7 +30,6 @@ const STANDARD_HEADERS = new Set([
   'content-transfer-encoding',
   'mime-version',
 ]);
-const isStandardHeader = (name) => STANDARD_HEADERS.has(name.toLowerCase());
 
 const PRIORITY_HEADERS = {
   high: [
@@ -64,15 +44,23 @@ const PRIORITY_HEADERS = {
   ],
 };
 
-/**
- * The header fields a provider is given besides those it sets itself: the
- * priority, the custom fields (List-* among them) and the threading fields,
- * names capitalized.
- *
- * @param message The message.
- * @returns `{ name, value }` of each.
- * @internal
- */
+// The attachments of a message, an iCalendar part among them, each with its
+// content in base64, read concurrently.
+const base64Attachments = (message, signal) =>
+  convertAttachments(
+    withCalendarAttachment(message),
+    async (attachment, readSignal) => ({
+      attachment,
+      content: toBase64(await readAttachmentContent(attachment.content, readSignal)),
+    }),
+    signal,
+  );
+
+const isStandardHeader = (name) => STANDARD_HEADERS.has(name.toLowerCase());
+
+// The header fields a provider is given besides those it sets itself: the
+// priority, the custom fields (List-* among them) and the threading fields,
+// names capitalized.
 const headerFieldsOf = (message) => {
   const fields = [];
   const priority = PRIORITY_HEADERS[message.priority];
@@ -87,55 +75,45 @@ const headerFieldsOf = (message) => {
   return fields;
 };
 
-/**
- * An address as a provider writes it: `{ [emailKey]: the address in A-labels,
- * [nameKey]: the name }`, the name only when there is one.
- *
- * @internal
- */
+// An address as a provider writes it: `{ [emailKey]: the address in A-labels,
+// [nameKey]: the name }`, the name only when there is one.
 const mailboxOf = (address, emailKey, nameKey) => {
   const mailbox = { [emailKey]: toAsciiAddress(address.address) };
   if (address.name) mailbox[nameKey] = address.name;
   return mailbox;
 };
 
-/**
- * The addresses of a list, each as {@link mailboxOf} writes it.
- *
- * @internal
- */
+// The addresses of a list, each as mailboxOf writes it.
 const mailboxesOf = (addresses, emailKey, nameKey) => {
   const list = [];
   for (let i = 0; i < addresses.length; i++) list.push(mailboxOf(addresses[i], emailKey, nameKey));
   return list;
 };
 
-/**
- * Calls `visit(name, value)` with the `X-Metadata-<key>` header field of each
- * entry of the metadata of a message, for a provider that keeps none of its
- * own but gives the header fields back with its events.
- *
- * @internal
- */
+// Calls `visit(name, value)` with the `X-Metadata-<key>` header field of each
+// entry of the metadata of a message, for a provider that keeps none of its
+// own but gives the header fields back with its events.
 const visitMetadataHeaders = (message, visit) => {
-  if (message.metadata === undefined) return;
-  for (const key in message.metadata) visit(`X-Metadata-${key}`, message.metadata[key]);
+  const metadata = message.metadata;
+  if (metadata === undefined || metadata === null) return;
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) visit(`X-Metadata-${keys[i]}`, metadata[keys[i]]);
 };
 
 module.exports = {
   ProviderApiError,
-  base64Attachments,
-  checkCredential,
   createApiClient,
-  headerFieldsOf,
   isCallerAbort,
-  mailboxOf,
-  mailboxesOf,
-  mergeBatch,
   parseAnswer,
   providerFailure,
+  truncateErrorText,
+  checkCredential,
+  mergeBatch,
   sendConverted,
   sentWith,
-  truncateErrorText,
+  base64Attachments,
+  headerFieldsOf,
+  mailboxOf,
+  mailboxesOf,
   visitMetadataHeaders,
 };

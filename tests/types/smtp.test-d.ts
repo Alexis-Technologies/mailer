@@ -47,7 +47,11 @@ expectAssignable<SmtpConfig>({
   auth: { user: 'alex', accessToken: 'token' },
   dkim: { signatures: [] } satisfies DkimConfig,
 });
-expectAssignable<Error>(new SmtpResponseError('Rejected', 550, 'RCPT', 'No such user'));
+expectAssignable<Error>(
+  new SmtpResponseError('Rejected', { code: 550, command: 'RCPT', response: 'No such user' }),
+);
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new SmtpResponseError('Rejected', 550, 'RCPT', 'No such user'));
 expectType<boolean>(isSmtpResponseProviderDetails(undefined));
 
 expectError(new SmtpTransport({ port: 25 }));

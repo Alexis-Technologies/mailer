@@ -3,6 +3,7 @@
 // channels is given, as email has no facade either. A message without a
 // channel is an email message, as 1.x made them.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { createFailedReceipt } = require('../core/receipt.js');
 const { CHANNELS } = require('../internal/channel/channels.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
@@ -16,20 +17,33 @@ const isTransport = (value) =>
 
 const checkRoutes = (routes) => {
   if (typeof routes !== 'object' || routes === null || Array.isArray(routes)) {
-    throw new TypeError('A router needs its routes: { email, sms, telegram, … }.');
+    throw new MailerTypeError('A router needs its routes: { email, sms, telegram, … }.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const map = new Map();
-  for (const channel in routes) {
-    if (!Object.hasOwn(routes, channel) || routes[channel] === undefined) continue;
+  const channels = Object.keys(routes);
+  for (let i = 0; i < channels.length; i++) {
+    const channel = channels[i];
+    if (routes[channel] === undefined) continue;
     if (channel !== 'email' && !CHANNELS.has(channel)) {
-      throw new TypeError(`A router routes no channel ${JSON.stringify(channel)}.`);
+      throw new MailerTypeError(`A router routes no channel ${JSON.stringify(channel)}.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
     if (!isTransport(routes[channel])) {
-      throw new TypeError(`The route of ${channel} must be a transport, with send and sendMany.`);
+      throw new MailerTypeError(
+        `The route of ${channel} must be a transport, with send and sendMany.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
+      );
     }
     map.set(channel, routes[channel]);
   }
-  if (map.size === 0) throw new TypeError('A router needs a route at least.');
+  if (map.size === 0) {
+    throw new MailerTypeError('A router needs a route at least.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
   return map;
 };
 
@@ -68,15 +82,14 @@ const runOf = async function* (iterator, state, channel) {
   }
 };
 
+// Makes a router: a transport of every channel, which sends each message
+// through the transport of its channel.
+const createRouter = (routes) => new RouterTransport(routes);
+
 class RouterTransport {
   id = 'router';
   #routes;
 
-  /**
-   * @param routes The transport of each channel, by its name: `email`,
-   * `sms`, `telegram`…
-   * @throws {TypeError} If a route is no transport, or no channel.
-   */
   constructor(routes) {
     this.#routes = checkRoutes(routes);
   }
@@ -124,7 +137,7 @@ class RouterTransport {
     }
   }
 
-  /** A raw MIME message goes through the transport of email. */
+  // A raw MIME message goes through the transport of email.
   async sendRaw(message, options) {
     options?.signal?.throwIfAborted();
     const transport = this.#routes.get('email');
@@ -132,10 +145,8 @@ class RouterTransport {
     return refuseUnlessRaw(transport, options) ?? transport.sendRaw(message, options);
   }
 
-  /**
-   * Verifies the transport of each channel that can verify; the router is
-   * ready only when each is.
-   */
+  // Verifies the transport of each channel that can verify; the router is
+  // ready only when each is.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const seen = new Set();
@@ -157,7 +168,7 @@ class RouterTransport {
     }
   }
 
-  /** Disposes of each transport once, whichever fails, the failures together. */
+  // Disposes of each transport once, whichever fails, the failures together.
   async [Symbol.asyncDispose]() {
     const seen = new WeakSet();
     const disposals = [];
@@ -176,14 +187,4 @@ class RouterTransport {
   }
 }
 
-/**
- * Makes a router: a transport of every channel, which sends each message
- * through the transport of its channel.
- *
- * @param routes The transport of each channel.
- * @returns The router.
- * @throws {TypeError} If a route is no transport, or no channel.
- */
-const createRouter = (routes) => new RouterTransport(routes);
-
-module.exports = { RouterTransport, createRouter };
+module.exports = { createRouter, RouterTransport };

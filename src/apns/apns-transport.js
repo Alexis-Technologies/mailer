@@ -11,24 +11,15 @@ const { convertMessage } = require('./message-converter.js');
 
 const PROVIDER = 'apns';
 
-/**
- * A transport of pushes over the Apple Push Notification service.
- */
+// A transport of pushes over the Apple Push Notification service.
 class ApnsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createApnsConfig, createApnsClient);
   }
 
-  /**
-   * Sends one push to the token of a device.
-   *
-   * @param message A push.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `apns-id` its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one push to the token of a device.
   send(message, options) {
-    let push;
+    let push = null;
     return sendConverted(message, options, {
       provider: PROVIDER,
       now: this.config.now,
@@ -50,7 +41,7 @@ class ApnsTransport extends ProviderTransport {
     });
   }
 
-  /** Closes the HTTP/2 sessions, the pushes out on them let finish. */
+  // Closes the HTTP/2 sessions, the pushes out on them let finish.
   async [Symbol.asyncDispose]() {
     await this.httpClient.close();
   }

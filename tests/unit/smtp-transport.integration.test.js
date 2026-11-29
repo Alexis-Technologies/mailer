@@ -3,7 +3,7 @@
 
 const { isSmtpResponseProviderDetails, SmtpTransport } = require('../../src/smtp/index.js');
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { MockSmtpServer } = require('../helpers/smtp/mock-smtp-server.js');
 
 describe('SmtpTransport Integration Tests', () => {
@@ -48,7 +48,7 @@ describe('SmtpTransport Integration Tests', () => {
     };
   };
 
-  test('should reject sendMany when aborted after sending has started', async () => {
+  it('should reject sendMany when aborted after sending has started', async () => {
     const { server, transport } = await setupTest();
     try {
       const controller = new AbortController();
@@ -81,7 +81,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should send a basic email successfully', async () => {
+  it('should send a basic email successfully', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage();
@@ -101,7 +101,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should override the SMTP envelope without changing headers', async () => {
+  it('should override the SMTP envelope without changing headers', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(
@@ -130,7 +130,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should serialize a null reverse-path', async () => {
+  it('should serialize a null reverse-path', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(createTestMessage(), {
@@ -144,7 +144,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reject an invalid envelope before connecting', async () => {
+  it('should reject an invalid envelope before connecting', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(createTestMessage(), {
@@ -163,7 +163,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should carry the typed identity through send and sendMany', async () => {
+  it('should carry the typed identity through send and sendMany', async () => {
     const { server, transport } = await setupTest({ pool: true });
     try {
       const date = new Date('2026-09-01T10:00:00Z');
@@ -198,7 +198,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reuse the same identity when a message is sent again', async () => {
+  it('should reuse the same identity when a message is sent again', async () => {
     const { server, transport } = await setupTest({ pool: true });
     try {
       // A retry re-sends the very same Message, so a typed identifier and date
@@ -227,7 +227,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should resolve a different envelope for each sendMany message', async () => {
+  it('should resolve a different envelope for each sendMany message', async () => {
     const { server, transport } = await setupTest();
     try {
       const messages = [createTestMessage(), createTestMessage(), createTestMessage()];
@@ -268,7 +268,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should continue sendMany after an envelope resolver throws', async () => {
+  it('should continue sendMany after an envelope resolver throws', async () => {
     const { server, transport } = await setupTest();
     try {
       const messages = [createTestMessage(), createTestMessage(), createTestMessage()];
@@ -301,7 +301,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should resolve envelopes for async sendMany messages', async () => {
+  it('should resolve envelopes for async sendMany messages', async () => {
     const { server, transport } = await setupTest();
     try {
       const messages = async function* () {
@@ -327,7 +327,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should negotiate SMTPUTF8 from the effective envelope', async () => {
+  it('should negotiate SMTPUTF8 from the effective envelope', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['8BITMIME', 'SMTPUTF8']);
@@ -347,7 +347,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should ignore an overridden non-header Bcc address for SMTPUTF8', async () => {
+  it('should ignore an overridden non-header Bcc address for SMTPUTF8', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(
@@ -366,7 +366,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should retain SMTPUTF8 required by visible headers', async () => {
+  it('should retain SMTPUTF8 required by visible headers', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['8BITMIME', 'SMTPUTF8']);
@@ -391,7 +391,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should expose enhanced greeting failures', async () => {
+  it('should expose enhanced greeting failures', async () => {
     const { server, transport } = await setupTest();
     server.setResponse('GREETING', {
       code: 421,
@@ -423,7 +423,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should expose enhanced EHLO failures', async () => {
+  it('should expose enhanced EHLO failures', async () => {
     const { server, transport } = await setupTest();
     server.setResponse('EHLO', {
       code: 451,
@@ -456,7 +456,7 @@ describe('SmtpTransport Integration Tests', () => {
   });
 
   for (const method of ['plain', 'login']) {
-    test(`should expose enhanced ${method} authentication failures`, async () => {
+    it(`should expose enhanced ${method} authentication failures`, async () => {
       const { server, transport } = await setupTest({
         auth: {
           user: 'testuser',
@@ -495,7 +495,7 @@ describe('SmtpTransport Integration Tests', () => {
     });
   }
 
-  test('should serialize RFC 3461 DSN parameters per recipient', async () => {
+  it('should serialize RFC 3461 DSN parameters per recipient', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['dSn', 'PIPELINING']);
@@ -548,7 +548,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should validate DSN against overridden envelope recipients', async () => {
+  it('should validate DSN against overridden envelope recipients', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['DSN']);
@@ -577,7 +577,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reject DSN settings for replaced message recipients', async () => {
+  it('should reject DSN settings for replaced message recipients', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(createTestMessage(), {
@@ -599,7 +599,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should fail before MAIL FROM when DSN is unavailable', async () => {
+  it('should fail before MAIL FROM when DSN is unavailable', async () => {
     const { server, transport } = await setupTest({ pool: true });
     try {
       server.setCapabilities(['HELP']);
@@ -630,7 +630,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reject incompatible DSN notification conditions', async () => {
+  it('should reject incompatible DSN notification conditions', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(createTestMessage(), {
@@ -656,7 +656,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reject invalid DSN xtext before connecting', async () => {
+  it('should reject invalid DSN xtext before connecting', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(createTestMessage(), {
@@ -674,7 +674,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reject DSN options for a non-recipient address', async () => {
+  it('should reject DSN options for a non-recipient address', async () => {
     const { server, transport } = await setupTest();
     try {
       const receipt = await transport.send(createTestMessage(), {
@@ -696,7 +696,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should continue sendMany after invalid per-message DSN options', async () => {
+  it('should continue sendMany after invalid per-message DSN options', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['DSN']);
@@ -737,7 +737,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should fail before MAIL FROM when the SIZE limit is exceeded', async () => {
+  it('should fail before MAIL FROM when the SIZE limit is exceeded', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['SIZE 500']);
@@ -757,7 +757,11 @@ describe('SmtpTransport Integration Tests', () => {
         // a transport whose limit the message is under.
         assert.equal(receipt.errors?.[0]?.category, 'unsupported');
         const providerDetails = receipt.errors?.[0]?.providerDetails;
-        if (providerDetails == null || typeof providerDetails !== 'object') {
+        if (
+          providerDetails === undefined ||
+          providerDetails === null ||
+          typeof providerDetails !== 'object'
+        ) {
           assert.fail('Expected provider details for the SIZE rejection.');
         }
         assert.ok('maximumSize' in providerDetails);
@@ -771,7 +775,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should return a non-retryable failure when SMTPUTF8 is unavailable', async () => {
+  it('should return a non-retryable failure when SMTPUTF8 is unavailable', async () => {
     const { server, transport } = await setupTest({ pool: true });
     try {
       server.setCapabilities(['8BITMIME']);
@@ -800,7 +804,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should continue sendMany after a local SIZE rejection', async () => {
+  it('should continue sendMany after a local SIZE rejection', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['SIZE 1000']);
@@ -827,7 +831,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should reuse a pooled connection after a local SIZE rejection', async () => {
+  it('should reuse a pooled connection after a local SIZE rejection', async () => {
     const { server, transport } = await setupTest({ pool: true });
     try {
       server.setCapabilities(['SIZE 1000']);
@@ -852,7 +856,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should pool connections by default', async () => {
+  it('should pool connections by default', async () => {
     const { server, transport } = await setupTest({ pool: undefined });
     try {
       const firstReceipt = await transport.send(createTestMessage());
@@ -867,7 +871,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should require STARTTLS even when it is not advertised', async () => {
+  it('should require STARTTLS even when it is not advertised', async () => {
     const { server, transport } = await setupTest({ requireTls: true });
     server.setResponse('STARTTLS', {
       code: 454,
@@ -901,7 +905,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should keep STARTTLS opportunistic when it is not required', async () => {
+  it('should keep STARTTLS opportunistic when it is not required', async () => {
     const { server, transport } = await setupTest({ requireTls: false });
     server.setResponse('STARTTLS', {
       code: 454,
@@ -917,7 +921,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should report rejected recipients after partial delivery', async () => {
+  it('should report rejected recipients after partial delivery', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponses('RCPT', [
@@ -948,7 +952,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should mark transient partial rejections as retryable', async () => {
+  it('should mark transient partial rejections as retryable', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponses('RCPT', [
@@ -978,7 +982,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should retry interrupted recipient pipelines', async () => {
+  it('should retry interrupted recipient pipelines', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setCapabilities(['PIPELINING']);
@@ -1015,7 +1019,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should preserve retryability when every recipient is rejected', async () => {
+  it('should preserve retryability when every recipient is rejected', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponses('RCPT', [
@@ -1040,7 +1044,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should send email with HTML content', async () => {
+  it('should send email with HTML content', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({
@@ -1060,7 +1064,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should send email with multiple recipients', async () => {
+  it('should send email with multiple recipients', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({
@@ -1086,7 +1090,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should send email with attachments', async () => {
+  it('should send email with attachments', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({
@@ -1115,7 +1119,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should send multiple emails with sendMany', async () => {
+  it('should send multiple emails with sendMany', async () => {
     const { server, transport } = await setupTest();
     try {
       const messages = [
@@ -1144,7 +1148,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should continue sendMany after partial delivery', async () => {
+  it('should continue sendMany after partial delivery', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponses('RCPT', [
@@ -1181,7 +1185,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should handle custom headers', async () => {
+  it('should handle custom headers', async () => {
     const { server, transport } = await setupTest();
     try {
       const headers = new Headers();
@@ -1205,7 +1209,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should handle server errors gracefully', async () => {
+  it('should handle server errors gracefully', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponse('MAIL', { code: 550, message: 'Sender rejected' });
@@ -1223,7 +1227,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should mark transient recipient failures as retryable', async () => {
+  it('should mark transient recipient failures as retryable', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponse('RCPT', {
@@ -1246,7 +1250,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should expose enhanced address status codes', async () => {
+  it('should expose enhanced address status codes', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponse('RCPT', {
@@ -1290,7 +1294,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should expose enhanced transient policy status codes', async () => {
+  it('should expose enhanced transient policy status codes', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponse('RCPT', {
@@ -1318,7 +1322,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should expose enhanced permanent policy status codes', async () => {
+  it('should expose enhanced permanent policy status codes', async () => {
     const { server, transport } = await setupTest();
     try {
       server.setResponse('RCPT', {
@@ -1333,7 +1337,7 @@ describe('SmtpTransport Integration Tests', () => {
         assert.equal(receipt.errors?.[0]?.category, 'rejected');
         assert.equal(receipt.errors?.[0]?.retryable, false);
         const details = receipt.errors?.[0]?.providerDetails;
-        assert.ok(details != null && typeof details === 'object');
+        assert.ok(details !== undefined && details !== null && typeof details === 'object');
         assert.ok('enhancedStatusCode' in details);
         assert.deepStrictEqual(details.enhancedStatusCode, {
           code: '5.7.1',
@@ -1351,7 +1355,7 @@ describe('SmtpTransport Integration Tests', () => {
     [451, '4.4.1 No answer from host', 'network', true],
     [550, '5.6.1 Media not supported', 'validation', false],
   ]) {
-    test(`should classify ${message} failures`, async () => {
+    it(`should classify ${message} failures`, async () => {
       const { server, transport } = await setupTest();
       try {
         server.setResponse('RCPT', { code, message });
@@ -1378,7 +1382,7 @@ describe('SmtpTransport Integration Tests', () => {
     ['overlong detail', '5.1.1000 User unknown'],
     ['inconsistent class', '4.1.1 User unknown'],
   ]) {
-    test(`should ignore enhanced status in ${name}`, async () => {
+    it(`should ignore enhanced status in ${name}`, async () => {
       const { server, transport } = await setupTest();
       try {
         server.setResponse('RCPT', { code: 550, message });
@@ -1389,7 +1393,7 @@ describe('SmtpTransport Integration Tests', () => {
         if (!receipt.successful) {
           assert.equal(receipt.errors?.[0]?.category, 'rejected');
           const details = receipt.errors?.[0]?.providerDetails;
-          assert.ok(details != null && typeof details === 'object');
+          assert.ok(details !== undefined && details !== null && typeof details === 'object');
           assert.ok(!('enhancedStatusCode' in details));
         }
       } finally {
@@ -1398,7 +1402,7 @@ describe('SmtpTransport Integration Tests', () => {
     });
   }
 
-  test('should handle non-ASCII characters in headers and content', async () => {
+  it('should handle non-ASCII characters in headers and content', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({
@@ -1423,7 +1427,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should handle mixed HTML and text content', async () => {
+  it('should handle mixed HTML and text content', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({
@@ -1449,7 +1453,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should handle multiple attachment types', async () => {
+  it('should handle multiple attachment types', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({
@@ -1489,7 +1493,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should handle priority levels correctly', async () => {
+  it('should handle priority levels correctly', async () => {
     const { server, transport } = await setupTest();
     try {
       // Test high priority
@@ -1526,7 +1530,7 @@ describe('SmtpTransport Integration Tests', () => {
     }
   });
 
-  test('should handle reply-to addresses', async () => {
+  it('should handle reply-to addresses', async () => {
     const { server, transport } = await setupTest();
     try {
       const message = createTestMessage({

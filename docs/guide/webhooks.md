@@ -34,7 +34,7 @@ app.post('/webhooks/ses', express.raw({ type: '*/*' }), async (req, res) => {
     delivery = await ses.verify({ body: req.body, headers: req.headers });
   } catch (error) {
     if (!(error instanceof WebhookVerificationError)) throw error;
-    return res.sendStatus(error.status);
+    return res.sendStatus(error.statusCode);
   }
   try {
     if (delivery.confirmation) await subscriptions.review(delivery.confirmation);
@@ -50,9 +50,9 @@ app.post('/webhooks/ses', express.raw({ type: '*/*' }), async (req, res) => {
 ```
 
 A refused request throws a `WebhookVerificationError` whose `reason` says why,
-and whose `status` is what to answer the provider with:
+and whose `statusCode` is what to answer the provider with:
 
-| `reason` | `status` | |
+| `reason` | `statusCode` | |
 | --- | --- | --- |
 | `replay` | 200 | Taken before: the provider may stop. |
 | `pending` | 503 | Being handled by another delivery of it: the provider tries again. |
@@ -196,6 +196,7 @@ const replayStore = {
 | `maxBodyBytes` | 5 MiB | The longest body taken. |
 | `now` | `Date.now` | The clock of `toleranceMs`. |
 | `onVerify` | | Hears each request: `{ provider, status, reason, events, durationMs }`, `status` being `taken`, `refused` or `error`, for a metric of refusals by `reason`. |
+| `logger` | | Hears, at `warn`, an `onVerify` that throws (`MAILER_WEBHOOK_LISTENER_FAILED`), which is a process warning without one; `false` silences it. `createMemoryReplayStore()` takes one too, for the ids it drops before their time (`MAILER_REPLAY_EVICTED`). |
 
 ## Amazon SES
 

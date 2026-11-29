@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 const { createMailerooConfig } = require('../../src/maileroo/config.js');
 
 describe('createMailerooConfig', () => {
-  it('applies default values to optional fields', () => {
+  it('should apply default values to optional fields', () => {
     const config = {
       apiKey: 'test-key',
     };
@@ -22,7 +22,7 @@ describe('createMailerooConfig', () => {
     assert.equal(resolved.tags, undefined);
   });
 
-  it('preserves provided optional values', () => {
+  it('should preserve provided optional values', () => {
     const config = {
       apiKey: 'test-key',
       baseUrl: 'https://maileroo.example.com/api',
@@ -44,7 +44,7 @@ describe('createMailerooConfig', () => {
     assert.deepEqual(resolved.tags, { campaign: 'welcome' });
   });
 
-  it('clones mutable header and tag defaults', () => {
+  it('should clone mutable header and tag defaults', () => {
     const headers = { 'X-Custom': 'value' };
     const tags = { campaign: 'welcome' };
     const resolved = createMailerooConfig({
@@ -60,7 +60,7 @@ describe('createMailerooConfig', () => {
     assert.deepEqual(resolved.tags, { campaign: 'welcome' });
   });
 
-  it('preserves zero timeout and retry values', () => {
+  it('should preserve zero timeout and retry values', () => {
     const resolved = createMailerooConfig({
       apiKey: 'test-key',
       timeout: 0,
@@ -71,7 +71,7 @@ describe('createMailerooConfig', () => {
     assert.equal(resolved.retries, 0);
   });
 
-  it('normalizes trailing slashes from the base URL', () => {
+  it('should normalize trailing slashes from the base URL', () => {
     const resolved = createMailerooConfig({
       apiKey: 'test-key',
       baseUrl: 'https://maileroo.example.com/api///',

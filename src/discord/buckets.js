@@ -8,12 +8,8 @@
 
 const MAX_ROUTES = 1000;
 
-/**
- * The buckets of the routes a transport sent to, the oldest dropped past a
- * thousand.
- *
- * @internal
- */
+// The buckets of the routes a transport sent to, the oldest dropped past a
+// thousand.
 class RateLimitBuckets {
   #routes = new Map();
   #now;
@@ -22,7 +18,7 @@ class RateLimitBuckets {
     this.#now = now;
   }
 
-  /** Reads the bucket of a route from the header fields of its answer. */
+  // Reads the bucket of a route from the header fields of its answer.
   update(route, headers) {
     const remaining = Number(headers.get('x-ratelimit-remaining') ?? Number.NaN);
     const resetAfter = Number(headers.get('x-ratelimit-reset-after') ?? Number.NaN);
@@ -32,7 +28,7 @@ class RateLimitBuckets {
     if (this.#routes.size > MAX_ROUTES) this.#routes.delete(this.#routes.keys().next().value);
   }
 
-  /** How long a send to a route waits for its bucket, in milliseconds. */
+  // How long a send to a route waits for its bucket, in milliseconds.
   delayOf(route) {
     const bucket = this.#routes.get(route);
     if (bucket === undefined || bucket.remaining > 0) return 0;

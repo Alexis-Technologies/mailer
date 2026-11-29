@@ -8,6 +8,7 @@ import type {
   WebhookVerifierOptions,
   WebhookVerifyListener,
 } from '../index.js';
+import type { Logger } from '../../../index.js';
 
 /**
  * The options of {@link createAzureWebhookVerifier}.
@@ -15,6 +16,11 @@ import type {
 export interface AzureWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The token the Event Grid subscription sends as a secret delivery property. */
   readonly token: string;
   /**
@@ -62,7 +68,7 @@ export interface AzureWebhookResult extends WebhookResult<'azure'> {
  * engagement reports.  Event Grid signs nothing, so every notification must
  * carry the token of the subscription; each event is taken once by its id.
  *
- * @throws {TypeError} If the token is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the token is missing.
  */
 export declare function createAzureWebhookVerifier(
   options: AzureWebhookVerifierOptions,

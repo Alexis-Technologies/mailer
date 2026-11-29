@@ -597,7 +597,7 @@ describe('ResendTransport - Idempotency Key Provided', () => {
 
       await transport.send(message);
 
-      assert.ok(captured.headers !== null);
+      assert.notStrictEqual(captured.headers, null);
       assert.equal(captured.headers.get('Idempotency-Key'), testKey);
     } finally {
       globalThis.fetch = originalFetch;
@@ -639,7 +639,7 @@ describe('ResendTransport - Idempotency Key Auto-generated', () => {
 
       await transport.send(message);
 
-      assert.ok(captured.headers !== null);
+      assert.notStrictEqual(captured.headers, null);
       const idempotencyKey = captured.headers.get('Idempotency-Key');
       assert.ok(idempotencyKey, 'Idempotency-Key header should be present');
       assert.ok(idempotencyKey.length > 10, 'Auto-generated key should have reasonable length');
@@ -775,7 +775,7 @@ describe('ResendTransport - Idempotency Key Batch', () => {
         receipts.push(receipt);
       }
 
-      assert.ok(captured.headers !== null);
+      assert.notStrictEqual(captured.headers, null);
       assert.equal(captured.headers.get('Idempotency-Key'), batchKey);
       assert.equal(receipts.length, 2);
     } finally {

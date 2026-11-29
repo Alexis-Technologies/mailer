@@ -186,9 +186,9 @@ expectError(createJobHandler({ transport, signingKeys: [{ id: 'k', secret: 1 }] 
 expectType<1>(EMAIL_JOB_VERSION);
 expectType<2>(CHANNEL_JOB_VERSION);
 expectType<'mail'>(EMAIL_JOB_NAME);
-const error = new QueueError('queue.key_reused', 'x');
+const error = new QueueError('x', { code: 'ALX_ERR_QUEUE_KEY_REUSED' });
 expectType<
-  | 'queue.key_reused'
+  | 'ALX_ERR_QUEUE_KEY_REUSED'
   | 'queue.invalid_job'
   | 'queue.unsupported_version'
   | 'queue.hash_mismatch'
@@ -196,8 +196,10 @@ expectType<
   | 'queue.codec_missing'
   | 'queue.codec_failed'
 >(error.code);
-expectError(new QueueError('nope', 'x'));
-new QueueLeaseLostError('j');
+expectError(new QueueError('x', { code: 'nope' }));
+expectError(new QueueError('ALX_ERR_QUEUE_KEY_REUSED', 'x'));
+expectType<string>(new QueueLeaseLostError('The lease of job j was lost.', { jobId: 'j' }).jobId);
+expectError(new QueueLeaseLostError('j'));
 declare const source: QueueSource;
 expectAssignable<QueueDriver>(createPollingDriver(source, { leaseMilliseconds: 1000 }));
 

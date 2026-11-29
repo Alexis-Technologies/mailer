@@ -14,42 +14,72 @@ const { refuseRaw } = require('../internal/capabilities.js');
 const { disposeOf, verifyWrapped } = require('../internal/decorator.js');
 
 // A raw message has its envelope where a message has its recipients.
-const isRawMessage = (message) => message.envelope != null && message.recipients == null;
+const isRawMessage = (message) =>
+  message.envelope !== undefined &&
+  message.envelope !== null &&
+  (message.recipients === undefined || message.recipients === null);
 
 // A message without a channel is email, as 1.x made them.
 const channelOf = (message) => message.channel ?? 'email';
 
-/**
- * Transport that records the delivery lifecycle of messages, of email or of a
- * channel, through a logger the application passes in: any pino-like logger
- * whose methods take the properties first and the message second
- * (`logger.info(properties, message)`).
- *
- * With no wrapped transport, this class acts as a log-only transport and
- * returns synthetic successful receipts.  When a transport is supplied, it
- * decorates that transport without changing its receipts or thrown errors.
- *
- * @typeParam TProviderId The provider id of the wrapped transport, or
- *                        `"logger"` in log-only mode.
- */
+// Unless the message itself is logged, a failure is logged without the
+// addresses and numbers its error text names, such as the recipient of an
+// SMTP rejection, without the recipient of the message of a channel, which
+// may be an id or a token, and without the provider's raw response.
+// A receipt of a message of a channel, its id redacted of the recipient it
+// may name: a chat of Telegram (`<chat>:<message>`), a space of Google Chat.
+// The id of an email names none.
+const redactSuccess = (receipt, message) => {
+  const channel = message?.channel;
+  if (typeof receipt.messageId !== 'string' || channel === undefined || channel === 'email') {
+    return receipt;
+  }
+  return { ...receipt, messageId: redactMessageRecipient(receipt.messageId, message) };
+};
+
+const redactFailure = (receipt, message) => {
+  const errorMessages = [];
+  for (const text of receipt.errorMessages) {
+    errorMessages.push(redactMessageRecipient(text, message));
+  }
+  let errors = receipt.errors;
+  if (errors !== undefined && errors !== null) {
+    errors = [];
+    for (const error of receipt.errors) {
+      errors.push({
+        ...error,
+        message: redactMessageRecipient(error.message, message),
+        providerDetails: undefined,
+      });
+    }
+  }
+  return { ...receipt, errorMessages, errors };
+};
+
+// What LogTape rendered for {error}: an Error as "TypeError: message", any
+// other value inspected.
+const describe = (value) =>
+  value instanceof Error ? `${value.name}: ${value.message}` : inspect(value);
+
+// Transport that records the delivery lifecycle of messages, of email or of a
+// channel, through a logger the application passes in: any pino-like logger
+// whose methods take the properties first and the message second
+// (`logger.info(properties, message)`).
+//
+// With no wrapped transport, this class acts as a log-only transport and
+// returns synthetic successful receipts.  When a transport is supplied, it
+// decorates that transport without changing its receipts or thrown errors.
 class LoggerTransport {
-  /** Provider id used by receipts from this transport. */
+  // Provider id used by receipts from this transport.
   id;
 
-  /** Fully resolved transport options. */
+  // Fully resolved transport options.
   config;
 
   logger;
   wrappedTransport;
 
-  /**
-   * Creates a logger transport.
-   *
-   * @param options The logger, and optional wrapped transport and logging
-   *                configuration.
-   * @throws {TypeError} If the logger is missing, or has no method for a
-   *                     configured level.
-   */
+  // Creates a logger transport.
   constructor(options) {
     this.config = resolveLoggerTransportOptions(options ?? {});
     this.wrappedTransport = this.config.transport;
@@ -57,30 +87,15 @@ class LoggerTransport {
     this.logger = this.config.logger;
   }
 
-  /**
-   * Sends one message while recording its delivery lifecycle.
-   *
-   * @param message The message to send, of email or of a channel.
-   * @param options Optional transport options, including cancellation.
-   * @returns The wrapped transport receipt, or a synthetic successful receipt
-   *          in log-only mode.
-   * @throws {DOMException} If the operation is aborted.
-   * @throws {Error} If the wrapped transport throws an error.
-   */
+  // Sends one message while recording its delivery lifecycle.
   send(message, options) {
     return this.sendOne(message, options, 'send');
   }
 
-  /**
-   * Sends serialized MIME through the wrapped transport while recording its
-   * lifecycle, the envelope standing for the message.  A wrapped transport
-   * without `sendRaw()` gives a failed receipt of the category
-   * `configuration`, logged as a failure.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional transport options, including cancellation.
-   * @returns The receipt.
-   */
+  // Sends serialized MIME through the wrapped transport while recording its
+  // lifecycle, the envelope standing for the message.  A wrapped transport
+  // without `sendRaw()` gives a failed receipt of the category
+  // `configuration`, logged as a failure.
   sendRaw(message, options) {
     return this.sendOne(message, options, 'sendRaw', (raw, sendOptions) =>
       isRawTransport(this.wrappedTransport)
@@ -89,33 +104,23 @@ class LoggerTransport {
     );
   }
 
-  /**
-   * Verifies the wrapped transport, which has nothing to check when it is
-   * absent or cannot verify.
-   */
+  // Verifies the wrapped transport, which has nothing to check when it is
+  // absent or cannot verify.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Sends multiple messages while recording each delivery lifecycle.
-   *
-   * A wrapped transport's `sendMany()` implementation is used directly so
-   * provider-specific batching and streaming behavior are preserved.
-   * Completion logs are emitted as receipts are consumed.  Stopping iteration
-   * early closes the wrapped iterator without draining it, preserving its
-   * cancellation behavior.
-   *
-   * @param messages The messages to send.
-   * @param options Optional transport options, including cancellation.
-   * @returns An async iterable of unmodified delivery receipts.
-   * @throws {DOMException} If the operation is aborted.
-   * @throws {Error} If the wrapped transport throws an error.
-   */
+  // Sends multiple messages while recording each delivery lifecycle.
+  //
+  // A wrapped transport's `sendMany()` implementation is used directly so
+  // provider-specific batching and streaming behavior are preserved.
+  // Completion logs are emitted as receipts are consumed.  Stopping iteration
+  // early closes the wrapped iterator without draining it, preserving its
+  // cancellation behavior.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 
-    if (this.wrappedTransport == null) {
+    if (this.wrappedTransport === undefined || this.wrappedTransport === null) {
       for await (const message of messages) {
         yield await this.sendOne(message, options, 'sendMany');
       }
@@ -147,10 +152,8 @@ class LoggerTransport {
     }
   }
 
-  /**
-   * Disposes the wrapped transport when it supports explicit resource
-   * management.
-   */
+  // Disposes the wrapped transport when it supports explicit resource
+  // management.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -167,7 +170,7 @@ class LoggerTransport {
 
     try {
       const receipt =
-        this.wrappedTransport == null
+        this.wrappedTransport === undefined || this.wrappedTransport === null
           ? this.createSyntheticReceipt()
           : await deliver(message, this.withRetryLogging(options, message, operation));
       this.logReceipt(receipt, { message, startedAt }, operation);
@@ -188,10 +191,8 @@ class LoggerTransport {
     }
   }
 
-  /**
-   * The options passed on to the wrapped transport: its retries are logged,
-   * and still reach the caller's `onRetry`.
-   */
+  // The options passed on to the wrapped transport: its retries are logged,
+  // and still reach the caller's `onRetry`.
   withRetryLogging(options, message, operation) {
     const onRetry = options?.onRetry;
     return {
@@ -207,7 +208,7 @@ class LoggerTransport {
     const errorMessage = describe(event.error);
     const statusCode = event.error?.statusCode;
     this.log(this.config.levels.retrying, 'Retrying message.', {
-      ...(message == null ? {} : this.getMessageProperties(message)),
+      ...(message === undefined ? {} : this.getMessageProperties(message)),
       event: 'message.retrying',
       operation,
       transportId: this.id,
@@ -217,7 +218,7 @@ class LoggerTransport {
         this.config.recordMessage === false
           ? redactMessageRecipient(errorMessage, message)
           : errorMessage,
-      ...(statusCode == null ? {} : { statusCode }),
+      ...(statusCode === undefined || statusCode === null ? {} : { statusCode }),
     });
   }
 
@@ -242,16 +243,16 @@ class LoggerTransport {
 
   logReceipt(receipt, pendingMessage, operation) {
     const durationMilliseconds =
-      pendingMessage == null ? undefined : performance.now() - pendingMessage.startedAt;
+      pendingMessage === undefined ? undefined : performance.now() - pendingMessage.startedAt;
     const messageProperties =
-      pendingMessage == null ? {} : this.getMessageProperties(pendingMessage.message);
+      pendingMessage === undefined ? {} : this.getMessageProperties(pendingMessage.message);
 
     if (receipt.successful) {
       const sent =
         this.config.recordMessage === false
           ? redactSuccess(receipt, pendingMessage?.message)
           : receipt;
-      this.log(
+      return void this.log(
         this.config.levels.sent,
         this.getMessageText('Message sent.', pendingMessage?.message),
         {
@@ -265,7 +266,6 @@ class LoggerTransport {
           receipt: sent,
         },
       );
-      return;
     }
 
     const failure =
@@ -301,7 +301,7 @@ class LoggerTransport {
       this.config.levels.failed,
       this.getMessageText(`Failed to send message: ${describe(error)}`, message),
       {
-        ...(message == null ? {} : this.getMessageProperties(message)),
+        ...(message === undefined ? {} : this.getMessageProperties(message)),
         ...extraProperties,
         event: 'message.failed',
         operation,
@@ -321,8 +321,13 @@ class LoggerTransport {
       pendingCount: pending.size,
     };
     if (pending.size < 1) {
-      this.logThrownError(error, undefined, 'sendMany', batchStartedAt, batchProperties);
-      return;
+      return void this.logThrownError(
+        error,
+        undefined,
+        'sendMany',
+        batchStartedAt,
+        batchProperties,
+      );
     }
 
     for (const pendingMessage of pending) {
@@ -374,7 +379,12 @@ class LoggerTransport {
   // placeholders of a template; a pino-like logger does not, so the text is
   // built here.
   getMessageText(lifecycleMessage, message) {
-    if (this.config.recordMessage !== 'inline' || message == null || isRawMessage(message)) {
+    if (
+      this.config.recordMessage !== 'inline' ||
+      message === undefined ||
+      message === null ||
+      isRawMessage(message)
+    ) {
       return lifecycleMessage;
     }
     if (channelOf(message) !== 'email') {
@@ -405,44 +415,5 @@ class LoggerTransport {
     }
   }
 }
-
-// Unless the message itself is logged, a failure is logged without the
-// addresses and numbers its error text names, such as the recipient of an
-// SMTP rejection, without the recipient of the message of a channel, which
-// may be an id or a token, and without the provider's raw response.
-// A receipt of a message of a channel, its id redacted of the recipient it
-// may name: a chat of Telegram (`<chat>:<message>`), a space of Google Chat.
-// The id of an email names none.
-const redactSuccess = (receipt, message) => {
-  const channel = message?.channel;
-  if (typeof receipt.messageId !== 'string' || channel === undefined || channel === 'email') {
-    return receipt;
-  }
-  return { ...receipt, messageId: redactMessageRecipient(receipt.messageId, message) };
-};
-
-const redactFailure = (receipt, message) => {
-  const errorMessages = [];
-  for (const text of receipt.errorMessages) {
-    errorMessages.push(redactMessageRecipient(text, message));
-  }
-  let errors = receipt.errors;
-  if (errors != null) {
-    errors = [];
-    for (const error of receipt.errors) {
-      errors.push({
-        ...error,
-        message: redactMessageRecipient(error.message, message),
-        providerDetails: undefined,
-      });
-    }
-  }
-  return { ...receipt, errorMessages, errors };
-};
-
-// What LogTape rendered for {error}: an Error as "TypeError: message", any
-// other value inspected.
-const describe = (value) =>
-  value instanceof Error ? `${value.name}: ${value.message}` : inspect(value);
 
 module.exports = { LoggerTransport };

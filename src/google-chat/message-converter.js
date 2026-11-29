@@ -31,7 +31,7 @@ const widgetsOf = (message) => {
   const widgets = [];
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a card carries one picture.');
-  const [picture] = media;
+  const picture = media[0];
   if (picture !== undefined) {
     if (
       picture.url === undefined ||
@@ -59,16 +59,8 @@ const widgetsOf = (message) => {
   return widgets;
 };
 
-/**
- * The body of a message: to the webhook without `to`, or to a space of the
- * app.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns `{ toWebhook, body }`.
- * @throws {InvalidMessageError} If Chat would refuse it.
- * @throws {RefusalError} If it holds what the transport cannot send.
- * @internal
- */
+// The body of a message: to the webhook without `to`, or to a space of the
+// app.
 const convertMessage = (message) => {
   if (message.channel !== 'google-chat') {
     throw unsupported(
@@ -85,9 +77,7 @@ const convertMessage = (message) => {
   const widgets = widgetsOf(message);
   if (widgets.length > 0) body.cardsV2 = [{ cardId: 'message', card: { sections: [{ widgets }] } }];
   if (message.thread !== undefined) body.thread = { threadKey: message.thread };
-  if (message.payload !== undefined) {
-    for (const name in message.payload) body[name] = message.payload[name];
-  }
+  if (message.payload !== undefined) Object.assign(body, message.payload);
   if (Buffer.byteLength(JSON.stringify(body)) > MAX_BYTES) {
     throw invalid(`the message is more than the ${MAX_BYTES} bytes of Chat.`);
   }

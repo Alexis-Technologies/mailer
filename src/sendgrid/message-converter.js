@@ -16,24 +16,33 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 // `send_at` may be at most 72 hours ahead.
 const SCHEDULE_WINDOW_MS = 72 * 60 * 60 * 1000;
 
-/**
- * Converts a Upyo Message to SendGrid API JSON format.
- *
- * This function transforms the standardized Upyo message format into
- * the specific format expected by the SendGrid API.
- *
- * @param message - The Upyo message to convert
- * @param config - The resolved SendGrid configuration
- * @returns Promise that resolves to a SendGrid mail object
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If it is scheduled more than 72 hours ahead.
- *
- * @example
- * ```typescript
- * const mailData = await convertMessage(message, config);
- * const response = await httpClient.sendMessage(mailData);
- * ```
- */
+const PRIORITY_HEADERS = {
+  high: { 'X-Priority': '1', 'X-MSMail-Priority': 'High', Importance: 'High' },
+  low: { 'X-Priority': '5', 'X-MSMail-Priority': 'Low', Importance: 'Low' },
+};
+
+// Built once, not on every call.
+const STANDARD_HEADERS = new Set([
+  'from',
+  'to',
+  'cc',
+  'bcc',
+  'reply-to',
+  'subject',
+  'date',
+  'message-id',
+  'content-type',
+  'content-transfer-encoding',
+  'mime-version',
+  'x-priority',
+  'x-msmail-priority',
+  'importance',
+]);
+
+// Converts a Upyo Message to SendGrid API JSON format.
+//
+// This function transforms the standardized Upyo message format into
+// the specific format expected by the SendGrid API.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'SendGrid');
   if (
@@ -84,7 +93,7 @@ const convertMessage = async (message, config, signal) => {
   }
 
   const trackingSettings = trackingSettingsOf(config, message.tracking);
-  if (trackingSettings !== undefined) sendGridMail.tracking_settings = trackingSettings;
+  if (trackingSettings !== null) sendGridMail.tracking_settings = trackingSettings;
   if (message.scheduledAt !== undefined) {
     sendGridMail.send_at = Math.floor(message.scheduledAt.getTime() / 1000);
   }
@@ -92,11 +101,6 @@ const convertMessage = async (message, config, signal) => {
   if (message.metadata !== undefined) sendGridMail.custom_args = { ...message.metadata };
 
   return sendGridMail;
-};
-
-const PRIORITY_HEADERS = {
-  high: { 'X-Priority': '1', 'X-MSMail-Priority': 'High', Importance: 'High' },
-  low: { 'X-Priority': '5', 'X-MSMail-Priority': 'Low', Importance: 'Low' },
 };
 
 // The plain text part, unless the message has only HTML, then the HTML part.
@@ -111,9 +115,9 @@ const contentOf = (message) => {
 };
 
 // The tracking settings of the message over those of the configuration, or
-// `undefined` for none.
+// `null` for none.
 const trackingSettingsOf = (config, tracking) => {
-  let settings;
+  let settings = null;
   const clicks = tracking?.clicks ?? config.clickTracking;
   const opens = tracking?.opens ?? config.openTracking;
   if (clicks !== undefined) {
@@ -135,12 +139,7 @@ const trackingSettingsOf = (config, tracking) => {
   return settings;
 };
 
-/**
- * Formats an address for SendGrid API.
- *
- * @param address - The address to format
- * @returns Formatted address object
- */
+// Formats an address for SendGrid API.
 const formatAddress = (address) => {
   const result = {
     email: toAsciiAddress(address.address),
@@ -153,12 +152,7 @@ const formatAddress = (address) => {
   return result;
 };
 
-/**
- * Converts a Upyo attachment to SendGrid format.
- *
- * @param attachment - The attachment to convert
- * @returns Promise that resolves to a SendGrid attachment object
- */
+// Converts a Upyo attachment to SendGrid format.
 const convertAttachment = async (attachment, signal) => {
   // Get the content as Uint8Array then convert to base64
   const contentBytes = await readAttachmentContent(attachment.content, signal);
@@ -184,30 +178,7 @@ const convertAttachment = async (attachment, signal) => {
   return sendGridAttachment;
 };
 
-// Built once, not on every call.
-const STANDARD_HEADERS = new Set([
-  'from',
-  'to',
-  'cc',
-  'bcc',
-  'reply-to',
-  'subject',
-  'date',
-  'message-id',
-  'content-type',
-  'content-transfer-encoding',
-  'mime-version',
-  'x-priority',
-  'x-msmail-priority',
-  'importance',
-]);
-
-/**
- * Checks if a header is a standard email header that should not be added as custom header.
- *
- * @param headerName - The header name to check
- * @returns True if it's a standard header
- */
+// Checks if a header is a standard email header that should not be added as custom header.
 const isStandardHeader = (headerName) => {
   return STANDARD_HEADERS.has(headerName.toLowerCase());
 };

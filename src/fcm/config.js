@@ -1,27 +1,26 @@
 // Not ported: the options of the FCM transport: the service account of the
 // Firebase project and the project it sends for.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
 // A project id of Google: lowercase letters, digits and hyphens.
 const PROJECT_ID = /^[a-z][a-z0-9-]{4,62}$/;
 
-/**
- * Resolves the options of the FCM transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the FCM transport.
 const createFcmConfig = (config = {}) => {
   const account = config.serviceAccount;
   if (account === null || typeof account !== 'object') {
-    throw new TypeError('FcmTransport needs serviceAccount, the parsed JSON of a service account.');
+    throw new MailerTypeError(
+      'FcmTransport needs serviceAccount, the parsed JSON of a service account.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
   }
   const projectId = config.projectId ?? account.project_id;
   if (typeof projectId !== 'string' || !PROJECT_ID.test(projectId)) {
-    throw new TypeError('FcmTransport needs projectId, the id of its Firebase project.');
+    throw new MailerTypeError('FcmTransport needs projectId, the id of its Firebase project.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const resolved = {
     serviceAccount: account,

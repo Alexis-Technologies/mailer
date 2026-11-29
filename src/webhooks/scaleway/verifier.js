@@ -12,10 +12,11 @@ const {
   stringOf,
 } = require('../request.js');
 const { certificateError, createSnsVerifier, isHttpsUrlOf } = require('../sns.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const DEFAULT_TOLERANCE_MS = 60 * 60 * 1000;
 const SCALEWAY_HOST = /(^|\.)(scw\.cloud|scaleway\.com)$/;
-const isScalewayUrl = (value) => isHttpsUrlOf(value, SCALEWAY_HOST);
+
 const PEM_CERTIFICATE = /-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g;
 const TYPES = new Map([
   ['email_queued', 'accepted'],
@@ -27,11 +28,15 @@ const TYPES = new Map([
   ['email_spam', 'complained'],
 ]);
 
+const isScalewayUrl = (value) => isHttpsUrlOf(value, SCALEWAY_HOST);
+
 // The certificates of the trust chain the application pins, as Scaleway
 // asks a certificate to be checked against it rather than trusted.
 const trustChainOf = (pem) => {
   if (typeof pem !== 'string') {
-    throw new TypeError("trustChain is the PEM of Scaleway's SNS trust chain.");
+    throw new MailerTypeError("trustChain is the PEM of Scaleway's SNS trust chain.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const authorities = [];
   for (const match of pem.matchAll(PEM_CERTIFICATE)) {
@@ -39,11 +44,18 @@ const trustChainOf = (pem) => {
     // A certificate that is no authority issues none: pinned, it would let
     // any certificate it signed, one served from any Scaleway host, through.
     if (!authority.ca) {
-      throw new TypeError(`trustChain holds a certificate that is no CA: ${authority.subject}`);
+      throw new MailerTypeError(
+        `trustChain holds a certificate that is no CA: ${authority.subject}`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
+      );
     }
     authorities.push(authority);
   }
-  if (authorities.length === 0) throw new TypeError('trustChain holds no certificate.');
+  if (authorities.length === 0) {
+    throw new MailerTypeError('trustChain holds no certificate.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
   return authorities;
 };
 
@@ -55,13 +67,13 @@ const eventOf = (record, snsMessageId) => {
   // A deferral carries a soft bounce only when it gives its code or reason.
   const code = record.email_response_code ?? undefined;
   const diagnostic = stringOf(record.email_response_message) ?? stringOf(record.email_error);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') bounce = { kind: 'hard' };
   else if (type === 'deferred' && (code !== undefined || diagnostic !== undefined)) {
     bounce = { kind: 'soft' };
   }
   if (bounce !== undefined) {
-    if (code !== undefined) bounce.code = String(code);
+    if (code !== undefined) bounce.code = `${code}`;
     if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
   }
   return createEvent({
@@ -79,19 +91,10 @@ const eventOf = (record, snsMessageId) => {
   });
 };
 
-/**
- * Makes the verifier of the events of Scaleway Transactional Email, posted by
- * Topics and Events: an SNS message from a listed topic, signed with a
- * certificate on a Scaleway host that the trust chain the application pins
- * issued, published within an hour, taken once.
- *
- * @param options `topicArns`; `trustChain`, the PEM of Scaleway's SNS trust
- * chain; `replayStore`; `fetch`, `now`, `toleranceMs`, `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, confirmation?,
- * commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the events of Scaleway Transactional Email, posted by
+// Topics and Events: an SNS message from a listed topic, signed with a
+// certificate on a Scaleway host that the trust chain the application pins
+// issued, published within an hour, taken once.
 const createScalewayWebhookVerifier = (options = {}) => {
   const authorities = trustChainOf(options.trustChain);
   const verify = createSnsVerifier(options, {

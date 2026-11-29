@@ -13,22 +13,13 @@ const { convertMessage } = require('./message-converter.js');
 
 const PROVIDER = 'aws-sms';
 
-/**
- * A transport of SMS over AWS End User Messaging SMS.
- */
+// A transport of SMS over AWS End User Messaging SMS.
 class AwsSmsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createAwsSmsConfig, createAwsSmsClient);
   }
 
-  /**
-   * Sends one SMS with SendTextMessage.
-   *
-   * @param message An SMS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the MessageId its id, its segments as counted here.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS with SendTextMessage.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -54,14 +45,9 @@ class AwsSmsTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the credentials and the region by describing the configuration
-   * sets of the account, which reads and sends nothing; a key refused that
-   * read, which may only send, is verified.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If AWS refuses the credentials.
-   */
+  // Checks the credentials and the region by describing the configuration
+  // sets of the account, which reads and sends nothing; a key refused that
+  // read, which may only send, is verified.
   async verify(options) {
     options?.signal?.throwIfAborted();
     try {

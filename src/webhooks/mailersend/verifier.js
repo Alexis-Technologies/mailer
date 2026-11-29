@@ -46,11 +46,11 @@ const eventOf = (payload) => {
   if (isRecord(data.meta)) meta = data.meta;
   else if (isRecord(data.morph)) meta = data.morph;
   const type = TYPES.get(payload.type) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: payload.type === 'activity.hard_bounced' ? 'hard' : 'soft' };
     if (meta.bounce_code !== undefined && meta.bounce_code !== null) {
-      bounce.code = String(meta.bounce_code);
+      bounce.code = `${meta.bounce_code}`;
     }
     const diagnostic = stringOf(meta.bounce_reason) ?? stringOf(meta.reason);
     if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
@@ -77,16 +77,10 @@ const eventOf = (payload) => {
   });
 };
 
-/**
- * Makes the verifier of MailerSend's webhooks: the HMAC-SHA256 of the body,
- * in hexadecimal in `Signature`, with the signing secret of the webhook.
- * MailerSend signs no time, so an event is taken once by its id, kept a day
- * and an hour.
- *
- * @param options `secret`; `replayStore`; `leaseMs` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of MailerSend's webhooks: the HMAC-SHA256 of the body,
+// in hexadecimal in `Signature`, with the signing secret of the webhook.
+// MailerSend signs no time, so an event is taken once by its id, kept a day
+// and an hour.
 const createMailerSendWebhookVerifier = (options = {}) => {
   const secret = requireSecret(
     options.secret,
@@ -99,7 +93,9 @@ const createMailerSendWebhookVerifier = (options = {}) => {
       checkBodyHmac(request, bytes, 'signature', secret, 'MailerSend');
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload) || typeof payload.type !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a MailerSend event.');
+        throw new WebhookVerificationError('The body is not a MailerSend event.', {
+          reason: 'payload',
+        });
       }
       const event = eventOf(payload);
       const entries = [{ key: `mailersend:${event.id}`, events: [event] }];

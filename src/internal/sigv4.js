@@ -7,12 +7,13 @@ const { createHash, createHmac } = require('node:crypto');
 
 const ALGORITHM = 'AWS4-HMAC-SHA256';
 
-const sha256Hex = (data) => createHash('sha256').update(data).digest('hex');
-
 // A name or a value of the query as SigV4 encodes it: every byte but the
 // unreserved characters of RFC 3986, which encodeURIComponent leaves `!'()*`
 // of too.
 const RESERVED = /[!'()*]/g;
+
+const sha256Hex = (data) => createHash('sha256').update(data).digest('hex');
+
 const encodeQueryPart = (text) =>
   encodeURIComponent(text).replace(
     RESERVED,
@@ -40,18 +41,7 @@ const canonicalQueryOf = (searchParams) => {
   return query;
 };
 
-/**
- * Makes a signer of AWS Signature Version 4 for one region.
- *
- * @param region The region of the requests, such as `us-east-1`.
- * @param defaultService The service a request goes to unless the call names
- * another, such as `ses`.
- * @returns `sign(url, { method, headers, body }, credentials, service)`,
- * which gives the headers of the request with `Host`, `X-Amz-Date`, the
- * session token when there is one, and `Authorization`, at the time of the
- * call.
- * @internal
- */
+// Makes a signer of AWS Signature Version 4 for one region.
 const createSigV4Signer = (region, defaultService) => {
   let cached = null;
   // The signing key depends only on the secret and the scope (a day, a

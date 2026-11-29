@@ -44,7 +44,9 @@ const SIGNATURE = /^t=(\d+),v1=([0-9a-f]+)$/i;
 const checkSignature = (request, bytes, secret, common) => {
   const match = SIGNATURE.exec(headerOf(request, 'x-lettermint-signature')?.trim() ?? '');
   if (match === null) {
-    throw new WebhookVerificationError('signature', 'The request has no Lettermint signature.');
+    throw new WebhookVerificationError('The request has no Lettermint signature.', {
+      reason: 'signature',
+    });
   }
   checkHexSignature(hmacOf(secret, [`${match[1]}.`, bytes]), match[2], 'Lettermint');
   checkSignedSeconds(match[1], common, 'Lettermint');
@@ -54,7 +56,7 @@ const bounceOf = (event, data) => {
   const bounce = { kind: event === 'message.hard_bounced' ? 'hard' : 'soft' };
   const response = isRecord(data.response) ? data.response : {};
   const code = stringOf(response.enhanced_status_code) ?? response.status_code;
-  if (code !== undefined && code !== null) bounce.code = String(code);
+  if (code !== undefined && code !== null) bounce.code = `${code}`;
   if (stringOf(response.content) !== undefined) bounce.diagnostic = response.content;
   return bounce;
 };
@@ -80,16 +82,9 @@ const eventOf = (payload) => {
   });
 };
 
-/**
- * Makes the verifier of Lettermint's webhooks: the HMAC-SHA256 of the time
- * and body in `X-Lettermint-Signature` (`t=…,v1=…`), with the signing secret
- * as it is given, within five minutes, its delivery id taken once.
- *
- * @param options `secret`; `replayStore`; `now`, `toleranceMs`, `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Lettermint's webhooks: the HMAC-SHA256 of the time
+// and body in `X-Lettermint-Signature` (`t=…,v1=…`), with the signing secret
+// as it is given, within five minutes, its delivery id taken once.
 const createLettermintWebhookVerifier = (options = {}) => {
   const secret = requireSecret(
     options.secret,
@@ -102,7 +97,9 @@ const createLettermintWebhookVerifier = (options = {}) => {
       checkSignature(request, bytes, secret, common);
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload) || typeof payload.id !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a Lettermint event.');
+        throw new WebhookVerificationError('The body is not a Lettermint event.', {
+          reason: 'payload',
+        });
       }
       return claimDelivery(common, [
         { key: `lettermint:${payload.id}`, events: [eventOf(payload)] },

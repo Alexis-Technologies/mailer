@@ -10,6 +10,7 @@
 // by code point, not by grapheme, as carriers split it, so no Intl.Segmenter
 // is needed; for the texts of upstream's tests both count the same segments.
 
+const { MailerTypeError } = require('../../core/errors.js');
 const { septetsOf } = require('./gsm7.js');
 
 const LIMITS = {
@@ -20,19 +21,16 @@ const LIMITS = {
 const isHighSurrogate = (code) => code >= 0xd800 && code <= 0xdbff;
 const isLowSurrogate = (code) => code >= 0xdc00 && code <= 0xdfff;
 
-/**
- * How a text goes as an SMS: its encoding, the segments a carrier bills, the
- * units it takes (septets of GSM-7, an escape counted, or UTF-16 code units of
- * UCS-2) and its characters (code points).  Ukrainian and every other
- * Cyrillic text is UCS-2: no national table of GSM 03.38 is sent.
- *
- * @param text The text.
- * @returns `{ encoding, segments, units, characters }`.
- * @throws {TypeError} If the text is not a string.
- * @internal
- */
+// How a text goes as an SMS: its encoding, the segments a carrier bills, the
+// units it takes (septets of GSM-7, an escape counted, or UTF-16 code units of
+// UCS-2) and its characters (code points).  Ukrainian and every other
+// Cyrillic text is UCS-2: no national table of GSM 03.38 is sent.
 const countSegments = (text) => {
-  if (typeof text !== 'string') throw new TypeError('countSegments needs a string.');
+  if (typeof text !== 'string') {
+    throw new MailerTypeError('countSegments needs a string.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+  }
   // Both counts in one pass, GSM-7 until a character it has not: a text is
   // GSM-7 only when every character is. The parts of a concatenated message
   // are filled as they go: a character that does not fit in what is left of

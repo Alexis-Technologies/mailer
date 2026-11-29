@@ -140,8 +140,9 @@ export interface PoolConfig<
   /**
    * A logger: it hears a failover at `debug`, and a selector that throws at
    * `warn`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved pool configuration with defaults applied.
@@ -175,7 +176,8 @@ export interface ResolvedTransportEntry<
  *
  * @param config The pool configuration.
  * @returns The resolved configuration with defaults.
- * @throws {Error} If the configuration is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is set.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the configuration is invalid otherwise.
  */
 
 /**
@@ -269,7 +271,9 @@ export declare class PoolTransport<
    * Creates a new PoolTransport instance.
    *
    * @param config Configuration options for the pool transport.
-   * @throws {Error} If the configuration is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if `continueOnSuccess` is
+   *         set.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the configuration is invalid otherwise.
    */
   constructor(config: PoolConfig<TProviderId, TMessage>);
   /**

@@ -38,7 +38,10 @@ export interface WebPushConfig extends TransportDependencies {
   /**
    * Whether to push to an endpoint: by default an `https:` URL whose host
    * resolves to public addresses alone, so that a subscription a browser
-   * gave, which may name any host, cannot reach this network.
+   * gave, which may name any host, cannot reach this network. Without a
+   * `fetch` of the application, those addresses are checked by the socket
+   * that connects (a request over `node:https` on an agent of its own), so
+   * no DNS rebinding passes; with one, before the request.
    */
   readonly allowEndpoint?: (endpoint: URL) => boolean | Promise<boolean>;
   /** The lookup of the default check of an endpoint. @default dns.promises.lookup */

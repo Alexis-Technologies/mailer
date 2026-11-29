@@ -9,19 +9,21 @@ const path = require('node:path');
 const { isWithin } = require('../internal/path.js');
 const { checkPositiveInteger } = require('../internal/options.js');
 const { checkExtensions, hasExtension } = require('./environment.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 const NAME = /^[A-Za-z0-9_@-][A-Za-z0-9_.@/-]*$/;
 const MAX_NAME_LENGTH = 256;
 const DEFAULT_MAX_BYTES = 1024 * 1024;
 
-/**
- * Whether a value is a template name: `welcome`, `auth/reset-password`,
- * `welcome.uk.hbs`; letters, digits, `_`, `-`, `@`, `.` and `/` between
- * segments, none of them empty or starting with `.` (`..`, `.env`), at most
- * 256 characters.
- *
- * @internal
- */
+// A file is opened without following a link its last segment became after
+// its real path was checked, where the system can say so.
+const OPEN_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+const CHUNK = 64 * 1024;
+
+// Whether a value is a template name: `welcome`, `auth/reset-password`,
+// `welcome.uk.hbs`; letters, digits, `_`, `-`, `@`, `.` and `/` between
+// segments, none of them empty or starting with `.` (`..`, `.env`), at most
+// 256 characters.
 const isTemplateName = (name) => {
   if (typeof name !== 'string' || name.length > MAX_NAME_LENGTH || !NAME.test(name)) {
     return false;
@@ -36,34 +38,21 @@ const isTemplateName = (name) => {
   }
 };
 
-/**
- * The error of a value that is no template name.
- *
- * @internal
- */
-const notTemplateName = (name, what) =>
-  new TypeError(
+// The error of a value that is no template name.
+const notTemplateName = (name, what, code) =>
+  new MailerTypeError(
     `${what} must be a template name such as "welcome" or "auth/reset-password", ` +
       `not a path: ${JSON.stringify(name)}`,
+    { code },
   );
 
-/**
- * Checks a template name.
- *
- * @throws {TypeError} If it is not one.
- * @internal
- */
-const checkTemplateName = (name, what) => {
-  if (!isTemplateName(name)) throw notTemplateName(name, what);
+// Checks a template name.
+const checkTemplateName = (name, what, code) => {
+  if (!isTemplateName(name)) throw notTemplateName(name, what, code);
   return name;
 };
 
 const isMissing = (error) => error?.code === 'ENOENT' || error?.code === 'ENOTDIR';
-
-// A file is opened without following a link its last segment became after
-// its real path was checked, where the system can say so.
-const OPEN_FLAGS = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
-const CHUNK = 64 * 1024;
 
 // The reads of an open file of `size` bytes, up to `limit`, through the
 // descriptor its size was taken from, so that a file that grew since is not
@@ -122,12 +111,17 @@ const isNoFile = (error) => isMissing(error) || error?.code === 'EISDIR';
 // A real path under the root of the files, or a refusal.
 const checkWithin = (files, name, real) => {
   if (!isWithin(real, files.root)) {
-    throw new RangeError(`The template ${JSON.stringify(name)} leads out of ${files.dir}.`);
+    throw new MailerRangeError(`The template ${JSON.stringify(name)} leads out of ${files.dir}.`, {
+      code: 'ALX_ERR_NOT_ALLOWED',
+    });
   }
 };
 
 const tooLong = (files, name) =>
-  new RangeError(`The template ${JSON.stringify(name)} holds more than ${files.maxBytes} bytes.`);
+  new MailerRangeError(
+    `The template ${JSON.stringify(name)} holds more than ${files.maxBytes} bytes.`,
+    { code: 'ALX_ERR_LIMIT_EXCEEDED' },
+  );
 
 const sourceOf = (files, name, real, bytes) => {
   if (bytes.length > files.maxBytes) throw tooLong(files, name);
@@ -141,7 +135,7 @@ const loadFile = async (files, name, signal) => {
   if (!accepts(files, name)) return undefined;
   signal?.throwIfAborted();
   files.root ??= await fsp.realpath(files.dir);
-  let real;
+  let real = '';
   try {
     real = await fsp.realpath(path.join(files.root, name));
   } catch (error) {
@@ -150,7 +144,7 @@ const loadFile = async (files, name, signal) => {
   }
   checkWithin(files, name, real);
   signal?.throwIfAborted();
-  let handle;
+  let handle = null;
   try {
     handle = await fsp.open(real, OPEN_FLAGS);
   } catch (error) {
@@ -173,7 +167,7 @@ const loadFile = async (files, name, signal) => {
 const loadFileSync = (files, name) => {
   if (!accepts(files, name)) return undefined;
   files.root ??= fs.realpathSync.native(files.dir);
-  let real;
+  let real = '';
   try {
     real = fs.realpathSync.native(path.join(files.root, name));
   } catch (error) {
@@ -181,7 +175,7 @@ const loadFileSync = (files, name) => {
     throw error;
   }
   checkWithin(files, name, real);
-  let fd;
+  let fd = -1;
   try {
     fd = fs.openSync(real, OPEN_FLAGS);
   } catch (error) {
@@ -198,18 +192,13 @@ const loadFileSync = (files, name) => {
   }
 };
 
-/**
- * Makes a loader of the templates in a directory.
- *
- * @param options `dir`, `extensions` (any by default) and `maxBytes` (1 MiB).
- * @returns The loader: `load(name, { signal })`, which stops between its
- * reads when the signal aborts, and `loadSync(name)`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a loader of the templates in a directory.
 const createFileLoader = (options = {}) => {
   const { dir } = options;
   if (typeof dir !== 'string' || dir === '') {
-    throw new TypeError('createFileLoader needs dir, the directory of the templates.');
+    throw new MailerTypeError('createFileLoader needs dir, the directory of the templates.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const files = {
     dir,
@@ -228,21 +217,16 @@ const createFileLoader = (options = {}) => {
   };
 };
 
-/**
- * Makes a loader of templates held in memory, by name.
- *
- * @param templates The templates by name: their sources, or what an engine
- * takes, such as React components.
- * @returns The loader.
- * @throws {TypeError} If it is not an object or a key is not a template name.
- */
+// Makes a loader of templates held in memory, by name.
 const createMemoryLoader = (templates) => {
   if (typeof templates !== 'object' || templates === null || Array.isArray(templates)) {
-    throw new TypeError('createMemoryLoader needs the templates by name.');
+    throw new MailerTypeError('createMemoryLoader needs the templates by name.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const sources = new Map();
   for (const name of Object.keys(templates)) {
-    checkTemplateName(name, 'A key of the memory loader');
+    checkTemplateName(name, 'A key of the memory loader', 'ALX_ERR_INVALID_CONFIG');
     sources.set(name, templates[name]);
   }
   const loadSync = (name) => (sources.has(name) ? { name, source: sources.get(name) } : undefined);
@@ -250,9 +234,9 @@ const createMemoryLoader = (templates) => {
 };
 
 module.exports = {
+  isTemplateName,
+  notTemplateName,
   checkTemplateName,
   createFileLoader,
   createMemoryLoader,
-  isTemplateName,
-  notTemplateName,
 };

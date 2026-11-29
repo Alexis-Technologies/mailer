@@ -13,7 +13,7 @@
 // batch that throws counts once.
 
 const { classifyReceiptError, createFailedReceipt } = require('../core/receipt.js');
-const { warnThrown } = require('../internal/callback.js');
+const { callListener, warnThrown } = require('../internal/callback.js');
 const {
   disposeOf,
   isCallerAbort,
@@ -29,7 +29,7 @@ const FAILURE_CATEGORIES = new Set(['network', 'timeout', 'server-error', 'servi
 
 const isProviderFailure = (receipt) => {
   if (receipt.successful) return false;
-  if (receipt.errors != null) {
+  if (receipt.errors !== undefined && receipt.errors !== null) {
     for (const error of receipt.errors) {
       if (FAILURE_CATEGORIES.has(error.category)) return true;
     }
@@ -43,12 +43,10 @@ const isProviderFailure = (receipt) => {
   return false;
 };
 
-/**
- * A transport that stops sending through the one it wraps after it failed
- * `failureThreshold` times in a row, answers at once while open, and after
- * `resetTimeoutMs` lets one probe through: its success closes the circuit,
- * its failure opens it again.
- */
+// A transport that stops sending through the one it wraps after it failed
+// `failureThreshold` times in a row, answers at once while open, and after
+// `resetTimeoutMs` lets one probe through: its success closes the circuit,
+// its failure opens it again.
 class CircuitBreakerTransport {
   id;
   config;
@@ -64,12 +62,6 @@ class CircuitBreakerTransport {
   #lastNow = 0;
   #log;
 
-  /**
-   * @param transport The transport to guard.
-   * @param config `failureThreshold`, `resetTimeoutMs`, `isFailure`,
-   * `onStateChange` and `now`.
-   * @throws {TypeError} If an option is invalid.
-   */
   constructor(transport, config) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -77,10 +69,8 @@ class CircuitBreakerTransport {
     this.#log = createLog(this.config.logger, { transport: transport.id, decorator: 'breaker' });
   }
 
-  /**
-   * The state of the circuit: `closed`, `open`, or `half-open` when the next
-   * send would be a probe.
-   */
+  // The state of the circuit: `closed`, `open`, or `half-open` when the next
+  // send would be a probe.
   get state() {
     if (this.#state === 'open' && this.#remaining() <= 0) return 'half-open';
     return this.#state;
@@ -92,27 +82,24 @@ class CircuitBreakerTransport {
     try {
       this.#lastNow = this.config.now();
     } catch (error) {
-      warnThrown('The now of CircuitBreakerTransport', error, 'MAILER_BREAKER_LISTENER_FAILED');
+      warnThrown(
+        this.#log,
+        'The now of CircuitBreakerTransport',
+        error,
+        'MAILER_BREAKER_LISTENER_FAILED',
+      );
     }
     return this.#lastNow;
   }
 
-  /**
-   * Sends one message, unless the circuit is open.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt of the wrapped transport, or that of an open circuit.
-   */
+  // Sends one message, unless the circuit is open.
   send(message, options) {
     return this.#guard(options, (sendOptions) => this.wrappedTransport.send(message, sendOptions));
   }
 
-  /**
-   * Sends a raw message, unless the circuit is open.  A wrapped transport
-   * without `sendRaw()` gives a failed receipt of the category
-   * `configuration`, which the circuit does not count.
-   */
+  // Sends a raw message, unless the circuit is open.  A wrapped transport
+  // without `sendRaw()` gives a failed receipt of the category
+  // `configuration`, which the circuit does not count.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
@@ -121,15 +108,13 @@ class CircuitBreakerTransport {
     );
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport while
-   * the circuit is closed; a message read while it is open is answered at
-   * once, and one while it is half-open goes as its probe.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport while
+  // the circuit is closed; a message read while it is open is answered at
+  // once, and one while it is half-open goes as its probe.
   sendMany(messages, options) {
     // One error of the wrapped sendMany fails every message it held: it is one
     // failure of the provider, not as many as the messages.
-    let counted;
+    let counted = undefined;
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: (message) => {
         const entry = this.#enter();
@@ -152,18 +137,14 @@ class CircuitBreakerTransport {
     });
   }
 
-  /**
-   * Verifies the wrapped transport, whatever the state of the circuit; it has
-   * nothing to check when that transport cannot verify.
-   */
+  // Verifies the wrapped transport, whatever the state of the circuit; it has
+  // nothing to check when that transport cannot verify.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Disposes of the wrapped transport when it supports explicit resource
-   * management.
-   */
+  // Disposes of the wrapped transport when it supports explicit resource
+  // management.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -172,7 +153,7 @@ class CircuitBreakerTransport {
     options?.signal?.throwIfAborted();
     const entry = this.#enter();
     if (entry.refusal !== undefined) return entry.refusal.receipt;
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await send(options);
     } catch (error) {
@@ -241,6 +222,7 @@ class CircuitBreakerTransport {
       return this.config.isFailure(receipt) === true;
     } catch (error) {
       warnThrown(
+        this.#log,
         'The isFailure of CircuitBreakerTransport',
         error,
         'MAILER_BREAKER_LISTENER_FAILED',
@@ -299,15 +281,12 @@ class CircuitBreakerTransport {
       () => ({ code: `breaker.${state}`, previous }),
       `The circuit of ${this.id} is ${state}.`,
     );
-    try {
-      this.config.onStateChange?.(state, previous);
-    } catch (error) {
-      warnThrown(
-        'The onStateChange of CircuitBreakerTransport',
-        error,
-        'MAILER_BREAKER_LISTENER_FAILED',
-      );
-    }
+    callListener(
+      this.#log,
+      'The onStateChange of CircuitBreakerTransport',
+      'MAILER_BREAKER_LISTENER_FAILED',
+      () => this.config.onStateChange?.(state, previous),
+    );
   }
 }
 

@@ -7,7 +7,7 @@ import type { BasicWebhookVerifierOptions, WebhookResult, WebhookVerifier } from
  * Makes the verifier of SMTP2GO's webhooks, whose URL carries Basic
  * credentials, as SMTP2GO signs nothing; a body of JSON or of a form.
  *
- * @throws {TypeError} If a credential is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a credential is missing.
  */
 export declare function createSmtp2goWebhookVerifier(
   options: BasicWebhookVerifierOptions,

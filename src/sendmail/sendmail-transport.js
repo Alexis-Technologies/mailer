@@ -17,6 +17,7 @@ const childProcess = require('node:child_process');
 const { once } = require('node:events');
 const fsp = require('node:fs/promises');
 const nodePath = require('node:path');
+const { MailerTypeError } = require('../core/errors.js');
 const { generateId } = require('../core/id.js');
 const { parseMessageId, pinMessageId } = require('../core/message-id.js');
 const {
@@ -73,7 +74,9 @@ const failureOf = (error) => {
 // keeps the recipients from being read as one too.
 const checkArgument = (address) => {
   if (address.startsWith('-') || address.startsWith('"-')) {
-    throw new TypeError('A sendmail envelope address must not start with "-".');
+    throw new MailerTypeError('A sendmail envelope address must not start with "-".', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return address;
 };
@@ -81,7 +84,7 @@ const checkArgument = (address) => {
 const argsOf = (config, envelope) => {
   const args = ['-i'];
   if (config.args === undefined) {
-    args.push('-f', envelope.from == null ? '<>' : checkArgument(envelope.from));
+    args.push('-f', envelope.from === null ? '<>' : checkArgument(envelope.from));
   } else {
     for (let i = 0; i < config.args.length; i++) args.push(config.args[i]);
   }
@@ -148,11 +151,7 @@ const terminate = (child, signal = 'SIGTERM') => {
   child.once('close', () => clearTimeout(timer));
 };
 
-/**
- * Runs sendmail on a message and waits for it to exit, or for `timeout`.
- *
- * @returns `{ code, signal, stderr, written, timedOut, error, contentError }`.
- */
+// Runs sendmail on a message and waits for it to exit, or for `timeout`.
 const run = (child, chunks, newline, abort, timeout) =>
   new Promise((resolve, reject) => {
     const outcome = { written: false, timedOut: false };
@@ -218,7 +217,7 @@ const receiptOf = (result, path, messageId) => {
       deliveryUnknown: result.written,
     });
   }
-  if (result.code === 0 && result.signal == null) {
+  if (result.code === 0 && (result.signal === undefined || result.signal === null)) {
     if (result.written) return { successful: true, messageId, provider: 'sendmail' };
     // It took a part of the message, or none, and said it was done: what it
     // queued, if anything, is not the message.
@@ -229,7 +228,7 @@ const receiptOf = (result, path, messageId) => {
       deliveryUnknownReason: 'lost-answer',
     });
   }
-  if (result.code == null) {
+  if (result.code === undefined || result.code === null) {
     // Killed once it had the whole message, it may have queued it.
     return createFailedReceipt(`sendmail was killed by ${result.signal}${said}`, {
       provider: 'sendmail',
@@ -254,21 +253,24 @@ const findCommand = async (command) => {
       if (directory !== '') candidates.push(nodePath.join(directory, command));
     }
   }
+  // Why each candidate failed: not there, or not executable (EACCES).
+  const failures = [];
   for (const candidate of candidates) {
     try {
       await fsp.access(candidate, fsp.constants.X_OK);
       return candidate;
-    } catch {
-      // The next one.
+    } catch (error) {
+      failures.push(error);
     }
   }
-  throw new Error(`sendmail was not found: ${command}`);
+  throw new MailerTypeError(`sendmail was not found: ${command}`, {
+    code: 'ALX_ERR_INVALID_CONFIG',
+    cause: new AggregateError(failures, `None of ${failures.length} paths runs.`),
+  });
 };
 
-/**
- * A transport that pipes each message to the sendmail command of the system
- * (Postfix, Exim, sendmail, msmtp, …), one process per message.
- */
+// A transport that pipes each message to the sendmail command of the system
+// (Postfix, Exim, sendmail, msmtp, …), one process per message.
 class SendmailTransport {
   id = 'sendmail';
   #log;
@@ -288,19 +290,12 @@ class SendmailTransport {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Composes a message and pipes it to sendmail.
-   *
-   * @param message The message.
-   * @param options `signal`, which kills the process.
-   * @returns A receipt with the Message-ID of the message.
-   * @throws The reason of `signal` if it aborts.
-   */
+  // Composes a message and pipes it to sendmail.
   async send(message, options) {
     const signal = options?.signal;
     signal?.throwIfAborted();
-    let composed;
-    let pinned;
+    let composed = null;
+    let pinned = null;
     try {
       checkEmailMessage(message, 'sendmail');
       refuseScheduledAt(message, 'sendmail');
@@ -320,22 +315,18 @@ class SendmailTransport {
     return this.deliver(composed.envelope, composed.content(signal), messageId, signal);
   }
 
-  /**
-   * Sends each message in turn, a process each.
-   */
+  // Sends each message in turn, a process each.
   async *sendMany(messages, options) {
     for await (const message of messages) yield await this.send(message, options);
   }
 
-  /**
-   * Pipes serialized MIME to sendmail unchanged but for its line endings, to
-   * the recipients of its envelope.
-   */
+  // Pipes serialized MIME to sendmail unchanged but for its line endings, to
+  // the recipients of its envelope.
   async sendRaw(message, options) {
     const signal = options?.signal;
     if (message?.content instanceof Promise) message.content.catch(() => {});
     signal?.throwIfAborted();
-    let plan;
+    let plan = null;
     try {
       plan = createRawMessagePlan(message);
     } catch (error) {
@@ -345,27 +336,29 @@ class SendmailTransport {
     return this.deliver(plan.envelope, iterateRawMessage(plan, { signal }), messageId, signal);
   }
 
-  /**
-   * Checks that the command can be run: `path` itself, or a file of that name
-   * on PATH that is executable.  With `spawn` passed in, which decides what
-   * runs, it checks nothing.
-   *
-   * @throws {Error} If no such command is found.
-   */
+  // Checks that the command can be run: `path` itself, or a file of that name
+  // on PATH that is executable.  With `spawn` passed in, which decides what
+  // runs, it checks nothing.
   async verify(options) {
     options?.signal?.throwIfAborted();
     if (this.config.spawn === undefined) await findCommand(this.config.path);
   }
 
   async deliver(envelope, chunks, messageId, signal) {
-    let args;
+    let args = null;
     try {
       args = argsOf(this.config, envelope);
     } catch (error) {
       return failureOf(error);
     }
-    await this.#acquire(signal);
-    let child;
+    if (!(await this.#acquire(signal))) {
+      return createFailedReceipt(
+        `No sendmail process came free within ${this.config.timeout} ms: maxConcurrent ` +
+          `(${this.config.maxConcurrent}) are running.`,
+        { provider: 'sendmail', category: 'timeout', retryable: true },
+      );
+    }
+    let child = undefined;
     try {
       const spawn = this.config.spawn ?? childProcess.spawn;
       child = spawn(this.config.path, args, {
@@ -397,24 +390,33 @@ class SendmailTransport {
   }
 
   // Waits for a place among the `maxConcurrent` processes, first come first
-  // served; an abort leaves the queue.
+  // served, no longer than `timeout`: true once it has one, false when the
+  // time ran out; an abort leaves the queue.
   #acquire(signal) {
     if (this.#running < this.config.maxConcurrent) {
       this.#running++;
-      return undefined;
+      return true;
     }
     return new Promise((resolve, reject) => {
-      if (signal?.aborted) {
-        reject(abortReason(signal));
-        return;
-      }
-      const waiter = { resolve, cancelled: false, signal, onAbort: undefined };
+      if (signal?.aborted) return void reject(abortReason(signal));
+      const waiter = { resolve, cancelled: false, signal, onAbort: undefined, timer: null };
+      const leave = () => {
+        waiter.cancelled = true;
+        clearTimeout(waiter.timer);
+        signal?.removeEventListener('abort', waiter.onAbort);
+      };
       if (signal !== undefined) {
         waiter.onAbort = () => {
-          waiter.cancelled = true;
+          leave();
           reject(abortReason(signal));
         };
         signal.addEventListener('abort', waiter.onAbort, { once: true });
+      }
+      if (Number.isFinite(this.config.timeout)) {
+        waiter.timer = setTimeout(() => {
+          leave();
+          resolve(false);
+        }, timerMs(this.config.timeout));
       }
       this.#waiting.push(waiter);
     });
@@ -426,8 +428,8 @@ class SendmailTransport {
       const next = this.#waiting.shift();
       if (next.cancelled) continue;
       next.signal?.removeEventListener('abort', next.onAbort);
-      next.resolve();
-      return;
+      clearTimeout(next.timer);
+      return void next.resolve(true);
     }
     this.#running--;
   }

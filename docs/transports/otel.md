@@ -125,7 +125,7 @@ package does not require it.  Pass `trace.getTracerProvider()` and
 `metrics.getMeterProvider()` for the global ones, or providers of your own as
 below.  Exporters and resource attributes such as `service.name` are set up with
 the SDK that builds those providers, so the `auto`, `serviceName` and
-`serviceVersion` options of upyo throw a `TypeError` here.
+`serviceVersion` options of upyo throw a `MailerTypeError` (`ALX_ERR_INVALID_CONFIG`) here.
 
 ## Using existing providers
 
@@ -317,8 +317,9 @@ showing its relationship to the broader user registration flow.
 A span is named by the channel of its message, `email send` or `sms send`, unless
 `tracing.spanPrefix` names them all. A batch is `email send_batch` until its
 messages are read, then named by the channel they share, or `message send_batch`
-for several. The attributes of a span of email are those of 1.x, with
-`mailer.channel` and `mailer.tenant.id`; a span of a channel has
+for several. The attributes of a span of email are those of 1.x under the
+namespace `mailer.` (see below), with `mailer.channel` and `mailer.tenant.id`; a
+span of a channel has
 `mailer.channel`, `mailer.priority`, `mailer.message.tags`,
 `mailer.message.text.length`, `mailer.message.media.count`, `mailer.message.size`
 and `mailer.tenant.id`, the segments and the encoding of an SMS as
@@ -326,6 +327,23 @@ and `mailer.tenant.id`, the segments and the encoding of an SMS as
 `mailer.message.encoding`), its sender (`mailer.message.from`) only with
 `recordSensitiveData`, and its recipient never. Its events are `message.sent` and
 `message.send_failed`, and its count of errors `mailer.error.count`.
+
+In 2.0 every attribute that is not one of the semantic conventions of
+OpenTelemetry (`error.type`, `server.*`, `network.*`, `url.scheme`,
+`messaging.*`, `exception.*`) is under `mailer.`, as the instruments are:
+
+| 1.x | 2.0 |
+| --- | --- |
+| `operation.name`, `operation.type` | `mailer.operation.name`, `mailer.operation.type` |
+| `email.to.count`, `email.cc.count`, `email.bcc.count`, `email.attachments.count` | `mailer.email.to.count` and so on |
+| `email.priority`, `email.tags`, `email.content.type`, `email.message.size` | `mailer.email.priority` and so on |
+| `email.from.address`, `email.from.domain`, `email.subject.length` | `mailer.email.from.address` and so on |
+| `email.batch.size`, `email.batch.total_recipients`, `email.batch.total_attachments`, `email.batch.total_size` | `mailer.email.batch.size` and so on |
+| `email.error.count`, `error.count` of the event of a failure | `mailer.error.count` |
+| `error.messages` of the event of a failure | `mailer.error.messages` |
+| `error.name`, `error.message` | `mailer.error.name`, `mailer.error.message` |
+| `message.id` of the event of a success | `mailer.message.id` |
+| `retry.attempt`, `retry.reason` of a `retry` event | `mailer.retry.attempt`, `mailer.retry.reason` |
 This makes it easy to understand how email delivery affects overall request
 performance and to identify bottlenecks in your system.
 
@@ -361,15 +379,24 @@ const consumer = driver.consume(handler, { concurrency: 4, audit });
 
 | Metric | Of |
 | --- | --- |
-| `mailer.queue.jobs` | runs, by `mailer.job.outcome` (`ack`, `retry`, `fail`, `release`, `thrown`) and `mailer.job.code` |
-| `mailer.queue.lag` | ms from the enqueue of a job to the start of a run: the backlog, to alert on |
-| `mailer.queue.job.duration` | ms of a run, by `mailer.job.outcome` and `mailer.job.code` |
-| `mailer.queue.redeliveries` | runs again of jobs whose run before did not settle |
+| `mailer.queue.jobs` | runs (`{job}`), by `mailer.job.outcome` (`ack`, `retry`, `fail`, `release`, `thrown`) and `mailer.job.code` |
+| `mailer.queue.lag` | seconds (`s`) from the enqueue of a job to the start of a run: the backlog, to alert on |
+| `mailer.queue.job.duration` | seconds (`s`) of a run, by `mailer.job.outcome` and `mailer.job.code` |
+| `mailer.queue.redeliveries` | runs again (`{run}`) of jobs whose run before did not settle |
+
+In 1.2 the lag and the duration were in milliseconds (`ms`): a dashboard that
+reads them divides by 1000 no more. The span of a run carries
+`messaging.operation.type` and `messaging.operation.name` (`process`).
 
 The span and each metric carry the `mailer.channel` of the job: `email` for an
 email job, the channel of a job of another channel, read from its name when it
 is sealed. A job of no channel this package knows has none, so that no value of
 a store becomes an attribute.
+
+A tracer or a meter that throws is told (`MAILER_OTEL_FAILED`, to the `logger`
+of `instrumentHandler` or as a process warning; `logger: false` silences it),
+and the run keeps its outcome: an `ack` stays an `ack`, never a throw that the
+driver would retry and so send again.
 
 The `trace` of a job is outside its hash and its signature, and stays in clear
 in a sealed job.
@@ -408,9 +435,16 @@ const transport = createOpenTelemetryTransport(
 Metrics are recorded for every operation; `tracing.samplingRate` samples
 only the spans. A sampled counter would undercount by the sampling rate, and a
 sampled count of active sends would drift, so the metrics configuration has no
-sampling rate, and setting `metrics.samplingRate` throws a `TypeError`.
+sampling rate, and setting `metrics.samplingRate` throws a `MailerTypeError`
+(`ALX_ERR_INVALID_CONFIG`).
 `random`, a function like `Math.random`, decides which operations get a span,
-for a deterministic sampling in tests. `durationBuckets` reaches the SDK as the advice `explicitBucketBoundaries` of the
+for a deterministic sampling in tests. That choice is made per operation, without
+the sampling decision of the trace a send belongs to, which this decorator
+cannot read (it is given providers, not the API of OpenTelemetry), so a rate
+below 1 leaves traces with some sends missing. Sample at the head in the SDK of
+the application instead (`parentbased_traceidratio`, through
+`OTEL_TRACES_SAMPLER`), which keeps or drops a trace whole, and leave
+`samplingRate` at 1. `durationBuckets` reaches the SDK as the advice `explicitBucketBoundaries` of the
 duration histogram (OpenTelemetry API 1.7 or later); a View of the application
 takes precedence over it.
 
@@ -428,7 +462,7 @@ messages are not read yet:
 | `mailer.message.duration` | histogram | `s` | as `mailer.message.attempts` |
 | `mailer.message.messages` | counter | `{message}` | `mailer.transport.name`, `mailer.channel`, `mailer.priority`, `mailer.status`; on a failure, `error.type` and `mailer.error.code`, the category and code of its first error (`rate-limit`, `http.429`; `other` for a code that is no code, of more than 64 characters or other than letters, digits and `_.:-`), and `mailer.delivery_unknown` (`true`) when the provider may have taken it; on a success of a channel, `mailer.message.state`, `accepted` (delivery comes in its events) or `sent` |
 | `mailer.message.retries` | counter | `{retry}` | `mailer.transport.name`, `mailer.channel`, `error.type` |
-| `mailer.message.size` | histogram | `By` | `mailer.transport.name`, `mailer.channel`, `mailer.priority`, and `email.content.type` for email |
+| `mailer.message.size` | histogram | `By` | `mailer.transport.name`, `mailer.channel`, `mailer.priority`, and `mailer.email.content.type` for email |
 | `mailer.message.attachments` | histogram | `{attachment}` | as `mailer.message.size`: the attachments of an email, the media of a message of a channel |
 | `mailer.message.segments` | histogram | `{segment}` | `mailer.transport.name`, `mailer.channel`: the segments of an SMS its receipt counts |
 | `mailer.message.active_sends` | up-down counter | `{send}` | `mailer.transport.name`, `mailer.channel` |
@@ -517,6 +551,19 @@ root entry gives a failed receipt (`auth`, `rate-limit`, `network`, `timeout`,
 land in the same categories, and `aborted` for an `AbortError`, which is a
 cancellation rather than a failure of the transport.
 
+## Instruments that fail
+
+The tracer, the meter, `attributeExtractor` and `errorClassifier` watch a send;
+none of them changes it. One that throws is told, a `warn` record with the code
+`MAILER_OTEL_FAILED` to the `logger` of the decorator, or a process warning
+without one (`logger: false` silences it), and the send goes on: the caller
+gets the receipt of the wrapped transport, or what that transport threw, and a
+message that went out is never reported as a throw that a queue would retry.
+
+```js
+const transport = createOpenTelemetryTransport(smtp, { tracerProvider, meterProvider, logger });
+```
+
 ## Custom attributes and context
 
 You can enhance telemetry data with custom attributes that provide additional
@@ -537,8 +584,7 @@ const customExtractor = createEmailAttributeExtractor('smtp', {
     'app.version': '2.1.0',
     'app.environment': process.env.NODE_ENV || 'development',
     'deployment.id': process.env.DEPLOYMENT_ID || 'unknown',
-    'email.campaign.type': 'transactional', // Custom business context
-    'email.priority': 'high',
+    'app.campaign.type': 'transactional', // Custom business context, in a namespace of yours
   }),
 });
 
@@ -569,7 +615,7 @@ Custom attributes appear in both traces and metrics, enabling you to:
 ## Raw messages and verification
 
 `sendRaw()` goes through the wrapped transport in a span of its own,
-`email send_raw`, whose attributes are those of the envelope (`email.to.count`,
+`email send_raw`, whose attributes are those of the envelope (`mailer.email.to.count`,
 the sender's domain or, with `recordSensitiveData`, its address) and the size of
 the content, and in the metrics of a send.  `verify()` verifies the wrapped
 transport.  A wrapped transport without `sendRaw()` gives a failure of the

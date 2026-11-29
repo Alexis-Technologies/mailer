@@ -30,7 +30,7 @@ const TYPES = new Map([
 
 const eventOf = (record) => {
   const type = TYPES.get(record.event) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     let kind = 'undetermined';
     if (record.hard_bounce === true) kind = 'hard';
@@ -41,7 +41,7 @@ const eventOf = (record) => {
   // The MessageUUID of the send's answer, the receipt's id.
   const messageId =
     stringOf(record.Message_GUID) ??
-    (record.MessageID === undefined ? undefined : String(record.MessageID));
+    (record.MessageID === undefined ? undefined : `${record.MessageID}`);
   const recipient = stringOf(record.email);
   const customCampaign = stringOf(record.customcampaign);
   return createEvent({
@@ -60,17 +60,10 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Mailjet's Event API, whose callback URL carries Basic
- * credentials (`https://user:password@…`), as Mailjet signs nothing.  The
- * message id is the MessageUUID of the receipt; the custom campaign is the
- * tag, the event payload the metadata, as `./mailjet` sends them.
- *
- * @param options `username`, `password` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If a credential is missing.
- */
+// Makes the verifier of Mailjet's Event API, whose callback URL carries Basic
+// credentials (`https://user:password@…`), as Mailjet signs nothing.  The
+// message id is the MessageUUID of the receipt; the custom campaign is the
+// tag, the event payload the metadata, as `./mailjet` sends them.
 const createMailjetWebhookVerifier = (options = {}) => {
   const expected = basicCredentialsOf(options, 'Mailjet');
   const common = resolveCredentialOptions(options);
@@ -85,7 +78,9 @@ const createMailjetWebhookVerifier = (options = {}) => {
         if (isRecord(record)) events.push(eventOf(record));
       }
       if (events.length === 0) {
-        throw new WebhookVerificationError('payload', 'The body is not a Mailjet event.');
+        throw new WebhookVerificationError('The body is not a Mailjet event.', {
+          reason: 'payload',
+        });
       }
       return deliveryOf(events);
     }),

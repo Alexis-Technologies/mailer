@@ -4,7 +4,7 @@
 const { createHash } = require('node:crypto');
 const { base64 } = require('../bytes.js');
 
-/** Incremental RFC 6376 body hash with bounded whitespace and line state. */
+// Incremental RFC 6376 body hash with bounded whitespace and line state.
 class BodyHasher {
   hash = createHash('sha256');
   buffer = new Uint8Array(65536);

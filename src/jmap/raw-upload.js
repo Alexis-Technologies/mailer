@@ -9,11 +9,16 @@ const { readJson, readText } = require('../internal/body.js');
 const { Buffer } = require('node:buffer');
 const { timerMs } = require('../internal/sleep.js');
 
-/** Runs a raw operation with a progress-resettable deadline through response parsing. @internal */
+// A raw message up to this size is uploaded from one buffer rather than a
+// stream: Node 24's fetch reports an early answer to a streamed body, such as
+// a 401, as a network failure, which a buffer avoids, at a bounded cost.
+const MAX_BUFFERED_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+// Runs a raw operation with a progress-resettable deadline through response parsing. @internal
 const rawOperation = async (timeout, operation, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
-  let timer;
+  let timer = null;
   let finished = false;
   const progress = () => {
     if (finished) return;
@@ -23,7 +28,7 @@ const rawOperation = async (timeout, operation, signal) => {
       timerMs(timeout),
     );
   };
-  let abort;
+  let abort = null;
   try {
     combined.signal.throwIfAborted();
     progress();
@@ -47,7 +52,6 @@ const rawOperation = async (timeout, operation, signal) => {
   }
 };
 
-/** @internal */
 const isRecord = (value) => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 };
@@ -55,7 +59,7 @@ const isRecord = (value) => {
 // The one method response with a call id, or `undefined` when there is none
 // or more than one.
 const findOnlyResponse = (methodResponses, id) => {
-  let found;
+  let found = undefined;
   for (const entry of methodResponses) {
     if (!Array.isArray(entry) || entry[2] !== id) continue;
     if (found !== undefined) return undefined;
@@ -64,7 +68,7 @@ const findOnlyResponse = (methodResponses, id) => {
   return found;
 };
 
-/** Streams validated MIME bytes without relying on fetch to cancel its body. @internal */
+// Streams validated MIME bytes without relying on fetch to cancel its body. @internal
 const uploadRawMessage = async (config, uploadUrl, accountId, plan, signal) => {
   return await rawOperation(
     config.timeout,
@@ -107,19 +111,8 @@ const uploadRawMessage = async (config, uploadUrl, accountId, plan, signal) => {
   );
 };
 
-// A raw message up to this size is uploaded from one buffer rather than a
-// stream: Node 24's fetch reports an early answer to a streamed body, such as
-// a 401, as a network failure, which a buffer avoids, at a bounded cost.
-const MAX_BUFFERED_UPLOAD_BYTES = 4 * 1024 * 1024;
-
-/**
- * Reads the validated bytes of a plan into one buffer, as an upload source of
- * the shape of {@link createRawUploadBody}.
- *
- * @returns The `body`, its `state` (the source ended, its size) and a
- * `dispose()` with nothing to do.
- * @throws {Error} If the source fails or breaks the wire rules.
- */
+// Reads the validated bytes of a plan into one buffer, as an upload source of
+// the shape of createRawUploadBody.
 const bufferRawUpload = async (plan, analysis, outerSignal, progress) => {
   const chunks = [];
   let size = 0;
@@ -138,14 +131,9 @@ const bufferRawUpload = async (plan, analysis, outerSignal, progress) => {
   return { body: Buffer.concat(chunks, size), state, dispose: () => {} };
 };
 
-/**
- * Gives the validated bytes of a plan as a request body that fetch pulls one
- * chunk at a time, under a signal of its own, so that reading the source stops
- * whether or not fetch cancels the body.
- *
- * @returns The `body`, its `state` (whether the source reached its end, the
- * bytes it gave and the error it failed with) and `dispose()`, which stops it.
- */
+// Gives the validated bytes of a plan as a request body that fetch pulls one
+// chunk at a time, under a signal of its own, so that reading the source stops
+// whether or not fetch cancels the body.
 const createRawUploadBody = (plan, analysis, outerSignal, progress) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, outerSignal);
@@ -158,7 +146,7 @@ const createRawUploadBody = (plan, analysis, outerSignal, progress) => {
   })[Symbol.asyncIterator]();
   const state = { eof: false, size: 0, sourceError: undefined, hasSourceError: false };
   let closed = false;
-  let bodyController;
+  let bodyController = null;
   const close = (reason) => {
     if (closed) return;
     closed = true;
@@ -238,22 +226,15 @@ const uploadHeaders = (config) => {
   return headers;
 };
 
-/**
- * Reads the answer to a raw upload, which must come after the source reached
- * its end and name the blob of the bytes sent.
- *
- * @returns The uploaded blob.
- * @throws {JmapApiError} If the upload failed or its answer does not match.
- */
+// Reads the answer to a raw upload, which must come after the source reached
+// its end and name the blob of the bytes sent.
 const readUploadResult = async (response, accountId, state, outerSignal) => {
   if (!response.ok) {
-    throw new JmapApiError(
-      `Raw upload failed: ${response.status}`,
-      response.status,
-      await readText(response),
-      undefined,
-      parseRetryAfter(response.headers.get('Retry-After')),
-    );
+    throw new JmapApiError(`Raw upload failed: ${response.status}`, {
+      statusCode: response.status,
+      responseBody: await readText(response),
+      retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    });
   }
   if (!state.eof) {
     throw new JmapApiError('Raw upload responded before validated EOF.');
@@ -277,9 +258,4 @@ const readUploadResult = async (response, accountId, state, outerSignal) => {
   };
 };
 
-module.exports = {
-  findOnlyResponse,
-  rawOperation,
-  isRecord,
-  uploadRawMessage,
-};
+module.exports = { rawOperation, isRecord, findOnlyResponse, uploadRawMessage };

@@ -30,6 +30,7 @@ const {
   stringListOf,
   stringOf,
 } = require('../request.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 const TYPES = new Map([
@@ -45,33 +46,32 @@ const TYPES = new Map([
   ['email.clicked', 'clicked'],
 ]);
 
-/**
- * The key of a Svix secret, `whsec_` and base64.
- *
- * @internal
- */
+// The key of a Svix secret, `whsec_` and base64.
 const svixKeyOf = (secret, name) => {
-  if (typeof secret !== 'string') throw new TypeError(`${name} is the signing secret, whsec_….`);
+  if (typeof secret !== 'string') {
+    throw new MailerTypeError(`${name} is the signing secret, whsec_….`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
   const encoded = secret.startsWith('whsec_') ? secret.slice(6) : secret;
   if (encoded.length === 0 || encoded.length % 4 !== 0 || !BASE64.test(encoded)) {
-    throw new TypeError(`${name} must be the signing secret, whsec_ and base64.`);
+    throw new MailerTypeError(`${name} must be the signing secret, whsec_ and base64.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return Buffer.from(encoded, 'base64');
 };
 
-/**
- * Checks the Svix signature of a request: the HMAC-SHA256 of
- * `id.timestamp.body` against one of the `v1,` signatures of its header.
- *
- * @returns The id of the message.
- * @internal
- */
+// Checks the Svix signature of a request: the HMAC-SHA256 of
+// `id.timestamp.body` against one of the `v1,` signatures of its header.
 const checkSvixSignature = (request, bytes, key, common) => {
   const id = headerOf(request, 'svix-id') ?? headerOf(request, 'webhook-id');
   const timestamp = headerOf(request, 'svix-timestamp') ?? headerOf(request, 'webhook-timestamp');
   const header = headerOf(request, 'svix-signature') ?? headerOf(request, 'webhook-signature');
   if (id === undefined || timestamp === undefined || header === undefined) {
-    throw new WebhookVerificationError('signature', 'The request has no Svix signature.');
+    throw new WebhookVerificationError('The request has no Svix signature.', {
+      reason: 'signature',
+    });
   }
   const expected = hmacOf(key, [`${id}.${timestamp}.`, bytes]);
   let matched = false;
@@ -80,7 +80,9 @@ const checkSvixSignature = (request, bytes, key, common) => {
     if (equalBytes(expected, Buffer.from(part.slice(3), 'base64'))) matched = true;
   }
   if (!matched) {
-    throw new WebhookVerificationError('signature', 'The Svix signature does not match.');
+    throw new WebhookVerificationError('The Svix signature does not match.', {
+      reason: 'signature',
+    });
   }
   checkSignedSeconds(timestamp, common, 'Svix');
   return id;
@@ -90,7 +92,7 @@ const eventsOf = (payload, id) => {
   const data = isRecord(payload.data) ? payload.data : {};
   const type = TYPES.get(payload.type) ?? 'unknown';
   const { tags, metadata } = splitNamedTags(data.tags);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     const detail = isRecord(data.bounce) ? data.bounce : {};
     bounce = { kind: bounceKindOf(detail.type) };
@@ -124,15 +126,7 @@ const eventsOf = (payload, id) => {
   return events;
 };
 
-/**
- * Makes the verifier of the webhooks of Resend, which Svix signs.
- *
- * @param options `secret`, the signing secret of the webhook (`whsec_…`);
- * `replayStore`; `now`, `toleranceMs` (five minutes), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the webhooks of Resend, which Svix signs.
 const createResendWebhookVerifier = (options = {}) => {
   const key = svixKeyOf(options.secret, 'secret');
   const common = resolveCommonOptions(options, DEFAULT_TOLERANCE_MS);
@@ -142,11 +136,13 @@ const createResendWebhookVerifier = (options = {}) => {
       const id = checkSvixSignature(request, bytes, key, common);
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload)) {
-        throw new WebhookVerificationError('payload', 'The body is not a Resend event.');
+        throw new WebhookVerificationError('The body is not a Resend event.', {
+          reason: 'payload',
+        });
       }
       return claimDelivery(common, [{ key: `resend:${id}`, events: eventsOf(payload, id) }]);
     }),
   };
 };
 
-module.exports = { checkSvixSignature, createResendWebhookVerifier, svixKeyOf };
+module.exports = { svixKeyOf, checkSvixSignature, createResendWebhookVerifier };

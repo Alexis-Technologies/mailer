@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { describe, it } = require('node:test');
 const { Buffer } = require('node:buffer');
 const { createServer } = require('node:http');
 const { JmapTransport } = require('../../src/jmap/jmap-transport.js');
@@ -247,37 +247,141 @@ const setup = async (options = {}) => {
   };
 };
 
-for (const encoding of ['7bit', undefined]) {
-  test(`JMAP raw uses ${encoding ? 'one traversal' : 'analysis and transmission'}`, async () => {
+describe('JMAP raw messages', () => {
+  for (const encoding of ['7bit', undefined]) {
+    it(`should use ${encoding ? 'one traversal' : 'analysis and transmission'}`, async () => {
+      const context = await setup();
+      let opens = 0;
+      try {
+        assert.ok(isRawTransport(context.transport));
+        const receipt = await context.transport.sendRaw({
+          ...raw,
+          encoding,
+          content: async function* () {
+            opens++;
+            for (let i = 0; i < content.length; i += 7) {
+              yield content.subarray(i, i + 7);
+            }
+          },
+        });
+        assert.ok(receipt.successful, JSON.stringify(receipt));
+        assert.equal(receipt.messageId, 'submission');
+        assert.equal(opens, encoding ? 1 : 2);
+        assert.deepEqual(context.uploads, [content]);
+        const imported = context.calls.find((c) => c.name === 'Email/import');
+        assert.deepEqual(imported.args.emails, {
+          raw: { blobId: 'blob', mailboxIds: { drafts: true } },
+        });
+        const sent = context.calls.find((c) => c.name === 'EmailSubmission/set');
+        assert.deepEqual(sent.args.create, {
+          raw: {
+            emailId: 'email',
+            identityId: 'matching',
+            envelope: {
+              mailFrom: { email: 'sender@example.com' },
+              rcptTo: [{ email: 'recipient@example.com' }],
+            },
+          },
+        });
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  // Deno's fetch sends a request again when a reused connection closes before
+  // its answer, so the server gets it twice; tests/runtime/http.test.js pins it,
+  // with the fetch the documentation gives for Deno.
+  const onDeno = (mode) => ({
+    skip: mode === 'lost' && globalThis.Deno !== undefined && "Deno's fetch sends it again",
+  });
+
+  for (const mode of [
+    'lost',
+    'missing',
+    'reject',
+    'contradictory',
+    'request-error',
+    'stall-response',
+    'partial',
+    'method-error',
+  ]) {
+    it(`should give submission ${mode} a safe retry classification`, onDeno(mode), async () => {
+      const context = await setup({ submitting: mode, timeout: 200 });
+      try {
+        const receipt = await context.transport.sendRaw(raw);
+        assert.ok(!receipt.successful);
+        assert.equal(receipt.retryable, false);
+        assert.equal(
+          receipt.errors?.[0].code,
+          mode === 'reject' || mode === 'request-error' || mode === 'method-error'
+            ? 'jmap.raw_submission_failed'
+            : 'jmap.raw_submission_unknown',
+        );
+        assert.equal(context.calls.filter((c) => c.name === 'EmailSubmission/set').length, 1);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  for (const mode of ['lost', 'reject', 'duplicate', 'different-blob', 'partial']) {
+    it(`should never reuse a different blob on import ${mode}`, onDeno(mode), async () => {
+      const context = await setup({ importing: mode });
+      try {
+        const receipt = await context.transport.sendRaw(raw);
+        if (mode === 'duplicate') {
+          assert.ok(receipt.successful, JSON.stringify(receipt));
+        } else {
+          assert.ok(!receipt.successful);
+          assert.equal(receipt.errors?.[0].code, 'jmap.raw_import_failed');
+          assert.equal(receipt.retryable, mode === 'lost' || mode === 'partial');
+          assert.ok(!context.calls.some((c) => c.name === 'EmailSubmission/set'));
+        }
+        assert.equal(context.calls.filter((c) => c.name === 'Email/import').length, 1);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  for (const mode of ['early', 'wrong-size', 'stall-response']) {
+    it(`should not let upload ${mode} lead to import`, async () => {
+      const context = await setup({ upload: mode, timeout: 200 });
+      try {
+        const receipt = await context.transport.sendRaw({
+          ...raw,
+          content: async function* () {
+            yield content;
+            if (mode === 'early') await new Promise(() => {});
+          },
+        });
+        assert.ok(!receipt.successful);
+        assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  it('should use a default identity for a null sender without changing the envelope', async () => {
     const context = await setup();
-    let opens = 0;
     try {
-      assert.ok(isRawTransport(context.transport));
-      const receipt = await context.transport.sendRaw({
-        ...raw,
-        encoding,
-        content: async function* () {
-          opens++;
-          for (let i = 0; i < content.length; i += 7) {
-            yield content.subarray(i, i + 7);
-          }
-        },
-      });
-      assert.ok(receipt.successful, JSON.stringify(receipt));
-      assert.equal(receipt.messageId, 'submission');
-      assert.equal(opens, encoding ? 1 : 2);
-      assert.deepEqual(context.uploads, [content]);
-      const imported = context.calls.find((c) => c.name === 'Email/import');
-      assert.deepEqual(imported.args.emails, {
-        raw: { blobId: 'blob', mailboxIds: { drafts: true } },
-      });
-      const sent = context.calls.find((c) => c.name === 'EmailSubmission/set');
-      assert.deepEqual(sent.args.create, {
+      assert.ok(
+        (
+          await context.transport.sendRaw({
+            ...raw,
+            envelope: { ...raw.envelope, from: null },
+          })
+        ).successful,
+      );
+      const sent = context.calls.find((c) => c.name === 'EmailSubmission/set').args.create;
+      assert.deepEqual(sent, {
         raw: {
           emailId: 'email',
-          identityId: 'matching',
+          identityId: 'first',
           envelope: {
-            mailFrom: { email: 'sender@example.com' },
+            mailFrom: { email: '' },
             rcptTo: [{ email: 'recipient@example.com' }],
           },
         },
@@ -286,431 +390,329 @@ for (const encoding of ['7bit', undefined]) {
       await context.close();
     }
   });
-}
 
-// Deno's fetch sends a request again when a reused connection closes before
-// its answer, so the server gets it twice; tests/runtime/http.test.js pins it,
-// with the fetch the documentation gives for Deno.
-const onDeno = (mode) => ({
-  skip: mode === 'lost' && globalThis.Deno !== undefined && "Deno's fetch sends it again",
-});
-
-for (const mode of [
-  'lost',
-  'missing',
-  'reject',
-  'contradictory',
-  'request-error',
-  'stall-response',
-  'partial',
-  'method-error',
-]) {
-  test(`JMAP raw submission ${mode} has safe retry classification`, onDeno(mode), async () => {
-    const context = await setup({ submitting: mode, timeout: 200 });
-    try {
-      const receipt = await context.transport.sendRaw(raw);
-      assert.ok(!receipt.successful);
-      assert.equal(receipt.retryable, false);
-      assert.equal(
-        receipt.errors?.[0].code,
-        mode === 'reject' || mode === 'request-error' || mode === 'method-error'
-          ? 'jmap.raw_submission_failed'
-          : 'jmap.raw_submission_unknown',
-      );
-      assert.equal(context.calls.filter((c) => c.name === 'EmailSubmission/set').length, 1);
-    } finally {
-      await context.close();
-    }
-  });
-}
-
-for (const mode of ['lost', 'reject', 'duplicate', 'different-blob', 'partial']) {
-  test(`JMAP raw import ${mode} never reuses a different blob`, onDeno(mode), async () => {
-    const context = await setup({ importing: mode });
-    try {
-      const receipt = await context.transport.sendRaw(raw);
-      if (mode === 'duplicate') {
-        assert.ok(receipt.successful, JSON.stringify(receipt));
-      } else {
-        assert.ok(!receipt.successful);
-        assert.equal(receipt.errors?.[0].code, 'jmap.raw_import_failed');
-        assert.equal(receipt.retryable, mode === 'lost' || mode === 'partial');
-        assert.ok(!context.calls.some((c) => c.name === 'EmailSubmission/set'));
-      }
-      assert.equal(context.calls.filter((c) => c.name === 'Email/import').length, 1);
-    } finally {
-      await context.close();
-    }
-  });
-}
-
-for (const mode of ['early', 'wrong-size', 'stall-response']) {
-  test(`JMAP raw upload ${mode} cannot lead to import`, async () => {
-    const context = await setup({ upload: mode, timeout: 200 });
+  it('should retain the diagnostic of source failures instead of fetch wrapping', async () => {
+    const context = await setup();
     try {
       const receipt = await context.transport.sendRaw({
         ...raw,
         content: async function* () {
           yield content;
-          if (mode === 'early') await new Promise(() => {});
+          throw new TypeError('original source failure');
         },
       });
       assert.ok(!receipt.successful);
+      assert.ok(receipt.errorMessages.join().includes('original source failure'));
       assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
     } finally {
       await context.close();
     }
   });
-}
 
-test('JMAP raw null sender uses a default identity without changing the envelope', async () => {
-  const context = await setup();
-  try {
-    assert.ok(
-      (
-        await context.transport.sendRaw({
-          ...raw,
-          envelope: { ...raw.envelope, from: null },
-        })
-      ).successful,
-    );
-    const sent = context.calls.find((c) => c.name === 'EmailSubmission/set').args.create;
-    assert.deepEqual(sent, {
-      raw: {
-        emailId: 'email',
-        identityId: 'first',
-        envelope: {
-          mailFrom: { email: '' },
-          rcptTo: [{ email: 'recipient@example.com' }],
-        },
-      },
-    });
-  } finally {
-    await context.close();
-  }
-});
-
-test('JMAP raw source failures retain their diagnostic instead of fetch wrapping', async () => {
-  const context = await setup();
-  try {
-    const receipt = await context.transport.sendRaw({
-      ...raw,
-      content: async function* () {
-        yield content;
-        throw new TypeError('original source failure');
-      },
-    });
-    assert.ok(!receipt.successful);
-    assert.ok(receipt.errorMessages.join().includes('original source failure'));
-    assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
-  } finally {
-    await context.close();
-  }
-});
-
-test('JMAP raw abort stops a large source without buffering or draining it', async () => {
-  const context = await setup({ slowUpload: true });
-  const controller = new AbortController();
-  const reason = new TypeError('stop bounded upload');
-  const block = Buffer.from(('x'.repeat(998) + '\r\n').repeat(32));
-  let produced = 0;
-  let closed = 0;
-  let started;
-  const ready = new Promise((resolve) => (started = resolve));
-  try {
-    const pending = context.transport.sendRaw(
-      {
-        ...raw,
-        content: async function* () {
-          try {
-            yield Buffer.from('X: y\r\n\r\n');
-            started();
-            for (let i = 0; i < 2048; i++) {
-              produced += block.length;
-              yield block;
-            }
-          } finally {
-            closed++;
-          }
-        },
-      },
-      { signal: controller.signal },
-    );
-    const rejected = assert.rejects(pending, (error) => error === reason);
-    await ready;
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    assert.ok(produced > 0 && produced < 2048 * block.length, String(produced));
-    controller.abort(reason);
-    const atAbort = produced;
-    await rejected;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(produced, atAbort);
-    assert.equal(closed, 1);
-    assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
-  } finally {
-    await context.close();
-  }
-});
-
-for (const encoding of ['7bit', undefined]) {
-  test(`JMAP raw ${encoding ? 'upload' : 'analysis'} progress refreshes inactivity`, async () => {
-    const context = await setup({ timeout: 200 });
-    try {
-      const receipt = await context.transport.sendRaw({
-        ...raw,
-        encoding,
-        content: async function* () {
-          for (const line of ['X: y\r\n', '\r\n', 'one\r\n', 'two\r\n']) {
-            await new Promise((resolve) => setTimeout(resolve, 90));
-            yield Buffer.from(line);
-          }
-        },
-      });
-      assert.ok(receipt.successful, JSON.stringify(receipt));
-    } finally {
-      await context.close();
-    }
-  });
-  test(`JMAP raw ${encoding ? 'upload' : 'analysis'} timeout closes a stalled source`, async () => {
-    const context = await setup({ timeout: 100 });
+  it('should stop a large source on abort without buffering or draining it', async () => {
+    const context = await setup({ slowUpload: true });
+    const controller = new AbortController();
+    const reason = new TypeError('stop bounded upload');
+    const block = Buffer.from(('x'.repeat(998) + '\r\n').repeat(32));
+    let produced = 0;
     let closed = 0;
+    let started;
+    const ready = new Promise((resolve) => (started = resolve));
     try {
-      const receipt = await context.transport.sendRaw({
-        ...raw,
-        encoding,
-        content: () => ({
-          [Symbol.asyncIterator]() {
-            return {
-              next: () => new Promise(() => {}),
-              return() {
-                closed++;
-                return Promise.resolve({
-                  done: true,
-                  value: undefined,
-                });
-              },
-            };
+      const pending = context.transport.sendRaw(
+        {
+          ...raw,
+          content: async function* () {
+            try {
+              yield Buffer.from('X: y\r\n\r\n');
+              started();
+              for (let i = 0; i < 2048; i++) {
+                produced += block.length;
+                yield block;
+              }
+            } finally {
+              closed++;
+            }
           },
-        }),
-      });
-      assert.ok(!receipt.successful);
-      assert.ok(receipt.errorMessages.join().includes('timed out'));
+        },
+        { signal: controller.signal },
+      );
+      const rejected = assert.rejects(pending, (error) => error === reason);
+      await ready;
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      assert.ok(produced > 0 && produced < 2048 * block.length, String(produced));
+      controller.abort(reason);
+      const atAbort = produced;
+      await rejected;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.equal(produced, atAbort);
       assert.equal(closed, 1);
       assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
     } finally {
       await context.close();
     }
   });
-}
 
-test('JMAP raw rejects invalid second-pass bytes before import', async () => {
-  const context = await setup();
-  let opens = 0;
-  try {
-    const receipt = await context.transport.sendRaw({
-      ...raw,
-      encoding: undefined,
-      content: async function* () {
-        yield opens++ === 0 ? content : Buffer.from('X: y\r\n\r\ninvalid\n');
-      },
-    });
-    assert.ok(!receipt.successful);
-    assert.equal(receipt.errors?.[0].code, 'jmap.raw_message_invalid');
-    assert.equal(opens, 2);
-    assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
-  } finally {
-    await context.close();
-  }
-});
-
-for (const source of [new Blob([content]), Promise.resolve(new Uint8Array(content))]) {
-  test(`JMAP raw accepts ${source instanceof Blob ? 'Blob' : 'promised bytes'}`, async () => {
-    const context = await setup();
-    try {
-      assert.ok((await context.transport.sendRaw({ ...raw, content: source })).successful);
-      assert.deepEqual(context.uploads, [content]);
-    } finally {
-      await context.close();
-    }
-  });
-}
-
-for (const method of ['Mailbox/get', 'Identity/get']) {
-  for (const fault of ['account', 'call', 'duplicate', 'identifier']) {
-    test(`JMAP raw rejects ${method} discovery with invalid ${fault}`, async () => {
-      const context = await setup({ discovery: { method, fault } });
+  for (const encoding of ['7bit', undefined]) {
+    it(`should refresh inactivity on ${encoding ? 'upload' : 'analysis'} progress`, async () => {
+      const context = await setup({ timeout: 200 });
       try {
-        const receipt = await context.transport.sendRaw(raw);
+        const receipt = await context.transport.sendRaw({
+          ...raw,
+          encoding,
+          content: async function* () {
+            for (const line of ['X: y\r\n', '\r\n', 'one\r\n', 'two\r\n']) {
+              await new Promise((resolve) => setTimeout(resolve, 90));
+              yield Buffer.from(line);
+            }
+          },
+        });
+        assert.ok(receipt.successful, JSON.stringify(receipt));
+      } finally {
+        await context.close();
+      }
+    });
+    it(`should close a stalled source on ${encoding ? 'upload' : 'analysis'} timeout`, async () => {
+      const context = await setup({ timeout: 100 });
+      let closed = 0;
+      try {
+        const receipt = await context.transport.sendRaw({
+          ...raw,
+          encoding,
+          content: () => ({
+            [Symbol.asyncIterator]() {
+              return {
+                next: () => new Promise(() => {}),
+                return() {
+                  closed++;
+                  return Promise.resolve({
+                    done: true,
+                    value: undefined,
+                  });
+                },
+              };
+            },
+          }),
+        });
         assert.ok(!receipt.successful);
-        assert.equal(context.uploads.length, 0);
+        assert.ok(receipt.errorMessages.join().includes('timed out'));
+        assert.equal(closed, 1);
+        assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
       } finally {
         await context.close();
       }
     });
   }
-}
 
-// The fetch of Node 24 (undici) answers a 401 to a streamed request body with
-// "expected non-null body source" instead of the response (CLAUDE.md, known
-// upstream bug 14). Requests and raw messages up to 4 MiB go from a buffer, so
-// only a raw message of unknown size, streamed, still meets it.
-const streamed401 =
-  Number(process.versions.node.split('.')[0]) >= 24
-    ? 'Node 24 fetch turns a 401 to a streamed body into a network error'
-    : undefined;
+  it('should reject invalid second-pass bytes before import', async () => {
+    const context = await setup();
+    let opens = 0;
+    try {
+      const receipt = await context.transport.sendRaw({
+        ...raw,
+        encoding: undefined,
+        content: async function* () {
+          yield opens++ === 0 ? content : Buffer.from('X: y\r\n\r\ninvalid\n');
+        },
+      });
+      assert.ok(!receipt.successful);
+      assert.equal(receipt.errors?.[0].code, 'jmap.raw_message_invalid');
+      assert.equal(opens, 2);
+      assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
+    } finally {
+      await context.close();
+    }
+  });
 
-for (const stage of ['upload', 'import', 'submission']) {
-  for (const status of [401, 403, 429, 502]) {
-    for (const body of ['', 'plain response']) {
-      test(`JMAP raw ${stage} HTTP ${status} retains ${body ? 'text' : 'empty'} error metadata`, async () => {
-        const context = await setup({ httpError: { stage, status, body } });
+  for (const source of [new Blob([content]), Promise.resolve(new Uint8Array(content))]) {
+    it(`should accept ${source instanceof Blob ? 'Blob' : 'promised bytes'}`, async () => {
+      const context = await setup();
+      try {
+        assert.ok((await context.transport.sendRaw({ ...raw, content: source })).successful);
+        assert.deepEqual(context.uploads, [content]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  for (const method of ['Mailbox/get', 'Identity/get']) {
+    for (const fault of ['account', 'call', 'duplicate', 'identifier']) {
+      it(`should reject ${method} discovery with invalid ${fault}`, async () => {
+        const context = await setup({ discovery: { method, fault } });
         try {
           const receipt = await context.transport.sendRaw(raw);
           assert.ok(!receipt.successful);
-          const auth = status === 401 || status === 403;
-          const unknown = stage === 'submission' && !auth;
-          assert.equal(receipt.retryable, stage !== 'submission' && !auth);
-          assert.equal(receipt.attempts, 1);
-          const error = receipt.errors?.[0];
-          assert.ok(error);
-          assert.equal(error.code, `jmap.raw_${stage}_${unknown ? 'unknown' : 'failed'}`);
-          assert.equal(error.statusCode, status);
-          assert.equal(error.retryAfterMilliseconds, 7000);
-          assert.deepEqual(error.providerDetails, {
-            responseBody: body,
-            jmapErrorType: undefined,
-          });
-          let category = status === 429 ? 'rate-limit' : 'server-error';
-          if (unknown) category = 'unknown';
-          else if (auth) category = 'auth';
-          assert.equal(error.category, category);
-          assert.equal(context.uploads.length, 1);
-          assert.equal(
-            context.calls.filter((c) => c.name === 'Email/import').length,
-            stage === 'upload' ? 0 : 1,
-          );
-          assert.equal(
-            context.calls.filter((c) => c.name === 'EmailSubmission/set').length,
-            stage === 'submission' ? 1 : 0,
-          );
+          assert.equal(context.uploads.length, 0);
         } finally {
           await context.close();
         }
       });
     }
   }
-}
 
-test(
-  'JMAP raw keeps an authentication rejection before upload EOF',
-  { todo: streamed401 },
-  async () => {
-    const context = await setup({
-      upload: 'early',
-      httpError: { stage: 'upload', status: 401, body: 'unauthorized' },
-    });
-    let closed = 0;
-    try {
-      const receipt = await context.transport.sendRaw({
-        ...raw,
-        content: () => ({
-          [Symbol.asyncIterator]() {
-            let first = true;
-            return {
-              next() {
-                if (first) {
-                  first = false;
-                  return Promise.resolve({
-                    done: false,
-                    value: content,
-                  });
-                }
-                return new Promise(() => {});
-              },
-              return() {
-                closed++;
-                return Promise.resolve({ done: true, value: undefined });
-              },
-            };
-          },
-        }),
+  // The fetch of Node 24 (undici) answers a 401 to a streamed request body with
+  // "expected non-null body source" instead of the response (CLAUDE.md, known
+  // upstream bug 14). Requests and raw messages up to 4 MiB go from a buffer, so
+  // only a raw message of unknown size, streamed, still meets it.
+  const streamed401 =
+    Number(process.versions.node.split('.')[0]) >= 24
+      ? 'Node 24 fetch turns a 401 to a streamed body into a network error'
+      : undefined;
+
+  for (const stage of ['upload', 'import', 'submission']) {
+    for (const status of [401, 403, 429, 502]) {
+      for (const body of ['', 'plain response']) {
+        it(`should retain ${body ? 'text' : 'empty'} error metadata of ${stage} HTTP ${status}`, async () => {
+          const context = await setup({ httpError: { stage, status, body } });
+          try {
+            const receipt = await context.transport.sendRaw(raw);
+            assert.ok(!receipt.successful);
+            const auth = status === 401 || status === 403;
+            const unknown = stage === 'submission' && !auth;
+            assert.equal(receipt.retryable, stage !== 'submission' && !auth);
+            assert.equal(receipt.attempts, 1);
+            const error = receipt.errors?.[0];
+            assert.ok(error);
+            assert.equal(error.code, `jmap.raw_${stage}_${unknown ? 'unknown' : 'failed'}`);
+            assert.equal(error.statusCode, status);
+            assert.equal(error.retryAfterMilliseconds, 7000);
+            assert.deepEqual(error.providerDetails, {
+              responseBody: body,
+              jmapErrorType: undefined,
+            });
+            let category = status === 429 ? 'rate-limit' : 'server-error';
+            if (unknown) category = 'unknown';
+            else if (auth) category = 'auth';
+            assert.equal(error.category, category);
+            assert.equal(context.uploads.length, 1);
+            assert.equal(
+              context.calls.filter((c) => c.name === 'Email/import').length,
+              stage === 'upload' ? 0 : 1,
+            );
+            assert.equal(
+              context.calls.filter((c) => c.name === 'EmailSubmission/set').length,
+              stage === 'submission' ? 1 : 0,
+            );
+          } finally {
+            await context.close();
+          }
+        });
+      }
+    }
+  }
+
+  it(
+    'should keep an authentication rejection before upload EOF',
+    { todo: streamed401 },
+    async () => {
+      const context = await setup({
+        upload: 'early',
+        httpError: { stage: 'upload', status: 401, body: 'unauthorized' },
       });
-      assert.ok(!receipt.successful);
-      assert.ok(!receipt.retryable);
-      assert.equal(receipt.errors?.[0].statusCode, 401);
-      assert.equal(receipt.errors?.[0].category, 'auth');
-      assert.equal(closed, 1);
-      assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
+      let closed = 0;
+      try {
+        const receipt = await context.transport.sendRaw({
+          ...raw,
+          content: () => ({
+            [Symbol.asyncIterator]() {
+              let first = true;
+              return {
+                next() {
+                  if (first) {
+                    first = false;
+                    return Promise.resolve({
+                      done: false,
+                      value: content,
+                    });
+                  }
+                  return new Promise(() => {});
+                },
+                return() {
+                  closed++;
+                  return Promise.resolve({ done: true, value: undefined });
+                },
+              };
+            },
+          }),
+        });
+        assert.ok(!receipt.successful);
+        assert.ok(!receipt.retryable);
+        assert.equal(receipt.errors?.[0].statusCode, 401);
+        assert.equal(receipt.errors?.[0].category, 'auth');
+        assert.equal(closed, 1);
+        assert.ok(!context.calls.some((c) => c.name === 'Email/import'));
+      } finally {
+        await context.close();
+      }
+    },
+  );
+
+  it('should upload composed MIME unchanged', async () => {
+    const context = await setup();
+    try {
+      const composed = await composeMessage(
+        createMessage({
+          from: 'sender@example.com',
+          to: 'recipient@example.com',
+          bcc: 'blind@example.com',
+          subject: 'Composed',
+          content: { text: 'First\r\nSecond', html: '<b>Second</b>' },
+        }),
+      );
+      const bytes = await readAttachmentContent(composed.content);
+      assert.ok((await context.transport.sendRaw(composed)).successful);
+      assert.deepEqual(context.uploads, [Buffer.from(bytes)]);
+      // oxlint-disable-next-line no-shadow -- upstream
+      const submission = context.calls.find((call) => call.name === 'EmailSubmission/set');
+      assert.ok(JSON.stringify(submission).includes('blind@example.com'));
+      assert.ok(!Buffer.from(bytes).toString().includes('Bcc:'));
     } finally {
       await context.close();
     }
-  },
-);
+  });
 
-test('JMAP uploads composed MIME unchanged', async () => {
-  const context = await setup();
-  try {
-    const composed = await composeMessage(
-      createMessage({
-        from: 'sender@example.com',
-        to: 'recipient@example.com',
-        bcc: 'blind@example.com',
-        subject: 'Composed',
-        content: { text: 'First\r\nSecond', html: '<b>Second</b>' },
-      }),
-    );
-    const bytes = await readAttachmentContent(composed.content);
-    assert.ok((await context.transport.sendRaw(composed)).successful);
-    assert.deepEqual(context.uploads, [Buffer.from(bytes)]);
-    // oxlint-disable-next-line no-shadow -- upstream
-    const submission = context.calls.find((call) => call.name === 'EmailSubmission/set');
-    assert.ok(JSON.stringify(submission).includes('blind@example.com'));
-    assert.ok(!Buffer.from(bytes).toString().includes('Bcc:'));
-  } finally {
-    await context.close();
-  }
-});
-
-test('JMAP classifies composed replay failures without retrying upload', async () => {
-  const context = await setup();
-  try {
-    let reads = 0;
-    const composed = await composeMessage(
-      createMessage({
-        from: 'sender@example.com',
-        to: 'recipient@example.com',
-        subject: 'Changed attachment',
-        content: { text: 'Hello' },
-        attachments: {
-          filename: 'a',
-          contentId: 'a',
-          contentType: 'text/plain',
-          inline: false,
-          content: async function* () {
-            yield new Uint8Array([reads++]);
+  it('should classify composed replay failures without retrying upload', async () => {
+    const context = await setup();
+    try {
+      let reads = 0;
+      const composed = await composeMessage(
+        createMessage({
+          from: 'sender@example.com',
+          to: 'recipient@example.com',
+          subject: 'Changed attachment',
+          content: { text: 'Hello' },
+          attachments: {
+            filename: 'a',
+            contentId: 'a',
+            contentType: 'text/plain',
+            inline: false,
+            content: async function* () {
+              yield new Uint8Array([reads++]);
+            },
+          },
+        }),
+        {
+          dkim: {
+            bodyMode: 'streaming',
+            signatures: [
+              {
+                signingDomain: 'example.com',
+                selector: 'test',
+                privateKey: TEST_DKIM_PRIVATE_KEY,
+              },
+            ],
           },
         },
-      }),
-      {
-        dkim: {
-          bodyMode: 'streaming',
-          signatures: [
-            {
-              signingDomain: 'example.com',
-              selector: 'test',
-              privateKey: TEST_DKIM_PRIVATE_KEY,
-            },
-          ],
-        },
-      },
-    );
-    const receipt = await context.transport.sendRaw(composed);
-    assert.ok(!receipt.successful);
-    assert.equal(receipt.errors?.[0].code, 'jmap.raw_message_invalid');
-    assert.ok(!receipt.errors?.[0].retryable);
-    assert.equal(reads, 2);
-    assert.ok(!context.calls.some((call) => call.name === 'Email/import'));
-  } finally {
-    await context.close();
-  }
+      );
+      const receipt = await context.transport.sendRaw(composed);
+      assert.ok(!receipt.successful);
+      assert.equal(receipt.errors?.[0].code, 'jmap.raw_message_invalid');
+      assert.ok(!receipt.errors?.[0].retryable);
+      assert.equal(reads, 2);
+      assert.ok(!context.calls.some((call) => call.name === 'Email/import'));
+    } finally {
+      await context.close();
+    }
+  });
 });

@@ -13,14 +13,7 @@ const {
 
 const AUTH_PREFIX = 'zoho-enczapikey ';
 
-/**
- * Resolves the options of the ZeptoMail transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the ZeptoMail transport.
 const createZeptoMailConfig = (config = {}) => {
   const token = checkCredential(config.token, 'token', 'ZeptoMailTransport');
   const resolved = {

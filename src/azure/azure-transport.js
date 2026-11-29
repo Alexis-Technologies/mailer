@@ -55,24 +55,15 @@ const receiptOf = (answer, requestId) => {
   return { successful: true, messageId, provider: 'azure' };
 };
 
-/**
- * A transport over the Email API of Azure Communication Services.
- */
+// A transport over the Email API of Azure Communication Services.
 class AzureTransport extends ProviderTransport {
   constructor(config) {
     super('azure', config, createAzureConfig, createAzureClient);
   }
 
-  /**
-   * Sends one message with `emails:send`.  Its `idempotencyKey`, or one made
-   * for this send, is the id of the operation and of its repeats, so a
-   * retry within five minutes is answered with the outcome of the first.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the id of the operation.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `emails:send`.  Its `idempotencyKey`, or one made
+  // for this send, is the id of the operation and of its repeats, so a
+  // retry within five minutes is answered with the outcome of the first.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     try {
@@ -90,9 +81,7 @@ class AzureTransport extends ProviderTransport {
     }
   }
 
-  /**
-   * Sends messages `concurrency` at a time, the receipts in their order.
-   */
+  // Sends messages `concurrency` at a time, the receipts in their order.
   sendMany(messages, options) {
     return sendConcurrently(
       messages,
@@ -102,13 +91,8 @@ class AzureTransport extends ProviderTransport {
     );
   }
 
-  /**
-   * Verifies the access key by reading an operation that does not exist: a
-   * request Azure authenticates is answered 404, one it does not 401.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Azure refuses the key or cannot be reached.
-   */
+  // Verifies the access key by reading an operation that does not exist: a
+  // request Azure authenticates is answered 404, one it does not 401.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const { endpoint, apiVersion } = this.config;

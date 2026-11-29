@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { PriorityStrategy } = require('../../src/pool/strategies/priority-strategy.js');
 const { createTestMessage } = require('../helpers/pool/test-config.js');
 const { MockTransport } = require('../../src/mock/index.js');
@@ -43,7 +43,7 @@ describe('PriorityStrategy', () => {
     ];
   };
 
-  test('should select highest priority transport first', () => {
+  it('should select highest priority transport first', () => {
     const strategy = new PriorityStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -56,7 +56,7 @@ describe('PriorityStrategy', () => {
     assert.equal(selection.entry.priority, 100);
   });
 
-  test('should randomly select among same priority transports', () => {
+  it('should randomly select among same priority transports', () => {
     const strategy = new PriorityStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -87,7 +87,7 @@ describe('PriorityStrategy', () => {
     assert.equal(selectionCounts.get(4) || 0, 0);
   });
 
-  test('should fall back to lower priority when higher ones attempted', () => {
+  it('should fall back to lower priority when higher ones attempted', () => {
     const strategy = new PriorityStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -100,7 +100,7 @@ describe('PriorityStrategy', () => {
     assert.equal(selection.entry.priority, 50);
   });
 
-  test('should skip disabled transports', () => {
+  it('should skip disabled transports', () => {
     const strategy = new PriorityStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -114,7 +114,7 @@ describe('PriorityStrategy', () => {
     assert.equal(selection.entry.priority, 100);
   });
 
-  test('should return undefined when all transports attempted', () => {
+  it('should return undefined when all transports attempted', () => {
     const strategy = new PriorityStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -124,7 +124,7 @@ describe('PriorityStrategy', () => {
     assert.equal(selection, undefined);
   });
 
-  test('should handle negative priorities', () => {
+  it('should handle negative priorities', () => {
     const strategy = new PriorityStrategy();
     const transports = [
       {
@@ -150,7 +150,7 @@ describe('PriorityStrategy', () => {
     assert.equal(selection.entry.priority, -5);
   });
 
-  test('reset() should be a no-op', () => {
+  it('should be a no-op on reset()', () => {
     const strategy = new PriorityStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();

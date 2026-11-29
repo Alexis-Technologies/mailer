@@ -8,7 +8,7 @@ import type { SignedBodyWebhookVerifierOptions, WebhookResult, WebhookVerifier }
  * hexadecimal in `x-maileroo-signature`, each event taken once.  The message
  * id is the reference of the message, the receipt's.
  *
- * @throws {TypeError} If the secret is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the secret is missing.
  */
 export declare function createMailerooWebhookVerifier(
   options: SignedBodyWebhookVerifierOptions,

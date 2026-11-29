@@ -66,8 +66,9 @@ export interface CircuitBreakerConfig {
   /**
    * A pino-like logger: it hears a change of state, at `warn` when the circuit opens, `info`
    * otherwise, and a refused send at `debug`, each with its `code`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /**
@@ -109,7 +110,7 @@ export declare class CircuitBreakerTransport<
   /**
    * @param transport The transport to guard.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if an option is invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: CircuitBreakerConfig);
   /** The state of the circuit, `half-open` when the next send would be a probe. */

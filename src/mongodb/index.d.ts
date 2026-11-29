@@ -76,7 +76,8 @@ export interface MongoOutboxOptions extends PollingDriverOptions {
    * @default 'none'
    */
   readonly fairness?: 'none' | 'tenant';
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
 }
 
 /** A job of the outbox, as it holds it. */
@@ -118,7 +119,7 @@ export interface MongoOutbox extends QueueDriver {
   /**
    * A failed job back to ready, its attempts anew: false when it is not a
    * failed job.
-   * @throws {TypeError} If its data was dropped (`retainData`).
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If its data was dropped (`retainData`).
    */
   retryFailed(id: string): Promise<boolean>;
 }
@@ -138,7 +139,7 @@ export interface MongoOutbox extends QueueDriver {
  *   await queue.enqueue(job, { transaction: session });
  * });
  * ```
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMongoOutbox(options: MongoOutboxOptions): MongoOutbox;
 
@@ -173,7 +174,7 @@ export interface MongoAuditSink extends AuditSink {
  * Makes an audit sink in a collection: append-only, each event written once
  * by its id, in the transaction it is given.
  *
- * @throws {TypeError} If it is given no collection.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If it is given no collection.
  */
 export declare function createMongoAuditSink(options: MongoAuditSinkOptions): MongoAuditSink;
 
@@ -194,7 +195,7 @@ export interface MongoIdempotencyStore extends IdempotencyStore {
  * Makes a store of idempotency keys in a collection, which the workers of
  * several processes share, for `IdempotencyTransport`.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMongoIdempotencyStore(
   options: MongoIdempotencyStoreOptions,

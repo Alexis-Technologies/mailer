@@ -59,6 +59,12 @@ export interface IdempotencyStore {
     key: string,
     fingerprint: string,
     leaseMs: number,
+    /**
+     * The signal of the send, which the decorator stops waiting at: a store
+     * may pass it to its client. A key reserved after it aborted is freed
+     * when its lease runs out.
+     */
+    options?: { readonly signal?: AbortSignal },
   ): IdempotencyReservation | Promise<IdempotencyReservation>;
   /**
    * Keeps a key `done` with the receipt of its send, for `ttlMs`, when
@@ -115,8 +121,9 @@ export interface IdempotencyConfig<TMessage extends AnyMessage = Message> {
    * out at `info` (`idempotency.in_flight`), a key used again and a store
    * that throws after a send at `warn`, the latter in place of a process
    * warning.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /**
@@ -154,7 +161,7 @@ export interface MemoryIdempotencyStoreOptions {
  * from `crypto.randomUUID()`.  Over `maxEntries` it drops `done` keys before
  * their time, after which a message sent again under one goes again.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMemoryIdempotencyStore(
   options?: MemoryIdempotencyStoreOptions,
@@ -197,7 +204,7 @@ export declare class IdempotencyTransport<
   /**
    * @param transport The transport to guard.
    * @param config The options.
-   * @throws {TypeError} If an option is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: IdempotencyConfig<TMessage>);
   /** Sends one message, unless its key was used before. */

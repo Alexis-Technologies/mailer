@@ -3,7 +3,7 @@
 
 const assert = require('node:assert/strict');
 const { Buffer } = require('node:buffer');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 // Changed after the port: convertMessage, which src/ no longer uses (it streams
 // a message), is a test helper now.
 const { convertMessage } = require('../helpers/smtp/convert-message.js');
@@ -41,7 +41,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Basic Message Conversion', () => {
-    test('should convert simple text message to SMTP format', async () => {
+    it('should convert simple text message to SMTP format', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message);
 
@@ -61,7 +61,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Hello, World!'));
     });
 
-    test('should handle multiple recipients in envelope', async () => {
+    it('should handle multiple recipients in envelope', async () => {
       const message = createTestMessage({
         recipients: [{ address: 'jane@example.com' }, { address: 'bob@example.com' }],
         ccRecipients: [{ address: 'cc@example.com' }],
@@ -84,7 +84,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('Bcc:')); // BCC should not appear in headers
     });
 
-    test('should fold long recipient headers', async () => {
+    it('should fold long recipient headers', async () => {
       const recipients = Array.from({ length: 60 }, (_, index) => ({
         address: `recipient-${index.toString().padStart(3, '0')}@example.com`,
       }));
@@ -103,7 +103,7 @@ describe('Message Converter Integration Tests', () => {
       );
     });
 
-    test('should preserve whitespace when folding headers', async () => {
+    it('should preserve whitespace when folding headers', async () => {
       const subject = `${'word  '.repeat(20)}word`;
       const result = await convertMessage(createTestMessage({ subject }));
       const subjectHeader = result.raw
@@ -115,7 +115,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(subjectHeader.replace(/\r\n/g, ''), `Subject: ${subject}`);
     });
 
-    test('should not create whitespace-only continuation lines', async () => {
+    it('should not create whitespace-only continuation lines', async () => {
       const subject = `${'word '.repeat(20)}${' '.repeat(21)}`;
       const result = await convertMessage(createTestMessage({ subject }));
       const headerSection = result.raw.split('\r\n\r\n', 1)[0];
@@ -125,7 +125,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Content Type Handling', () => {
-    test('should create single-part HTML message', async () => {
+    it('should create single-part HTML message', async () => {
       const message = createTestMessage({
         content: { html: '<h1>Hello</h1><p>World!</p>' },
       });
@@ -139,7 +139,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('multipart'));
     });
 
-    test('should create multipart/alternative for mixed content', async () => {
+    it('should create multipart/alternative for mixed content', async () => {
       const message = createTestMessage({
         content: {
           text: 'Hello World in plain text',
@@ -170,7 +170,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Attachment Handling', () => {
-    test('should create multipart/mixed with single attachment', async () => {
+    it('should create multipart/mixed with single attachment', async () => {
       const attachmentContent = new TextEncoder().encode('File content here');
       const message = createTestMessage({
         attachments: [
@@ -199,7 +199,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes(expectedBase64));
     });
 
-    test('should handle inline attachments with Content-ID', async () => {
+    it('should handle inline attachments with Content-ID', async () => {
       const imageContent = new Uint8Array([0x89, 0x50, 0x4e, 0x47]); // PNG signature
       const message = createTestMessage({
         attachments: [
@@ -220,7 +220,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Content-ID: <embedded-image>'));
     });
 
-    test('should handle mixed content with attachments', async () => {
+    it('should handle mixed content with attachments', async () => {
       const attachmentContent = new TextEncoder().encode('Attachment data');
       const message = createTestMessage({
         content: {
@@ -252,7 +252,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Content-Type: application/pdf; name="document.pdf"'));
     });
 
-    test('should fold MIME parameters for long filenames', async () => {
+    it('should fold MIME parameters for long filenames', async () => {
       const filename = `${'long-file-name-'.repeat(90)}.txt`;
       const result = await convertMessage(
         createTestMessage({
@@ -277,7 +277,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Header Encoding', () => {
-    test('should detect internationalized mailbox addresses', async () => {
+    it('should detect internationalized mailbox addresses', async () => {
       const sender = await convertMessage(
         createTestMessage({
           sender: { address: 'josé@example.com' },
@@ -303,7 +303,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(sender.raw.includes('From: josé@example.com'));
     });
 
-    test('should detect a Unicode value in a verbatim header', async () => {
+    it('should detect a Unicode value in a verbatim header', async () => {
       const messageId = await convertMessage(
         createTestMessage({
           headers: new Headers({ 'Message-ID': '<ünicode@example.com>' }),
@@ -320,7 +320,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(messageId.raw.includes('Message-ID: <ünicode@example.com>'));
     });
 
-    test('should not require SMTPUTF8 for a Unicode attachment filename', async () => {
+    it('should not require SMTPUTF8 for a Unicode attachment filename', async () => {
       const result = await convertMessage(
         createTestMessage({
           attachments: [
@@ -338,7 +338,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.requiresSmtpUtf8);
     });
 
-    test('should not require SMTPUTF8 for Unicode display names', async () => {
+    it('should not require SMTPUTF8 for Unicode display names', async () => {
       const result = await convertMessage(
         createTestMessage({
           sender: { name: 'José', address: 'jose@example.com' },
@@ -351,7 +351,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('To: =?UTF-8?B?'));
     });
 
-    test('should encode non-ASCII headers with RFC 2047', async () => {
+    it('should encode non-ASCII headers with RFC 2047', async () => {
       const message = createTestMessage({
         sender: { name: '김철수', address: 'kim@example.com' },
         recipients: [{ name: '박영희', address: 'park@example.com' }],
@@ -364,7 +364,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Subject: =?UTF-8?B?'));
     });
 
-    test('should leave ASCII headers unchanged', async () => {
+    it('should leave ASCII headers unchanged', async () => {
       const message = createTestMessage({
         subject: 'Plain ASCII Subject',
         sender: { name: 'John Doe', address: 'john@example.com' },
@@ -377,7 +377,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('=?UTF-8?B?'));
     });
 
-    test('should handle very long Korean subject lines', async () => {
+    it('should handle very long Korean subject lines', async () => {
       const longSubject = '이것은 매우 긴 한국어 제목입니다. '.repeat(5) + '테스트 메시지입니다.';
       const message = createTestMessage({
         subject: longSubject,
@@ -393,7 +393,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(subjectLines.length >= 1);
     });
 
-    test('should keep UTF-8 characters within one encoded word', async () => {
+    it('should keep UTF-8 characters within one encoded word', async () => {
       const subject = '😀'.repeat(40);
       const result = await convertMessage(createTestMessage({ subject }));
       const unfoldedHeaders = result.raw.split('\r\n\r\n', 1)[0].replace(/\r\n[ \t]+/g, ' ');
@@ -413,7 +413,7 @@ describe('Message Converter Integration Tests', () => {
       assert.strictEqual(decodedWords.join(''), subject);
     });
 
-    test('should handle mixed CJK characters in sender names', async () => {
+    it('should handle mixed CJK characters in sender names', async () => {
       const message = createTestMessage({
         sender: {
           name: '田中太郎 김철수 Wang Wei',
@@ -429,7 +429,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Subject: Mixed CJK Test'));
     });
 
-    test('should handle Japanese characters in headers', async () => {
+    it('should handle Japanese characters in headers', async () => {
       const message = createTestMessage({
         sender: { name: '田中太郎', address: 'tanaka@example.com' },
         subject: 'こんにちは、世界！',
@@ -442,7 +442,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Subject: =?UTF-8?B?'));
     });
 
-    test('should handle Chinese characters in headers', async () => {
+    it('should handle Chinese characters in headers', async () => {
       const message = createTestMessage({
         sender: { name: '王伟', address: 'wang@example.com' },
         subject: '你好，世界！',
@@ -455,7 +455,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Subject: =?UTF-8?B?'));
     });
 
-    test('should handle emoji in headers', async () => {
+    it('should handle emoji in headers', async () => {
       const message = createTestMessage({
         sender: { name: 'John Doe 😀', address: 'john@example.com' },
         subject: 'Hello 👋 World 🌍',
@@ -468,7 +468,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('Subject: =?UTF-8?B?'));
     });
 
-    test('should handle custom headers with ASCII characters', async () => {
+    it('should handle custom headers with ASCII characters', async () => {
       const headers = new Headers();
       headers.set('X-Custom-Header', 'Custom Value');
       headers.set('X-Mailer', 'Test Mailer');
@@ -484,7 +484,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('X-Custom-Info: ASCII Info'));
     });
 
-    test('should preserve long structured ASCII header values', async () => {
+    it('should preserve long structured ASCII header values', async () => {
       const messageId = `<${'a'.repeat(100)}@example.com>`;
       const headers = new Headers({ 'In-Reply-To': messageId });
       const result = await convertMessage(createTestMessage({ headers }));
@@ -493,13 +493,16 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('In-Reply-To: =?UTF-8?B?'));
     });
 
-    test('should reject custom header tokens beyond the hard limit', async () => {
+    it('should reject custom header tokens beyond the hard limit', async () => {
       const headers = new Headers({ 'X-Token': 'a'.repeat(1_000) });
 
-      await assert.rejects(() => convertMessage(createTestMessage({ headers })), RangeError);
+      await assert.rejects(() => convertMessage(createTestMessage({ headers })), {
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+      });
     });
 
-    test('should encode only display name in German umlaut addresses', async () => {
+    it('should encode only display name in German umlaut addresses', async () => {
       const message = createTestMessage({
         sender: { name: 'German ÄÖÜ', address: 'info@example.com' },
         recipients: [{ name: 'Müller Ümlauts', address: 'user@example.com' }],
@@ -529,7 +532,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('=?UTF-8?B?dXNlckBleGFtcGxlLmNvbQ==?=')); // base64 of "user@example.com"
     });
 
-    test('should not encode addresses without display names', async () => {
+    it('should not encode addresses without display names', async () => {
       const message = createTestMessage({
         sender: { address: 'sender@example.com' },
         recipients: [{ address: 'recipient@example.com' }],
@@ -545,7 +548,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Content Encoding', () => {
-    test('should use quoted-printable for text content', async () => {
+    it('should use quoted-printable for text content', async () => {
       const message = createTestMessage({
         content: { text: 'Hello, 世界! This contains non-ASCII characters.' },
       });
@@ -558,7 +561,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('=E4=B8=96=E7=95=8C')); // 世界 in UTF-8 quoted-printable
     });
 
-    test('should handle special characters in quoted-printable', async () => {
+    it('should handle special characters in quoted-printable', async () => {
       // Changed in the port: 'End=' alone goes 7bit; a Latin text beyond
       // ASCII goes quoted-printable.
       const message = createTestMessage({
@@ -572,7 +575,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('=3D')); // Escaped equals
     });
 
-    test('should properly encode Korean characters in content', async () => {
+    it('should properly encode Korean characters in content', async () => {
       const message = createTestMessage({
         content: { text: '안녕하세요! 이것은 한국어 테스트입니다.' },
       });
@@ -584,7 +587,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(bodyOf(result.raw), '안녕하세요! 이것은 한국어 테스트입니다.');
     });
 
-    test('should handle mixed ASCII and CJK characters', async () => {
+    it('should handle mixed ASCII and CJK characters', async () => {
       const message = createTestMessage({
         content: {
           text: 'Hello 안녕하세요! This is a mixed text 한국어 test.',
@@ -601,7 +604,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes(' test.'));
     });
 
-    test('should handle long lines with CJK characters', async () => {
+    it('should handle long lines with CJK characters', async () => {
       const longKoreanText = '이것은 매우 긴 한국어 텍스트입니다. '.repeat(10);
       const message = createTestMessage({
         content: { text: longKoreanText },
@@ -616,7 +619,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(bodyOf(result.raw), longKoreanText);
     });
 
-    test('should handle Japanese and Chinese characters', async () => {
+    it('should handle Japanese and Chinese characters', async () => {
       const message = createTestMessage({
         content: { text: 'こんにちは 你好 안녕하세요' },
       });
@@ -628,7 +631,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(bodyOf(result.raw), 'こんにちは 你好 안녕하세요');
     });
 
-    test('should handle emoji and special Unicode characters', async () => {
+    it('should handle emoji and special Unicode characters', async () => {
       const message = createTestMessage({
         content: { text: 'Hello 👋 世界 🌍 한국어 💬' },
       });
@@ -640,7 +643,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(bodyOf(result.raw), 'Hello 👋 世界 🌍 한국어 💬');
     });
 
-    test('should handle line breaks with CJK characters', async () => {
+    it('should handle line breaks with CJK characters', async () => {
       const message = createTestMessage({
         content: { text: '첫 번째 줄\n두 번째 줄\r\n세 번째 줄' },
       });
@@ -655,7 +658,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Priority and Custom Headers', () => {
-    test('should add priority headers for high priority', async () => {
+    it('should add priority headers for high priority', async () => {
       const message = createTestMessage({
         priority: 'high',
       });
@@ -666,7 +669,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('X-MSMail-Priority: High'));
     });
 
-    test('should add priority headers for low priority', async () => {
+    it('should add priority headers for low priority', async () => {
       const message = createTestMessage({
         priority: 'low',
       });
@@ -677,7 +680,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('X-MSMail-Priority: Low'));
     });
 
-    test('should not add priority headers for normal priority', async () => {
+    it('should not add priority headers for normal priority', async () => {
       const message = createTestMessage({
         priority: 'normal',
       });
@@ -688,7 +691,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('X-MSMail-Priority:'));
     });
 
-    test('should include custom headers', async () => {
+    it('should include custom headers', async () => {
       const headers = new Headers();
       headers.set('X-Custom-Header', 'Custom Value');
       headers.set('X-Mailer', 'Test Mailer');
@@ -703,7 +706,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('X-Ascii-Header: ASCII Value'));
     });
 
-    test('should handle reply-to addresses', async () => {
+    it('should handle reply-to addresses', async () => {
       const message = createTestMessage({
         replyRecipients: [
           { name: 'Support', address: 'support@example.com' },
@@ -727,7 +730,7 @@ describe('Message Converter Integration Tests', () => {
         .filter((line) => line.toLowerCase().startsWith(`${name.toLowerCase()}:`))
         .map((line) => line.slice(line.indexOf(':') + 1).trim());
 
-    test('should let custom headers override the generated Message-ID', async () => {
+    it('should let custom headers override the generated Message-ID', async () => {
       const headers = new Headers({ 'Message-ID': '<123@example.com>' });
       const result = await convertMessage(createTestMessage({ headers }));
 
@@ -735,7 +738,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('@upyo.local'));
     });
 
-    test('should let custom headers override the generated Date', async () => {
+    it('should let custom headers override the generated Date', async () => {
       const date = 'Tue, 01 Sep 2026 10:00:00 +0000';
       const headers = new Headers({ Date: date });
       const result = await convertMessage(createTestMessage({ headers }));
@@ -743,7 +746,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'Date'), [date]);
     });
 
-    test('should match overridable headers case-insensitively', async () => {
+    it('should match overridable headers case-insensitively', async () => {
       const headers = new Headers({
         'mEsSaGe-Id': '<456@example.com>',
         dAtE: 'Wed, 02 Sep 2026 11:00:00 +0000',
@@ -754,7 +757,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'Date'), ['Wed, 02 Sep 2026 11:00:00 +0000']);
     });
 
-    test('should still generate defaults when neither is supplied', async () => {
+    it('should still generate defaults when neither is supplied', async () => {
       const headers = new Headers({ 'X-Mailer': 'Test Mailer' });
       const result = await convertMessage(createTestMessage({ headers }));
 
@@ -767,7 +770,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!Number.isNaN(new Date(dates[0]).getTime()));
     });
 
-    test('should not encode overriding values as RFC 2047 words', async () => {
+    it('should not encode overriding values as RFC 2047 words', async () => {
       const messageId = `<${'a'.repeat(80)}@example.com>`;
       const headers = new Headers({ 'Message-ID': messageId });
       const result = await convertMessage(createTestMessage({ headers }));
@@ -776,7 +779,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('=?UTF-8?B?'));
     });
 
-    test('should ignore custom headers owned by structured fields', async () => {
+    it('should ignore custom headers owned by structured fields', async () => {
       const headers = new Headers({
         From: 'spoofed@example.com',
         To: 'spoofed@example.net',
@@ -793,7 +796,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'Reply-To'), []);
     });
 
-    test('should ignore custom headers owned by the MIME structure', async () => {
+    it('should ignore custom headers owned by the MIME structure', async () => {
       const headers = new Headers({
         'MIME-Version': '0.9',
         'Content-Type': 'text/plain',
@@ -809,7 +812,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'Content-Transfer-Encoding'), ['7bit']);
     });
 
-    test('should keep the real Content-Type first in multipart messages', async () => {
+    it('should keep the real Content-Type first in multipart messages', async () => {
       const headers = new Headers({ 'Content-Type': 'text/plain' });
       const message = createTestMessage({
         headers,
@@ -836,14 +839,18 @@ describe('Message Converter Integration Tests', () => {
     });
 
     for (const name of ['Date', 'Message-ID']) {
-      test(`should reject CR or LF in an overriding ${name}`, async () => {
+      it(`should reject CR or LF in an overriding ${name}`, async () => {
         const headers = headersWith(name, '<x@example.com>\r\nBcc: victim@example.com');
 
-        await assert.rejects(() => convertMessage(createTestMessage({ headers })), TypeError);
+        await assert.rejects(() => convertMessage(createTestMessage({ headers })), {
+          name: 'MailerTypeError',
+          code: 'ALX_ERR_INVALID_MESSAGE',
+          message: `Header field ${name} must not contain a carriage return or line feed.`,
+        });
       });
     }
 
-    test('should not disclose Bcc recipients through a custom header', async () => {
+    it('should not disclose Bcc recipients through a custom header', async () => {
       const headers = new Headers({ Bcc: 'hidden@example.com' });
       const message = createTestMessage({
         headers,
@@ -860,7 +867,7 @@ describe('Message Converter Integration Tests', () => {
       { priority: 'high', expected: ['1', 'High'] },
       { priority: 'low', expected: ['5', 'Low'] },
     ]) {
-      test(`should keep ${priority} priority headers authoritative`, async () => {
+      it(`should keep ${priority} priority headers authoritative`, async () => {
         const headers = new Headers({
           'X-Priority': '3',
           'X-MSMail-Priority': 'Normal',
@@ -873,7 +880,7 @@ describe('Message Converter Integration Tests', () => {
       });
     }
 
-    test('should pass custom priority headers through at normal priority', async () => {
+    it('should pass custom priority headers through at normal priority', async () => {
       const headers = new Headers({
         'X-Priority': '3',
         'X-MSMail-Priority': 'Normal',
@@ -885,7 +892,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'X-MSMail-Priority'), ['Normal']);
     });
 
-    test('should still emit unrelated custom headers', async () => {
+    it('should still emit unrelated custom headers', async () => {
       const headers = new Headers({
         'Message-ID': '<789@example.com>',
         Subject: 'Overridden',
@@ -909,19 +916,19 @@ describe('Message Converter Integration Tests', () => {
       let current;
       for (const line of headerLines(raw)) {
         if (/^[ \t]/.test(line)) {
-          if (current != null) current += ` ${line.trim()}`;
+          if (current !== undefined && current !== null) current += ` ${line.trim()}`;
           continue;
         }
-        if (current != null) values.push(current);
+        if (current !== undefined && current !== null) values.push(current);
         current = line.toLowerCase().startsWith(`${name.toLowerCase()}:`)
           ? line.slice(line.indexOf(':') + 1).trim()
           : undefined;
       }
-      if (current != null) values.push(current);
+      if (current !== undefined && current !== null) values.push(current);
       return values;
     };
 
-    test('should prefer the typed Message-ID over a custom header', async () => {
+    it('should prefer the typed Message-ID over a custom header', async () => {
       const result = await convertMessage(
         createTestMessage({
           messageId: 'typed@example.com',
@@ -932,7 +939,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'Message-ID'), ['<typed@example.com>']);
     });
 
-    test('should prefer the typed date over a custom header', async () => {
+    it('should prefer the typed date over a custom header', async () => {
       const result = await convertMessage(
         createTestMessage({
           date: new Date('2026-09-01T10:00:00Z'),
@@ -943,7 +950,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'Date'), ['Tue, 01 Sep 2026 10:00:00 +0000']);
     });
 
-    test('should write the typed threading fields', async () => {
+    it('should write the typed threading fields', async () => {
       const result = await convertMessage(
         createTestMessage({
           inReplyTo: ['122@example.com'],
@@ -957,7 +964,7 @@ describe('Message Converter Integration Tests', () => {
       ]);
     });
 
-    test('should prefer the typed threading fields over custom headers', async () => {
+    it('should prefer the typed threading fields over custom headers', async () => {
       const result = await convertMessage(
         createTestMessage({
           inReplyTo: ['typed@example.com'],
@@ -973,7 +980,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'References'), ['<typed@example.com>']);
     });
 
-    test('should let an empty list suppress a custom header', async () => {
+    it('should let an empty list suppress a custom header', async () => {
       const result = await convertMessage(
         createTestMessage({
           inReplyTo: [],
@@ -989,7 +996,7 @@ describe('Message Converter Integration Tests', () => {
       assert.deepStrictEqual(occurrences(result.raw, 'References'), []);
     });
 
-    test('should let a custom threading header through when unset', async () => {
+    it('should let a custom threading header through when unset', async () => {
       const result = await convertMessage(
         createTestMessage({
           headers: new Headers({
@@ -1005,14 +1012,14 @@ describe('Message Converter Integration Tests', () => {
       ]);
     });
 
-    test('should omit the threading headers when nothing is supplied', async () => {
+    it('should omit the threading headers when nothing is supplied', async () => {
       const result = await convertMessage(createTestMessage());
 
       assert.deepStrictEqual(occurrences(result.raw, 'In-Reply-To'), []);
       assert.deepStrictEqual(occurrences(result.raw, 'References'), []);
     });
 
-    test('should fold a long references chain without losing entries', async () => {
+    it('should fold a long references chain without losing entries', async () => {
       const references = Array.from({ length: 40 }, (_, index) => `message-${index}@example.com`);
       const result = await convertMessage(createTestMessage({ references }));
 
@@ -1025,7 +1032,7 @@ describe('Message Converter Integration Tests', () => {
       ]);
     });
 
-    test('should keep a Unicode identifier verbatim and require SMTPUTF8', async () => {
+    it('should keep a Unicode identifier verbatim and require SMTPUTF8', async () => {
       const result = await convertMessage(
         createTestMessage({
           messageId: 'ünicode@example.com',
@@ -1039,7 +1046,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.requiresSmtpUtf8);
     });
 
-    test('should not require SMTPUTF8 for a suppressed Unicode header', async () => {
+    it('should not require SMTPUTF8 for a suppressed Unicode header', async () => {
       const result = await convertMessage(
         createTestMessage({
           references: [],
@@ -1050,25 +1057,26 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.requiresSmtpUtf8);
     });
 
-    test('should reject a message identifier a hand-built message carries', async () => {
+    it('should reject a message identifier a hand-built message carries', async () => {
       await assert.rejects(
         () => convertMessage(createTestMessage({ messageId: 'not an identifier' })),
-        { name: 'TypeError', message: /Invalid message ID/ },
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /Invalid message ID/ },
       );
       await assert.rejects(() => convertMessage(createTestMessage({ references: ['a@b>'] })), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid message ID/,
       });
     });
 
-    test('should reject a date a hand-built message carries', async () => {
+    it('should reject a date a hand-built message carries', async () => {
       await assert.rejects(
         () => convertMessage(createTestMessage({ date: new Date('nonsense') })),
-        { name: 'TypeError', message: /Invalid date/ },
+        { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /Invalid date/ },
       );
     });
 
-    test("should root a generated identifier in the sender's domain", async () => {
+    it("should root a generated identifier in the sender's domain", async () => {
       const result = await convertMessage(
         createTestMessage({
           sender: { address: 'john@sub.example.org' },
@@ -1078,7 +1086,7 @@ describe('Message Converter Integration Tests', () => {
       assert.match(occurrences(result.raw, 'Message-ID')[0], /^<[0-9a-f-]+@sub\.example\.org>$/);
     });
 
-    test('should read the domain past a quoted local part', async () => {
+    it('should read the domain past a quoted local part', async () => {
       // The at sign inside the quotes is not the separator.
       const result = await convertMessage(
         createTestMessage({
@@ -1089,7 +1097,7 @@ describe('Message Converter Integration Tests', () => {
       assert.match(occurrences(result.raw, 'Message-ID')[0], /^<[0-9a-f-]+@example\.com>$/);
     });
 
-    test('should still generate an identifier for an unusual sender domain', async () => {
+    it('should still generate an identifier for an unusual sender domain', async () => {
       // `parseAddress()` accepts the trailing dot of a fully qualified name,
       // which the identifier grammar does not; it must not fail the send.
       const trailingDot = await convertMessage(
@@ -1110,7 +1118,7 @@ describe('Message Converter Integration Tests', () => {
       );
     });
 
-    test('should write a year beyond four digits', async () => {
+    it('should write a year beyond four digits', async () => {
       const date = new Date(0);
       date.setUTCFullYear(10000, 0, 1);
       date.setUTCHours(0, 0, 0, 0);
@@ -1121,7 +1129,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Message ID Generation', () => {
-    test('should generate unique message IDs', async () => {
+    it('should generate unique message IDs', async () => {
       const message = createTestMessage();
 
       const result1 = await convertMessage(message);
@@ -1139,7 +1147,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(messageId2.endsWith('@example.com'));
     });
 
-    test('should generate valid date headers', async () => {
+    it('should generate valid date headers', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message);
 
@@ -1162,7 +1170,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Base64 Encoding', () => {
-    test('should properly encode binary attachments', async () => {
+    it('should properly encode binary attachments', async () => {
       // Create a test binary file (ZIP signature + some data)
       const binaryContent = new Uint8Array([
         0x50,
@@ -1209,7 +1217,7 @@ describe('Message Converter Integration Tests', () => {
       }
     });
 
-    test('should handle large attachments without stack overflow', async () => {
+    it('should handle large attachments without stack overflow', async () => {
       // Create a large attachment (500KB) to test the fixed encodeBase64 function
       const largeContent = new Uint8Array(500 * 1024); // 500KB
       // Fill with some pattern to make it realistic
@@ -1255,7 +1263,7 @@ describe('Message Converter Integration Tests', () => {
   });
 
   describe('Edge Cases', () => {
-    test('should handle empty content', async () => {
+    it('should handle empty content', async () => {
       const message = createTestMessage({
         content: { text: '' },
       });
@@ -1268,7 +1276,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('MIME-Version: 1.0'));
     });
 
-    test('should handle message with no To recipients', async () => {
+    it('should handle message with no To recipients', async () => {
       const message = createTestMessage({
         recipients: [], // No To recipients
         ccRecipients: [{ address: 'cc@example.com' }],
@@ -1285,7 +1293,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(result.raw.includes('To: '));
     });
 
-    test('should handle very long lines in content', async () => {
+    it('should handle very long lines in content', async () => {
       const longLine = 'A'.repeat(1000);
       const message = createTestMessage({
         content: { text: longLine },
@@ -1330,7 +1338,7 @@ describe('Message Converter Integration Tests', () => {
       return Buffer.from(payload.replace(/\r\n/g, ''), 'base64').toString('utf8');
     };
 
-    test('should add a text/calendar alternative beside a text body', async () => {
+    it('should add a text/calendar alternative beside a text body', async () => {
       const message = createTestMessage({
         content: { text: 'Lunch on Wednesday.' },
         calendar: { method: 'REQUEST', content: request },
@@ -1344,7 +1352,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(decodeCalendarPart(result.raw), request);
     });
 
-    test('should place the calendar after the other alternatives', async () => {
+    it('should place the calendar after the other alternatives', async () => {
       const message = createTestMessage({
         content: { text: 'Lunch on Wednesday.', html: '<p>Lunch</p>' },
         calendar: { method: 'REQUEST', content: request },
@@ -1360,7 +1368,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(html < calendar, 'text/html should precede text/calendar');
     });
 
-    test('should compose a calendar beside an HTML-only body', async () => {
+    it('should compose a calendar beside an HTML-only body', async () => {
       const message = createTestMessage({
         content: { html: '<p>Lunch</p>' },
         calendar: { method: 'REQUEST', content: request },
@@ -1374,7 +1382,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.raw.includes('Content-Type: text/plain'));
     });
 
-    test('should encode the calendar part as base64', async () => {
+    it('should encode the calendar part as base64', async () => {
       const message = createTestMessage({
         calendar: { method: 'REQUEST', content: request },
       });
@@ -1387,7 +1395,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(partHeaders.includes('Content-Transfer-Encoding: base64'));
     });
 
-    test('should carry the CANCEL method through to the parameter', async () => {
+    it('should carry the CANCEL method through to the parameter', async () => {
       const cancel = ics(
         'BEGIN:VCALENDAR',
         'METHOD:CANCEL',
@@ -1407,7 +1415,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(decodeCalendarPart(result.raw), cancel);
     });
 
-    test('should carry non-ASCII calendar content byte for byte', async () => {
+    it('should carry non-ASCII calendar content byte for byte', async () => {
       const unicode = ics(
         'BEGIN:VCALENDAR',
         'METHOD:REQUEST',
@@ -1428,7 +1436,7 @@ describe('Message Converter Integration Tests', () => {
       assert.ok(!result.requiresSmtpUtf8);
     });
 
-    test('should keep the calendar inside the alternative when attached files exist', async () => {
+    it('should keep the calendar inside the alternative when attached files exist', async () => {
       const message = createTestMessage({
         content: { text: 'Lunch on Wednesday.' },
         calendar: { method: 'REQUEST', content: request },
@@ -1454,7 +1462,7 @@ describe('Message Converter Integration Tests', () => {
       assert.equal(decodeCalendarPart(result.raw), request);
     });
 
-    test('should reject malformed calendar property syntax', async () => {
+    it('should reject malformed calendar property syntax', async () => {
       const message = createTestMessage({
         calendar: {
           method: 'REQUEST',
@@ -1464,7 +1472,7 @@ describe('Message Converter Integration Tests', () => {
       await assert.rejects(() => convertMessage(message), TypeError);
     });
 
-    test('should reject calendar content that never passed createMessage()', async () => {
+    it('should reject calendar content that never passed createMessage()', async () => {
       const message = createTestMessage({
         calendar: {
           method: 'REQUEST',
@@ -1473,11 +1481,12 @@ describe('Message Converter Integration Tests', () => {
       });
 
       await assert.rejects(() => convertMessage(message), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
       });
     });
 
-    test('should not fold a long calendar Content-Type', async () => {
+    it('should not fold a long calendar Content-Type', async () => {
       const message = createTestMessage({
         calendar: {
           method: 'DECLINECOUNTER',

@@ -17,6 +17,7 @@ const { EMAIL_JOB_NAME, EMAIL_JOB_VERSION } = require('./email-job.js');
 const { keyringOf, signJob } = require('./signing.js');
 const { isText } = require('./stored.js');
 const { strategyOfInput } = require('./strategies.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 const KINDS = new Set(['template', 'content']);
 // What the hash of a job leaves out: when it was enqueued, itself, and what
@@ -34,7 +35,7 @@ const DEFAULTS = Object.freeze({
 const checkDateField = (value, name) => {
   if (value === undefined) return undefined;
   if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
-    throw new TypeError(`${name} must be a Date.`);
+    throw new MailerTypeError(`${name} must be a Date.`, { code: 'ALX_ERR_INVALID_MESSAGE' });
   }
   return value;
 };
@@ -42,11 +43,13 @@ const checkDateField = (value, name) => {
 // What the job renders or sends: a template and its context, or content.
 const bodyOf = (input, strategy) => {
   if (input.kind === 'template') {
-    if (!isText(input.template, MAX_KEY_LENGTH)) throw new TypeError('template must be a name.');
+    if (!isText(input.template, MAX_KEY_LENGTH)) {
+      throw new MailerTypeError('template must be a name.', { code: 'ALX_ERR_INVALID_ARGUMENT' });
+    }
     const body = { kind: 'template', template: input.template };
     body.context = toJson(input.context ?? {}, 'context');
     if (typeof body.context !== 'object' || body.context === null || Array.isArray(body.context)) {
-      throw new TypeError('context must be an object.');
+      throw new MailerTypeError('context must be an object.', { code: 'ALX_ERR_INVALID_ARGUMENT' });
     }
     if (input.locale !== undefined) body.locale = checkKey(input.locale, 'locale');
     return body;
@@ -58,24 +61,23 @@ const correlationIdOf = (input, jobId) => {
   const given = checkKey(input.correlationId, 'correlationId');
   const inMetadata = input.metadata?.correlationId;
   if (given !== undefined && inMetadata !== undefined && given !== inMetadata) {
-    throw new TypeError('correlationId and metadata.correlationId differ.');
+    throw new MailerTypeError('correlationId and metadata.correlationId differ.', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   return given ?? inMetadata ?? jobId;
 };
 
-/**
- * Checks the secret the ids of jobs are derived under: 32 bytes at least.
- *
- * @throws {TypeError} If it is not one.
- * @internal
- */
+// Checks the secret the ids of jobs are derived under: 32 bytes at least.
 const checkIdSecret = (secret) => {
   if (secret === undefined) return;
   let bytes = 0;
   if (typeof secret === 'string') bytes = Buffer.byteLength(secret);
   else if (secret instanceof Uint8Array) bytes = secret.byteLength;
   if (bytes < MIN_ID_SECRET_BYTES) {
-    throw new TypeError(`idSecret must hold ${MIN_ID_SECRET_BYTES} bytes at least.`);
+    throw new MailerTypeError(`idSecret must hold ${MIN_ID_SECRET_BYTES} bytes at least.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
@@ -83,40 +85,34 @@ const resolveConfig = (options) => {
   const config = { ...DEFAULTS, ...options };
   for (const name of ['maxAttempts', 'maxJobBytes', 'maxInlineAttachmentBytes']) {
     if (!Number.isInteger(config[name]) || config[name] < 1) {
-      throw new TypeError(`${name} must be a positive integer.`);
+      throw new MailerTypeError(`${name} must be a positive integer.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
-  if (!isText(config.namespace, 128)) throw new TypeError('namespace must be a short string.');
+  if (!isText(config.namespace, 128)) {
+    throw new MailerTypeError('namespace must be a short string.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
   checkDefaultCountry(config.defaultCountry);
   config.keyring = keyringOf(config.signingKeys);
   checkIdSecret(config.idSecret);
   if (config.deriveId !== undefined && typeof config.deriveId !== 'function') {
-    throw new TypeError('deriveId must be a function.');
+    throw new MailerTypeError('deriveId must be a function.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return config;
 };
 
-/**
- * Makes the job of a message: its data, as JSON, and the request a queue
- * driver takes.
- *
- * @param input `{ kind: 'template', template, context, locale }` or
- * `{ kind: 'content', subject, content }`, with the fields of a message.
- * @param options `namespace` ('mail'), `generateId`, `now`, `maxAttempts`
- * (5), `maxJobBytes` (256 KiB), `maxInlineAttachmentBytes` (256 KiB);
- * `signingKeys`, whose first key signs the job (`kid`, `mac`); `idSecret`,
- * under which its id is derived from its key; `deriveId(kind, seed)`, which
- * makes its id, and the Message-ID and Content-IDs of a job under a key, of
- * the hash they derive from.
- * @returns `{ data, request }`.
- * @throws {TypeError} If a field is invalid, as `createMessage` finds it, or
- * a signing key or `idSecret`.
- * @throws {RangeError} If the job or its attachments are too large.
- */
+// Makes the job of a message: its data, as JSON, and the request a queue
+// driver takes.
 const prepareJob = (input, options = {}) => {
   const config = resolveConfig(options);
   if (typeof input !== 'object' || input === null || !KINDS.has(input.kind)) {
-    throw new TypeError("A job is { kind: 'template', template } or { kind: 'content', content }.");
+    throw new MailerTypeError(
+      "A job is { kind: 'template', template } or { kind: 'content', content }.",
+      { code: 'ALX_ERR_INVALID_MESSAGE' },
+    );
   }
   const strategy = strategyOfInput(input);
   const body = bodyOf(input, strategy);
@@ -133,7 +129,9 @@ const prepareJob = (input, options = {}) => {
   const expiresAt = checkDateField(input.expiresAt, 'expiresAt');
   const maxAttempts = input.maxAttempts ?? config.maxAttempts;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
-    throw new TypeError('maxAttempts must be a positive integer.');
+    throw new MailerTypeError('maxAttempts must be a positive integer.', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   // Under a key of the caller's, the identifiers the job makes derive from
   // it, so that the same message enqueued again is the same job; otherwise
@@ -155,7 +153,9 @@ const prepareJob = (input, options = {}) => {
   if (config.keyring !== undefined) signJob(data, config.keyring, UNHASHED);
   const bytes = Buffer.byteLength(JSON.stringify(data));
   if (bytes > config.maxJobBytes) {
-    throw new RangeError(`The job holds ${bytes} bytes, more than ${config.maxJobBytes}.`);
+    throw new MailerRangeError(`The job holds ${bytes} bytes, more than ${config.maxJobBytes}.`, {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   }
   const request = {
     id: jobId,

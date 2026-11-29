@@ -53,17 +53,14 @@ const messageOf = (json) =>
 const replyOption = (body) =>
   body.thread === undefined ? '' : '&messageReplyOption=REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD';
 
-/**
- * The clients of Google Chat: the webhook and the app.
- *
- * @internal
- */
+// The clients of Google Chat: the webhook and the app.
 const createGoogleChatClient = (config) => {
   const auth =
     config.serviceAccount === undefined
       ? undefined
       : createGoogleAuth({
           serviceAccount: config.serviceAccount,
+          logger: config.logger,
           scopes: SCOPES,
           fetch: (url, init) => (config.fetch ?? globalThis.fetch)(url, init),
           tokenUrl: config.tokenUrl,
@@ -101,7 +98,7 @@ const createGoogleChatClient = (config) => {
   return {
     ...app,
     spacesUrl: `${config.baseUrl}/v1/spaces?pageSize=1`,
-    /** Posts a message of the app to a space, under its request id. */
+    // Posts a message of the app to a space, under its request id.
     post: (space, requestId, body, options) =>
       app.request({
         url:
@@ -112,7 +109,7 @@ const createGoogleChatClient = (config) => {
         signal: options?.signal,
         onRetry: options?.onRetry,
       }),
-    /** Posts a message to the space of the webhook. */
+    // Posts a message to the space of the webhook.
     postWebhook: (body, options) => {
       const option = replyOption(body);
       return webhook.request({

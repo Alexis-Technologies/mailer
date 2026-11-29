@@ -5,8 +5,10 @@
 // what MJML found wrong, and could not render a static MJML at all.
 
 const { checkOptionalFunction } = require('../internal/options.js');
-const { warnLimited } = require('../internal/warn.js');
+const { warnProcess } = require('../internal/warn.js');
+const { createLog } = require('../internal/log.js');
 const { checkEngineExtensions, checkEngineOptions, checkModule } = require('./options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const RESERVED = new Set([
   'filePath',
@@ -26,18 +28,7 @@ const describeErrors = (errors) => {
   return text;
 };
 
-/**
- * Makes the MJML engine.
- *
- * @param options `mjml2html`, the module of `mjml`; `engine`, the engine of the
- * template MJML renders after; `options` of MJML, such as `validationLevel`
- * ('soft'); `includes` (false), to let `mj-include` read the files next to a
- * template on disk, which MJML reads itself; `onErrors(errors, template)`, for
- * what MJML finds under 'soft', a warning by default; `extensions`.
- * @returns The engine.
- * @throws {TypeError} If `mjml2html` is not a function or an option is
- * invalid.
- */
+// Makes the MJML engine.
 const createMjmlEngine = (options = {}) => {
   const mjml2html = checkModule(
     options.mjml2html,
@@ -46,12 +37,17 @@ const createMjmlEngine = (options = {}) => {
   );
   const inner = options.engine;
   if (inner !== undefined && typeof inner?.compile !== 'function') {
-    throw new TypeError('The engine of the MJML engine must be a template engine.');
+    throw new MailerTypeError('The engine of the MJML engine must be a template engine.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const given = checkEngineOptions(options.options, RESERVED, 'mjml');
   const includes = options.includes ?? false;
-  if (typeof includes !== 'boolean') throw new TypeError('includes must be a boolean.');
+  if (typeof includes !== 'boolean') {
+    throw new MailerTypeError('includes must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
+  }
   const onErrors = checkOptionalFunction(options.onErrors, 'onErrors');
+  const log = createLog(options.logger, { component: 'templates', engine: 'mjml' });
   const defaults = [];
   if (inner === undefined) defaults.push('.mjml');
   else for (const extension of inner.extensions) defaults.push(`.mjml${extension}`);
@@ -67,7 +63,8 @@ const createMjmlEngine = (options = {}) => {
     const errors = result?.errors;
     if (Array.isArray(errors) && errors.length > 0) {
       if (onErrors === undefined) {
-        warnLimited(
+        warnProcess(
+          log,
           'MAILER_TEMPLATE_MJML',
           `MJML found errors in ${context.name}: ${describeErrors(errors)}`,
         );
@@ -75,7 +72,9 @@ const createMjmlEngine = (options = {}) => {
         onErrors(errors, context.name);
       }
     }
-    if (typeof result?.html !== 'string') throw new TypeError('mjml2html gave no html.');
+    if (typeof result?.html !== 'string') {
+      throw new MailerTypeError('mjml2html gave no html.', { code: 'ALX_ERR_INVALID_CONFIG' });
+    }
     return result.html;
   };
 

@@ -9,6 +9,7 @@
 
 const { perIncludes } = require('./environment.js');
 const { checkEngineExtensions, checkModule } = require('./options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // The fields of a partial's token in Mustache 4: its name, and the
 // indentation of a standalone partial.
@@ -25,19 +26,14 @@ const checkTags = (tags) => {
     typeof tags[0] !== 'string' ||
     typeof tags[1] !== 'string'
   ) {
-    throw new TypeError('tags must be two strings, such as ["<%", "%>"].');
+    throw new MailerTypeError('tags must be two strings, such as ["<%", "%>"].', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return Object.freeze([...tags]);
 };
 
-/**
- * Makes the Mustache engine.
- *
- * @param options `mustache`, the module of `mustache`; `tags`; `extensions`
- * (`['.mustache']`).
- * @returns The engine.
- * @throws {TypeError} If `mustache` is not Mustache or an option is invalid.
- */
+// Makes the Mustache engine.
 const createMustacheEngine = (options = {}) => {
   const mustache = checkModule(
     options.mustache,

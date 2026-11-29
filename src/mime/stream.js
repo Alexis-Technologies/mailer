@@ -2,6 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { createHash } = require('node:crypto');
+const { MailerRangeError } = require('../core/errors.js');
 const { RawMessageValidationError } = require('../core/raw-message.js');
 const { Buffer } = require('node:buffer');
 const { base64, hasLineLongerThan, utf8 } = require('./bytes.js');
@@ -9,29 +10,20 @@ const { BodyHasher } = require('./dkim/body-hash.js');
 const { createLog, warnDegradation } = require('../internal/log.js');
 const { signWithBodyHash } = require('./dkim/sign.js');
 
-/**
- * A replayable attachment changed between DKIM body reads.
- */
-class MimeAttachmentReplayError extends RawMessageValidationError {
-  /** Creates a replay validation failure. */
-  constructor() {
-    super('Attachment content changed between DKIM body reads.', 'content');
-    this.name = 'MimeAttachmentReplayError';
-  }
-}
-
-/** Prepares signatures without speculative unsigned attachment reads. @internal */
+// Prepares signatures without speculative unsigned attachment reads. @internal
 const prepareMimeStream = async (plan, options = {}) => {
   const { knownSize, signal } = options;
   signal?.throwIfAborted();
   const progress = options.progress ?? (() => {});
   const checkSize = (size) => {
     if (!Number.isSafeInteger(size)) {
-      throw new RangeError('Message size exceeds the safe integer range.');
+      throw new MailerRangeError('Message size exceeds the safe integer range.', {
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+      });
     }
     options.checkSize?.(size);
   };
-  if (knownSize != null) checkSize(knownSize);
+  if (knownSize !== undefined) checkSize(knownSize);
   const signatures = plan.dkim?.signatures ?? [];
   if (signatures.length === 0) {
     return {
@@ -50,7 +42,9 @@ const prepareMimeStream = async (plan, options = {}) => {
   const headers = await signHeaders(plan, signatures, body.hashes, signal);
   signal?.throwIfAborted();
   if (hasLineLongerThan(headers, 998)) {
-    throw new RangeError('Signed MIME header exceeds the RFC 5322 line limit.');
+    throw new MailerRangeError('Signed MIME header exceeds the RFC 5322 line limit.', {
+      code: 'ALX_ERR_LIMIT_EXCEEDED',
+    });
   }
   const size = Buffer.byteLength(headers) + body.length;
   checkSize(size);
@@ -76,14 +70,9 @@ const prepareMimeStream = async (plan, options = {}) => {
 const canonicalizationOf = (signature) =>
   signature.canonicalization?.endsWith('/simple') ? 'simple' : 'relaxed';
 
-/**
- * Reads the body once, hashing it for each body canonicalization the
- * signatures use, and keeping its chunks when it is buffered or the digest a
- * streamed replay is checked against.
- *
- * @returns The `hashes` by canonicalization, the `length`, and the `chunks`
- * or the `digest`.
- */
+// Reads the body once, hashing it for each body canonicalization the
+// signatures use, and keeping its chunks when it is buffered or the digest a
+// streamed replay is checked against.
 const hashBody = async (plan, signatures, buffered, checkSize, signal, progress) => {
   const hashers = new Map();
   for (const signature of signatures) {
@@ -104,8 +93,8 @@ const hashBody = async (plan, signatures, buffered, checkSize, signal, progress)
     for (const hasher of hashers.values()) hasher.update(chunk);
   }
   const hashes = new Map();
-  for (const [mode, hasher] of hashers) hashes.set(mode, hasher.digest());
-  const digest = rawHash == null ? undefined : base64(rawHash.digest());
+  for (const entry of hashers) hashes.set(entry[0], entry[1].digest());
+  const digest = rawHash === undefined ? undefined : base64(rawHash.digest());
   return { hashes, length, chunks, digest };
 };
 
@@ -148,4 +137,13 @@ const replayBody = async function* (plan, body, signal, progress) {
   }
 };
 
-module.exports = { MimeAttachmentReplayError, prepareMimeStream };
+// A replayable attachment changed between DKIM body reads.
+class MimeAttachmentReplayError extends RawMessageValidationError {
+  // Creates a replay validation failure.
+  constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
+    super(message, { ...options, field: 'content' });
+    this.name = 'MimeAttachmentReplayError';
+  }
+}
+
+module.exports = { prepareMimeStream, MimeAttachmentReplayError };

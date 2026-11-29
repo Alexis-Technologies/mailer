@@ -27,7 +27,7 @@ const createBaseMessage = (overrides = {}) => {
 };
 
 describe('convertMessage', { concurrency: false }, () => {
-  it('converts a basic text message', async () => {
+  it('should convert a basic text message', async () => {
     const result = await convertMessage(createBaseMessage(), baseConfig);
 
     assert.deepEqual(result.from, { address: 'sender@example.com' });
@@ -37,7 +37,7 @@ describe('convertMessage', { concurrency: false }, () => {
     assert.equal(result.html, undefined);
   });
 
-  it('converts addresses with display names', async () => {
+  it('should convert addresses with display names', async () => {
     const result = await convertMessage(
       createBaseMessage({
         sender: { address: 'sender@example.com', name: 'Sender Name' },
@@ -61,7 +61,7 @@ describe('convertMessage', { concurrency: false }, () => {
     });
   });
 
-  it('uses arrays for multiple recipients', async () => {
+  it('should use arrays for multiple recipients', async () => {
     const result = await convertMessage(
       createBaseMessage({
         recipients: [{ address: 'one@example.com' }, { address: 'two@example.com', name: 'Two' }],
@@ -75,7 +75,7 @@ describe('convertMessage', { concurrency: false }, () => {
     ]);
   });
 
-  it('converts HTML content with text alternative', async () => {
+  it('should convert HTML content with text alternative', async () => {
     const result = await convertMessage(
       createBaseMessage({
         content: { html: '<h1>Hello</h1>', text: 'Hello' },
@@ -87,7 +87,7 @@ describe('convertMessage', { concurrency: false }, () => {
     assert.equal(result.plain, 'Hello');
   });
 
-  it('handles CC, BCC, and reply-to recipients', async () => {
+  it('should handle CC, BCC, and reply-to recipients', async () => {
     const result = await convertMessage(
       createBaseMessage({
         ccRecipients: [{ address: 'cc@example.com' }],
@@ -105,7 +105,7 @@ describe('convertMessage', { concurrency: false }, () => {
     assert.deepEqual(result.reply_to, { address: 'reply@example.com' });
   });
 
-  it('applies Maileroo defaults from config', async () => {
+  it('should apply Maileroo defaults from config', async () => {
     const config = createMailerooConfig({
       apiKey: 'test-key',
       tracking: false,
@@ -124,7 +124,7 @@ describe('convertMessage', { concurrency: false }, () => {
     });
   });
 
-  it('adds message tags as generated Maileroo tag keys', async () => {
+  it('should add message tags as generated Maileroo tag keys', async () => {
     const config = createMailerooConfig({
       apiKey: 'test-key',
       tags: { campaign: 'default' },
@@ -139,7 +139,7 @@ describe('convertMessage', { concurrency: false }, () => {
     });
   });
 
-  it('uses idempotency keys as stable Maileroo references', async () => {
+  it('should use idempotency keys as stable Maileroo references', async () => {
     const first = await convertMessage(
       createBaseMessage({ idempotencyKey: 'welcome-message-1' }),
       baseConfig,
@@ -153,13 +153,13 @@ describe('convertMessage', { concurrency: false }, () => {
     assert.equal(first.reference_id, second.reference_id);
   });
 
-  it('generates Maileroo references when idempotency keys are missing', async () => {
+  it('should generate Maileroo references when idempotency keys are missing', async () => {
     const result = await convertMessage(createBaseMessage(), baseConfig);
 
     assert.match(result.reference_id ?? '', /^[0-9a-f]{24}$/);
   });
 
-  it('converts priority and custom headers', async () => {
+  it('should convert priority and custom headers', async () => {
     const headers = new Headers();
     headers.set('X-Custom-Header', 'custom-value');
     headers.set('Subject', 'ignored');
@@ -178,7 +178,7 @@ describe('convertMessage', { concurrency: false }, () => {
     });
   });
 
-  it('converts attachments to base64 with inline content IDs', async () => {
+  it('should convert attachments to base64 with inline content IDs', async () => {
     const result = await convertMessage(
       createBaseMessage({
         attachments: [
@@ -217,7 +217,7 @@ describe('convertMessage', { concurrency: false }, () => {
     ]);
   });
 
-  it('uses the filename for inline attachments without content IDs', async () => {
+  it('should use the filename for inline attachments without content IDs', async () => {
     const result = await convertMessage(
       createBaseMessage({
         attachments: [
@@ -236,7 +236,7 @@ describe('convertMessage', { concurrency: false }, () => {
     assert.equal(result.attachments?.[0]?.file_name, 'logo.png');
   });
 
-  it('propagates aborts while converting attachments', async () => {
+  it('should propagate aborts while converting attachments', async () => {
     const controller = new AbortController();
     const reason = new Error('Stop converting Maileroo message.');
     const content = new Promise(() => {});
@@ -269,7 +269,7 @@ describe('convertMessage', { concurrency: false }, () => {
     );
   });
 
-  it('does not attach abort listeners for immediate attachment content', async () => {
+  it('should not attach abort listeners for immediate attachment content', async () => {
     const controller = new AbortController();
     const addEventListener = controller.signal.addEventListener.bind(controller.signal);
     let abortListeners = 0;
@@ -321,7 +321,7 @@ describe('convertMessage() reply threading', () => {
     content: { text: 'Thanks for getting in touch.' },
   };
 
-  it('writes the typed threading fields', async () => {
+  it('should write the typed threading fields', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: '122@example.com',
@@ -333,7 +333,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), ['<120@example.com> <121@example.com>']);
   });
 
-  it('prefers a typed field over a custom header', async () => {
+  it('should prefer a typed field over a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: ['typed@example.com'],
@@ -344,7 +344,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'In-Reply-To'), ['<typed@example.com>']);
   });
 
-  it('lets an empty list suppress a custom header', async () => {
+  it('should let an empty list suppress a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: [],
@@ -360,7 +360,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), []);
   });
 
-  it('lets a custom header through when the field is unset', async () => {
+  it('should let a custom header through when the field is unset', async () => {
     const message = createMessage({
       ...base,
       headers: { 'In-Reply-To': '<custom@example.com>' },
@@ -436,7 +436,7 @@ describe('convertMessage() calendar', () => {
           }),
           baseConfig,
         ),
-      { name: 'TypeError' },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   });
 });

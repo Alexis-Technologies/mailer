@@ -1,11 +1,17 @@
 import { expectAssignable, expectError, expectType } from 'tsd';
 import {
+  DIAGNOSTICS_CHANNELS,
+  type HttpRequestDiagnostic,
+  type QueueJobDiagnostic,
+  type WebhookDiagnostic,
   createFailedReceipt,
   createMessage,
   createReceiptError,
   generateMessageId,
   isRawTransport,
   isVerifiableTransport,
+  MailerRangeError,
+  MailerTypeError,
   parseAddress,
   RawMessageValidationError,
   type Address,
@@ -25,6 +31,7 @@ import {
   type DeliveryEvent,
   type DeliveryUnknownReason,
   type DeliveryEventType,
+  type ErrorCode,
   type ReceiptError,
   type ReceiptErrorCategory,
   type RetryEvent,
@@ -250,7 +257,21 @@ declare const router: Transport<'router', AnyMessage>;
 expectType<Promise<Receipt<'router'>>>(router.send(sms));
 expectType<Promise<Receipt<'router'>>>(router.send(message));
 
-expectAssignable<TypeError>(new RawMessageValidationError('Bad line.', 'content', 12, 2));
+expectAssignable<TypeError>(
+  new RawMessageValidationError('Bad line.', { field: 'content', byteOffset: 12, lineNumber: 2 }),
+);
+expectError(new RawMessageValidationError('Bad line.', 'content', 12, 2));
+
+// The errors of refused input keep the built-in they replace, with a code of
+// the union.
+const configError = new MailerTypeError('retries must be a number.', {
+  code: 'ALX_ERR_INVALID_CONFIG',
+});
+expectAssignable<TypeError>(configError);
+expectType<ErrorCode>(configError.code);
+expectAssignable<RangeError>(new MailerRangeError('Too long.', { code: 'ALX_ERR_LIMIT_EXCEEDED' }));
+expectAssignable<ErrorCode>('ALX_ERR_NOT_ALLOWED');
+expectError(new MailerTypeError('Not ours.', { code: 'ERR_INVALID_ARG_TYPE' }));
 
 // onRetry hears each retry of a transport and of the decorators around it.
 declare const retried: Transport;
@@ -325,3 +346,14 @@ declare const reliabilitySource: RootQueueSource;
 expectType<string>(reliabilityDriver.id);
 expectType<string>(reliabilitySource.id);
 void [reliabilityState, reliabilityOutcome, reliabilitySink, reliabilityJson];
+
+// The channels of node:diagnostics_channel and their messages.
+expectType<'alexify:mailer:http.request'>(DIAGNOSTICS_CHANNELS.httpRequest);
+expectType<'alexify:mailer:queue.job'>(DIAGNOSTICS_CHANNELS.queueJob);
+expectType<'alexify:mailer:webhook'>(DIAGNOSTICS_CHANNELS.webhook);
+declare const requestDiagnostic: HttpRequestDiagnostic;
+expectType<'answered' | 'timeout' | 'failed'>(requestDiagnostic.outcome);
+declare const jobDiagnostic: QueueJobDiagnostic;
+expectType<'ack' | 'retry' | 'fail' | 'release'>(jobDiagnostic.outcome);
+declare const webhookDiagnostic: WebhookDiagnostic;
+expectType<'taken' | 'refused' | 'error'>(webhookDiagnostic.status);

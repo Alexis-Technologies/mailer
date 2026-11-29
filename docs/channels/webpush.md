@@ -68,9 +68,10 @@ A subscription comes from a browser and may name any host. A push goes only to
 an `https:` endpoint whose host resolves to public addresses: a subscription of
 `https://127.0.0.1/`, of a private network or of the metadata of a cloud is
 refused as `invalid-recipient`, nothing sent. `allowEndpoint(url)` replaces the
-check, such as for a push service of your own network. A name that answers the
-request otherwise than it answered the check (DNS rebinding) is caught only by a
-`fetch` that checks the address it connects to.
+check, such as for a push service of your own network. Without a `fetch` of
+yours the push goes over `node:https` on a socket of its own whose lookup makes
+the check, so a name that answers otherwise the second time (DNS rebinding) is
+refused too; with one, the endpoint is checked before the request.
 
 ## Receipts
 

@@ -10,6 +10,7 @@
 
 const { formatPhrase } = require('./address.js');
 const { isDotAtomText } = require('./text.js');
+const { MailerTypeError } = require('./errors.js');
 
 // The fields of RFC 2369 a list may carry URLs in, by the key that names them.
 const URL_FIELDS = new Map([
@@ -26,7 +27,7 @@ const SCHEME = /^[a-z][a-z\d+.-]*:/i;
 const BARE_ADDRESS = /^[^@]+@[^@]+$/;
 
 const throwTypeError = (message) => {
-  throw new TypeError(message);
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
 };
 
 // Printable ASCII only: a value beyond it would make the MIME writer encode
@@ -54,11 +55,10 @@ const hasUrlBreak = (text) => {
 const listUrlOf = (field, text) => {
   const invalid = () => throwTypeError(`Invalid ${field} URL: ${JSON.stringify(text)}`);
   if (typeof text !== 'string' || text === '' || hasUrlBreak(text)) invalid();
-  let candidate;
-  if (SCHEME.test(text)) candidate = text;
-  else if (BARE_ADDRESS.test(text)) candidate = `mailto:${text}`;
-  else invalid();
-  let url;
+  const hasScheme = SCHEME.test(text);
+  if (!hasScheme && !BARE_ADDRESS.test(text)) invalid();
+  const candidate = hasScheme ? text : `mailto:${text}`;
+  let url = null;
   try {
     url = new URL(candidate);
   } catch {
@@ -88,7 +88,9 @@ const formatEntries = (field, entries) => {
     const href = listUrlOf(field, isObject ? entry.url : entry);
     if (href.startsWith('https:')) hasHttps = true;
     const comment =
-      isObject && entry.comment != null ? ` (${formatComment(field, entry.comment)})` : '';
+      isObject && entry.comment !== undefined && entry.comment !== null
+        ? ` (${formatComment(field, entry.comment)})`
+        : '';
     text += `${i === 0 ? '' : ', '}<${href}>${comment}`;
   }
   return { text, hasHttps };
@@ -102,36 +104,27 @@ const formatListId = (entry) => {
     typeof id === 'string' && isPrintableAscii(id) && isDotAtomText(id) && id.includes('.');
   if (!isId) throwTypeError(`Invalid list ID: ${JSON.stringify(id)}`);
   const name = isObject ? entry.name : undefined;
-  if (name == null) return `<${id}>`;
+  if (name === undefined || name === null) return `<${id}>`;
   if (typeof name !== 'string' || name === '' || !isPrintableAscii(name)) {
     throwTypeError(`A list name must be printable ASCII: ${JSON.stringify(name)}`);
   }
   return `${formatPhrase(name)} <${id}>`;
 };
 
-/**
- * Turns the `list` of a message into its header fields: `List-Id`, the URL
- * fields of RFC 2369 and, with `oneClick`, `List-Unsubscribe-Post` (RFC 8058).
- *
- * @param list The list fields, or `null`/`undefined` for none.
- * @returns The fields, `{ name, value }` each, in the order of the keys.
- * @throws {TypeError} If a key is unknown, a URL is not an http, https or
- * mailto URL, a comment or name is not printable ASCII, the list ID is not a
- * dot-atom with a namespace, or `oneClick` comes without an https URL to
- * unsubscribe.
- * @internal
- */
+// Turns the `list` of a message into its header fields: `List-Id`, the URL
+// fields of RFC 2369 and, with `oneClick`, `List-Unsubscribe-Post` (RFC 8058).
 const listFieldsOf = (list) => {
   const fields = [];
-  if (list == null) return fields;
+  if (list === undefined || list === null) return fields;
   if (typeof list !== 'object' || Array.isArray(list)) {
     throwTypeError('The list fields must be an object.');
   }
   let canUnsubscribeByPost = false;
-  for (const key in list) {
-    if (!Object.hasOwn(list, key)) continue;
+  const keys = Object.keys(list);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const entry = list[key];
-    if (entry == null || key === 'oneClick') continue;
+    if (entry === undefined || entry === null || key === 'oneClick') continue;
     if (key === 'id') {
       fields.push({ name: 'List-Id', value: formatListId(entry) });
       continue;
@@ -144,7 +137,7 @@ const listFieldsOf = (list) => {
     fields.push({ name, value: formatted.text });
   }
   const { oneClick } = list;
-  if (oneClick != null && typeof oneClick !== 'boolean') {
+  if (oneClick !== undefined && oneClick !== null && typeof oneClick !== 'boolean') {
     throwTypeError('list.oneClick must be a boolean.');
   }
   if (oneClick === true) {
@@ -156,16 +149,7 @@ const listFieldsOf = (list) => {
   return fields;
 };
 
-/**
- * Adds the list fields of a message to its headers.
- *
- * @param headers The headers given with the message.
- * @param list The list fields.
- * @returns The same headers.
- * @throws {TypeError} If a list field is invalid, or the headers already carry
- * one of the fields the list sets.
- * @internal
- */
+// Adds the list fields of a message to its headers.
 const addListHeaders = (headers, list) => {
   const fields = listFieldsOf(list);
   for (let i = 0; i < fields.length; i++) {
@@ -178,4 +162,4 @@ const addListHeaders = (headers, list) => {
   return headers;
 };
 
-module.exports = { addListHeaders, listFieldsOf };
+module.exports = { listFieldsOf, addListHeaders };

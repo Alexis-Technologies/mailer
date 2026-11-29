@@ -23,32 +23,18 @@ const RANKS = new Map([
 
 const FINAL = new Set(['delivered', 'bounced', 'complained', 'failed', 'read', 'expired']);
 
-/**
- * The place of a state in the order of states: of two events at one time and
- * attempt, the one further along came later.
- *
- * @internal
- */
+// The place of a state in the order of states: of two events at one time and
+// attempt, the one further along came later.
 const rankOf = (state) => RANKS.get(state) ?? -1;
 
-/**
- * Whether no later state follows but a read or a complaint: `delivered`,
- * `read`, `bounced`, `complained`, `failed` and `expired`.
- *
- * @param state A state of a message.
- * @returns `true` for a final state.
- */
+// Whether no later state follows but a read or a complaint: `delivered`,
+// `read`, `bounced`, `complained`, `failed` and `expired`.
 const isFinalState = (state) => FINAL.has(state);
 
-/**
- * The state of a message from its events: the furthest one, the later of two
- * as far.
- *
- * @param events The audit events of one message.
- * @returns The state, or `undefined` for none.
- */
+// The state of a message from its events: the furthest one, the later of two
+// as far.
 const stateOf = (events) => {
-  let state;
+  let state = undefined;
   let rank = -1;
   for (const event of events) {
     const at = RANKS.get(event.state);
@@ -60,4 +46,4 @@ const stateOf = (events) => {
   return state;
 };
 
-module.exports = { isFinalState, rankOf, stateOf };
+module.exports = { rankOf, isFinalState, stateOf };

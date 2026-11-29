@@ -14,22 +14,13 @@ const { createMailerSendClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 
-/**
- * A transport over the email API of MailerSend.
- */
+// A transport over the email API of MailerSend.
 class MailerSendTransport extends ProviderTransport {
   constructor(config) {
     super('mailersend', config, createMailerSendConfig, createMailerSendClient);
   }
 
-  /**
-   * Sends one message with `/v1/email`.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the `X-Message-Id` of the answer.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `/v1/email`.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'mailersend',
@@ -44,13 +35,8 @@ class MailerSendTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Verifies the API token by reading the domains of the account
-   * (`GET /v1/domains`); a token without that scope is verified too.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If MailerSend refuses the token or cannot be reached.
-   */
+  // Verifies the API token by reading the domains of the account
+  // (`GET /v1/domains`); a token without that scope is verified too.
   verify(options) {
     // A token without the access of domains is refused it with a 403.
     return verifyByGet(this, 'MailerSend', `${this.config.baseUrl}/v1/domains`, options, {

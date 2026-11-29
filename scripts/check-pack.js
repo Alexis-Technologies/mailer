@@ -36,8 +36,12 @@ const packProblems = (files, manifest) => {
   return problems;
 };
 
+// `pnpm pack` runs `prepare` (the link of the skills), whose output would come
+// before the JSON on stdout.
+const PACK = ['pack', '--dry-run', '--json', '--config.ignore-scripts=true'];
+
 const packedFiles = () => {
-  const output = execFileSync('pnpm', ['pack', '--dry-run', '--json'], {
+  const output = execFileSync('pnpm', PACK, {
     cwd: ROOT,
     encoding: 'utf8',
     shell: process.platform === 'win32',

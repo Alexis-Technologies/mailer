@@ -6,6 +6,7 @@
 // it.
 
 const { createFailedReceipt } = require('../../core/receipt.js');
+const { MailerTypeError } = require('../../core/errors.js');
 const { ProviderApiError, providerFailure } = require('../api-client.js');
 const { deliveryUnknownReasonOf, isDeliveryUnknown } = require('../delivery-unknown.js');
 
@@ -22,30 +23,13 @@ const withoutDetails = (errors) => {
       kept.push(receiptError);
       continue;
     }
-    const copy = { ...receiptError };
-    delete copy.providerDetails;
+    const { providerDetails, ...copy } = receiptError;
     kept.push(copy);
   }
   return kept;
 };
 
-/**
- * The refusal of a converter of a message the provider's API would refuse
- * whatever transport sent it: a TypeError that only a converter throws.
- *
- * @internal
- */
-class InvalidMessageError extends TypeError {}
-
-/**
- * The receipt of a failure of a transport of a channel.
- *
- * @param provider The provider's id.
- * @param channel The channel of the transport.
- * @param error What was thrown.
- * @returns A failed receipt with its channel.
- * @internal
- */
+// The receipt of a failure of a transport of a channel.
 const channelFailure = (provider, channel, error) => {
   if (error instanceof InvalidMessageError) {
     return createFailedReceipt(error.message, {
@@ -77,17 +61,8 @@ const channelFailure = (provider, channel, error) => {
     : { ...receipt, channel };
 };
 
-/**
- * The receipt of an answer that took the message and named no id of it: of
- * unknown delivery, as the provider took it.
- *
- * @param text What the provider left out, such as "Telegram answered without
- * the id of the message.".
- * @param provider The provider's id.
- * @param channel The channel of the message.
- * @returns The failed receipt.
- * @internal
- */
+// The receipt of an answer that took the message and named no id of it: of
+// unknown delivery, as the provider took it.
 const noIdReceipt = (text, provider, channel) =>
   createFailedReceipt(text, {
     provider,
@@ -97,4 +72,13 @@ const noIdReceipt = (text, provider, channel) =>
     deliveryUnknownReason: 'no-id',
   });
 
-module.exports = { InvalidMessageError, channelFailure, noIdReceipt };
+// The refusal of a converter of a message the provider's API would refuse
+// whatever transport sent it: a TypeError that only a converter throws, its
+// code `ALX_ERR_INVALID_MESSAGE`.
+class InvalidMessageError extends MailerTypeError {
+  constructor(message, options = {}) {
+    super(message, { ...options, code: 'ALX_ERR_INVALID_MESSAGE' });
+  }
+}
+
+module.exports = { channelFailure, noIdReceipt, InvalidMessageError };

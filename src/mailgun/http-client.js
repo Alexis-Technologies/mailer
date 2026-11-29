@@ -13,33 +13,9 @@ const {
   truncateErrorText,
 } = require('../internal/api-client.js');
 
-/**
- * Error thrown when a Mailgun API request fails.
- */
-class MailgunApiError extends ProviderApiError {
-  /**
-   * Creates a Mailgun API error.
-   *
-   * @param message Error message.
-   * @param statusCode HTTP status code returned by Mailgun.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
-   * @param options The cause of the error, such as the failure of `fetch`.
-   */
-  constructor(message, statusCode, retryAfterMilliseconds, attempts, options) {
-    super('mailgun', message, {
-      statusCode,
-      retryAfterMilliseconds,
-      attempts,
-      cause: options?.cause,
-    });
-    this.name = 'MailgunApiError';
-  }
-}
-
 const rejectionOf = (response, read, attempt) => {
   const text = read ?? '';
-  let errorMessage;
+  let errorMessage = '';
   try {
     // Try to parse the error message from the JSON body
     errorMessage = JSON.parse(text)?.message;
@@ -53,12 +29,11 @@ const rejectionOf = (response, read, attempt) => {
   // 3. If the raw `text` is also empty, fall back to the HTTP status.
   // Using `||` is intentional here to treat empty strings as falsy
   // and ensure a non-empty error message for the tests.
-  return new MailgunApiError(
-    errorMessage || truncateErrorText(text) || `HTTP ${response.status}`,
-    response.status,
-    parseRetryAfter(response.headers.get('Retry-After')),
-    attempt + 1,
-  );
+  return new MailgunApiError(errorMessage || truncateErrorText(text) || `HTTP ${response.status}`, {
+    statusCode: response.status,
+    retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+    attempts: attempt + 1,
+  });
 };
 
 // This handles cases where the request was successful (e.g., 2xx status)
@@ -68,9 +43,16 @@ const invalidJson = (error) =>
     cause: error,
   });
 
-/**
- * HTTP client wrapper for Mailgun API requests.
- */
+// Error thrown when a Mailgun API request fails.
+class MailgunApiError extends ProviderApiError {
+  // Creates a Mailgun API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'mailgun' });
+    this.name = 'MailgunApiError';
+  }
+}
+
+// HTTP client wrapper for Mailgun API requests.
 class MailgunHttpClient {
   config;
   #request;
@@ -90,35 +72,19 @@ class MailgunHttpClient {
       finalError: (error, attempts) =>
         error instanceof MailgunApiError
           ? error
-          : new MailgunApiError(error.message, undefined, undefined, attempts, { cause: error }),
+          : new MailgunApiError(error.message, { attempts, cause: error }),
     });
     this.log = client.log;
     this.fetchWithAuth = client.fetchWithAuth;
     this.#request = client.request;
   }
 
-  /**
-   * Sends a message via Mailgun API.
-   *
-   * @param formData The form data to send to Mailgun.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Mailgun response.
-   * @throws {MailgunApiError} If Mailgun returns an error response or all
-   *                           retry attempts are exhausted.
-   */
+  // Sends a message via Mailgun API.
   sendMessage(formData, signal, onRetry) {
     return this.#send('messages', formData, signal, onRetry);
   }
 
-  /**
-   * Sends serialized MIME to the `messages.mime` endpoint.
-   *
-   * @param formData The `to` fields and the `message` file.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Mailgun response.
-   */
+  // Sends serialized MIME to the `messages.mime` endpoint.
   sendMime(formData, signal, onRetry) {
     return this.#send('messages.mime', formData, signal, onRetry);
   }
@@ -135,4 +101,4 @@ class MailgunHttpClient {
   }
 }
 
-module.exports = { MailgunHttpClient, MailgunApiError };
+module.exports = { MailgunApiError, MailgunHttpClient };

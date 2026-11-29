@@ -30,22 +30,13 @@ const failureOf = (error) => {
   return channelFailure(PROVIDER, 'rcs', error);
 };
 
-/**
- * A transport of RCS over the RCS Business Messaging API of Google.
- */
+// A transport of RCS over the RCS Business Messaging API of Google.
 class RbmTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createRbmConfig, createRbmClient);
   }
 
-  /**
-   * Sends one message of RCS from the agent.
-   *
-   * @param message A message of RCS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the messageId its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message of RCS from the agent.
   send(message, options) {
     // A UUID, which the API asks of a messageId: of the key, or of an id the
     // generator of the transport gives, whatever its shape.
@@ -69,13 +60,8 @@ class RbmTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the service account by asking for its token, which Google makes
-   * only for a key it takes; the agent can be checked only by a message.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Google refuses the account.
-   */
+  // Checks the service account by asking for its token, which Google makes
+  // only for a key it takes; the agent can be checked only by a message.
   async verify(options) {
     options?.signal?.throwIfAborted();
     await this.httpClient.token(options?.signal);

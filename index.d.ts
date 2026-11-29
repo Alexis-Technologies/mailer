@@ -178,7 +178,7 @@ export declare function isAttachment(attachment: unknown): attachment is Attachm
  * @param content Replayable content to read.
  * @param signal Optional cancellation signal.
  * @returns An iterable of byte chunks, valid until the next read.
- * @throws {TypeError} If a source or yielded chunk is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a source or yielded chunk is invalid.
  * @throws {Error} If reading fails or cancellation is requested.
  */
 export declare function iterateAttachmentContent(
@@ -191,8 +191,9 @@ export declare function iterateAttachmentContent(
  * @param content Replayable content to collect.
  * @param signal Optional cancellation signal.
  * @returns The complete attachment bytes.
- * @throws {TypeError} If a source or yielded chunk is invalid.
- * @throws {RangeError} If the attachment cannot fit in a byte array.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a source or yielded chunk is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if the attachment cannot fit in a byte
+ *   array.
  * @throws {Error} If reading fails or cancellation is requested.
  */
 export declare function readAttachmentContent(
@@ -308,8 +309,8 @@ export declare function parseCalendarMethod(content: string): CalendarMethod | u
  *
  * @param calendar The payload to check.
  * @returns The payload with CRLF line endings and a resolved method.
- * @throws {TypeError} If the content is not a single well-formed calendar
- * object with valid content line syntax, if it does not declare exactly one
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the content is not a single
+ * well-formed calendar object with valid content line syntax, if it does not declare exactly one
  * supported method, or if it declares a method other than the one asserted.
  */
 export declare function resolveCalendarContent(calendar: CalendarConstructor): CalendarContent;
@@ -327,7 +328,7 @@ export declare function resolveCalendarContent(calendar: CalendarConstructor): C
  *
  * @param calendar The payload to carry.
  * @returns An attachment holding the calendar object.
- * @throws {TypeError} If the payload is not valid; see
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the payload is not valid; see
  * {@link resolveCalendarContent}.
  */
 export declare function createCalendarAttachment(calendar: CalendarConstructor): Attachment;
@@ -792,8 +793,8 @@ export interface ListFields {
  *                a `File` attachment instead of a UUID.
  * @returns A new {@link Message} object with all properties normalized and
  *          validated.
- * @throws {TypeError} When any email address string cannot be parsed, when an
- *                     address or attachment carries a carriage return or line
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` when any email address string cannot
+ *                     be parsed, when an address or attachment carries a carriage return or line
  *                     feed that could forge header fields, when an attachment
  *                     object is invalid, when a message identifier is not
  *                     valid, when the date is not one RFC 5322 can express, or
@@ -1054,8 +1055,8 @@ export type MessageOf<C extends Channel> = Extract<AnyMessage, { readonly channe
  * @param domain The domain the identifier is rooted in.
  * @param options `generateId`, which makes the left half instead of a UUID.
  * @returns A bare message identifier, without angle brackets.
- * @throws {TypeError} If the domain is not a valid identifier right-hand side,
- *                     or `generateId` returns no dot-atom-text.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the domain is not a valid identifier
+ *                     right-hand side, or `generateId` returns no dot-atom-text.
  */
 export declare function generateMessageId(domain: string, options?: IdOptions): string;
 
@@ -1114,10 +1115,12 @@ export interface TransportDependencies extends IdOptions {
    * SMTP protocol, `warn` for a degradation).  The failures of messages are
    * in their receipts and are not logged again.  Without a logger the
    * transport writes nothing, except a warning through `console.warn` when it
-   * sends mail without TLS or without the DKIM signature it was asked for.
+   * sends mail without TLS or without the DKIM signature it was asked for, and
+   * a process warning when a token it holds (APNs, FCM, RBM, Google Chat,
+   * Teams) could not be made anew; `false` writes nothing, not even those.
    * Credentials and addresses are never logged.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
   /**
    * The `fetch` of the requests, such as one bound to an undici `Agent` with
    * keep-alive and connection limits, a `ProxyAgent` or mTLS:
@@ -1178,7 +1181,7 @@ export declare function parseMessageId(value: string): string | undefined;
  *
  * @param id The bare identifier to format.
  * @returns The identifier enclosed in angle brackets.
- * @throws {TypeError} If the value is not a valid bare identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value is not a valid bare identifier.
  */
 export declare function formatMessageId(id: string): string;
 /**
@@ -1208,7 +1211,8 @@ export declare function formatMessageId(id: string): string;
  *
  * @param message The message being converted.
  * @returns The header fields the message owns, keyed by canonical name.
- * @throws {TypeError} If the message carries an invalid identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an invalid
+ *   identifier.
  */
 export declare function resolveThreadingHeaders(
   message: Message,
@@ -1589,9 +1593,12 @@ export interface TransportOptions {
    * Called before a request is sent again after a failure: by an HTTP
    * provider that retries its own requests (`retries`), and by the `./retry`
    * decorator.  The decorators pass it on to the transport they wrap, so one
-   * callback hears the retries of every level.  An error it throws rejects
-   * the send.  The JMAP transport calls it for the reads it retries, such as
-   * its discovery; it never sends a submission again.
+   * callback hears the retries of every level.  It watches and decides
+   * nothing: what it throws, or the rejection of a promise it returns, is
+   * told (`MAILER_RETRY_LISTENER_FAILED`, to the transport's logger or as a
+   * process warning) and the retry goes on.  The JMAP transport calls it for
+   * the reads it retries, such as its discovery; it never sends a submission
+   * again.
    */
   readonly onRetry?: (event: RetryEvent) => void;
 }
@@ -1979,8 +1986,12 @@ export interface QueueSource {
   pause?(until: number, scope?: { readonly tenantId?: string }): Promise<void>;
   /** Ends a pause of the whole queue, or of one tenant's jobs, before its time. */
   resume?(scope?: { readonly tenantId?: string }): Promise<void>;
-  /** Wakes the readers when a job may be ready: an enqueue, a change stream. */
-  subscribe?(listener: () => void): () => void;
+  /**
+   * Wakes the readers when a job may be ready: an enqueue, a change stream.
+   * The unsubscribe, or `undefined` when the source has nothing to subscribe
+   * to (an outbox without its change stream).
+   */
+  subscribe?(listener: () => void): (() => void) | undefined;
 }
 /**
  * Optional capability for delivering already serialized MIME messages.
@@ -2069,6 +2080,127 @@ export interface RawMessage {
    */
   readonly encoding?: RawMessageEncoding;
 }
+/**
+ * The code of an error mailer throws for input it refuses, before it sends
+ * anything (a send that fails has a receipt instead):
+ *
+ * - `ALX_ERR_INVALID_CONFIG`: an option of a transport, a decorator, a queue,
+ *   a store, a driver, a renderer or a verifier is missing, of the wrong type
+ *   or out of its range, or a function given as an option returned what it
+ *   may not;
+ * - `ALX_ERR_INVALID_ARGUMENT`: an argument of a call that is neither an
+ *   option nor a message, such as a template name or the data of a job;
+ * - `ALX_ERR_INVALID_MESSAGE`: a message, or a field of one (an address, a
+ *   header, an attachment, a calendar part, a Message-ID);
+ * - `ALX_ERR_UNSUPPORTED`: a transport cannot send the message as it is, as
+ *   its provider cannot express a field;
+ * - `ALX_ERR_LIMIT_EXCEEDED`: a size, a count or a depth over its limit;
+ * - `ALX_ERR_NOT_ALLOWED`: a URL, a path or a name the options do not allow.
+ *
+ * The table of the docs (`/guide/errors`) lists them, with the codes of
+ * `QueueError` (`./queue`) and of the errors of `./templates`.
+ */
+export type ErrorCode =
+  | 'ALX_ERR_INVALID_CONFIG'
+  | 'ALX_ERR_INVALID_ARGUMENT'
+  | 'ALX_ERR_INVALID_MESSAGE'
+  | 'ALX_ERR_UNSUPPORTED'
+  | 'ALX_ERR_LIMIT_EXCEEDED'
+  | 'ALX_ERR_NOT_ALLOWED';
+/** The options of `MailerTypeError` and `MailerRangeError`. */
+export interface MailerErrorOptions extends ErrorOptions {
+  /** What failed: `ALX_ERR_INVALID_ARGUMENT` unless given. */
+  readonly code?: ErrorCode;
+}
+/**
+ * The names of the channels of `node:diagnostics_channel` the package
+ * publishes on, for the instrumentation of an application to subscribe to
+ * (`diagnostics_channel.subscribe(DIAGNOSTICS_CHANNELS.httpRequest, …)`). A
+ * message is built only while a channel has subscribers, and holds no
+ * recipient, content, path of a URL or secret. A subscriber that throws is
+ * rethrown by Node.js on a later tick, as for any channel: it does not fail
+ * the operation, and it is the application's to guard.
+ */
+export declare const DIAGNOSTICS_CHANNELS: {
+  /** Each attempt of a request of an HTTP provider: {@link HttpRequestDiagnostic}. */
+  readonly httpRequest: 'alexify:mailer:http.request';
+  /** Each run of a job by `createJobHandler` of `./queue`: {@link QueueJobDiagnostic}. */
+  readonly queueJob: 'alexify:mailer:queue.job';
+  /** Each request a webhook verifier takes or refuses: {@link WebhookDiagnostic}. */
+  readonly webhook: 'alexify:mailer:webhook';
+};
+/** An attempt of a request of an HTTP provider. */
+export interface HttpRequestDiagnostic {
+  /** The id of the transport, such as `sendgrid`. */
+  readonly provider: string;
+  readonly method: string;
+  /** The host and port of the URL; never its path, which may hold a token. */
+  readonly host: string;
+  /** From 1. */
+  readonly attempt: number;
+  /** The status of the answer, when there was one. */
+  readonly statusCode?: number;
+  /** `answered` (any status), `timeout`, or `failed` with no answer. */
+  readonly outcome: 'answered' | 'timeout' | 'failed';
+  readonly durationMs: number;
+}
+/** A run of a job. */
+export interface QueueJobDiagnostic {
+  readonly jobId: string;
+  /** The name of the job: `mail`, or the channel of a job of a channel. */
+  readonly name?: string;
+  readonly attempt: number;
+  readonly outcome: QueueOutcome['type'];
+  /** The code of a retry or a failure. */
+  readonly code?: string;
+  readonly durationMs: number;
+}
+/** A request a webhook verifier took or refused, as its `onVerify` hears it. */
+export interface WebhookDiagnostic {
+  readonly provider: string;
+  readonly status: 'taken' | 'refused' | 'error';
+  readonly reason?: string;
+  readonly events: number;
+  readonly durationMs: number;
+}
+
+/**
+ * An option, an argument or a message of the wrong type or shape. It
+ * replaces the plain `TypeError` of 1.x, so `instanceof TypeError` holds.
+ */
+export declare class MailerTypeError extends TypeError {
+  /** What failed. */
+  readonly code: ErrorCode;
+  /**
+   * @param message What is wrong.
+   * @param options `code`, what failed, and `cause`.
+   */
+  constructor(message: string, options?: MailerErrorOptions);
+}
+/**
+ * A value out of its range: an option, a size over its limit, a message a
+ * transport cannot send as it is, a URL or a path the options do not allow.
+ * It replaces the plain `RangeError` of 1.x, so `instanceof RangeError`
+ * holds.
+ */
+export declare class MailerRangeError extends RangeError {
+  /** What failed. */
+  readonly code: ErrorCode;
+  /**
+   * @param message What is wrong.
+   * @param options `code`, what failed, and `cause`.
+   */
+  constructor(message: string, options?: MailerErrorOptions);
+}
+/** The options of `RawMessageValidationError`. */
+export interface RawMessageValidationErrorOptions extends ErrorOptions {
+  /** The invalid message field. */
+  readonly field: 'envelope' | 'content' | 'encoding';
+  /** Zero-based byte offset, when the error refers to content. */
+  readonly byteOffset?: number;
+  /** One-based line number, when the error refers to content. */
+  readonly lineNumber?: number;
+}
 /** Invalid raw-message metadata or wire structure. @since 0.6.0 */
 export declare class RawMessageValidationError extends TypeError {
   /** The invalid message field. */
@@ -2080,16 +2212,9 @@ export declare class RawMessageValidationError extends TypeError {
   /**
    * Creates a raw-message validation error.
    * @param message Description of the failure.
-   * @param field The invalid field.
-   * @param byteOffset Optional zero-based content offset.
-   * @param lineNumber Optional one-based line number.
+   * @param options The field, the byte offset, the line number and the cause.
    */
-  constructor(
-    message: string,
-    field: 'envelope' | 'content' | 'encoding',
-    byteOffset?: number,
-    lineNumber?: number,
-  );
+  constructor(message: string, options: RawMessageValidationErrorOptions);
 }
 /** @internal */
 export interface RawMessagePlan extends RawMessage {

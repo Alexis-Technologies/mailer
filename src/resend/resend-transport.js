@@ -13,78 +13,50 @@ const {
 const { INSPECT, inspectRedacted, redactSecrets } = require('../internal/redact.js');
 const { chunks } = require('../internal/batch.js');
 
-/**
- * Resend transport implementation for sending emails via Resend API.
- *
- * This transport provides efficient email delivery using Resend's HTTP API,
- * with support for authentication, retry logic, batch sending capabilities,
- * and idempotency for reliable delivery.
- *
- * @example
- * ```typescript
- * import { ResendTransport } from '@alexify/mailer/resend';
- *
- * const transport = new ResendTransport({
- *   apiKey: 'your-resend-api-key',
- *   timeout: 30000,
- *   retries: 3
- * });
- *
- * const receipt = await transport.send(message);
- * if (receipt.successful) {
- *   console.log('Message sent with ID:', receipt.messageId);
- * } else {
- *   console.error('Send failed:', receipt.errorMessages.join(', '));
- * }
- * ```
- */
+// Resend transport implementation for sending emails via Resend API.
+//
+// This transport provides efficient email delivery using Resend's HTTP API,
+// with support for authentication, retry logic, batch sending capabilities,
+// and idempotency for reliable delivery.
 // The most messages a request of the batch API takes.
 const MAX_BATCH_SIZE = 100;
+
+// Resend answers a key that may only send with `restricted_api_key`.
+const isRestrictedKey = (body) => {
+  try {
+    return JSON.parse(body).name === 'restricted_api_key';
+  } catch {
+    return false;
+  }
+};
 
 class ResendTransport {
   id = 'resend';
 
-  /**
-   * The resolved Resend configuration used by this transport.
-   */
+  // The resolved Resend configuration used by this transport.
   config;
 
   httpClient;
 
-  /**
-   * Creates a new Resend transport instance.
-   *
-   * @param config Resend configuration including API key and options.
-   */
+  // Creates a new Resend transport instance.
   constructor(config) {
     this.config = createResendConfig(config);
     this.httpClient = new ResendHttpClient(this.config);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `JSON.stringify()`.
-   *
-   * @returns A plain copy of the transport with its credentials redacted.
-   */
+  // Leaves the credentials of the configuration out of `JSON.stringify()`.
   toJSON() {
     return redactSecrets(this);
   }
 
-  /**
-   * Leaves the credentials of the configuration out of `util.inspect()`, and
-   * so out of `console.log()` and of loggers that inspect what they log.
-   */
+  // Leaves the credentials of the configuration out of `util.inspect()`, and
+  // so out of `console.log()` and of loggers that inspect what they log.
   [INSPECT](_depth, options, inspect) {
     return inspectRedacted(this, options, inspect);
   }
 
-  /**
-   * Verifies the API key with `GET /domains`.  A key that may only send,
-   * which Resend answers with `restricted_api_key`, is verified too.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Resend refuses the key or cannot be reached.
-   */
+  // Verifies the API key with `GET /domains`.  A key that may only send,
+  // which Resend answers with `restricted_api_key`, is verified too.
   async verify(options) {
     options?.signal?.throwIfAborted();
     await verifyByRequest({
@@ -99,40 +71,11 @@ class ResendTransport {
     });
   }
 
-  /**
-   * Sends a single email message via Resend API.
-   *
-   * This method converts the message to Resend format, makes an HTTP request
-   * to the Resend API with automatic idempotency key generation, and returns
-   * a receipt with the result.
-   *
-   * @example
-   * ```typescript
-   * const receipt = await transport.send({
-   *   sender: { address: 'from@example.com' },
-   *   recipients: [{ address: 'to@example.com' }],
-   *   ccRecipients: [],
-   *   bccRecipients: [],
-   *   replyRecipients: [],
-   *   subject: 'Hello',
-   *   content: { text: 'Hello World!' },
-   *   attachments: [],
-   *   priority: 'normal',
-   *   tags: [],
-   *   headers: new Headers()
-   * });
-   *
-   * if (receipt.successful) {
-   *   console.log('Message sent with ID:', receipt.messageId);
-   * }
-   * ```
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options including `AbortSignal` for
-   *                cancellation.
-   * @returns A promise that resolves to a receipt indicating success or
-   *          failure.
-   */
+  // Sends a single email message via Resend API.
+  //
+  // This method converts the message to Resend format, makes an HTTP request
+  // to the Resend API with automatic idempotency key generation, and returns
+  // a receipt with the result.
   async send(message, options) {
     try {
       options?.signal?.throwIfAborted();
@@ -168,59 +111,12 @@ class ResendTransport {
     }
   }
 
-  /**
-   * Sends multiple email messages efficiently via Resend API.
-   *
-   * The messages are read 100 at a time, the most a batch request takes, so
-   * that memory holds one chunk rather than the whole input.  A chunk whose
-   * messages carry no attachments, tags or calendar goes in one batch request;
-   * another is sent one message at a time.
-   *
-   * @example
-   * ```typescript
-   * const messages = [
-   *   {
-   *     sender: { address: 'from@example.com' },
-   *     recipients: [{ address: 'user1@example.com' }],
-   *     ccRecipients: [],
-   *     bccRecipients: [],
-   *     replyRecipients: [],
-   *     subject: 'Message 1',
-   *     content: { text: 'Hello User 1!' },
-   *     attachments: [],
-   *     priority: 'normal',
-   *     tags: [],
-   *     headers: new Headers()
-   *   },
-   *   {
-   *     sender: { address: 'from@example.com' },
-   *     recipients: [{ address: 'user2@example.com' }],
-   *     ccRecipients: [],
-   *     bccRecipients: [],
-   *     replyRecipients: [],
-   *     subject: 'Message 2',
-   *     content: { text: 'Hello User 2!' },
-   *     attachments: [],
-   *     priority: 'normal',
-   *     tags: [],
-   *     headers: new Headers()
-   *   }
-   * ];
-   *
-   * for await (const receipt of transport.sendMany(messages)) {
-   *   if (receipt.successful) {
-   *     console.log('Sent:', receipt.messageId);
-   *   } else {
-   *     console.error('Failed:', receipt.errorMessages);
-   *   }
-   * }
-   * ```
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including `AbortSignal` for
-   *                cancellation.
-   * @returns An async iterable of receipts, one for each message.
-   */
+  // Sends multiple email messages efficiently via Resend API.
+  //
+  // The messages are read 100 at a time, the most a batch request takes, so
+  // that memory holds one chunk rather than the whole input.  A chunk whose
+  // messages carry no attachments, tags or calendar goes in one batch request;
+  // another is sent one message at a time.
   async *sendMany(messages, options) {
     options?.signal?.throwIfAborted();
 
@@ -233,13 +129,7 @@ class ResendTransport {
     }
   }
 
-  /**
-   * Optimized batch sending that chooses the best strategy based on message features.
-   *
-   * @param messages At most 100 messages to send
-   * @param options Transport options
-   * @returns Async iterable of receipts
-   */
+  // Optimized batch sending that chooses the best strategy based on message features.
   async *sendManyOptimized(messages, options) {
     if (messages.length === 0) {
       return;
@@ -259,13 +149,7 @@ class ResendTransport {
     }
   }
 
-  /**
-   * Sends a batch of messages using Resend's batch API.
-   *
-   * @param messages Array of messages (≤100)
-   * @param options Transport options
-   * @returns Async iterable of receipts
-   */
+  // Sends a batch of messages using Resend's batch API.
   async *sendBatch(messages, options) {
     options?.signal?.throwIfAborted();
 
@@ -285,7 +169,6 @@ class ResendTransport {
         options?.onRetry,
       );
 
-      // Yield receipt for each message
       for (const result of response.data) {
         yield {
           successful: true,
@@ -305,17 +188,12 @@ class ResendTransport {
     }
   }
 
-  /**
-   * Checks if messages can use Resend's batch API.
-   *
-   * Batch API limitations:
-   * - No attachments, and so no calendar
-   * - No tags
-   * - No scheduled sending
-   *
-   * @param messages Array of messages to check
-   * @returns True if all messages are suitable for batch API
-   */
+  // Checks if messages can use Resend's batch API.
+  //
+  // Batch API limitations:
+  // - No attachments, and so no calendar
+  // - No tags
+  // - No scheduled sending
   canUseBatchApi(messages) {
     for (const message of messages) {
       // A message of a channel is refused alone, by its converter.
@@ -328,8 +206,8 @@ class ResendTransport {
         message.attachments.length > 0 ||
         message.tags.length > 0 ||
         message.metadata !== undefined ||
-        message.calendar != null ||
-        message.scheduledAt != null
+        (message.calendar !== undefined && message.calendar !== null) ||
+        (message.scheduledAt !== undefined && message.scheduledAt !== null)
       ) {
         return false;
       }
@@ -337,14 +215,5 @@ class ResendTransport {
     return true;
   }
 }
-
-// Resend answers a key that may only send with `restricted_api_key`.
-const isRestrictedKey = (body) => {
-  try {
-    return JSON.parse(body).name === 'restricted_api_key';
-  } catch {
-    return false;
-  }
-};
 
 module.exports = { ResendTransport };

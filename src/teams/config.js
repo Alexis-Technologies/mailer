@@ -2,6 +2,7 @@
 // Workflows, the app of a bot of the Bot Framework, or both, and the service
 // URLs the token of the bot may go to.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
@@ -18,7 +19,10 @@ const botOf = (bot) => {
     tenantId: bot.tenantId,
   };
   if (resolved.tenantId !== undefined && !TENANT.test(resolved.tenantId)) {
-    throw new TypeError('TeamsTransport: bot.tenantId must be the id or the domain of a tenant.');
+    throw new MailerTypeError(
+      'TeamsTransport: bot.tenantId must be the id or the domain of a tenant.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
   }
   return resolved;
 };
@@ -41,14 +45,7 @@ const originsOf = (urls) => {
   return origins;
 };
 
-/**
- * Resolves the options of the Teams transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid, or neither credential given.
- * @internal
- */
+// Resolves the options of the Teams transport.
 const createTeamsConfig = (config = {}) => {
   const webhookUrl =
     config.webhookUrl === undefined
@@ -56,7 +53,9 @@ const createTeamsConfig = (config = {}) => {
       : checkCredential(config.webhookUrl, 'webhookUrl', 'TeamsTransport');
   const bot = botOf(config.bot);
   if (webhookUrl === undefined && bot === undefined) {
-    throw new TypeError('TeamsTransport needs webhookUrl, bot or both.');
+    throw new MailerTypeError('TeamsTransport needs webhookUrl, bot or both.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const tenant = bot?.tenantId ?? 'botframework.com';
   const tokenUrl =

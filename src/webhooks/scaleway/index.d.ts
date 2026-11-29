@@ -42,7 +42,7 @@ export interface ScalewayWebhookResult extends WebhookResult<'scaleway'> {
  * hour, taken once.  The metadata comes back from the `X-Metadata-<key>`
  * fields of the email, as `./scaleway` sends it.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createScalewayWebhookVerifier(
   options: ScalewayWebhookVerifierOptions,

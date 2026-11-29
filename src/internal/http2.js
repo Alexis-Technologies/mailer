@@ -36,154 +36,29 @@ const NULL_BODY = new Set([204, 205, 304]);
 const headersOf = (init) => {
   const headers = Object.create(null);
   for (const entry of new Headers(init)) {
-    if (!CONNECTION_HEADERS.has(entry[0])) headers[entry[0]] = entry[1];
+    if (CONNECTION_HEADERS.has(entry[0])) continue;
+    // Refused here, before it goes, as Node refuses it and Bun sends it, for
+    // the server to reset the stream after the request reached it.
+    if (entry[0] === 'te' && entry[1] !== 'trailers') {
+      throw new Error('HTTP/2 takes the TE field only as "trailers" (RFC 9113 §8.2.2).');
+    }
+    headers[entry[0]] = entry[1];
   }
   return headers;
 };
 
 const responseHeadersOf = (fields) => {
   const headers = new Headers();
-  for (const name in fields) {
+  const names = Object.keys(fields);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     if (name.startsWith(':')) continue;
     const value = fields[name];
-    if (!Array.isArray(value)) headers.set(name, String(value));
+    if (!Array.isArray(value)) headers.set(name, `${value}`);
     else for (const item of value) headers.append(name, item);
   }
   return headers;
 };
-
-// A session of an origin, with what its requests and its pings need.
-class Session {
-  #active = 0;
-  // The last stream the server said it handles, after a GOAWAY.
-  #lastStreamId = Infinity;
-  #retired = false;
-  #forget;
-  #handle;
-  #pinger;
-  #pingTimer;
-  #pingTimeoutMs;
-  #log;
-  #origin;
-
-  constructor(origin, options, forget) {
-    this.#forget = forget;
-    this.#origin = origin;
-    this.#log = options.log;
-    this.#pingTimeoutMs = options.pingTimeoutMs ?? DEFAULT_PING_TIMEOUT_MS;
-    this.#handle = (options.connect ?? http2.connect)(origin, options.tls ?? {});
-    // Not held until a request is out on it.
-    this.#handle.unref();
-    const end = () => {
-      clearInterval(this.#pinger);
-      clearTimeout(this.#pingTimer);
-      forget(this);
-    };
-    this.#handle.on('goaway', (errorCode, lastStreamId) => {
-      this.#lastStreamId = lastStreamId;
-      this.#tell('info', 'http2.goaway', { errorCode, lastStreamId });
-      forget(this);
-    });
-    this.#handle.on('close', end);
-    this.#handle.on('error', (error) => {
-      this.#tell('warn', 'http2.session_failed', { code: error?.code });
-      end();
-    });
-    this.#handle.on('frameError', () => this.#handle.destroy());
-    this.#pinger = setInterval(
-      () => this.ping(),
-      options.pingIntervalMs ?? DEFAULT_PING_INTERVAL_MS,
-    );
-    this.#pinger.unref();
-  }
-
-  /** The requests out on the session. */
-  get active() {
-    return this.#active;
-  }
-
-  /** The last stream the server said it handles, after a GOAWAY. */
-  get lastStreamId() {
-    return this.#lastStreamId;
-  }
-
-  /** The session of node:http2. */
-  get handle() {
-    return this.#handle;
-  }
-
-  #tell(level, message, fields) {
-    this.#log?.write(
-      level,
-      () => ({ origin: this.#origin, active: this.#active, ...fields }),
-      message,
-    );
-  }
-
-  /**
-   * Pings the session, which is destroyed when the ping fails or goes
-   * unanswered for `pingTimeoutMs`: a connection that died without a word,
-   * behind a NAT that forgot it, answers nothing, and the requests on it
-   * would each time out, of unknown delivery, until the system gave the
-   * socket up minutes later. One ping at a time.
-   */
-  ping() {
-    const handle = this.#handle;
-    // A session still connecting has no ping to answer: Node cancels it,
-    // which is no failure of the session.
-    if (handle.closed || handle.destroyed || handle.connecting) return;
-    if (this.#pingTimer !== undefined) return;
-    const timeoutMs = this.#pingTimeoutMs;
-    const timer = setTimeout(() => {
-      this.#pingTimer = undefined;
-      this.#tell('warn', 'http2.ping_timeout', { timeoutMilliseconds: timeoutMs });
-      handle.destroy(new Error(`The HTTP/2 session answered no ping within ${timeoutMs} ms.`));
-    }, timeoutMs);
-    timer.unref();
-    this.#pingTimer = timer;
-    const sent = handle.ping((error) => {
-      clearTimeout(timer);
-      this.#pingTimer = undefined;
-      if (error !== null && error.code !== 'ERR_HTTP2_PING_CANCEL') handle.destroy(error);
-    });
-    // Too many pings unanswered: Node sends no more.
-    if (sent === false) {
-      clearTimeout(timer);
-      this.#pingTimer = undefined;
-      this.#tell('warn', 'http2.ping_timeout', { timeoutMilliseconds: timeoutMs });
-      handle.destroy(new Error('The HTTP/2 session answered none of its last pings.'));
-    }
-  }
-
-  get isUsable() {
-    return (
-      !this.#retired &&
-      !this.#handle.closed &&
-      !this.#handle.destroyed &&
-      this.#lastStreamId === Infinity
-    );
-  }
-
-  /**
-   * Takes no more requests, those out on it let finish: a session whose ids
-   * of streams ran out, after 2^30 requests, which Node keeps open.
-   */
-  retire() {
-    if (this.#retired) return;
-    this.#retired = true;
-    this.#tell('info', 'http2.session_retired', {});
-    this.#forget(this);
-    if (!this.#handle.closed && !this.#handle.destroyed) this.#handle.close();
-  }
-
-  hold() {
-    if (this.#active++ === 0) this.#handle.ref();
-  }
-
-  release() {
-    if (--this.#active === 0 && !this.#handle.destroyed) this.#handle.unref();
-  }
-}
 
 // The failure of a stream: one the server refused, or left above the last
 // stream of its GOAWAY, or that never had an id, never reached its handler.
@@ -207,11 +82,8 @@ const streamFailure = (session, stream, error) => {
 const requestOn = (session, url, init) =>
   new Promise((resolve, reject) => {
     const signal = init.signal ?? undefined;
-    if (signal?.aborted) {
-      reject(abortReason(signal));
-      return;
-    }
-    let stream;
+    if (signal?.aborted) return void reject(abortReason(signal));
+    let stream = null;
     try {
       stream = session.handle.request({
         ...headersOf(init.headers),
@@ -220,18 +92,14 @@ const requestOn = (session, url, init) =>
       });
     } catch (error) {
       // A session that is going away takes no request: none was sent.
-      reject(markUnsent(error));
-      return;
+      return void reject(markUnsent(error));
     }
     session.hold();
     let settled = false;
     // At the deadline or the caller's abort: before the answer, the request
     // is cancelled; after it, the body being read fails with the reason.
     const onAbort = () => {
-      if (settled) {
-        stream.destroy(abortReason(signal));
-        return;
-      }
+      if (settled) return void stream.destroy(abortReason(signal));
       settled = true;
       const sent = stream.id !== undefined;
       stream.close(NGHTTP2_CANCEL);
@@ -239,8 +107,7 @@ const requestOn = (session, url, init) =>
         // Sent and unanswered: the session may have died without a word,
         // which a ping tells at once rather than at its next interval.
         session.ping();
-        reject(abortReason(signal));
-        return;
+        return void reject(abortReason(signal));
       }
       // A stream without an id never had its headers sent, as the session
       // still connected: an abort of its own, marked unsent, so that the
@@ -278,8 +145,9 @@ const requestOn = (session, url, init) =>
       // its error, thrown in this listener, would end the process.
       if (!(status >= 200 && status <= 599)) {
         stream.close(NGHTTP2_CANCEL);
-        reject(new Error(`The server answered with the status ${status}, which is none of HTTP.`));
-        return;
+        return void reject(
+          new Error(`The server answered with the status ${status}, which is none of HTTP.`),
+        );
       }
       const hasBody = !NULL_BODY.has(status) && init.method !== 'HEAD';
       if (!hasBody) stream.resume();
@@ -293,22 +161,8 @@ const requestOn = (session, url, init) =>
     stream.end(init.body ?? undefined);
   });
 
-/**
- * Makes a `fetch` over HTTP/2, one session per origin, for an API that
- * speaks HTTP/2 alone (APNs), which Node's `fetch` does not.
- *
- * @param options `tls`, the options of the TLS connection (`ca`, …);
- * `maxSessions` (1), the sessions of one origin, a new one opened while every
- * one has a request out; `pingIntervalMs` (60 seconds); `pingTimeoutMs` (10
- * seconds), after which
- * an unanswered ping ends the session; `log`, of `internal/log.js`, told of
- * GOAWAYs, failed and unanswered pings and retired sessions; `connect`, in
- * place of `http2.connect`.
- * @returns `{ fetch(url, init), close() }`: `init` takes `method`,
- * `headers`, a body of a string or bytes, and `signal`; a redirect is never
- * followed, as HTTP/2 does not.
- * @internal
- */
+// Makes a `fetch` over HTTP/2, one session per origin, for an API that
+// speaks HTTP/2 alone (APNs), which Node's `fetch` does not.
 const createHttp2Fetch = (options = {}) => {
   // The sessions of each origin, at most `maxSessions`: one by default, as
   // APNs takes a thousand streams on one, more for a sender of more.
@@ -325,15 +179,15 @@ const createHttp2Fetch = (options = {}) => {
       pool = new Set();
       sessions.set(origin, pool);
     }
-    let least;
+    let least = null;
     for (const session of pool) {
       if (!session.isUsable) {
         pool.delete(session);
         continue;
       }
-      if (least === undefined || session.active < least.active) least = session;
+      if (least === null || session.active < least.active) least = session;
     }
-    if (least === undefined || (least.active > 0 && pool.size < maxSessions)) {
+    if (least === null || (least.active > 0 && pool.size < maxSessions)) {
       least = new Session(origin, options, forget);
       pool.add(least);
     }
@@ -341,16 +195,16 @@ const createHttp2Fetch = (options = {}) => {
   };
   return {
     fetch: async (input, init = {}) => {
-      const url = new URL(String(input));
+      const url = new URL(`${input}`);
       return requestOn(sessionOf(url.origin), url, init);
     },
-    /** Closes every session, the requests out on them let finish. */
+    // Closes every session, the requests out on them let finish.
     close: async () => {
       const closing = [];
       for (const pool of sessions.values()) {
         for (const session of pool) {
           if (session.handle.closed || session.handle.destroyed) continue;
-          closing.push(new Promise((resolve) => session.handle.close(resolve)));
+          closing.push(session.close());
         }
       }
       sessions.clear();
@@ -358,5 +212,167 @@ const createHttp2Fetch = (options = {}) => {
     },
   };
 };
+
+// A session of an origin, with what its requests and its pings need.
+class Session {
+  #active = 0;
+  // The last stream the server said it handles, after a GOAWAY.
+  #lastStreamId = Infinity;
+  #retired = false;
+  #isClosing = false;
+  #endTimer;
+  #forget;
+  #handle;
+  // The socket of the session, which Node's 'connect' gives and the session
+  // does not once it closed.
+  #socket;
+  #pinger;
+  #pingTimer;
+  #pingTimeoutMs;
+  #log;
+  #origin;
+
+  constructor(origin, options, forget) {
+    this.#forget = forget;
+    this.#origin = origin;
+    this.#log = options.log;
+    this.#pingTimeoutMs = options.pingTimeoutMs ?? DEFAULT_PING_TIMEOUT_MS;
+    this.#handle = (options.connect ?? http2.connect)(origin, options.tls ?? {});
+    // Not held until a request is out on it.
+    this.#handle.unref();
+    this.#handle.once('connect', (session, socket) => {
+      this.#socket = socket;
+    });
+    const end = () => {
+      clearInterval(this.#pinger);
+      clearTimeout(this.#pingTimer);
+      clearTimeout(this.#endTimer);
+      forget(this);
+    };
+    this.#handle.on('goaway', (errorCode, lastStreamId) => {
+      this.#lastStreamId = lastStreamId;
+      this.#tell('info', 'http2.goaway', { errorCode, lastStreamId });
+      forget(this);
+    });
+    this.#handle.on('close', end);
+    this.#handle.on('error', (error) => {
+      this.#tell('warn', 'http2.session_failed', { code: error?.code });
+      end();
+    });
+    this.#handle.on('frameError', () => this.#handle.destroy());
+    this.#pinger = setInterval(
+      () => this.ping(),
+      options.pingIntervalMs ?? DEFAULT_PING_INTERVAL_MS,
+    );
+    this.#pinger.unref();
+  }
+
+  // The requests out on the session.
+  get active() {
+    return this.#active;
+  }
+
+  // The last stream the server said it handles, after a GOAWAY.
+  get lastStreamId() {
+    return this.#lastStreamId;
+  }
+
+  // The session of node:http2.
+  get handle() {
+    return this.#handle;
+  }
+
+  #tell(level, message, fields) {
+    this.#log?.write(
+      level,
+      () => ({ origin: this.#origin, active: this.#active, ...fields }),
+      message,
+    );
+  }
+
+  // Pings the session, which is destroyed when the ping fails or goes
+  // unanswered for `pingTimeoutMs`: a connection that died without a word,
+  // behind a NAT that forgot it, answers nothing, and the requests on it
+  // would each time out, of unknown delivery, until the system gave the
+  // socket up minutes later. One ping at a time.
+  ping() {
+    const handle = this.#handle;
+    // A session still connecting has no ping to answer: Node cancels it,
+    // which is no failure of the session.
+    if (handle.closed || handle.destroyed || handle.connecting) return;
+    if (this.#pingTimer !== undefined) return;
+    const timeoutMs = this.#pingTimeoutMs;
+    const timer = setTimeout(() => {
+      this.#pingTimer = undefined;
+      this.#tell('warn', 'http2.ping_timeout', { timeoutMilliseconds: timeoutMs });
+      handle.destroy(new Error(`The HTTP/2 session answered no ping within ${timeoutMs} ms.`));
+    }, timeoutMs);
+    timer.unref();
+    this.#pingTimer = timer;
+    const sent = handle.ping((error) => {
+      clearTimeout(timer);
+      this.#pingTimer = undefined;
+      if (error !== null && error.code !== 'ERR_HTTP2_PING_CANCEL') handle.destroy(error);
+    });
+    // Too many pings unanswered: Node sends no more.
+    if (sent === false) {
+      clearTimeout(timer);
+      this.#pingTimer = undefined;
+      this.#tell('warn', 'http2.ping_timeout', { timeoutMilliseconds: timeoutMs });
+      handle.destroy(new Error('The HTTP/2 session answered none of its last pings.'));
+    }
+  }
+
+  get isUsable() {
+    return (
+      !this.#retired &&
+      !this.#handle.closed &&
+      !this.#handle.destroyed &&
+      this.#lastStreamId === Infinity
+    );
+  }
+
+  // Takes no more requests, those out on it let finish: a session whose ids
+  // of streams ran out, after 2^30 requests, which Node keeps open.
+  retire() {
+    if (this.#retired) return;
+    this.#retired = true;
+    this.#tell('info', 'http2.session_retired', {});
+    this.#forget(this);
+    if (!this.#handle.closed && !this.#handle.destroyed) this.#handle.close();
+  }
+
+  // Closes the session, the requests out on it let finish, held by the
+  // process until the server has ended its socket. Held by nothing, the
+  // session let the event loop drain while the server ended it, so that
+  // `close()` never settled and the code after it never ran. A server that
+  // has not ended it `pingTimeoutMs` after the last request has the socket
+  // destroyed, as Node ends a session closed only with its peer.
+  close() {
+    this.#isClosing = true;
+    // Before close(), which unbinds the socket of a session with no stream.
+    this.#handle.ref();
+    const closed = new Promise((resolve) => this.#handle.once('close', resolve));
+    this.#handle.close();
+    if (this.#active === 0) this.#endSocket();
+    return closed;
+  }
+
+  #endSocket() {
+    const timer = setTimeout(() => this.#socket?.destroy(), this.#pingTimeoutMs);
+    timer.unref();
+    this.#endTimer = timer;
+  }
+
+  hold() {
+    if (this.#active++ === 0) this.#handle.ref();
+  }
+
+  release() {
+    if (--this.#active > 0) return;
+    if (this.#isClosing) return void this.#endSocket();
+    if (!this.#handle.destroyed) this.#handle.unref();
+  }
+}
 
 module.exports = { createHttp2Fetch };

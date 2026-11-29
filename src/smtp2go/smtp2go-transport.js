@@ -49,22 +49,13 @@ const receiptOf = (json) => {
   return { successful: true, messageId, provider: 'smtp2go' };
 };
 
-/**
- * A transport over the email API of SMTP2GO.
- */
+// A transport over the email API of SMTP2GO.
 class Smtp2goTransport extends ProviderTransport {
   constructor(config) {
     super('smtp2go', config, createSmtp2goConfig, createSmtp2goClient);
   }
 
-  /**
-   * Sends one message with `/v3/email/send`.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the `email_id` of the answer.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `/v3/email/send`.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'smtp2go',
@@ -74,14 +65,9 @@ class Smtp2goTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Verifies the API key by reading the summary of the account
-   * (`POST /v3/stats/email_summary`); a key without that permission is
-   * verified too.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If SMTP2GO refuses the key or cannot be reached.
-   */
+  // Verifies the API key by reading the summary of the account
+  // (`POST /v3/stats/email_summary`); a key without that permission is
+  // verified too.
   verify(options) {
     return verifyByGet(this, 'SMTP2GO', `${this.config.baseUrl}/v3/stats/email_summary`, options, {
       init: {

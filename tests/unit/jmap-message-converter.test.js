@@ -225,7 +225,8 @@ describe('convertMessage', () => {
     };
 
     assert.throws(() => convertMessage(message, 'drafts-123', new Map()), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 
@@ -486,7 +487,7 @@ describe('convertMessage() identity and threading', () => {
   const convert = (overrides = {}) =>
     convertMessage({ ...base, ...overrides }, 'drafts-123', new Map());
 
-  it('sets the structured identity properties', () => {
+  it('should set the structured identity properties', () => {
     const result = convert({
       messageId: 'ticket-4821@example.com',
       date: new Date('2026-09-01T10:00:00Z'),
@@ -500,13 +501,13 @@ describe('convertMessage() identity and threading', () => {
     assert.deepEqual(result.references, ['120@example.com', '121@example.com']);
   });
 
-  it('keeps a non-zero fractional second in the date', () => {
+  it('should keep a non-zero fractional second in the date', () => {
     const result = convert({ date: new Date('2026-09-01T10:00:00.250Z') });
 
     assert.equal(result.sentAt, '2026-09-01T10:00:00.250Z');
   });
 
-  it('omits the properties a message does not set', () => {
+  it('should omit the properties a message does not set', () => {
     const result = convert();
 
     assert.equal(result.messageId, undefined);
@@ -515,7 +516,7 @@ describe('convertMessage() identity and threading', () => {
     assert.equal(result.references, undefined);
   });
 
-  it('never writes both a structured property and its raw header', () => {
+  it('should never write both a structured property and its raw header', () => {
     const result = convert({
       messageId: 'typed@example.com',
       date: new Date('2026-09-01T10:00:00Z'),
@@ -536,7 +537,7 @@ describe('convertMessage() identity and threading', () => {
     assert.equal(result.references, undefined);
   });
 
-  it('lets a raw header through when the field is unset', () => {
+  it('should let a raw header through when the field is unset', () => {
     const result = convert({
       headers: new Headers({
         'Message-ID': '<custom@example.com>',
@@ -548,7 +549,7 @@ describe('convertMessage() identity and threading', () => {
     assert.equal(result['header:in-reply-to'], '<custom@example.com>');
   });
 
-  it('drops a raw header a structured property already carries', () => {
+  it('should drop a raw header a structured property already carries', () => {
     const result = convert({
       headers: new Headers({
         From: 'spoofed@example.com',
@@ -566,7 +567,7 @@ describe('convertMessage() identity and threading', () => {
     assert.equal(result['header:x-mailer'], 'Test Mailer');
   });
 
-  it('keeps a custom priority header from shadowing the derived one', () => {
+  it('should keep a custom priority header from shadowing the derived one', () => {
     const result = convert({
       priority: 'high',
       headers: new Headers({ 'X-Priority': '3' }),
@@ -576,40 +577,47 @@ describe('convertMessage() identity and threading', () => {
     assert.equal(result['header:x-priority'], undefined);
   });
 
-  it('rejects an invalid identifier', () => {
+  it('should reject an invalid identifier', () => {
     assert.throws(() => convert({ messageId: 'not an identifier' }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid message ID/,
     });
     assert.throws(() => convert({ references: ['a@b>'] }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid message ID/,
     });
   });
 
-  it('rejects a date it cannot express', () => {
+  it('should reject a date it cannot express', () => {
     assert.throws(() => convert({ date: new Date('nonsense') }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid date/,
     });
 
     const farFuture = new Date(0);
     farFuture.setUTCFullYear(10000, 0, 1);
     assert.throws(() => convert({ date: farFuture }), {
-      name: 'RangeError',
+      name: 'MailerRangeError',
+      code: 'ALX_ERR_UNSUPPORTED',
       message: /Year out of range/,
     });
+    assert.throws(() => convert({ date: farFuture }), RangeError);
   });
 
-  it('rejects a header value that would forge further fields', () => {
+  it('should reject a header value that would forge further fields', () => {
     const headers = {
       ...new Headers(),
       entries: () => [['X-Evil', 'value\r\nX-Injected: yes']][Symbol.iterator](),
     };
 
     assert.throws(() => convert({ headers }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /carriage return or line feed/,
     });
+    assert.throws(() => convert({ headers }), TypeError);
   });
 });

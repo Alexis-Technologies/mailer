@@ -8,11 +8,11 @@ const { createMemoryAuditSink } = require('./memory-sink.js');
 const { isFinalState, stateOf } = require('./states.js');
 
 module.exports = {
-  auditEventOfDeliveryEvent,
   combineAuditSinks,
+  auditEventOfDeliveryEvent,
+  stateOfDeliveryEvent,
   createLoggerAuditSink,
   createMemoryAuditSink,
   isFinalState,
   stateOf,
-  stateOfDeliveryEvent,
 };

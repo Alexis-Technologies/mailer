@@ -43,6 +43,8 @@ const CODES = new Map([
 // results, and of unknown delivery when it never comes.
 const UNWRITTEN = new Set([500, 501]);
 
+const RETRYABLE = new Set(['rate-limit', 'server-error']);
+
 const parse = (text) => {
   try {
     return JSON.parse(text);
@@ -63,25 +65,16 @@ const readSend = (response, text) => {
   }
   return { status: response.status, headers: response.headers, json };
 };
-const RETRYABLE = new Set(['rate-limit', 'server-error']);
 
-/**
- * The category of a code of TurboSMS: those it names, `validation` for the
- * other 2xx, 3xx and 4xx of a request it refused, `rejected` past them.
- *
- * @internal
- */
+// The category of a code of TurboSMS: those it names, `validation` for the
+// other 2xx, 3xx and 4xx of a request it refused, `rejected` past them.
 const classifyCode = (code) => {
   let category = CODES.get(code);
   if (category === undefined) category = code >= 200 && code < 500 ? 'validation' : 'rejected';
   return { category, retryable: RETRYABLE.has(category), code: `turbosms.${code}` };
 };
 
-/**
- * The client of the HTTP API.
- *
- * @internal
- */
+// The client of the HTTP API.
 const createTurboSmsClient = (config) => {
   const client = createApiClient(config, {
     id: 'turbosms',
@@ -107,4 +100,4 @@ const createTurboSmsClient = (config) => {
   };
 };
 
-module.exports = { classifyCode, createTurboSmsClient };
+module.exports = { parse, classifyCode, createTurboSmsClient };

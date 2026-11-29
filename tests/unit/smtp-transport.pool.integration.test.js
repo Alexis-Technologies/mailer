@@ -3,7 +3,7 @@
 
 const { SmtpTransport } = require('../../src/smtp/index.js');
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { MockSmtpServer } = require('../helpers/smtp/mock-smtp-server.js');
 
 describe('SmtpTransport connection limit', () => {
@@ -47,7 +47,7 @@ describe('SmtpTransport connection limit', () => {
     await new Promise((resolve) => setTimeout(resolve, 1));
   };
 
-  test('concurrent sends never exceed poolSize connections', async () => {
+  it('should never exceed poolSize connections with concurrent sends', async () => {
     const { server, transport } = await setupTest({ poolSize: 3 });
 
     try {
@@ -73,7 +73,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('concurrent sendMany calls never exceed poolSize connections', async () => {
+  it('should never exceed poolSize connections with concurrent sendMany calls', async () => {
     const { server, transport } = await setupTest({ poolSize: 2 });
 
     try {
@@ -95,7 +95,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('overlapping returns never leave more idle connections than poolSize', async () => {
+  it('should never leave more idle connections than poolSize after overlapping returns', async () => {
     const { server, transport } = await setupTest({ poolSize: 3 });
     // A slow RSET keeps several returns in flight at once, which is the window
     // where a plain length check lets every return past the limit.
@@ -117,7 +117,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('the limit applies even when pooling is disabled', async () => {
+  it('should apply the limit even when pooling is disabled', async () => {
     const { server, transport } = await setupTest({
       pool: false,
       poolSize: 2,
@@ -135,7 +135,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('aborting while waiting for capacity rejects without sending', async () => {
+  it('should reject without sending when aborted while waiting for capacity', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
     // Hold the only connection inside DATA long enough for the second send to
     // queue behind it.
@@ -168,7 +168,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('aborting a waiting send does not leak capacity', async () => {
+  it('should not leak capacity when a waiting send is aborted', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
     server.setResponseDelay('DATA_END', 200);
 
@@ -200,7 +200,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('a failed connection setup gives its slot back', async () => {
+  it('should give the slot of a failed connection setup back', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
     server.setResponse('EHLO', { code: 550, message: 'Not today' });
 
@@ -221,7 +221,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('abandoning sendMany early releases the connection', async () => {
+  it('should release the connection when sendMany is abandoned early', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
 
     try {
@@ -243,7 +243,7 @@ describe('SmtpTransport connection limit', () => {
   for (const pool of [false, true]) {
     for (const asyncInput of [false, true]) {
       for (const stopEarly of [false, true]) {
-        test(`sendMany cleanup: pool=${pool}, async=${asyncInput}, break=${stopEarly}`, async () => {
+        it(`should clean up sendMany: pool=${pool}, async=${asyncInput}, break=${stopEarly}`, async () => {
           const { server, transport } = await setupTest({
             pool,
             poolSize: 1,
@@ -292,7 +292,7 @@ describe('SmtpTransport connection limit', () => {
     }
   }
 
-  test('closing the pool while a send runs stays within poolSize', async () => {
+  it('should stay within poolSize when the pool is closed while a send runs', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
 
     try {
@@ -318,7 +318,7 @@ describe('SmtpTransport connection limit', () => {
 
   for (const command of ['DATA', 'RSET']) {
     for (const pool of command === 'RSET' ? [true] : [true, false]) {
-      test(`shutdown drains sends during ${command}, pool=${pool}`, async () => {
+      it(`should drain sends during ${command} on shutdown, pool=${pool}`, async () => {
         const { server, transport } = await setupTest({ pool, poolSize: 1 });
         // Changed after the port: RSET runs when a pooled connection is taken
         // again, so a first send puts one in the pool for the second to reset.
@@ -356,7 +356,7 @@ describe('SmtpTransport connection limit', () => {
   }
 
   for (const failSetup of [false, true]) {
-    test(`shutdown includes connection setup, failure=${failSetup}`, async () => {
+    it(`should include connection setup in shutdown, failure=${failSetup}`, async () => {
       const { server, transport } = await setupTest({ poolSize: 1 });
       if (failSetup) {
         server.setResponse('EHLO', { code: 550, message: 'Not today' });
@@ -375,7 +375,7 @@ describe('SmtpTransport connection limit', () => {
     });
   }
 
-  test('new sends wait for shutdown and can cancel that wait', async () => {
+  it('should make new sends wait for shutdown and let them cancel that wait', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
     const batch = transport.sendMany([createTestMessage()])[Symbol.asyncIterator]();
     try {
@@ -404,7 +404,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('shutdown waits for a paused batch to be returned', async () => {
+  it('should wait on shutdown for a paused batch to be returned', async () => {
     const { server, transport } = await setupTest({ poolSize: 1 });
     const receipts = transport.sendMany([createTestMessage(), createTestMessage()]);
     const batch = receipts[Symbol.asyncIterator]();
@@ -426,7 +426,7 @@ describe('SmtpTransport connection limit', () => {
     }
   });
 
-  test('rejects a poolSize that no connection could satisfy', () => {
+  it('should reject a poolSize that no connection could satisfy', () => {
     for (const poolSize of [0, -1, 2.5, Number.NaN]) {
       assert.throws(
         () =>
@@ -436,13 +436,13 @@ describe('SmtpTransport connection limit', () => {
             secure: false,
             poolSize,
           }),
-        RangeError,
+        { name: 'MailerRangeError', code: 'ALX_ERR_INVALID_CONFIG' },
         `Expected poolSize ${poolSize} to be rejected`,
       );
     }
   });
 
-  test('accepts an unbounded poolSize', () => {
+  it('should accept an unbounded poolSize', () => {
     const transport = new SmtpTransport({
       host: 'localhost',
       port: 1025,

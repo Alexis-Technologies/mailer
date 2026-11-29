@@ -115,7 +115,7 @@ runtime — `src/internal`, `src/core`, декоратори, черга, схо
 
 ### 2.3 Що ламається в 2.0 і що не змінюється ні на байт
 
-**Ламається** (розділ «Upgrading from 1.x» у CHANGELOG):
+**Ламається** (розділ «Upgrading from 1.2» у CHANGELOG):
 
 1. `Message.channel: 'email'` — `createMessage` ставить його; у типі обов'язковий, а в runtime
    повідомлення без `channel` вважається email, тож ручні об'єкти працюють далі. `Channel`
@@ -585,7 +585,7 @@ Viber, Teams, TurboSMS, AlphaSMS, SMSClub).
 - docs: розділ «Channels» у сайдбарі (`docs/.vitepress/config.mts`), сторінка на кожен subpath,
   `/guide/queue` (окрема черга, нові назви API), `Known issues`, клітинки
   `docs/comparison-channels.json` (🔜 → ✅ лише для зробленого);
-- CHANGELOG 2.0.0 з розділом «Upgrading from 1.x» (2.3);
+- CHANGELOG 2.0.0 з розділом «Upgrading from 1.2» (2.3);
 - **ворота живого прогону:** провайдер без зеленого `pnpm test:e2e` на живому акаунті знімається
   з exports map, docs і CHANGELOG релізу й виходить мінорним 2.x, коли прогін буде (додавання
   провайдера адитивне);
@@ -788,7 +788,7 @@ Telegram 30/с глобально + 1/с на чат (20/хв, якщо `chat_id
    рішення 2026-11-06.
 4. **Користувачі otel і логів** оновлюють дашборди й алерти (`mailer.email.*` →
    `mailer.message.*`, `email.*` → `message.*`, `mail.*` → `message.*`) і шляхи імпорту
-   вебхуків — розділ «Upgrading from 1.x».
+   вебхуків — розділ «Upgrading from 1.2».
 5. **Змішані розгортання 1.2/2.0** на одній черзі: email-задачі обробляються далі, задачі каналу
    на воркері 1.2 чекають до 7 днів — окрема черга, правило docs, кодом не закрити (4.6).
 6. **Бюджети розмірів і CI:** корінь і шість entry за крок від межі (4.9); ~77–91 entry,

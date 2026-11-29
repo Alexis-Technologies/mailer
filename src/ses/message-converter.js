@@ -36,9 +36,15 @@ const TAG_TEXT = /^[A-Za-z0-9_-]{1,255}$/;
 // The tags this converter writes of its own.
 const OWN_TAGS = new Set(['category', 'priority']);
 
+// The most fields SES takes in Headers, and the longest field it takes.
+const MAX_SES_HEADERS = 15;
+const MAX_SES_HEADER_LENGTH = 996;
+
 // The metadata of a message as tags, which SES returns in its events.
 const metadataTagsOf = (metadata, tags) => {
-  for (const key in metadata) {
+  const keys = Object.keys(metadata);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const value = metadata[key];
     if (!TAG_TEXT.test(key) || !TAG_TEXT.test(value) || OWN_TAGS.has(key)) {
       throw new RefusalError(
@@ -49,10 +55,6 @@ const metadataTagsOf = (metadata, tags) => {
     tags.push({ Name: key, Value: value });
   }
 };
-
-// The most fields SES takes in Headers, and the longest field it takes.
-const MAX_SES_HEADERS = 15;
-const MAX_SES_HEADER_LENGTH = 996;
 
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'SES');
@@ -102,11 +104,10 @@ const convertMessage = async (message, config, signal) => {
   if (message.metadata !== undefined) metadataTagsOf(message.metadata, tags);
 
   // A default tag gives way to a key of the metadata.
-  for (const name in config.defaultTags) {
-    if (
-      Object.hasOwn(config.defaultTags, name) &&
-      (message.metadata === undefined || !Object.hasOwn(message.metadata, name))
-    ) {
+  const defaultNames = Object.keys(config.defaultTags);
+  for (let i = 0; i < defaultNames.length; i++) {
+    const name = defaultNames[i];
+    if (message.metadata === undefined || !Object.hasOwn(message.metadata, name)) {
       tags.push({ Name: name, Value: config.defaultTags[name] });
     }
   }
@@ -118,26 +119,20 @@ const convertMessage = async (message, config, signal) => {
   return sesMessage;
 };
 
-/**
- * The request of a raw message: its bytes as Raw content, its envelope as the
- * destination and the sender.
- *
- * @param raw The envelope and bytes of `readRawMessage`.
- * @param config The configuration.
- * @returns The SES v2 SendEmail request.
- */
+// The request of a raw message: its bytes as Raw content, its envelope as the
+// destination and the sender.
 const convertRawMessage = (raw, config) => {
   const sesMessage = {
     Destination: { ToAddresses: raw.envelope.to },
     Content: { Raw: { Data: toBase64(raw.bytes) } },
   };
-  if (raw.envelope.from != null) sesMessage.FromEmailAddress = raw.envelope.from;
+  if (raw.envelope.from !== null) sesMessage.FromEmailAddress = raw.envelope.from;
   if (config.configurationSetName) sesMessage.ConfigurationSetName = config.configurationSetName;
   const tags = [];
-  for (const name in config.defaultTags) {
-    if (Object.hasOwn(config.defaultTags, name)) {
-      tags.push({ Name: name, Value: config.defaultTags[name] });
-    }
+  const defaultNames = Object.keys(config.defaultTags);
+  for (let i = 0; i < defaultNames.length; i++) {
+    const name = defaultNames[i];
+    tags.push({ Name: name, Value: config.defaultTags[name] });
   }
   if (tags.length > 0) sesMessage.Tags = tags;
   return sesMessage;
@@ -183,16 +178,9 @@ const createSimpleContent = async (message, signal) => {
   return content;
 };
 
-/**
- * The custom and threading header fields of a message as SES takes them in
- * Headers: the fields it sets itself left out, a value outside printable
- * ASCII in RFC 2047 encoded words.
- *
- * @param message The message being converted.
- * @returns The fields, as `Name` and `Value`.
- * @throws {RangeError} If there are more fields than SES takes, or one is
- * longer than it takes.
- */
+// The custom and threading header fields of a message as SES takes them in
+// Headers: the fields it sets itself left out, a value outside printable
+// ASCII in RFC 2047 encoded words.
 const convertHeaders = (message) => {
   const headers = [];
   visitCustomHeaders(

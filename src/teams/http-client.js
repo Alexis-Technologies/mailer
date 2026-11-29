@@ -54,12 +54,8 @@ const classifyBot = (status, json) => {
   };
 };
 
-/**
- * The category of a refusal of a webhook, by its status; a revoked or
- * mistyped URL is a 400 that says `Invalid webhook URL`.
- *
- * @internal
- */
+// The category of a refusal of a webhook, by its status; a revoked or
+// mistyped URL is a 400 that says `Invalid webhook URL`.
 const classifyWebhook = (status, text) => {
   const category =
     status === 400 && /invalid webhook/i.test(text)
@@ -72,9 +68,9 @@ const webhookRejection = (response, text, attempt) => {
   const body = (text ?? '').trim();
   const classified = classifyWebhook(response.status, body);
   return new ProviderApiError(
-    'teams',
     `Teams: ${body === '' ? `HTTP ${response.status}` : body.slice(0, 200)}`,
     {
+      provider: 'teams',
       statusCode: response.status,
       retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
       attempts: attempt + 1,
@@ -83,14 +79,10 @@ const webhookRejection = (response, text, attempt) => {
   );
 };
 
-/**
- * Whether the token of the bot may go to a service URL: one of Teams, or of
- * the origins of `serviceUrls`.
- *
- * @internal
- */
+// Whether the token of the bot may go to a service URL: one of Teams, or of
+// the origins of `serviceUrls`.
 const isServiceUrl = (config, serviceUrl) => {
-  let url;
+  let url = null;
   try {
     url = new URL(serviceUrl);
   } catch {
@@ -102,12 +94,8 @@ const isServiceUrl = (config, serviceUrl) => {
   );
 };
 
-/**
- * The clients of Teams: the webhook, its URL the credential, and the bot,
- * with the token of its app.
- *
- * @internal
- */
+// The clients of Teams: the webhook, its URL the credential, and the bot,
+// with the token of its app.
 const createTeamsClient = (config) => {
   const auth = config.bot === undefined ? undefined : createBotAuth(config);
   // A token the Connector API refuses is dropped, so that the next send asks
@@ -141,7 +129,7 @@ const createTeamsClient = (config) => {
     // app: what verify() can check without sending.
     token: auth === undefined ? undefined : (signal) => auth.token(signal),
     isServiceUrl: (serviceUrl) => isServiceUrl(config, serviceUrl),
-    /** Posts an activity to a conversation of the bot. */
+    // Posts an activity to a conversation of the bot.
     post: (to, body, options) => {
       const base = to.serviceUrl.endsWith('/') ? to.serviceUrl : `${to.serviceUrl}/`;
       return bot.request({
@@ -151,7 +139,7 @@ const createTeamsClient = (config) => {
         onRetry: options?.onRetry,
       });
     },
-    /** Posts an activity to the webhook, whose answer is text or nothing. */
+    // Posts an activity to the webhook, whose answer is text or nothing.
     postWebhook: (body, options) =>
       webhook.request({
         url: config.webhookUrl,

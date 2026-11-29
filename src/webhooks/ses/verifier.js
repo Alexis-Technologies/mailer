@@ -33,7 +33,9 @@ const tagsOf = (mail) => {
   const tags = [];
   const metadata = Object.create(null);
   if (!isRecord(mail?.tags)) return { tags, metadata };
-  for (const name in mail.tags) {
+  const names = Object.keys(mail.tags);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const values = mail.tags[name];
     if (!Array.isArray(values) || OWN_TAG.test(name) || name === 'priority') continue;
     if (name === 'category') {
@@ -191,25 +193,9 @@ const eventsOf = (record, snsMessageId) => {
   return events;
 };
 
-/**
- * Makes the verifier of the SNS messages of Amazon SES.
- *
- * @param options `topicArns`, the topics taken; `replayStore`; `fetch`, for
- * the signing certificates; `now`, `toleranceMs` (an hour), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, confirmation?,
- * commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the SNS messages of Amazon SES.
 const createSesWebhookVerifier = (options = {}) => ({
-  /**
-   * Verifies an SNS message and reads its events.
-   *
-   * @param request `body`, the raw body, and `headers`.
-   * @returns The delivery of its events, and `confirmation` for a
-   * subscription message.
-   * @throws {WebhookVerificationError} If the message is refused.
-   */
+  // Verifies an SNS message and reads its events.
   verify: createSnsVerifier(options, {
     provider: 'ses',
     defaultToleranceMs: DEFAULT_TOLERANCE_MS,

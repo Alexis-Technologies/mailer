@@ -13,33 +13,22 @@ const MIN_RECIPIENT_LENGTH = 6;
 // least, so that no count of a text is.
 const E164 = /^\+[1-9]\d{7,14}$/;
 
-/**
- * The recipient a `to` names, as a string.
- *
- * @returns Its number or id, or the token, topic, endpoint or conversation
- * of its object; `undefined` for a message without one.
- * @internal
- */
-const recipientOf = (to) => {
-  if (typeof to !== 'object' || to === null) return to === undefined ? undefined : String(to);
-  return to.token ?? to.topic ?? to.endpoint ?? to.conversationId;
-};
-
-/**
- * Redacts the addresses and phone numbers of a text, and the recipient of
- * the message of a channel it is about, which an error of its provider may
- * name though it is no phone number (a chat id, a token, an endpoint), or
- * write as a number without its +.
- *
- * @param text The text.
- * @param message The message, of any channel, if the text is about one.
- * @internal
- */
+// Redacts the addresses and phone numbers of a text, and the recipient of
+// the message of a channel it is about, which an error of its provider may
+// name though it is no phone number (a chat id, a token, an endpoint), or
+// write as a number without its +.
 // The pattern of a number without its +, made once per number: a message is
 // redacted for each record, span and reason of its send. The latest numbers
 // are kept, a few hundred at most.
 const BARE_NUMBERS = new Map();
 const MAX_BARE_NUMBERS = 256;
+
+// The recipient a `to` names, as a string.
+const recipientOf = (to) => {
+  if (typeof to !== 'object' || to === null) return to === undefined ? undefined : String(to);
+  return to.token ?? to.topic ?? to.endpoint ?? to.conversationId;
+};
+
 const bareNumberOf = (recipient) => {
   let pattern = BARE_NUMBERS.get(recipient);
   if (pattern === undefined) {

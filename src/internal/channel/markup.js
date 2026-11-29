@@ -39,6 +39,11 @@ const LINE_START = 0;
 const LINE_NUMBER = 1;
 const LINE_OTHER = 2;
 
+// `@everyone` and `@here` of Discord and Microsoft Teams, as a word.
+const AT_MENTION = /@(everyone|here)\b/g;
+// `<!channel>`, `<!here>` and `<!everyone>` of Slack, with a label or not.
+const SLACK_MENTION = /<!(channel|here|everyone)(\|[^>]*)?>/g;
+
 const replaceEach = (text, table) => {
   let result = '';
   let from = 0;
@@ -52,29 +57,17 @@ const replaceEach = (text, table) => {
   return from === 0 ? text : result + text.slice(from);
 };
 
-/**
- * A text for the HTML of Telegram (`parse_mode: 'HTML'`): `&`, `<`, `>` and
- * `"` as the entities it takes.
- *
- * @internal
- */
+// A text for the HTML of Telegram (`parse_mode: 'HTML'`): `&`, `<`, `>` and
+// `"` as the entities it takes.
 const escapeTelegramHtml = (text) => replaceEach(text, TELEGRAM_HTML);
 
-/**
- * A text for the mrkdwn of Slack: `&`, `<` and `>` as entities, so that no
- * link, mention or `<!channel>` of its own is read.
- *
- * @internal
- */
+// A text for the mrkdwn of Slack: `&`, `<` and `>` as entities, so that no
+// link, mention or `<!channel>` of its own is read.
 const escapeSlackText = (text) => replaceEach(text, SLACK_TEXT);
 
-/**
- * A text for the Markdown of Discord: each character of its syntax after a
- * backslash, and the dot of a number that begins a line, which makes an
- * ordered list.  Its mentions are not markup: see {@link neutralizeMentions}.
- *
- * @internal
- */
+// A text for the Markdown of Discord: each character of its syntax after a
+// backslash, and the dot of a number that begins a line, which makes an
+// ordered list.  Its mentions are not markup: see neutralizeMentions.
 const escapeDiscordMarkdown = (text) => {
   let result = '';
   let from = 0;
@@ -95,26 +88,12 @@ const escapeDiscordMarkdown = (text) => {
   return result + text.slice(from);
 };
 
-// `@everyone` and `@here` of Discord and Microsoft Teams, as a word.
-const AT_MENTION = /@(everyone|here)\b/g;
-// `<!channel>`, `<!here>` and `<!everyone>` of Slack, with a label or not.
-const SLACK_MENTION = /<!(channel|here|everyone)(\|[^>]*)?>/g;
-
-/**
- * A text whose mentions of a whole channel notify no one: `@everyone` and
- * `@here` with a zero-width space after the `@`, and `<!channel>`,
- * `<!here>` and `<!everyone>` of Slack as their text.  A transport of a work
- * chat passes its text through it unless the message's `mentions` allow
- * `everyone`.
- *
- * @internal
- */
+// A text whose mentions of a whole channel notify no one: `@everyone` and
+// `@here` with a zero-width space after the `@`, and `<!channel>`,
+// `<!here>` and `<!everyone>` of Slack as their text.  A transport of a work
+// chat passes its text through it unless the message's `mentions` allow
+// `everyone`.
 const neutralizeMentions = (text) =>
   text.replace(AT_MENTION, '@​$1').replace(SLACK_MENTION, '&lt;!$1$2&gt;');
 
-module.exports = {
-  escapeDiscordMarkdown,
-  escapeSlackText,
-  escapeTelegramHtml,
-  neutralizeMentions,
-};
+module.exports = { escapeTelegramHtml, escapeSlackText, escapeDiscordMarkdown, neutralizeMentions };

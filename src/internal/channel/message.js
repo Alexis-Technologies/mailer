@@ -10,10 +10,7 @@ const { toJson } = require('../json.js');
 const { checkKey, checkMetadata, checkScheduledAt, hasControl } = require('../message-checks.js');
 const { CHANNELS } = require('./channels.js');
 const { isE164, normalizePhone } = require('./phone.js');
-
-const throwTypeError = (message) => {
-  throw new TypeError(message);
-};
+const { MailerTypeError } = require('../../core/errors.js');
 
 const PHONE = new Set(['sms', 'rcs', 'whatsapp']);
 const SCOPED = new Set(['messenger', 'instagram', 'viber']);
@@ -54,6 +51,30 @@ const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 const LANGUAGE = /^[A-Za-z]{2,3}(?:[_-][A-Za-z0-9]{2,8})*$/;
 const MEDIA_TYPE = /^[\w.+-]+\/[\w.+-]+$/;
 
+const HTTP = new Set(['http:', 'https:']);
+const HTTPS = new Set(['https:']);
+
+// The id of a conversation of Teams goes into the path of its activities,
+// which `encodeURIComponent` leaves `.` and `..` in, as segments that would
+// move the request, and the token of the bot, to another path.
+const DOT_SEGMENTS = new Set(['.', '..']);
+
+const MEDIA_FIELDS = new Set(['url', 'id', 'content', 'contentType', 'filename', 'caption']);
+
+const BUTTON_FIELDS = new Map([
+  ['url', new Set(['type', 'text', 'url'])],
+  ['reply', new Set(['type', 'text', 'id'])],
+  ['call', new Set(['type', 'text', 'phone'])],
+]);
+
+const MENTION_FIELDS = new Set(['everyone', 'users', 'roles']);
+
+const TEMPLATE_FIELDS = new Set(['name', 'language', 'components']);
+
+const throwTypeError = (message) => {
+  throw new MailerTypeError(message, { code: 'ALX_ERR_INVALID_MESSAGE' });
+};
+
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 // An id of a recipient, a sender or a button: printable, no space.
@@ -70,14 +91,12 @@ const isUrl = (value, protocols) => {
   if (typeof value !== 'string' || !URL.canParse(value)) return false;
   return protocols.has(new URL(value).protocol);
 };
-const HTTP = new Set(['http:', 'https:']);
-const HTTPS = new Set(['https:']);
 
 const checkFields = (value, allowed, what) => {
-  for (const key in value) {
-    if (Object.hasOwn(value, key) && value[key] !== undefined && !allowed.has(key)) {
-      throwTypeError(`${what} takes no ${key}.`);
-    }
+  const keys = Object.keys(value);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (value[key] !== undefined && !allowed.has(key)) throwTypeError(`${what} takes no ${key}.`);
   }
 };
 
@@ -132,11 +151,6 @@ const hasNoUserinfo = (value) => {
   return url.username === '' && url.password === '';
 };
 
-// The id of a conversation of Teams goes into the path of its activities,
-// which `encodeURIComponent` leaves `.` and `..` in, as segments that would
-// move the request, and the token of the bot, to another path.
-const DOT_SEGMENTS = new Set(['.', '..']);
-
 const teamsRecipientOf = (to) => {
   if (to === undefined) return undefined;
   if (
@@ -181,8 +195,6 @@ const pushRecipientOf = (to) => {
   return { endpoint: to.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } };
 };
 
-const MEDIA_FIELDS = new Set(['url', 'id', 'content', 'contentType', 'filename', 'caption']);
-
 const isContent = (content) =>
   content instanceof Uint8Array ||
   content instanceof Blob ||
@@ -201,7 +213,10 @@ const mediumOf = (medium) => {
     throwTypeError('The url of a medium must be an http or https URL.');
   }
   if (medium.id !== undefined && !isId(medium.id)) throwTypeError('The id of a medium is no id.');
-  if (medium.content !== undefined && (!isContent(medium.content) || medium.contentType == null)) {
+  if (
+    medium.content !== undefined &&
+    (!isContent(medium.content) || medium.contentType === undefined || medium.contentType === null)
+  ) {
     throwTypeError('The content of a medium is bytes, a Blob or a factory, with its contentType.');
   }
   if (
@@ -218,12 +233,6 @@ const mediumOf = (medium) => {
   checkText(copy.caption, 'The caption of a medium');
   return copy;
 };
-
-const BUTTON_FIELDS = new Map([
-  ['url', new Set(['type', 'text', 'url'])],
-  ['reply', new Set(['type', 'text', 'id'])],
-  ['call', new Set(['type', 'text', 'phone'])],
-]);
 
 const buttonOf = (button) => {
   const fields = isObject(button) ? BUTTON_FIELDS.get(button.type) : undefined;
@@ -257,8 +266,6 @@ const listOf = (value, name, item) => {
 const idsOf = (value, name) =>
   listOf(value, name, (id) => (isId(id) ? id : throwTypeError(`${name} must hold ids.`)));
 
-const MENTION_FIELDS = new Set(['everyone', 'users', 'roles']);
-
 const mentionsOf = (mentions) => {
   if (mentions === undefined) return undefined;
   if (!isObject(mentions)) throwTypeError('mentions is { everyone, users, roles }.');
@@ -275,8 +282,6 @@ const mentionsOf = (mentions) => {
   return copy;
 };
 
-const TEMPLATE_FIELDS = new Set(['name', 'language', 'components']);
-
 const templateOf = (template) => {
   if (template === undefined) return undefined;
   if (!isObject(template)) throwTypeError('template is { name, language, components }.');
@@ -289,7 +294,7 @@ const templateOf = (template) => {
   if (template.components !== undefined) {
     copy.components = listOf(template.components, 'template.components', (component) =>
       isObject(component)
-        ? toJson(component, 'a component of template')
+        ? toJson(component, 'a component of template', 'ALX_ERR_INVALID_MESSAGE')
         : throwTypeError('A component of a template is an object.'),
     );
   }
@@ -300,8 +305,9 @@ const dataOf = (data) => {
   if (data === undefined) return undefined;
   if (!isObject(data)) throwTypeError('data must be an object of strings.');
   const copy = Object.create(null);
-  for (const key in data) {
-    if (!Object.hasOwn(data, key)) continue;
+  const keys = Object.keys(data);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     if (key === '' || typeof data[key] !== 'string') {
       throwTypeError(`Invalid data of ${JSON.stringify(key)}: a string.`);
     }
@@ -328,12 +334,7 @@ const assign = (message, name, value) => {
   if (value !== undefined) message[name] = value;
 };
 
-const hasKey = (object) => {
-  for (const key in object) {
-    if (Object.hasOwn(object, key)) return true;
-  }
-  return false;
-};
+const hasKey = (object) => Object.keys(object).length > 0;
 
 // What the message says, so that one with nothing to send is refused: an
 // empty text, list of media, payload or data says nothing.
@@ -345,21 +346,19 @@ const hasBody = (message) =>
   (message.title !== undefined && message.title !== '') ||
   (message.data !== undefined && hasKey(message.data));
 
-/**
- * Builds a message of a channel, or checks one already built (`strict`): its
- * `to` then in E.164 already, its `tags` and `priority` given.
- *
- * @internal
- */
+// Builds a message of a channel, or checks one already built (`strict`): its
+// `to` then in E.164 already, its `tags` and `priority` given.
 const buildChannelMessage = (input, options, strict) => {
   if (!isObject(input)) throwTypeError('A message of a channel is an object.');
   const { channel } = input;
   if (channel === 'email') throwTypeError('An email message is made by createMessage.');
   if (!CHANNELS.has(channel)) throwTypeError(`Unknown channel: ${JSON.stringify(channel)}.`);
   const own = OWN_FIELDS.get(channel);
-  for (const key in input) {
-    const known = COMMON.has(key) || own?.has(key) === true;
-    if (Object.hasOwn(input, key) && input[key] !== undefined && !known) {
+  const keys = Object.keys(input);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const isKnown = COMMON.has(key) || own?.has(key) === true;
+    if (input[key] !== undefined && !isKnown) {
       throwTypeError(`A message of ${channel} takes no ${key}.`);
     }
   }
@@ -371,7 +370,7 @@ const buildChannelMessage = (input, options, strict) => {
   assign(message, 'buttons', listOf(input.buttons, 'buttons', buttonOf));
   if (input.payload !== undefined) {
     if (!isObject(input.payload)) throwTypeError('payload must be an object of JSON.');
-    message.payload = toJson(input.payload, 'payload');
+    message.payload = toJson(input.payload, 'payload', 'ALX_ERR_INVALID_MESSAGE');
   }
   assign(message, 'mentions', mentionsOf(input.mentions));
   assign(message, 'template', templateOf(input.template));
@@ -393,41 +392,23 @@ const buildChannelMessage = (input, options, strict) => {
   return message;
 };
 
-/**
- * Creates the message of a channel other than email.
- *
- * @param input Its fields: `channel` and `to`, and what it sends.
- * @param options `defaultCountry`, the country of a phone number written
- * without its calling code.
- * @returns The message.
- * @throws {TypeError} If a field is not one the channel takes.
- * @internal
- */
+// Creates the message of a channel other than email.
 const createChannelMessage = (input, options = {}) => buildChannelMessage(input, options, false);
 
-/**
- * Checks again a message of a channel already made, such as a copy a hook
- * gives in place of another.
- *
- * @throws {TypeError} If a field is one createChannelMessage refuses.
- * @internal
- */
+// Checks again a message of a channel already made, such as a copy a hook
+// gives in place of another.
 const checkChannelMessage = (message) => {
   buildChannelMessage(message, undefined, true);
 };
 
-/**
- * Whether a value is a message of a channel other than email, by its
- * `channel`: what `./router` and the decorators branch on.
- *
- * @internal
- */
+// Whether a value is a message of a channel other than email, by its
+// `channel`: what `./router` and the decorators branch on.
 const isChannelMessage = (value) => isObject(value) && CHANNELS.has(value.channel);
 
 module.exports = {
-  checkChannelMessage,
-  createChannelMessage,
-  isChannelMessage,
-  isContent,
   isObject,
+  isContent,
+  createChannelMessage,
+  checkChannelMessage,
+  isChannelMessage,
 };

@@ -124,7 +124,7 @@ describe('MailtrapTransport - Send Message', () => {
     }
   });
 
-  it('exposes the mailtrap provider id', () => {
+  it('should expose the mailtrap provider id', () => {
     const transport = new MailtrapTransport({ apiToken: 'test-token' });
     assert.equal(transport.id, 'mailtrap');
   });
@@ -198,7 +198,7 @@ describe('MailtrapTransport - API Errors', () => {
     }
   });
 
-  serialIt('uses the sandbox rate-limit window when Retry-After is missing', async () => {
+  serialIt('should use the sandbox rate-limit window when Retry-After is missing', async () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = async () => {
@@ -233,7 +233,7 @@ describe('MailtrapTransport - API Errors', () => {
     }
   });
 
-  serialIt('prefers Retry-After over the sandbox rate-limit window', async () => {
+  serialIt('should prefer Retry-After over the sandbox rate-limit window', async () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = async () => {
@@ -270,7 +270,7 @@ describe('MailtrapTransport - API Errors', () => {
     }
   });
 
-  serialIt('does not infer a delay for unrelated sandbox rate limits', async () => {
+  serialIt('should not infer a delay for unrelated sandbox rate limits', async () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = async () => {
@@ -304,7 +304,7 @@ describe('MailtrapTransport - API Errors', () => {
     }
   });
 
-  serialIt('truncates non-JSON API response bodies in failure receipts', async () => {
+  serialIt('should truncate non-JSON API response bodies in failure receipts', async () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = async () => {
@@ -360,7 +360,7 @@ describe('MailtrapTransport - API Errors', () => {
     }
   });
 
-  serialIt('does not retry invalid JSON from successful responses', async () => {
+  serialIt('should not retry invalid JSON from successful responses', async () => {
     const originalFetch = globalThis.fetch;
     let requests = 0;
     try {
@@ -442,7 +442,7 @@ describe('MailtrapTransport - API Errors', () => {
     });
   }
 
-  serialIt('preserves the cause of an unreadable successful response', async () => {
+  serialIt('should preserve the cause of an unreadable successful response', async () => {
     const originalFetch = globalThis.fetch;
     const cause = new TypeError('Failed to fetch response body.');
     try {
@@ -518,7 +518,7 @@ describe('MailtrapTransport - API Errors', () => {
     );
   }
 
-  serialIt('times out while reading the response body without retrying', async () => {
+  serialIt('should time out while reading the response body without retrying', async () => {
     const originalFetch = globalThis.fetch;
     let requests = 0;
     try {
@@ -548,7 +548,7 @@ describe('MailtrapTransport - API Errors', () => {
     }
   });
 
-  serialIt('propagates caller cancellation while reading the response body', async () => {
+  serialIt('should propagate caller cancellation while reading the response body', async () => {
     const originalFetch = globalThis.fetch;
     const controller = new AbortController();
     let bodyRead = () => {};
@@ -663,7 +663,7 @@ describe('MailtrapTransport - Batch Send', () => {
     }
   });
 
-  serialIt('chunks batches at the Mailtrap limit', async () => {
+  serialIt('should chunk batches at the Mailtrap limit', async () => {
     const originalFetch = globalThis.fetch;
     const requestSizes = [];
     try {

@@ -19,7 +19,9 @@ const isPlainObject = (value) =>
 
 const merge = (base, over) => {
   const merged = { ...base };
-  for (const key in over) {
+  const keys = Object.keys(over);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
     const value = over[key];
     merged[key] =
       isPlainObject(value) && isPlainObject(base[key]) ? merge(base[key], value) : value;
@@ -51,7 +53,7 @@ const suggestionOf = (button) => {
 const contentOf = (message) => {
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a message carries one medium.');
-  const [medium] = media;
+  const medium = media[0];
   if (medium !== undefined && medium.url === undefined) {
     throw unsupported('a medium goes by its URL; a file uploaded to RBM by the payload.');
   }
@@ -78,15 +80,7 @@ const contentOf = (message) => {
   };
 };
 
-/**
- * The AgentMessage of a message of RCS.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns The body of agentMessages.create.
- * @throws {InvalidMessageError} If the API would refuse it.
- * @throws {RefusalError} If it holds what the transport cannot send.
- * @internal
- */
+// The AgentMessage of a message of RCS.
 const convertMessage = (message) => {
   if (message.channel !== 'rcs') {
     throw unsupported(`the transport sends RCS, not messages of ${message.channel ?? 'email'}.`);

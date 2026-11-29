@@ -25,7 +25,7 @@ const messageIdOf = (result) => {
   const messageId = first?.message_id;
   if (!Number.isSafeInteger(messageId)) return undefined;
   const chatId = first.chat?.id;
-  return chatId === undefined ? String(messageId) : `${chatId}:${messageId}`;
+  return chatId === undefined ? `${messageId}` : `${chatId}:${messageId}`;
 };
 
 const receiptOf = (json) => {
@@ -48,23 +48,14 @@ const receiptOf = (json) => {
   return { successful: true, messageId, provider: PROVIDER, channel: PROVIDER, state: 'sent' };
 };
 
-/**
- * A transport over the Bot API of Telegram (core.telegram.org/bots/api).
- */
+// A transport over the Bot API of Telegram (core.telegram.org/bots/api).
 class TelegramTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createTelegramConfig, createTelegramClient);
   }
 
-  /**
-   * Sends one message: sendMessage, the method of its medium, or
-   * sendMediaGroup.
-   *
-   * @param message A message of Telegram.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id of the chat and of the message as its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message: sendMessage, the method of its medium, or
+  // sendMediaGroup.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -75,12 +66,7 @@ class TelegramTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token with getMe.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Telegram refuses the token.
-   */
+  // Checks the token with getMe.
   verify(options) {
     return verifyByGet(this, 'Telegram', this.httpClient.urlOf('getMe'), options);
   }

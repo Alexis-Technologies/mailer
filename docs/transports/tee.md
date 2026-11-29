@@ -42,7 +42,8 @@ throws is not mirrored. A copy only of what the primary sent belongs in
 
 `onMirror` hears the outcome of every copy: its `receipt`, the `error` its send
 threw, or why it was `skipped`. Without it, a failed or skipped copy becomes a
-process warning (`MAILER_TEE_MIRROR_FAILED`), with the addresses of its text
+warning (`MAILER_TEE_MIRROR_FAILED`; to `logger` when there is one, and none
+with `logger: false`), with the addresses of its text
 redacted, and no more than ten a minute: the first after a minute says how many
 were left out.
 
@@ -55,7 +56,7 @@ were left out.
 | `awaitMirrors` | `false` | Waits for the copies before returning. |
 | `maxPending` | `100` | The most copies in flight while not awaited. |
 | `onMirror` | | Hears every outcome of a mirror. |
-| `logger` | | A pino-like logger: without `onMirror`, a failed copy at `warn` (`tee.mirror_failed`), in place of a process warning. |
+| `logger` | | A pino-like logger: without `onMirror`, a failed copy at `warn` (`tee.mirror_failed`), in place of a process warning, and an `onMirror` that throws; `false` writes nothing, not even the warnings. |
 
 `sendMany()` goes through the `sendMany()` of the primary, each message mirrored
 once the primary has answered it. `sendRaw()` mirrors to the mirrors that send raw

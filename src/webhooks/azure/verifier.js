@@ -47,7 +47,7 @@ const eventOf = (record) => {
   const data = isRecord(record.data) ? record.data : {};
   let type = 'unknown';
   let at = record.eventTime;
-  let url;
+  let url = undefined;
   if (record.eventType === DELIVERY) {
     type = DELIVERY_TYPES.get(data.status) ?? 'unknown';
     at = data.deliveryAttemptTimeStamp ?? at;
@@ -58,7 +58,7 @@ const eventOf = (record) => {
   }
   const details = isRecord(data.deliveryStatusDetails) ? data.deliveryStatusDetails : {};
   const reason = stringOf(details.statusMessage);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: 'undetermined' };
     if (reason !== undefined) bounce.diagnostic = reason;
@@ -78,23 +78,15 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of the email events of Azure Communication Services,
- * delivered by an Event Grid subscription with the Event Grid schema.  Event
- * Grid signs nothing, so the subscription carries a token as a secret
- * delivery property (`Authorization: Bearer <token>`, or a custom `header`),
- * required on every notification and compared in constant time; each event is
- * taken once by its id.  The validation of a new subscription is handed back,
- * for the application to answer `{ validationResponse: validationCode }`.
- *
- * @param options `token`, `header`; `replayStore`; `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, validation?, commit,
- * release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of the email events of Azure Communication Services,
+// delivered by an Event Grid subscription with the Event Grid schema.  Event
+// Grid signs nothing, so the subscription carries a token as a secret
+// delivery property (`Authorization: Bearer <token>`, or a custom `header`),
+// required on every notification and compared in constant time; each event is
+// taken once by its id.  The validation of a new subscription is handed back,
+// for the application to answer `{ validationResponse: validationCode }`.
 const isEventGridUrl = (value) => {
-  let url;
+  let url = null;
   try {
     url = new URL(value);
   } catch {
@@ -116,10 +108,14 @@ const validationOf = (payload) => {
     !isRecord(data) ||
     stringOf(data.validationCode) === undefined
   ) {
-    throw new WebhookVerificationError('payload', 'The body is not a validation event.');
+    throw new WebhookVerificationError('The body is not a validation event.', {
+      reason: 'payload',
+    });
   }
   if (data.validationUrl !== undefined && !isEventGridUrl(data.validationUrl)) {
-    throw new WebhookVerificationError('payload', 'The validation URL is not of Event Grid.');
+    throw new WebhookVerificationError('The validation URL is not of Event Grid.', {
+      reason: 'payload',
+    });
   }
   return { validationCode: data.validationCode, validationUrl: data.validationUrl };
 };
@@ -141,10 +137,9 @@ const createAzureWebhookVerifier = (options = {}) => {
       checkToken(request);
       const payload = parseJsonOf(bytes);
       if (!Array.isArray(payload)) {
-        throw new WebhookVerificationError(
-          'payload',
-          'The body is not a list of Event Grid events.',
-        );
+        throw new WebhookVerificationError('The body is not a list of Event Grid events.', {
+          reason: 'payload',
+        });
       }
       const entries = [];
       for (const record of payload) {

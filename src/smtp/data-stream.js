@@ -2,39 +2,28 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { combineSignals } = require('../core/abort-signal.js');
+const { MailerRangeError } = require('../core/errors.js');
 const { Buffer } = require('node:buffer');
+const { StringDecoder } = require('node:string_decoder');
 const { timerMs } = require('../internal/sleep.js');
 
-/** Races preparation against source inactivity and remote socket termination. */
-/**
- * Error produced when the connection fails after the end of the message data
- * went out: the server may have accepted the message, so whether it was
- * delivered is unknown, and sending it again may deliver it twice.
- */
-class SmtpDeliveryUnknownError extends Error {
-  /**
-   * @param cause The failure of the connection: a close, a timeout or a
-   * socket error.
-   */
-  constructor(cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    super(`${reason} The message data had been sent; the server may have accepted it.`, {
-      cause,
-    });
-    this.name = 'SmtpDeliveryUnknownError';
-  }
-}
+const DATA_WINDOW_BYTES = 32768;
 
-/**
- * Copies a window of message data with a dot doubled at the start of every
- * line (RFC 5321 §4.5.2), finding the line feeds with indexOf rather than
- * looking at every byte.  The copy keeps the producer's bytes out of the
- * socket's queue.
- *
- * @param bytes The bytes to send.
- * @param isLineStart Whether the window starts a line.
- * @returns The bytes to write.
- */
+const MAX_DATA_REPLY_BYTES = 65536;
+
+// The failure of a connection after the end of the message data went out.
+const deliveryUnknown = (cause) => {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return new SmtpDeliveryUnknownError(
+    `${reason} The message data had been sent; the server may have accepted it.`,
+    { cause },
+  );
+};
+
+// Copies a window of message data with a dot doubled at the start of every
+// line (RFC 5321 §4.5.2), finding the line feeds with indexOf rather than
+// looking at every byte.  The copy keeps the producer's bytes out of the
+// socket's queue.
 const stuffDots = (bytes, isLineStart) => {
   const window = Buffer.isBuffer(bytes)
     ? bytes
@@ -67,7 +56,7 @@ const prepareOnSocket = async (socket, timeoutMs, prepare, signal) => {
   const fail = (error) => controller.abort(error);
   const closed = () => fail(new TypeError('SMTP connection closed during message preparation.'));
   const data = () => fail(new TypeError('Unexpected SMTP reply during message preparation.'));
-  let timer;
+  let timer = null;
   const progress = () => {
     clearTimeout(timer);
     timer = setTimeout(
@@ -107,16 +96,8 @@ const abortable = (promise, signal) => {
   });
 };
 
-/**
- * Writes bytes to the socket and waits until it has taken them and drained,
- * under the signal of the DATA phase.
- *
- * @param socket The connected socket.
- * @param bytes The bytes to write.
- * @param owned The signal of the DATA phase.
- * @param progress Restarts the timeout of the phase.
- * @returns A promise that settles once the write is done and drained.
- */
+// Writes bytes to the socket and waits until it has taken them and drained,
+// under the signal of the DATA phase.
 const writeToSocket = (socket, bytes, owned, progress) => {
   owned.throwIfAborted();
   return abortable(
@@ -143,10 +124,9 @@ const writeToSocket = (socket, bytes, owned, progress) => {
       owned.addEventListener('abort', cleanup, { once: true });
       try {
         const accepted = socket.write(bytes, (error) => {
-          if (error != null) {
+          if (error !== undefined && error !== null) {
             cleanup();
-            reject(error);
-            return;
+            return void reject(error);
           }
           written = true;
           finish();
@@ -163,18 +143,8 @@ const writeToSocket = (socket, bytes, owned, progress) => {
   );
 };
 
-const DATA_WINDOW_BYTES = 32768;
-
-/**
- * Writes the message from its source, dot-stuffed (RFC 5321 §4.5.2), in
- * windows of at most 32 KiB, checking the size as it grows.
- *
- * @param iterator The iterator of the message bytes.
- * @param write Writes bytes to the socket.
- * @param owned The signal of the DATA phase.
- * @param checkSize Throws when the size passes the limit of the server.
- * @param progress Restarts the timeout of the phase.
- */
+// Writes the message from its source, dot-stuffed (RFC 5321 §4.5.2), in
+// windows of at most 32 KiB, checking the size as it grows.
 const writeBody = async (iterator, write, owned, checkSize, progress) => {
   let lineStart = true;
   let size = 0;
@@ -195,29 +165,22 @@ const writeBody = async (iterator, write, owned, checkSize, progress) => {
   }
 };
 
-const MAX_DATA_REPLY_BYTES = 65536;
-
-/**
- * Reads the reply to the end of DATA as its bytes arrive, bounded to 64 KiB.
- *
- * @param isTerminated Whether the terminating dot has been written: a reply
- * before it is premature.
- * @param onReply Takes the reply at its final line.
- * @param fail Takes the error of a premature or oversized reply.
- * @returns The listener of the socket's data.
- */
+// Reads the reply to the end of DATA as its bytes arrive, bounded to 64 KiB.
 const createDataReplyReader = (isTerminated, onReply, fail) => {
   let replyBytes = 0;
   let buffer = '';
   const lines = [];
+  // A character of UTF-8 split between two chunks is decoded whole.
+  const decoder = new StringDecoder('utf8');
   return (chunk) => {
     replyBytes += chunk.length;
     if (replyBytes > MAX_DATA_REPLY_BYTES) {
-      fail(new RangeError('SMTP DATA reply exceeds 64 KiB.'));
-      return;
+      return void fail(
+        new MailerRangeError('SMTP DATA reply exceeds 64 KiB.', { code: 'ALX_ERR_LIMIT_EXCEEDED' }),
+      );
     }
-    buffer += Buffer.from(chunk).toString('utf8');
-    let end;
+    buffer += decoder.write(Buffer.from(chunk));
+    let end = -1;
     while ((end = buffer.indexOf('\r\n')) >= 0) {
       const line = buffer.slice(0, end);
       buffer = buffer.slice(end + 2);
@@ -239,33 +202,33 @@ const createDataReplyReader = (isTerminated, onReply, fail) => {
   };
 };
 
-/** Writes one DATA body with bounded transparency buffers and backpressure. */
+// Writes one DATA body with bounded transparency buffers and backpressure.
 const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) => {
   const controller = new AbortController();
   const combined = combineSignals(controller.signal, signal);
   const owned = combined.signal;
   let terminated = false;
   let complete = false;
-  let resolveReply;
-  const reply = new Promise((resolve) => (resolveReply = resolve));
+  const replied = Promise.withResolvers();
+  const reply = replied.promise;
   // Once the terminating dot is on its way, a failure of the connection can
   // no longer tell whether the server accepted the message.
   const fail = (error) => {
     if (!owned.aborted) {
-      controller.abort(terminated ? new SmtpDeliveryUnknownError(error) : error);
+      controller.abort(terminated ? deliveryUnknown(error) : error);
     }
     socket.destroy();
   };
   const close = () => fail(new TypeError('SMTP connection closed during DATA.'));
   const onAbort = () => socket.destroy();
-  let timer;
+  let timer = null;
   const progress = () => {
     clearTimeout(timer);
     timer = setTimeout(() => fail(new TypeError('SMTP DATA timeout.')), timerMs(timeoutMs));
   };
   const data = createDataReplyReader(
     () => terminated,
-    (finalReply) => resolveReply(finalReply),
+    (finalReply) => replied.resolve(finalReply),
     fail,
   );
   socket.on('error', fail);
@@ -273,7 +236,7 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   socket.on('data', data);
   owned.addEventListener('abort', onAbort, { once: true });
   progress();
-  let iterator;
+  let iterator = null;
   const write = (bytes) => writeToSocket(socket, bytes, owned, progress);
   try {
     iterator = source(owned, progress)[Symbol.asyncIterator]();
@@ -307,4 +270,15 @@ const writeMessageData = async (socket, source, timeoutMs, checkSize, signal) =>
   }
 };
 
-module.exports = { SmtpDeliveryUnknownError, prepareOnSocket, writeMessageData };
+// Races preparation against source inactivity and remote socket termination.
+// Error produced when the connection fails after the end of the message data
+// went out: the server may have accepted the message, so whether it was
+// delivered is unknown, and sending it again may deliver it twice.
+class SmtpDeliveryUnknownError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'SmtpDeliveryUnknownError';
+  }
+}
+
+module.exports = { prepareOnSocket, writeMessageData, SmtpDeliveryUnknownError };

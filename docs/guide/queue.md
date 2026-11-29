@@ -224,7 +224,7 @@ can seal can still forge, so seal with `signingKeys` too.
 
 The id of a job is a UUID of its namespace, tenant and `idempotencyKey`: the
 same message enqueued again is the same job (`duplicate: true`), and another
-message under the key is refused with `QueueError` `queue.key_reused`, its
+message under the key is refused with `QueueError` `ALX_ERR_QUEUE_KEY_REUSED`, its
 `jobIds` the jobs refused. `enqueueMany` refuses them only once every other
 job of the call is enqueued and told to the audit, and gives what those gave as
 the error's `answers`.
@@ -326,13 +326,15 @@ enqueue (in the transaction of an outbox), `rendered`, `submitted` just before
 the send, then `accepted` (and `sent`, for a receipt that says so), `failed` or
 `delivery_unknown`, and `queued` again for a retry. An event of a job of a
 channel carries its `channel` and no Message-ID; one of email names no
-channel, as in 1.x. A sink that fails is a warning (`MAILER_AUDIT_FAILED`);
+channel, as in 1.x. A sink that fails is a warning (`MAILER_AUDIT_FAILED`), to
+the `logger` of the queue or the worker, a process warning without one, and none
+with `logger: false`;
 `auditStrict: true` makes it retry the job before the send, so that no message
 goes unrecorded. Without a transaction, `queued` is told before the job is
 enqueued, so a strict sink that fails refuses the enqueue and nothing is
 enqueued, rather than a job enqueued and reported as failed. A driver that
 writes no transaction (BullMQ, the memory queue) refuses `{ transaction }` with
-a `TypeError` rather than ignore it; the outbox is `transactional`.
+a `MailerTypeError` (`ALX_ERR_INVALID_ARGUMENT`) rather than ignore it; the outbox is `transactional`.
 
 Spans and metrics of the worker (`mailer.queue.jobs`, `mailer.queue.lag`,
 `mailer.queue.job.duration`, `mailer.queue.redeliveries`) come from
@@ -424,7 +426,7 @@ code in step.
 | `queue.signature_invalid` | failure | not signed by a key of `signingKeys` |
 | `queue.codec_missing` | failure | sealed, and the worker has no codec: given back, then failed after a week |
 | `queue.codec_failed` | failure | the codec could not open it |
-| `queue.key_reused` | thrown | a key enqueued before for another message |
+| `ALX_ERR_QUEUE_KEY_REUSED` | thrown | a key enqueued before for another message |
 | `queue.refused` | failure | `checkJob` threw |
 | `queue.expired` | failure | past `expiresAt`, or its retry would be |
 | `queue.attempts_exhausted` | failure | a retryable failure on the last attempt |
@@ -462,8 +464,10 @@ code in step.
 | `queue.settle_fenced` | log | a settle the token fenced off: the job may run twice |
 | `queue.settle_failed` | log | the store failed a settle: the lease will run out |
 | `queue.reserve_failed` | log | the store failed a reserve |
+| `queue.sleep_failed` | log | the `sleep` of a polling driver failed: its own wait is used |
 | `queue.close_abandoned` | log | jobs still running past twice the timeout of `close()` |
 | `queue.change_stream_failed` | log | the change stream failed, to be opened again |
+| `queue.change_stream_abandoned` | log | the sleep before a reopen failed: the polling goes on alone |
 | `queue.job.lost` | log | BullMQ failed a job itself |
 | `queue.job.stalled` | log | BullMQ found a job stalled |
 | `MAILER_AUDIT_FAILED` | warning | the audit sink failed |

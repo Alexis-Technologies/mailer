@@ -8,19 +8,11 @@ const RANK = new Map([
   ['low', 2],
 ]);
 
-/**
- * The rank of a priority, 0 the first: `undefined` for none.
- *
- * @internal
- */
+// The rank of a priority, 0 the first: `undefined` for none.
 const rankOf = (priority) => RANK.get(priority);
 
-/**
- * Whether a value is the request of a job: an id, a name, its data, a
- * priority and its attempts.
- *
- * @internal
- */
+// Whether a value is the request of a job: an id, a name, its data, a
+// priority and its attempts.
 const isJobRequest = (request) =>
   typeof request?.id === 'string' &&
   request.id !== '' &&
@@ -31,4 +23,4 @@ const isJobRequest = (request) =>
   Number.isInteger(request.maxAttempts) &&
   request.maxAttempts >= 1;
 
-module.exports = { isJobRequest, rankOf };
+module.exports = { rankOf, isJobRequest };

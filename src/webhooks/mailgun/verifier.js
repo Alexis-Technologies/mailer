@@ -49,7 +49,7 @@ const failureOf = (data) => {
   if (data.severity === 'temporary') kind = 'soft';
   else if (data.severity === 'permanent') kind = 'hard';
   const bounce = { kind };
-  if (status.code !== undefined && status.code !== null) bounce.code = String(status.code);
+  if (status.code !== undefined && status.code !== null) bounce.code = `${status.code}`;
   const diagnostic = stringOf(status.description) ?? stringOf(status.message);
   if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
   return { type: data.severity === 'temporary' ? 'deferred' : 'bounced', bounce, reason };
@@ -81,15 +81,7 @@ const eventOf = (data, token) => {
   });
 };
 
-/**
- * Makes the verifier of Mailgun's webhooks.
- *
- * @param options `signingKey`, the HTTP webhook signing key of the domain;
- * `replayStore`; `now`, `toleranceMs` (five minutes), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Mailgun's webhooks.
 const createMailgunWebhookVerifier = (options = {}) => {
   const signingKey = requireSecret(
     options.signingKey,
@@ -105,7 +97,9 @@ const createMailgunWebhookVerifier = (options = {}) => {
       const timestamp = stringOf(signature?.timestamp);
       const token = stringOf(signature?.token);
       if (timestamp === undefined || token === undefined) {
-        throw new WebhookVerificationError('signature', 'The request has no Mailgun signature.');
+        throw new WebhookVerificationError('The request has no Mailgun signature.', {
+          reason: 'signature',
+        });
       }
       checkHexSignature(
         hmacOf(signingKey, [timestamp + token]),
@@ -115,7 +109,7 @@ const createMailgunWebhookVerifier = (options = {}) => {
       checkSignedSeconds(timestamp, common, 'Mailgun');
       const data = payload['event-data'];
       if (!isRecord(data)) {
-        throw new WebhookVerificationError('payload', 'The body has no Mailgun event.');
+        throw new WebhookVerificationError('The body has no Mailgun event.', { reason: 'payload' });
       }
       return claimDelivery(common, [{ key: `mailgun:${token}`, events: [eventOf(data, token)] }]);
     }),

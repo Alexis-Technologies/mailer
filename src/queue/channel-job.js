@@ -11,6 +11,7 @@ const { callingCodeOf } = require('../internal/channel/calling-codes.js');
 const { createChannelMessage } = require('../internal/channel/message.js');
 const { QueueError, invalidJob: invalid } = require('./errors.js');
 const { isContent, isObject, isText, storeBytes } = require('./stored.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const CHANNEL_JOB_VERSION = 2;
 // The fields of a job of version 2, as V1_KEYS are those of an email job.
@@ -68,15 +69,149 @@ const PART_FIELDS = ['url', 'id', 'contentType', 'filename', 'caption'];
 const MAX_REF_LENGTH = 2048;
 const EMPTY = new Uint8Array(0);
 
-/**
- * Checks the country a phone number written without its calling code is of.
- *
- * @throws {TypeError} If it is not the ISO 3166-1 alpha-2 code of one.
- * @internal
- */
+// The strategy of a job of a channel.
+const channelJob = {
+  version: CHANNEL_JOB_VERSION,
+  keys: V2_KEYS,
+  strings: ['from', 'text', 'thread', 'title'],
+  required: [],
+  part: 'medium',
+
+  // The channel ends the seed, so that the jobs of one key on two channels
+  // are two jobs, and an email job keeps the seed of 1.2.
+  seedOf: (scoped, input) => `${scoped}\u0000${input.channel}`,
+
+  contentBodyOf: () => ({ kind: 'content' }),
+
+  // The fields of the message of a job, checked as `createChannelMessage`
+  // checks them.
+  prepare(input, context) {
+    const { config, correlationId } = context;
+    if (input.providerTemplate !== undefined && input.channel !== 'whatsapp') {
+      throw new MailerTypeError(`A job of ${input.channel} takes no providerTemplate.`, {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
+    const probeInput = {};
+    const keys = Object.keys(input);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (!JOB_FIELDS.has(key)) probeInput[key] = input[key];
+    }
+    if (input.kind === 'template') {
+      if (input.text !== undefined) {
+        throw new MailerTypeError('A template job renders its text: it takes none.', {
+          code: 'ALX_ERR_INVALID_MESSAGE',
+        });
+      }
+      // A text to come, for the check of the rest: an empty one says nothing.
+      probeInput.text = ' ';
+    }
+    const { kept, probes } = prepareMedia(input.media, config);
+    probeInput.media = probes;
+    probeInput.template = input.providerTemplate;
+    probeInput.metadata = { ...input.metadata, correlationId };
+    const probe = createChannelMessage(probeInput, { defaultCountry: config.defaultCountry });
+    const media = kept === undefined ? undefined : mediaOf(kept, probe.media);
+    return {
+      head: { channel: probe.channel },
+      fields: fieldsOf(input, probe, media),
+      priority: probe.priority,
+    };
+  },
+
+  // A job of a channel is named by it, which a dashboard of the driver
+  // shows, and which a span reads of a sealed one.
+  nameOf: (data) => data.channel,
+
+  describe: (data) => ({ channel: data.channel }),
+
+  check(data) {
+    if (typeof data.channel !== 'string' || data.channel === 'email') {
+      throw invalid(`its channel is ${JSON.stringify(data.channel)}.`);
+    }
+    // A channel of a later version waits for its worker.
+    if (!CHANNELS.has(data.channel)) {
+      throw new QueueError(
+        `The job is of the channel ${JSON.stringify(data.channel)}, which this worker does not send.`,
+        { code: 'queue.unsupported_version' },
+      );
+    }
+    checkMedia(data.media);
+  },
+
+  contentOf: (data) => ({ text: data.text, title: data.title }),
+
+  // A template renders the text of a message of a channel, from its HTML
+  // when it gives none; the subject of a template is the title of a push
+  // that has none.
+  renderedOf(data, fields) {
+    const text = fields.content.text;
+    if (typeof text !== 'string' || text === '') {
+      return {
+        failure: {
+          code: 'render.no_text',
+          reason: `The template ${data.template} gave no text.`,
+        },
+      };
+    }
+    if (data.channel !== 'push') return { fields: { text } };
+    return { fields: { text, title: data.title ?? fields.subject } };
+  },
+
+  partsOf: (data) => data.media,
+
+  partFieldsOf(stored) {
+    const fields = {};
+    for (const name of PART_FIELDS) {
+      if (stored[name] !== undefined) fields[name] = stored[name];
+    }
+    return fields;
+  },
+
+  describePart: (fields) =>
+    fields.filename === undefined
+      ? `a medium of ${fields.contentType}`
+      : `the medium ${fields.filename}`,
+
+  // The medium of a resolver's answer: its content, or a medium with content or a URL.
+  resolvedOf(fields, resolved) {
+    if (isContent(resolved)) return { ...fields, content: resolved };
+    if (isContent(resolved?.content)) return { ...fields, content: resolved.content };
+    if (typeof resolved?.url === 'string') return { ...fields, url: resolved.url };
+    return undefined;
+  },
+
+  build: (data, fields, parts, job) =>
+    createChannelMessage({
+      channel: data.channel,
+      to: data.to,
+      from: data.from,
+      text: fields.text,
+      media: data.media === undefined ? undefined : parts,
+      buttons: data.buttons,
+      payload: data.payload,
+      mentions: data.mentions,
+      template: data.providerTemplate,
+      thread: data.thread,
+      title: fields.title,
+      data: data.data,
+      tags: data.tags,
+      priority: data.priority,
+      metadata: data.metadata,
+      tenantId: data.tenantId,
+      // As for email: the job's id, scoped to its tenant and channel.
+      idempotencyKey: job.id,
+      expiresAt: data.expiresAt === undefined ? undefined : new Date(data.expiresAt),
+    }),
+};
+
+// Checks the country a phone number written without its calling code is of.
 const checkDefaultCountry = (country) => {
   if (country !== undefined && callingCodeOf(country) === undefined) {
-    throw new TypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`);
+    throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 };
 
@@ -84,32 +219,41 @@ const checkDefaultCountry = (country) => {
 // `createChannelMessage` checks them by.
 const prepareMedia = (given, config) => {
   if (given === undefined) return { kept: undefined, probes: undefined };
-  if (!Array.isArray(given)) throw new TypeError('media must be an array.');
+  if (!Array.isArray(given)) {
+    throw new MailerTypeError('media must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
+  }
   const kept = [];
   const probes = [];
   const counter = { bytes: 0 };
   for (const medium of given) {
     if (!isObject(medium)) {
-      throw new TypeError('A medium of a job is { url }, { id }, { content } or { ref }.');
+      throw new MailerTypeError('A medium of a job is { url }, { id }, { content } or { ref }.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
-    const probe = { ...medium };
     if (medium.ref !== undefined) {
       if (!isText(medium.ref, MAX_REF_LENGTH) || medium.content !== undefined) {
-        throw new TypeError('The ref of a medium of a job is a string, without content.');
+        throw new MailerTypeError('The ref of a medium of a job is a string, without content.', {
+          code: 'ALX_ERR_INVALID_MESSAGE',
+        });
       }
-      delete probe.ref;
+      const { ref, ...probe } = medium;
       probe.content = EMPTY;
-      kept.push({ ref: medium.ref });
+      kept.push({ ref });
+      probes.push(probe);
     } else if (medium.content !== undefined) {
       if (!(medium.content instanceof Uint8Array)) {
-        throw new TypeError('A medium of a job holds bytes; give a Blob or a stream as { ref }.');
+        throw new MailerTypeError(
+          'A medium of a job holds bytes; give a Blob or a stream as { ref }.',
+          { code: 'ALX_ERR_INVALID_MESSAGE' },
+        );
       }
-      probe.content = EMPTY;
       kept.push({ data: storeBytes(medium.content, counter, config, 'media') });
+      probes.push({ ...medium, content: EMPTY });
     } else {
       kept.push(undefined);
+      probes.push({ ...medium });
     }
-    probes.push(probe);
   }
   return { kept, probes };
 };
@@ -166,147 +310,6 @@ const checkMedia = (media) => {
       throw invalid('a medium is not { url }, { id }, or { data | ref, contentType }.');
     }
   }
-};
-
-/**
- * The strategy of a job of a channel.
- *
- * @internal
- */
-const channelJob = {
-  version: CHANNEL_JOB_VERSION,
-  keys: V2_KEYS,
-  strings: ['from', 'text', 'thread', 'title'],
-  required: [],
-  part: 'medium',
-
-  // The channel ends the seed, so that the jobs of one key on two channels
-  // are two jobs, and an email job keeps the seed of 1.2.
-  seedOf: (scoped, input) => `${scoped}\u0000${input.channel}`,
-
-  contentBodyOf: () => ({ kind: 'content' }),
-
-  /**
-   * The fields of the message of a job, checked as `createChannelMessage`
-   * checks them.
-   *
-   * @param input The input of the job.
-   * @param context `config` and the `correlationId`.
-   * @returns `{ head, fields, priority }`.
-   */
-  prepare(input, context) {
-    const { config, correlationId } = context;
-    if (input.providerTemplate !== undefined && input.channel !== 'whatsapp') {
-      throw new TypeError(`A job of ${input.channel} takes no providerTemplate.`);
-    }
-    const probeInput = {};
-    for (const key in input) {
-      if (Object.hasOwn(input, key) && !JOB_FIELDS.has(key)) probeInput[key] = input[key];
-    }
-    if (input.kind === 'template') {
-      if (input.text !== undefined) {
-        throw new TypeError('A template job renders its text: it takes none.');
-      }
-      // A text to come, for the check of the rest: an empty one says nothing.
-      probeInput.text = ' ';
-    }
-    const { kept, probes } = prepareMedia(input.media, config);
-    probeInput.media = probes;
-    probeInput.template = input.providerTemplate;
-    probeInput.metadata = { ...input.metadata, correlationId };
-    const probe = createChannelMessage(probeInput, { defaultCountry: config.defaultCountry });
-    const media = kept === undefined ? undefined : mediaOf(kept, probe.media);
-    return {
-      head: { channel: probe.channel },
-      fields: fieldsOf(input, probe, media),
-      priority: probe.priority,
-    };
-  },
-
-  // A job of a channel is named by it, which a dashboard of the driver
-  // shows, and which a span reads of a sealed one.
-  nameOf: (data) => data.channel,
-
-  describe: (data) => ({ channel: data.channel }),
-
-  check(data) {
-    if (typeof data.channel !== 'string' || data.channel === 'email') {
-      throw invalid(`its channel is ${JSON.stringify(data.channel)}.`);
-    }
-    // A channel of a later version waits for its worker.
-    if (!CHANNELS.has(data.channel)) {
-      throw new QueueError(
-        'queue.unsupported_version',
-        `The job is of the channel ${JSON.stringify(data.channel)}, which this worker does not send.`,
-      );
-    }
-    checkMedia(data.media);
-  },
-
-  contentOf: (data) => ({ text: data.text, title: data.title }),
-
-  // A template renders the text of a message of a channel, from its HTML
-  // when it gives none; the subject of a template is the title of a push
-  // that has none.
-  renderedOf(data, fields) {
-    const text = fields.content.text;
-    if (typeof text !== 'string' || text === '') {
-      return {
-        failure: {
-          code: 'render.no_text',
-          reason: `The template ${data.template} gave no text.`,
-        },
-      };
-    }
-    if (data.channel !== 'push') return { fields: { text } };
-    return { fields: { text, title: data.title ?? fields.subject } };
-  },
-
-  partsOf: (data) => data.media,
-
-  partFieldsOf(stored) {
-    const fields = {};
-    for (const name of PART_FIELDS) {
-      if (stored[name] !== undefined) fields[name] = stored[name];
-    }
-    return fields;
-  },
-
-  describePart: (fields) =>
-    fields.filename === undefined
-      ? `a medium of ${fields.contentType}`
-      : `the medium ${fields.filename}`,
-
-  /** The medium of a resolver's answer: its content, or a medium with content or a URL. */
-  resolvedOf(fields, resolved) {
-    if (isContent(resolved)) return { ...fields, content: resolved };
-    if (isContent(resolved?.content)) return { ...fields, content: resolved.content };
-    if (typeof resolved?.url === 'string') return { ...fields, url: resolved.url };
-    return undefined;
-  },
-
-  build: (data, fields, parts, job) =>
-    createChannelMessage({
-      channel: data.channel,
-      to: data.to,
-      from: data.from,
-      text: fields.text,
-      media: data.media === undefined ? undefined : parts,
-      buttons: data.buttons,
-      payload: data.payload,
-      mentions: data.mentions,
-      template: data.providerTemplate,
-      thread: data.thread,
-      title: fields.title,
-      data: data.data,
-      tags: data.tags,
-      priority: data.priority,
-      metadata: data.metadata,
-      tenantId: data.tenantId,
-      // As for email: the job's id, scoped to its tenant and channel.
-      idempotencyKey: job.id,
-      expiresAt: data.expiresAt === undefined ? undefined : new Date(data.expiresAt),
-    }),
 };
 
 module.exports = { CHANNEL_JOB_VERSION, channelJob, checkDefaultCountry };

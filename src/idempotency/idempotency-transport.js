@@ -26,17 +26,17 @@ const { redactRecipients } = require('../internal/redact-addresses.js');
 const { gatedSendMany } = require('../internal/gate.js');
 const { createIdempotencyConfig } = require('./config.js');
 const { fingerprintOf } = require('../internal/fingerprint.js');
+const { MailerTypeError } = require('../core/errors.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 
 const STORE_FAILED = 'MAILER_IDEMPOTENCY_STORE_FAILED';
 
 const isToken = (value) => typeof value === 'string' && value !== '';
 const isRecord = (value) => typeof value === 'object' && value !== null;
 
-/**
- * A transport that sends a message with an idempotency key once: a send under
- * a key already used answers with the receipt of the first, or as of unknown
- * delivery while the first is in flight.
- */
+// A transport that sends a message with an idempotency key once: a send under
+// a key already used answers with the receipt of the first, or as of unknown
+// delivery while the first is in flight.
 // The key of a message of a channel is its tenant's, after a NUL that neither
 // a key nor a tenant holds: two tenants that send the same code to the same
 // number under one key both send it. An email keeps the key of 1.2, which
@@ -54,11 +54,6 @@ class IdempotencyTransport {
   wrappedTransport;
   #log;
 
-  /**
-   * @param transport The transport to guard.
-   * @param config `store`, `leaseMs`, `ttlMs`, `key` and `namespace`.
-   * @throws {TypeError} If an option is invalid.
-   */
   constructor(transport, config) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -69,44 +64,34 @@ class IdempotencyTransport {
     });
   }
 
-  /**
-   * Sends one message, unless its key was used before.
-   *
-   * @returns The receipt of the send, that of the first send under the key,
-   * or a failed one: `idempotency.in_flight` (of unknown delivery),
-   * `idempotency.key_reused` or `idempotency.store_failed`.
-   */
+  // Sends one message, unless its key was used before.
   async send(message, options) {
     options?.signal?.throwIfAborted();
-    const entry = await this.#reserve(message);
+    const entry = await this.#reserve(message, options?.signal);
     if (entry.receipt !== undefined) return entry.receipt;
     return this.#sendReserved(entry, options, (sendOptions) =>
       this.wrappedTransport.send(message, sendOptions),
     );
   }
 
-  /**
-   * Sends a raw message, unless the key `key` gives it was used before; a raw
-   * message has no `idempotencyKey`, so without `key` it goes as it is.
-   */
+  // Sends a raw message, unless the key `key` gives it was used before; a raw
+  // message has no `idempotencyKey`, so without `key` it goes as it is.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
-    const entry = await this.#reserve(message);
+    const entry = await this.#reserve(message, options?.signal);
     if (entry.receipt !== undefined) return entry.receipt;
     return this.#sendReserved(entry, options, (sendOptions) =>
       this.wrappedTransport.sendRaw(message, sendOptions),
     );
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport, one
-   * whose key was used before, in this batch too, answered in place.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport, one
+  // whose key was used before, in this batch too, answered in place.
   sendMany(messages, options) {
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: async (message) => {
-        const entry = await this.#reserve(message);
+        const entry = await this.#reserve(message, options?.signal);
         return entry.receipt === undefined ? { message, entry } : { receipt: entry.receipt };
       },
       settle: async (receipt, admitted) => {
@@ -121,12 +106,12 @@ class IdempotencyTransport {
     });
   }
 
-  /** Verifies the wrapped transport. */
+  // Verifies the wrapped transport.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /** Disposes of the wrapped transport when it supports disposal. */
+  // Disposes of the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -137,7 +122,7 @@ class IdempotencyTransport {
       await this.#release(entry);
       options.signal.throwIfAborted();
     }
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await send(options);
     } catch (error) {
@@ -150,16 +135,23 @@ class IdempotencyTransport {
 
   // Reserves the key of a message: `{ key, fingerprint, token }` to send
   // under it, `{}` for a message without one, or `{ receipt }` to answer with.
-  async #reserve(message) {
+  async #reserve(message, signal) {
     const ownKey = this.config.key === undefined;
     const key = ownKey ? message.idempotencyKey : this.config.key(message);
     if (key === undefined || key === null || key === '') return {};
     const storeKey = `${this.config.namespace}:${key}${ownKey ? tenantOf(message) : ''}`;
     const fingerprint = fingerprintOf(message);
-    let reservation;
+    let reservation = undefined;
     try {
-      reservation = await this.config.store.reserve(storeKey, fingerprint, this.config.leaseMs);
+      // A store that does not answer ends no later than the caller's signal;
+      // a key it reserved then is freed when its lease runs out.
+      const reserving = this.config.store.reserve(storeKey, fingerprint, this.config.leaseMs, {
+        signal,
+      });
+      reservation = await untilAborted(reserving, signal);
     } catch (error) {
+      // Cancellation rejects rather than producing a receipt.
+      signal?.throwIfAborted();
       return { receipt: this.#storeFailure(error) };
     }
     const token = reservation?.token;
@@ -167,7 +159,9 @@ class IdempotencyTransport {
     // Neither or both is a store that does not keep the contract; sending
     // could send twice, so the message fails as when the store is down.
     if (isToken(token) === isRecord(record)) {
-      const error = new TypeError('reserve must resolve to { token } or { record }.');
+      const error = new MailerTypeError('reserve must resolve to { token } or { record }.', {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
       return { receipt: this.#storeFailure(error) };
     }
     if (isToken(token)) return { key: storeKey, fingerprint, token };
@@ -304,8 +298,7 @@ class IdempotencyTransport {
   // one, the process otherwise.
   #storeThrew(error) {
     if (!this.#log.hasLogger) {
-      warnThrown('The idempotency store', error, STORE_FAILED);
-      return;
+      return void warnThrown(this.#log, 'The idempotency store', error, STORE_FAILED);
     }
     this.#log.write(
       'warn',

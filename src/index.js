@@ -30,6 +30,8 @@ const {
   parseRetryAfter,
 } = require('./core/receipt.js');
 const { isRawTransport, isVerifiableTransport } = require('./core/transport.js');
+const { MailerTypeError, MailerRangeError } = require('./core/errors.js');
+const { DIAGNOSTICS_CHANNELS } = require('./internal/diagnostics.js');
 const {
   RawMessageValidationError,
   createRawMessagePlan,
@@ -61,6 +63,9 @@ module.exports = {
   parseRetryAfter,
   isRawTransport,
   isVerifiableTransport,
+  MailerTypeError,
+  MailerRangeError,
+  DIAGNOSTICS_CHANNELS,
   RawMessageValidationError,
   createRawMessagePlan,
   iterateRawMessage,

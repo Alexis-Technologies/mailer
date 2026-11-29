@@ -14,15 +14,18 @@
 const { createFailedReceipt } = require('../core/receipt.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
 const { Fifo, gatedSendMany } = require('../internal/gate.js');
-const { warnLimited } = require('../internal/warn.js');
+const { warnProcess } = require('../internal/warn.js');
 const { createLog } = require('../internal/log.js');
 const { abortReason, sleep, timerMs } = require('../internal/sleep.js');
 const { createRateLimitConfig } = require('./config.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 
-/**
- * A transport that sends through the one it wraps at most `limit` messages
- * every `intervalMs`, with bursts up to `burst`, a bucket per `key`.
- */
+// What a send waiting for tokens rejects with when the transport is disposed of.
+const disposedError = () =>
+  new DOMException('The rate limit transport was disposed of.', 'AbortError');
+
+// A transport that sends through the one it wraps at most `limit` messages
+// every `intervalMs`, with bursts up to `burst`, a bucket per `key`.
 class RateLimitTransport {
   id;
   config;
@@ -35,12 +38,6 @@ class RateLimitTransport {
   #closing = new AbortController();
   #log;
 
-  /**
-   * @param transport The transport to throttle.
-   * @param config `limit`, `intervalMs`, `burst`, `mode`, `maxWaitMs`, `key`,
-   * `cost`, `maxKeys` and `now`.
-   * @throws {TypeError} If an option is invalid.
-   */
   constructor(transport, config) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -49,13 +46,7 @@ class RateLimitTransport {
     this.#log = createLog(this.config.logger, { transport: transport.id, decorator: 'ratelimit' });
   }
 
-  /**
-   * Sends one message once the bucket has its tokens.
-   *
-   * @returns The receipt of the wrapped transport, or a `rate-limit` one when
-   * the message would wait longer than `maxWaitMs` (at once in `reject` mode).
-   * @throws The reason of the signal if it aborts while the message waits.
-   */
+  // Sends one message once the bucket has its tokens.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     const refusal = await this.#admit(message, options?.signal);
@@ -63,7 +54,7 @@ class RateLimitTransport {
     return this.wrappedTransport.send(message, options);
   }
 
-  /** Sends a raw message once the bucket has its tokens. */
+  // Sends a raw message once the bucket has its tokens.
   async sendRaw(message, options) {
     const unsent = refuseUnlessRaw(this.wrappedTransport, options);
     if (unsent !== undefined) return unsent;
@@ -72,11 +63,9 @@ class RateLimitTransport {
     return this.wrappedTransport.sendRaw(message, options);
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport, each
-   * handed to it once the bucket has its tokens, so a batch is throttled like
-   * as many sends; one refused is answered in place.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport, each
+  // handed to it once the bucket has its tokens, so a batch is throttled like
+  // as many sends; one refused is answered in place.
   sendMany(messages, options) {
     return gatedSendMany(this.wrappedTransport, messages, options, {
       admit: async (message) => {
@@ -86,15 +75,13 @@ class RateLimitTransport {
     });
   }
 
-  /** Verifies the wrapped transport, without taking tokens. */
+  // Verifies the wrapped transport, without taking tokens.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Stops the waits, each send that waits rejecting with an `AbortError`,
-   * and disposes of the wrapped transport when it supports disposal.
-   */
+  // Stops the waits, each send that waits rejecting with an `AbortError`,
+  // and disposes of the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     this.#disposed = true;
     this.#closing.abort(disposedError());
@@ -174,7 +161,15 @@ class RateLimitTransport {
       signal === undefined ? this.#closing.signal : AbortSignal.any([signal, this.#closing.signal]);
     let waited = 0;
     for (;;) {
-      const answer = await this.config.store.take(key, cost, { limit, intervalMs, burst });
+      // A store that does not answer ends no later than the caller's signal
+      // or the close of the decorator.
+      const taking = this.config.store.take(
+        key,
+        cost,
+        { limit, intervalMs, burst },
+        { signal: waits },
+      );
+      const answer = await untilAborted(taking, waits);
       if (answer?.taken === true) {
         if (waited > 0) this.#logWaited(waited);
         return undefined;
@@ -231,10 +226,7 @@ class RateLimitTransport {
     return new Promise((resolve, reject) => {
       // A signal that aborted before, between two messages of a batch, fires
       // no event: the message would wait and take its tokens.
-      if (signal?.aborted) {
-        reject(abortReason(signal));
-        return;
-      }
+      if (signal?.aborted) return void reject(abortReason(signal));
       const waiter = { cost, resolve, reject, cancelled: false, signal, onAbort: undefined };
       if (signal !== undefined) {
         waiter.onAbort = () => {
@@ -308,17 +300,18 @@ class RateLimitTransport {
   // more tokens than it had, which is told.  A bucket with waiters is never
   // dropped, so they alone can hold more than `maxKeys`.
   #evict() {
-    for (const [key, bucket] of this.#buckets) {
+    for (const entry of this.#buckets) {
       if (this.#buckets.size < this.config.maxKeys) return;
+      const bucket = entry[1];
       if (bucket.waiters.size > 0) continue;
       this.#refill(bucket);
-      if (bucket.tokens >= this.config.burst) this.#buckets.delete(key);
+      if (bucket.tokens >= this.config.burst) this.#buckets.delete(entry[0]);
     }
     let dropped = 0;
-    for (const [key, bucket] of this.#buckets) {
+    for (const entry of this.#buckets) {
       if (this.#buckets.size < this.config.maxKeys) break;
-      if (bucket.waiters.size === 0) {
-        this.#buckets.delete(key);
+      if (entry[1].waiters.size === 0) {
+        this.#buckets.delete(entry[0]);
         dropped++;
       }
     }
@@ -332,13 +325,9 @@ class RateLimitTransport {
     if (this.#log.hasLogger) {
       this.#log.write('warn', () => ({ code: 'ratelimit.evicted', dropped }), text);
     } else {
-      warnLimited('MAILER_RATELIMIT_EVICTED', text);
+      warnProcess(this.#log, 'MAILER_RATELIMIT_EVICTED', text);
     }
   }
 }
-
-// What a send waiting for tokens rejects with when the transport is disposed of.
-const disposedError = () =>
-  new DOMException('The rate limit transport was disposed of.', 'AbortError');
 
 module.exports = { RateLimitTransport };

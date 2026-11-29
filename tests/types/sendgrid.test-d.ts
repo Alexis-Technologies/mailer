@@ -27,5 +27,7 @@ expectNotAssignable<SendGridConfig>({
   retries: 2,
   concurrency: '4',
 });
-expectAssignable<Error>(new SendGridApiError('Bad request', 400));
+expectAssignable<Error>(new SendGridApiError('Bad request', { statusCode: 400 }));
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new SendGridApiError('Bad request', 400));
 expectError(new SendGridTransport({ retries: 1 }));

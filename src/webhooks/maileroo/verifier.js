@@ -39,7 +39,7 @@ const eventsOf = (payload) => {
   // Maileroo says neither whether a failure is permanent nor whether a
   // deferral is a bounce: a failure is of a kind not said, and a deferral
   // carries a soft bounce only when it gives its reason.
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') bounce = { kind: 'undetermined' };
   else if (type === 'deferred' && reason !== undefined) bounce = { kind: 'soft' };
   if (bounce !== undefined && reason !== undefined) bounce.diagnostic = reason;
@@ -69,15 +69,9 @@ const eventsOf = (payload) => {
   return events;
 };
 
-/**
- * Makes the verifier of Maileroo's webhooks: the HMAC-SHA256 of the body, in
- * hexadecimal in `x-maileroo-signature`.  Maileroo signs no time, so an event
- * is taken once by its id, kept a day and an hour.
- *
- * @param options `secret`; `replayStore`; `leaseMs` and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If the secret is missing.
- */
+// Makes the verifier of Maileroo's webhooks: the HMAC-SHA256 of the body, in
+// hexadecimal in `x-maileroo-signature`.  Maileroo signs no time, so an event
+// is taken once by its id, kept a day and an hour.
 const createMailerooWebhookVerifier = (options = {}) => {
   const secret = requireSecret(
     options.secret,
@@ -90,7 +84,9 @@ const createMailerooWebhookVerifier = (options = {}) => {
       checkBodyHmac(request, bytes, 'x-maileroo-signature', secret, 'Maileroo');
       const payload = parseJsonOf(bytes);
       if (!isRecord(payload) || typeof payload.event_id !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a Maileroo event.');
+        throw new WebhookVerificationError('The body is not a Maileroo event.', {
+          reason: 'payload',
+        });
       }
       const entries = [{ key: `maileroo:${payload.event_id}`, events: eventsOf(payload) }];
       return claimDelivery(common, entries, {}, DAY_REPLAY_TTL_MS);

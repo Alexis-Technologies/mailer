@@ -16,21 +16,13 @@ const STATUSES = new Map([
   [413, ['validation', 'webpush.too_large']],
 ]);
 
-/**
- * The category of an answer of a push service.
- *
- * @internal
- */
+// The category of an answer of a push service.
 const classifyWebPush = (status) => {
   const named = STATUSES.get(status);
   return named === undefined ? undefined : { category: named[0], retryable: false, code: named[1] };
 };
 
-/**
- * The client of the push services.
- *
- * @internal
- */
+// The client of the push services.
 const createWebPushClient = (config) => {
   const authorizationOf = createVapid(config.vapid, config.now);
   const client = createApiClient(config, {
@@ -41,7 +33,7 @@ const createWebPushClient = (config) => {
   });
   return {
     ...client,
-    /** Pushes an encrypted body to an endpoint; the answer is its headers. */
+    // Pushes an encrypted body to an endpoint; the answer is its headers.
     push: (endpoint, body, headers, options) =>
       client.request({
         url: endpoint,

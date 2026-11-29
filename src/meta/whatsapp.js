@@ -31,8 +31,8 @@ const unsupported = (message) => new RefusalError(`WhatsApp: ${message}`);
 
 const kindOf = (medium) => {
   const type = medium.contentType ?? '';
-  for (const [prefix, kind] of KINDS) {
-    if (type.startsWith(prefix)) return kind;
+  for (const entry of KINDS) {
+    if (type.startsWith(entry[0])) return entry[1];
   }
   return 'document';
 };
@@ -94,15 +94,7 @@ const interactiveOf = (message) => {
   return { type: 'button', body: { text }, action: { buttons: replies } };
 };
 
-/**
- * The body of a message of WhatsApp.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns The body of `POST /{phone-number-id}/messages`.
- * @throws {InvalidMessageError} If the Cloud API would refuse it.
- * @throws {RefusalError} If it holds what WhatsApp cannot send.
- * @internal
- */
+// The body of a message of WhatsApp.
 const whatsappBodyOf = (message) => {
   const body = {
     messaging_product: 'whatsapp',
@@ -138,7 +130,9 @@ const whatsappBodyOf = (message) => {
     body.biz_opaque_callback_data = correlationId;
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }

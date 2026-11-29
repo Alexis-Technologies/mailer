@@ -43,16 +43,7 @@ const senderOf = (message, config) => {
   throw invalid(`a message of ${message.channel} needs a sender: from, or messagingServiceSid.`);
 };
 
-/**
- * The form of a message.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration: the senders, `statusCallback`, `now`.
- * @returns The form, as URLSearchParams.
- * @throws {InvalidMessageError} If Twilio would refuse it.
- * @throws {RefusalError} If it holds what Twilio cannot send.
- * @internal
- */
+// The form of a message.
 const convertMessage = (message, config) => {
   if (!CHANNELS.has(message.channel)) {
     throw unsupported(
@@ -67,7 +58,8 @@ const convertMessage = (message, config) => {
   const form = new URLSearchParams();
   form.set('To', `${PREFIXES.get(message.channel)}${message.to}`);
   const sender = senderOf(message, config);
-  for (const name in sender) form.set(name, sender[name]);
+  const senderNames = Object.keys(sender);
+  for (let i = 0; i < senderNames.length; i++) form.set(senderNames[i], sender[senderNames[i]]);
   if (message.template !== undefined) {
     if (!CONTENT_SID.test(message.template.name)) {
       throw invalid(
@@ -97,7 +89,7 @@ const convertMessage = (message, config) => {
   }
   if (message.expiresAt !== undefined) {
     const seconds = Math.ceil((message.expiresAt.getTime() - config.now()) / 1000);
-    form.set('ValidityPeriod', String(Math.min(MAX_VALIDITY_SECONDS, Math.max(1, seconds))));
+    form.set('ValidityPeriod', `${Math.min(MAX_VALIDITY_SECONDS, Math.max(1, seconds))}`);
   }
   if (config.statusCallback !== undefined) {
     const callback = new URL(config.statusCallback);
@@ -106,7 +98,9 @@ const convertMessage = (message, config) => {
     form.set('StatusCallback', callback.toString());
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       const value = message.payload[name];
       form.set(name, typeof value === 'string' ? value : JSON.stringify(value));

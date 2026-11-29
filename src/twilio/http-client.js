@@ -22,11 +22,7 @@ const STATUSES = new Map([
   [429, 'rate-limit'],
 ]);
 
-/**
- * The category of an error of Twilio: by its code, then its status.
- *
- * @internal
- */
+// The category of an error of Twilio: by its code, then its status.
 const classifyTwilio = (status, json) => {
   const code = typeof json?.code === 'number' ? json.code : undefined;
   const category =
@@ -39,11 +35,7 @@ const classifyTwilio = (status, json) => {
   };
 };
 
-/**
- * The client of the Messages API.
- *
- * @internal
- */
+// The client of the Messages API.
 const createTwilioClient = (config) => {
   const authorization = `Basic ${Buffer.from(`${config.username}:${config.password}`).toString('base64')}`;
   const client = createApiClient(config, {

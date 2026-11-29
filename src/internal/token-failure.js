@@ -7,6 +7,7 @@
 
 const { timerMs } = require('./sleep.js');
 const { markUnsent } = require('./unsent.js');
+const { DeliveryFailure } = require('./delivery-failure.js');
 
 // The most of the reason of a refusal kept: its answer may be a page of HTML
 // of 64 KiB.
@@ -24,16 +25,7 @@ const textOf = (value) => {
   }
 };
 
-/**
- * The failure of a request of a token.
- *
- * @param refused What refused, such as "Google refused the token of the service account".
- * @param status The status of the answer.
- * @param json The answer read as JSON, if it is.
- * @param text The answer as text.
- * @returns The error, marked unsent.
- * @internal
- */
+// The failure of a request of a token.
 const tokenFailure = (refused, status, json, text) => {
   const reason =
     textOf(json?.error_description) ??
@@ -41,32 +33,22 @@ const tokenFailure = (refused, status, json, text) => {
     (text.trim() === '' ? `HTTP ${status}` : text.trim());
   const bounded =
     reason.length > MAX_REASON_LENGTH ? `${reason.slice(0, MAX_REASON_LENGTH)}…` : reason;
-  const error = new Error(`${refused}: ${bounded}`);
-  error.statusCode = status;
-  if (status === 400 || status === 401 || status === 403) {
-    error.category = 'auth';
-    error.retryable = false;
-  }
+  const isRefused = status === 400 || status === 401 || status === 403;
+  const error = new DeliveryFailure(`${refused}: ${bounded}`, {
+    statusCode: status,
+    category: isRefused ? 'auth' : undefined,
+    retryable: isRefused ? false : undefined,
+  });
   return markUnsent(error);
 };
 
-/**
- * The deadline of a request of a token: the timeout of its transport, where
- * 0 and Infinity mean none, as for every request (bug 28). The token is
- * shared, so no caller's signal ends its request.
- *
- * @param timeoutMs The timeout, in milliseconds.
- * @returns The signal, or `undefined` for none.
- * @internal
- */
+// The deadline of a request of a token: the timeout of its transport, where
+// 0 and Infinity mean none, as for every request (bug 28). The token is
+// shared, so no caller's signal ends its request.
 const tokenSignalOf = (timeoutMs) =>
   timeoutMs > 0 && Number.isFinite(timeoutMs) ? AbortSignal.timeout(timerMs(timeoutMs)) : undefined;
 
-/**
- * The answer of an endpoint of tokens as JSON, or `undefined`.
- *
- * @internal
- */
+// The answer of an endpoint of tokens as JSON, or `undefined`.
 const parseJson = (text) => {
   try {
     return JSON.parse(text);
@@ -75,15 +57,8 @@ const parseJson = (text) => {
   }
 };
 
-/**
- * A `fetch` that drops the token a 401 refuses, so that the next request asks
- * for another (and `refreshesToken` of the shared client sends it once more).
- *
- * @param fetch The fetch of the transport, or none for the global one.
- * @param auth The source of the token, with `invalidate(token)`, or none.
- * @returns The fetch.
- * @internal
- */
+// A `fetch` that drops the token a 401 refuses, so that the next request asks
+// for another (and `refreshesToken` of the shared client sends it once more).
 const fetchDroppingRefused = (fetch, auth) => async (url, init) => {
   const response = await (fetch ?? globalThis.fetch)(url, init);
   if (response.status === 401 && auth !== undefined) {
@@ -93,4 +68,4 @@ const fetchDroppingRefused = (fetch, auth) => async (url, init) => {
   return response;
 };
 
-module.exports = { fetchDroppingRefused, parseJson, tokenFailure, tokenSignalOf };
+module.exports = { tokenFailure, tokenSignalOf, parseJson, fetchDroppingRefused };

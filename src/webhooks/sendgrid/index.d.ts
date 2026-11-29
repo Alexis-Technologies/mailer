@@ -20,7 +20,7 @@ export interface SendGridWebhookVerifierOptions extends WebhookVerifierOptions {
  * The categories are the tags of the message, its custom arguments its
  * metadata.
  *
- * @throws {TypeError} If the key is not one.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the key is not one.
  */
 export declare function createSendGridWebhookVerifier(
   options: SendGridWebhookVerifierOptions,

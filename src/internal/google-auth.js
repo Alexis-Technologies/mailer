@@ -5,6 +5,7 @@
 // it. The `token_uri` of the account's JSON is not followed: a file of
 // credentials is not trusted to name where its signed assertion goes.
 
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 const { readText } = require('./body.js');
 const { checkSecureUrl } = require('./config.js');
 const { privateKeyOf, signJwt } = require('./jwt.js');
@@ -26,40 +27,37 @@ const checkServiceAccount = (account) => {
     typeof account.client_email !== 'string' ||
     account.client_email === ''
   ) {
-    throw new TypeError('serviceAccount must be the JSON of a service account of Google.');
+    throw new MailerTypeError('serviceAccount must be the JSON of a service account of Google.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (account.type !== undefined && account.type !== 'service_account') {
-    throw new TypeError(`serviceAccount is of type ${account.type}, not service_account.`);
+    throw new MailerTypeError(`serviceAccount is of type ${account.type}, not service_account.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return privateKeyOf(account.private_key, 'RS256', 'The private_key of serviceAccount');
 };
 
-/**
- * Makes the token source of a service account.
- *
- * @param options `serviceAccount`, the parsed JSON of the account; `scopes`,
- * the OAuth scopes the token is for; `fetch`; `tokenUrl`
- * (`https://oauth2.googleapis.com/token`, HTTPS or loopback HTTP);
- * `timeout` (30 seconds), `now`.
- * @returns `{ token(signal), invalidate(token) }`.
- * @throws {TypeError} If the account, its key, the scopes or the URL are invalid.
- * @internal
- */
+// Makes the token source of a service account.
 const createGoogleAuth = (options) => {
   const key = checkServiceAccount(options.serviceAccount);
   const email = options.serviceAccount.client_email;
   const keyId = options.serviceAccount.private_key_id;
   if (!Array.isArray(options.scopes) || options.scopes.length === 0) {
-    throw new TypeError('A token of Google needs its scopes.');
+    throw new MailerTypeError('A token of Google needs its scopes.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const scope = options.scopes.join(' ');
   const tokenUrl = options.tokenUrl ?? TOKEN_URL;
   checkSecureUrl(tokenUrl, 'tokenUrl');
-  const timeout = options.timeout ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs = options.timeout ?? DEFAULT_TIMEOUT_MS;
   // 0 and Infinity mean none, as for the requests of the transport.
-  if (typeof timeout !== 'number' || !(timeout >= 0)) {
-    throw new RangeError(
+  if (typeof timeoutMs !== 'number' || !(timeoutMs >= 0)) {
+    throw new MailerRangeError(
       'The timeout of a token request must be a number of milliseconds, 0 for none.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   const now = options.now ?? Date.now;
@@ -75,7 +73,7 @@ const createGoogleAuth = (options) => {
     );
     // The token is shared, so no caller's signal ends its request: each
     // caller stops waiting on its own (createTokenCache).
-    let response;
+    let response = undefined;
     try {
       response = await (options.fetch ?? globalThis.fetch)(tokenUrl, {
         method: 'POST',
@@ -85,7 +83,7 @@ const createGoogleAuth = (options) => {
         },
         body: new URLSearchParams({ grant_type: GRANT_TYPE, assertion }).toString(),
         redirect: 'manual',
-        signal: tokenSignalOf(timeout),
+        signal: tokenSignalOf(timeoutMs),
       });
     } catch (error) {
       throw markUnsent(error);
@@ -108,7 +106,7 @@ const createGoogleAuth = (options) => {
     return { token: json.access_token, expiresAt: now() + json.expires_in * 1000 };
   };
 
-  const cache = createTokenCache(make, { now });
+  const cache = createTokenCache(make, { now, logger: options.logger });
   return {
     token: (signal) => cache.get(signal),
     invalidate: (token) => cache.invalidate(token),

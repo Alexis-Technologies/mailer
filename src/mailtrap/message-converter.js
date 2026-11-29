@@ -3,6 +3,7 @@
 
 const { toAsciiAddress } = require('../core/address.js');
 const { readAttachmentContent } = require('../core/attachment.js');
+const { MailerRangeError } = require('../core/errors.js');
 const { toBase64 } = require('../internal/base64.js');
 const { refuseScheduledAt } = require('../internal/schedule.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
@@ -30,17 +31,7 @@ const STANDARD_HEADERS = new Set([
 
 const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
-/**
- * Converts an Upyo message to Mailtrap API JSON format.
- *
- * @param message The Upyo message to convert.
- * @param config The resolved Mailtrap configuration.
- * @param signal Optional abort signal for cancellation.
- * @returns JSON object ready for Mailtrap API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RangeError} If the message has no text or HTML content.
- * @throws {Error} If the caller aborts the operation.
- */
+// Converts an Upyo message to Mailtrap API JSON format.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Mailtrap');
   signal?.throwIfAborted();
@@ -77,7 +68,9 @@ const convertMessage = async (message, config, signal) => {
   }
 
   if (!emailData.text && !emailData.html) {
-    throw new RangeError('Mailtrap requires at least one of text or HTML content.');
+    throw new MailerRangeError('Mailtrap requires at least one of text or HTML content.', {
+      code: 'ALX_ERR_UNSUPPORTED',
+    });
   }
 
   const customVariables = buildCustomVariables(message.tags, config.metadata, message.metadata);
@@ -85,13 +78,13 @@ const convertMessage = async (message, config, signal) => {
     emailData.custom_variables = customVariables;
   }
 
-  let headers;
+  let headers = null;
   if (message.priority !== 'normal') headers = { 'X-Priority': PRIORITIES[message.priority] };
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};
     headers[name] = value;
   });
-  if (headers !== undefined) emailData.headers = headers;
+  if (headers !== null) emailData.headers = headers;
 
   if (attachments.length > 0) {
     emailData.attachments = await convertAttachments(attachments, convertAttachment, signal);
@@ -111,13 +104,19 @@ const resolveCategory = (tags, fallback) => {
 const buildCustomVariables = (tags, metadata, messageMetadata) => {
   const customVariables = {};
 
-  if (metadata != null) {
-    for (const [key, value] of Object.entries(metadata)) {
-      customVariables[key] = value;
+  if (metadata !== undefined) {
+    const keys = Object.keys(metadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      customVariables[key] = metadata[key];
     }
   }
   if (messageMetadata !== undefined) {
-    for (const key in messageMetadata) customVariables[key] = messageMetadata[key];
+    const keys = Object.keys(messageMetadata);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      customVariables[key] = messageMetadata[key];
+    }
   }
 
   for (const tag of tags.slice(1)) {

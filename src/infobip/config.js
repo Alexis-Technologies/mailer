@@ -1,6 +1,7 @@
 // Not ported: the options of the Infobip transport: the key of the API, the
 // base URL of the account, the sender and the URL of its delivery reports.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkWebhookUrl } = require('../internal/channel/webhook-url.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
@@ -18,22 +19,16 @@ const baseUrlOf = (value) => {
     return value.endsWith('/') ? value.slice(0, -1) : value;
   }
   if (value.length > 253 || !HOST.test(value)) {
-    throw new TypeError(
+    throw new MailerTypeError(
       'InfobipTransport: baseUrl must be the host of the account, such as ' +
         '"xyz123.api.infobip.com", or an https URL.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return `https://${value}`;
 };
 
-/**
- * Resolves the options of the Infobip transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the Infobip transport.
 const createInfobipConfig = (config = {}) => {
   const resolved = {
     apiKey: checkCredential(config.apiKey, 'apiKey', 'InfobipTransport'),

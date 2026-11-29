@@ -7,11 +7,12 @@
 const { Buffer } = require('node:buffer');
 const { lookup: dnsLookup } = require('node:dns').promises;
 const { InvalidMessageError } = require('../internal/channel/failure.js');
-const { resolvesPublic } = require('../internal/public-url.js');
+const { isPublicUrl, resolvesPublic } = require('../internal/public-url.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { timerMs } = require('../internal/sleep.js');
 const { untilAborted } = require('../internal/until-aborted.js');
 const { MAX_PLAINTEXT, encryptPush } = require('./encryption.js');
+const { DeliveryFailure } = require('../internal/delivery-failure.js');
 
 // A Topic of RFC 8030 §5.4: 32 characters of base64url at most.
 const TOPIC = /^[A-Za-z0-9_-]{1,32}$/;
@@ -26,7 +27,7 @@ const unsupported = (message) => new RefusalError(`Web Push: ${message}`);
 // A subscription the transport does not send to, its endpoint or its keys:
 // drop it.
 const badSubscription = (message) =>
-  Object.assign(new Error(`Web Push: ${message}`), { category: 'invalid-recipient' });
+  new DeliveryFailure(`Web Push: ${message}`, { category: 'invalid-recipient' });
 
 // The actions of a notification, as a service worker passes them on.
 const actionsOf = (buttons) => {
@@ -55,15 +56,23 @@ const notificationOf = (message) => {
   }
   if (message.data !== undefined) notification.data = { ...message.data };
   if (message.buttons !== undefined) notification.actions = actionsOf(message.buttons);
-  for (const key in message.payload) {
-    if (key !== 'topic') notification[key] = message.payload[key];
+  if (message.payload !== undefined) {
+    const keys = Object.keys(message.payload);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (key !== 'topic') notification[key] = message.payload[key];
+    }
   }
   return notification;
 };
 
 const isAllowed = async (endpoint, config) => {
   if (config.allowEndpoint !== undefined) return (await config.allowEndpoint(endpoint)) === true;
-  return endpoint.protocol === 'https:' && resolvesPublic(endpoint, config.lookup ?? dnsLookup);
+  if (endpoint.protocol !== 'https:') return false;
+  // The guarded fetch checks the address a name gives where it connects; an
+  // IP literal, which no lookup sees, is checked here.
+  if (config.isGuarded) return isPublicUrl(endpoint);
+  return resolvesPublic(endpoint, config.lookup ?? dnsLookup);
 };
 
 // The check of an endpoint, which may look its name up, ends with the
@@ -78,16 +87,7 @@ const checkSignalOf = (signal, timeoutMs) => {
   return signals.length > 0 ? AbortSignal.any(signals) : undefined;
 };
 
-/**
- * The request of a push: its endpoint, its encrypted body and its headers.
- *
- * @param message The push, to a subscription.
- * @param config The configuration: `ttl`, `now`, `allowEndpoint`, `lookup`.
- * @returns `{ endpoint, body, headers }`.
- * @throws {InvalidMessageError} If a push service would refuse it.
- * @throws {RefusalError} If it holds what a push cannot carry.
- * @internal
- */
+// The request of a push: its endpoint, its encrypted body and its headers.
 const convertMessage = async (message, config, signal) => {
   if (message.channel !== 'push') {
     throw unsupported(`the transport sends pushes, not messages of ${message.channel ?? 'email'}.`);
@@ -127,11 +127,11 @@ const convertMessage = async (message, config, signal) => {
       : Math.max(0, Math.ceil((message.expiresAt.getTime() - config.now()) / 1000));
   const headers = {
     'Content-Encoding': 'aes128gcm',
-    TTL: String(ttl),
+    TTL: `${ttl}`,
     Urgency: URGENCY.get(message.priority) ?? 'normal',
   };
   if (topic !== undefined) headers.Topic = topic;
-  let body;
+  let body = null;
   try {
     body = encryptPush(plaintext, subscription);
   } catch {

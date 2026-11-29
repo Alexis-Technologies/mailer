@@ -8,7 +8,7 @@ import type { BasicWebhookVerifierOptions, WebhookResult, WebhookVerifier } from
  * authentication, as SparkPost signs nothing.  The message id is that of the
  * transmission, the receipt's; the tags and metadata are the recipient's.
  *
- * @throws {TypeError} If a credential is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a credential is missing.
  */
 export declare function createSparkPostWebhookVerifier(
   options: BasicWebhookVerifierOptions,

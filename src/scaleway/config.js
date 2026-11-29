@@ -4,23 +4,20 @@
 // Changed in the port: the region must look like one (`fr-par`), as it is a
 // segment of the path.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
 const REGION = /^[a-z]{2}-[a-z]{3}$/;
 
-/**
- * Resolves the options of the Scaleway transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the Scaleway transport.
 const createScalewayConfig = (config = {}) => {
   const region = config.region ?? 'fr-par';
   if (typeof region !== 'string' || !REGION.test(region)) {
-    throw new TypeError(`region must be a Scaleway region such as fr-par: ${String(region)}`);
+    throw new MailerTypeError(
+      `region must be a Scaleway region such as fr-par: ${String(region)}`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
   }
   const resolved = {
     secretKey: checkCredential(config.secretKey, 'secretKey', 'ScalewayTransport'),

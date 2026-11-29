@@ -6,21 +6,13 @@
 
 const { createApiClient } = require('../internal/api.js');
 
-/**
- * The code of the first error of an answer, `{ errors: [{ code, message }] }`.
- *
- * @internal
- */
+// The code of the first error of an answer, `{ errors: [{ code, message }] }`.
 const errorCodeOf = (json) => {
   const code = Array.isArray(json?.errors) ? json.errors[0]?.code : undefined;
   return typeof code === 'number' || typeof code === 'string' ? `cloudflare.${code}` : undefined;
 };
 
-/**
- * The client of the Email Service API of Cloudflare.
- *
- * @internal
- */
+// The client of the Email Service API of Cloudflare.
 const createCloudflareClient = (config) => {
   const client = createApiClient(config, {
     id: 'cloudflare',
@@ -47,4 +39,4 @@ const createCloudflareClient = (config) => {
   };
 };
 
-module.exports = { createCloudflareClient, errorCodeOf };
+module.exports = { errorCodeOf, createCloudflareClient };

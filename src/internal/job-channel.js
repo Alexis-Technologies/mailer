@@ -5,12 +5,8 @@
 
 const { CHANNELS } = require('./channel/channels.js');
 
-/**
- * The channel of a job, or nothing for a job of no channel this package
- * knows, so that no value of a store becomes an attribute or a field.
- *
- * @internal
- */
+// The channel of a job, or nothing for a job of no channel this package
+// knows, so that no value of a store becomes an attribute or a field.
 const channelOfJob = (job) => {
   if (job?.data?.v === 1) return 'email';
   const named = job?.data?.channel ?? job?.name;

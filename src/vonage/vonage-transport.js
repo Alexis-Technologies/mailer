@@ -58,10 +58,12 @@ const formOf = (message, config) => {
   if (config.callback !== undefined) form.set('callback', config.callback);
   if (message.expiresAt !== undefined) {
     const ms = message.expiresAt.getTime() - config.now();
-    form.set('ttl', String(Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, ms))));
+    form.set('ttl', `${Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, ms))}`);
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       form.set(name, String(message.payload[name]));
     }
@@ -82,7 +84,7 @@ const receiptOf = (json) => {
       deliveryUnknownReason: 'unreadable-answer',
     });
   }
-  let failed;
+  let failed = undefined;
   let sent = 0;
   let unnamed = 0;
   for (const part of parts) {
@@ -93,7 +95,7 @@ const receiptOf = (json) => {
     } else if (failed === undefined) failed = part;
   }
   if (failed !== undefined) {
-    const classified = classifyStatus(String(failed?.status));
+    const classified = classifyStatus(`${failed?.status}`);
     return createFailedReceipt(`Vonage: ${failed?.['error-text'] ?? `status ${failed?.status}`}`, {
       provider: PROVIDER,
       channel: 'sms',
@@ -125,22 +127,13 @@ const receiptOf = (json) => {
   };
 };
 
-/**
- * A transport of SMS over the SMS API of Vonage.
- */
+// A transport of SMS over the SMS API of Vonage.
 class VonageTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createVonageConfig, createVonageClient);
   }
 
-  /**
-   * Sends one SMS.
-   *
-   * @param message An SMS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id of its first part its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -152,12 +145,7 @@ class VonageTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the key and the secret by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Vonage refuses them.
-   */
+  // Checks the key and the secret by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'Vonage', this.httpClient.balanceUrl, options);
   }

@@ -20,8 +20,7 @@ const createWriter = (digest) => {
       if (text.length >= CHUNK_LENGTH) {
         if (buffered !== '') digest.update(buffered);
         buffered = '';
-        digest.update(text);
-        return;
+        return void digest.update(text);
       }
       buffered += text;
       if (buffered.length >= CHUNK_LENGTH) {
@@ -37,25 +36,21 @@ const createWriter = (digest) => {
 };
 
 const write = (writer, value) => {
-  if (value === null || typeof value !== 'object') {
-    writer.write(JSON.stringify(value));
-    return;
-  }
+  if (value === null || typeof value !== 'object') return void writer.write(JSON.stringify(value));
   if (Array.isArray(value)) {
     writer.write('[');
     for (let index = 0; index < value.length; index++) {
       if (index > 0) writer.write(',');
       write(writer, value[index]);
     }
-    writer.write(']');
-    return;
+    return void writer.write(']');
   }
   writer.write('{');
-  let first = true;
+  let isFirst = true;
   for (const key of Object.keys(value).toSorted()) {
     if (value[key] === undefined) continue;
-    writer.write(`${first ? '' : ','}${JSON.stringify(key)}:`);
-    first = false;
+    writer.write(`${isFirst ? '' : ','}${JSON.stringify(key)}:`);
+    isFirst = false;
     write(writer, value[key]);
   }
   writer.write('}');
@@ -82,37 +77,16 @@ const digestJson = (digest, value, leaveOut) => {
   return digest.digest('hex');
 };
 
-/**
- * The SHA-256 of a value of JSON in its canonical form, its keys sorted.
- *
- * @param value The value.
- * @param leaveOut Keys of the top object left out, such as the hash itself.
- * @returns The hash, in hexadecimal.
- * @internal
- */
+// The SHA-256 of a value of JSON in its canonical form, its keys sorted.
 const hashJson = (value, leaveOut) => digestJson(createHash('sha256'), value, leaveOut);
 
-/**
- * The HMAC-SHA256 of a value of JSON in the canonical form of `hashJson`.
- *
- * @param secret The key.
- * @param value The value.
- * @param leaveOut Keys of the top object left out.
- * @returns The HMAC, in hexadecimal.
- * @internal
- */
+// The HMAC-SHA256 of a value of JSON in the canonical form of `hashJson`.
 const macJson = (secret, value, leaveOut) =>
   digestJson(createHmac('sha256', secret), value, leaveOut);
 
-/**
- * Writes a value of JSON in its canonical form into a digest, as a part of
- * what the digest takes: the payload of a message of a channel in its
- * fingerprint.
- *
- * @param digest A hash or an HMAC of node:crypto.
- * @param value The value.
- * @internal
- */
+// Writes a value of JSON in its canonical form into a digest, as a part of
+// what the digest takes: the payload of a message of a channel in its
+// fingerprint.
 const updateCanonical = (digest, value) => update(digest, value);
 
 module.exports = { hashJson, macJson, updateCanonical };

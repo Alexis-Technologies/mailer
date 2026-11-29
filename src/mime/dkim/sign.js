@@ -1,16 +1,13 @@
 // Ported from upyo v0.7.0 (packages/mime/src/dkim/sign.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-/**
- * DKIM Signing implementation per RFC 6376.
- *
- * Uses Web Crypto API for cross-runtime compatibility.
- *
- * @see https://www.rfc-editor.org/rfc/rfc6376
- */
+// DKIM Signing implementation per RFC 6376.
+//
+// Uses Web Crypto API for cross-runtime compatibility.
 
 const { Buffer } = require('node:buffer');
 const { createPrivateKey } = require('node:crypto');
+const { MailerTypeError } = require('../../core/errors.js');
 const { canonicalizeHeaderRelaxed, canonicalizeHeaderSimple } = require('./canonicalize.js');
 const {
   DEFAULT_ALGORITHM,
@@ -18,15 +15,12 @@ const {
   DEFAULT_SIGNED_HEADERS,
 } = require('./types.js');
 
-/**
- * Signs frozen headers using a body hash computed by the MIME reader.
- * @param rawHeaders Frozen wire headers, including earlier signatures.
- * @param config Signature configuration.
- * @param bodyHash Canonical body SHA-256 digest, encoded as base64.
- * @param signal Optional cancellation signal.
- * @returns A DKIM-Signature header value.
- * @throws {Error} If key import, signing, or cancellation fails.
- */
+// Imported keys by the signature configuration that holds their PEM: a key is
+// parsed and imported once per configuration rather than once per message, and
+// goes with the configuration.
+const importedKeys = new WeakMap();
+
+// Signs frozen headers using a body hash computed by the MIME reader.
 const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
   signal?.throwIfAborted();
   const algorithm = config.algorithm ?? DEFAULT_ALGORITHM;
@@ -35,8 +29,7 @@ const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
 
   const headers = parseHeaders(headerSectionOf(rawHeaders));
 
-  // Determine canonicalization methods
-  const [headerCanon] = canonicalization.split('/');
+  const headerCanon = canonicalization.split('/')[0];
 
   // Get or import the private key
   const privateKey = await getPrivateKey(config.privateKey, algorithm);
@@ -53,13 +46,11 @@ const signWithBodyHash = async (rawHeaders, config, bodyHash, signal) => {
     bodyHash,
   });
 
-  // Compute the signature
   const signatureData = buildSignatureData(headers, headerFields, headerCanon, dkimHeaderValue);
 
   const signature = await signData(signatureData, privateKey, algorithm);
   signal?.throwIfAborted();
 
-  // Return the complete DKIM-Signature header
   return {
     headerName: 'DKIM-Signature',
     signature: `${dkimHeaderValue} b=${signature}`,
@@ -73,10 +64,8 @@ const headerSectionOf = (raw) => {
   return end === -1 ? raw : raw.substring(0, end);
 };
 
-/**
- * Parses header section into a map from the lower-case name of a field to
- * its instances, top to bottom.  Handles folded headers (continuation lines).
- */
+// Parses header section into a map from the lower-case name of a field to
+// its instances, top to bottom.  Handles folded headers (continuation lines).
 const parseHeaders = (headerSection) => {
   const headers = new Map();
   const lines = headerSection.split('\r\n');
@@ -107,25 +96,13 @@ const parseHeaders = (headerSection) => {
     }
   }
 
-  // Save the last header
   if (currentName) save();
 
   return headers;
 };
 
-// Imported keys by the signature configuration that holds their PEM: a key is
-// parsed and imported once per configuration rather than once per message, and
-// goes with the configuration.
-const importedKeys = new WeakMap();
-
-/**
- * Gives the private key of a signature configuration: its CryptoKey, or the
- * import of its PEM, started once per configuration object and algorithm.
- *
- * @param signature A signature configuration of the caller.
- * @returns A CryptoKey, or a promise of the imported one.
- * @internal
- */
+// Gives the private key of a signature configuration: its CryptoKey, or the
+// import of its PEM, started once per configuration object and algorithm.
 const resolvePrivateKey = (signature) => {
   const key = signature.privateKey;
   if (typeof key !== 'string') return key;
@@ -144,34 +121,28 @@ const resolvePrivateKey = (signature) => {
   return cached.imported;
 };
 
-/**
- * Checks, once and synchronously, that each PEM key of a configuration can be
- * read, so that a broken key fails when a transport is made rather than at
- * its first message.  A configuration that sends unsigned on a signing
- * failure is left to do so.
- *
- * @param config Optional signing configuration.
- * @throws {TypeError} If a PEM key cannot be read.
- * @internal
- */
+// Checks, once and synchronously, that each PEM key of a configuration can be
+// read, so that a broken key fails when a transport is made rather than at
+// its first message.  A configuration that sends unsigned on a signing
+// failure is left to do so.
 const checkDkimKeys = (config) => {
-  if (config == null || config.onSigningFailure === 'send-unsigned') return;
+  if (config === undefined || config === null || config.onSigningFailure === 'send-unsigned') {
+    return;
+  }
   for (const signature of config.signatures) {
     if (typeof signature.privateKey !== 'string') continue;
     try {
       createPrivateKey(signature.privateKey);
     } catch (error) {
-      throw new TypeError(
+      throw new MailerTypeError(
         `Invalid DKIM private key for ${signature.signingDomain}: ${error.message}`,
-        { cause: error },
+        { code: 'ALX_ERR_INVALID_CONFIG', cause: error },
       );
     }
   }
 };
 
-/**
- * Gets the private key, either using a provided CryptoKey or importing from PEM.
- */
+// Gets the private key, either using a provided CryptoKey or importing from PEM.
 const getPrivateKey = (key, algorithm) => {
   if (typeof key !== 'string') {
     // Already a CryptoKey, use it directly
@@ -180,11 +151,9 @@ const getPrivateKey = (key, algorithm) => {
   return importPrivateKey(key, algorithm);
 };
 
-/**
- * Imports a PEM-encoded private key for use with Web Crypto API.  The PEM is
- * read by node:crypto, which takes PKCS#8 (`BEGIN PRIVATE KEY`) and PKCS#1
- * (`BEGIN RSA PRIVATE KEY`) alike, and handed to Web Crypto as PKCS#8.
- */
+// Imports a PEM-encoded private key for use with Web Crypto API.  The PEM is
+// read by node:crypto, which takes PKCS#8 (`BEGIN PRIVATE KEY`) and PKCS#1
+// (`BEGIN RSA PRIVATE KEY`) alike, and handed to Web Crypto as PKCS#8.
 const importPrivateKey = async (pem, algorithm) => {
   try {
     const bytes = createPrivateKey(pem).export({ type: 'pkcs8', format: 'der' });
@@ -197,16 +166,14 @@ const importPrivateKey = async (pem, algorithm) => {
 
     return await crypto.subtle.importKey('pkcs8', bytes, keyAlgorithm, false, ['sign']);
   } catch (error) {
-    throw new Error(
+    throw new MailerTypeError(
       `Failed to import private key: ${error instanceof Error ? error.message : String(error)}`,
-      { cause: error },
+      { code: 'ALX_ERR_INVALID_CONFIG', cause: error },
     );
   }
 };
 
-/**
- * Builds the DKIM-Signature header value without the b= signature.
- */
+// Builds the DKIM-Signature header value without the b= signature.
 const buildDkimHeaderValue = (params) => {
   const parts = [
     'v=1',
@@ -221,9 +188,7 @@ const buildDkimHeaderValue = (params) => {
   return parts.join('; ');
 };
 
-/**
- * Builds the data to be signed (canonicalized headers + DKIM-Signature header).
- */
+// Builds the data to be signed (canonicalized headers + DKIM-Signature header).
 const buildSignatureData = (headers, headerFields, canonMethod, dkimHeaderValue) => {
   const lines = [];
 
@@ -259,9 +224,7 @@ const buildSignatureData = (headers, headerFields, canonMethod, dkimHeaderValue)
   return lines.join('\r\n');
 };
 
-/**
- * Signs data using the appropriate algorithm.
- */
+// Signs data using the appropriate algorithm.
 const signData = async (data, privateKey, algorithm) => {
   const encoder = new TextEncoder();
   const dataBuffer = encoder.encode(data);
@@ -281,4 +244,4 @@ const signData = async (data, privateKey, algorithm) => {
 
 const arrayBufferToBase64 = (buffer) => Buffer.from(buffer).toString('base64');
 
-module.exports = { checkDkimKeys, resolvePrivateKey, signWithBodyHash };
+module.exports = { signWithBodyHash, resolvePrivateKey, checkDkimKeys };

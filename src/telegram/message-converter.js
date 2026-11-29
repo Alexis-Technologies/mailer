@@ -33,15 +33,17 @@ const ALBUM_GROUPS = new Map([
   ['audio', 'audio'],
 ]);
 
+const TOPIC = /^\d{1,20}$/;
+
 const invalid = (message) => new InvalidMessageError(`Telegram: ${message}`);
 const unsupported = (message) => new RefusalError(`Telegram: ${message}`);
-const TOPIC = /^\d{1,20}$/;
 
 const kindOf = (medium) => {
   const type = medium.contentType ?? '';
-  for (const [prefix, kind, method] of KINDS) {
+  for (const entry of KINDS) {
+    const prefix = entry[0];
     if (type === prefix || (prefix.endsWith('/') && type.startsWith(prefix))) {
-      return { kind, method };
+      return { kind: entry[1], method: entry[2] };
     }
   }
   return { kind: 'document', method: 'sendDocument' };
@@ -103,13 +105,13 @@ const albumOf = async (message, config, files, signal) => {
   }
   if (message.buttons !== undefined) throw unsupported('an album takes no buttons.');
   const items = [];
-  let group;
+  let group = '';
   for (let index = 0; index < message.media.length; index++) {
     const medium = message.media[index];
     const { kind } = kindOf(medium);
     const sent = kind === 'animation' ? 'document' : kind;
     const of = ALBUM_GROUPS.get(sent);
-    if (group !== undefined && of !== group) {
+    if (group !== '' && of !== group) {
       throw unsupported('an album takes photos and videos, or documents, or audios.');
     }
     group = of;
@@ -140,6 +142,11 @@ const singleOf = async (message, config, files, signal) => {
   return { method, fields };
 };
 
+const mediaCallOf = (message, config, files, signal) =>
+  message.media.length === 1
+    ? singleOf(message, config, files, signal)
+    : albumOf(message, config, files, signal);
+
 const textOf = (message, config) => {
   if (message.text === undefined || message.text === '') {
     if (message.payload?.text !== undefined) return { method: 'sendMessage', fields: {} };
@@ -154,7 +161,9 @@ const textOf = (message, config) => {
 const bodyOf = (fields, files) => {
   if (files.length === 0) return fields;
   const form = new FormData();
-  for (const name in fields) {
+  const names = Object.keys(fields);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const value = fields[name];
     form.append(name, typeof value === 'object' ? JSON.stringify(value) : String(value));
   }
@@ -162,17 +171,7 @@ const bodyOf = (fields, files) => {
   return form;
 };
 
-/**
- * The call of the Bot API that sends a message of Telegram.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration: `parseMode`.
- * @param signal Cancels the read of its media.
- * @returns `{ method, body }`.
- * @throws {InvalidMessageError} If Telegram would refuse it.
- * @throws {RefusalError} If it holds what Telegram cannot send.
- * @internal
- */
+// The call of the Bot API that sends a message of Telegram.
 const convertMessage = async (message, config, signal) => {
   if (message.channel !== 'telegram') {
     throw unsupported(
@@ -181,10 +180,10 @@ const convertMessage = async (message, config, signal) => {
   }
   if (message.to === undefined || message.to === '') throw invalid('a message needs its chat.');
   const files = [];
-  let call;
-  if (message.media === undefined || message.media.length === 0) call = textOf(message, config);
-  else if (message.media.length === 1) call = await singleOf(message, config, files, signal);
-  else call = await albumOf(message, config, files, signal);
+  const call =
+    message.media === undefined || message.media.length === 0
+      ? textOf(message, config)
+      : await mediaCallOf(message, config, files, signal);
   const fields = { chat_id: message.to, ...call.fields };
   const isAlbum = call.method === 'sendMediaGroup';
   const hasText = fields.text !== undefined || fields.caption !== undefined;
@@ -197,7 +196,9 @@ const convertMessage = async (message, config, signal) => {
   // A message of low priority comes without a sound.
   if (message.priority === 'low') fields.disable_notification = true;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       fields[name] = message.payload[name];
     }

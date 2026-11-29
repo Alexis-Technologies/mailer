@@ -19,15 +19,7 @@ const recordOf = (document) => {
   return record;
 };
 
-/**
- * Makes a store of idempotency keys in a collection, for `./idempotency`.
- *
- * @param options `collection`, `db.collection('mail_idempotency')`; `now`.
- * @returns The store: `reserve`, `complete` and `release`, and
- * `ensureIndexes()`, which makes the index that drops a key once its time
- * has passed.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a store of idempotency keys in a collection, for `./idempotency`.
 const createMongoIdempotencyStore = (options = {}) => {
   const collection = checkCollection(options.collection, 'createMongoIdempotencyStore', [
     'updateOne',

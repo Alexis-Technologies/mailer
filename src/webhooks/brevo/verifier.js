@@ -53,7 +53,7 @@ const HARD = new Set(['hard_bounce', 'hardBounce']);
 const eventOf = (record) => {
   const type = TYPES.get(record.event) ?? 'unknown';
   const reason = stringOf(record.reason);
-  let bounce;
+  let bounce = undefined;
   if (type === 'bounced') {
     bounce = { kind: HARD.has(record.event) ? 'hard' : 'soft' };
     if (reason !== undefined) bounce.diagnostic = reason;
@@ -79,16 +79,9 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Brevo's transactional webhooks, which carry the token
- * they are configured with: their `auth` token, as `Authorization: Bearer`,
- * or the value of a custom `header`.
- *
- * @param options `token`, `header` (`authorization`) and `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Brevo's transactional webhooks, which carry the token
+// they are configured with: their `auth` token, as `Authorization: Bearer`,
+// or the value of a custom `header`.
 const createBrevoWebhookVerifier = (options = {}) => {
   const checkToken = tokenCheckOf(options, 'Brevo');
   const common = resolveCredentialOptions(options);
@@ -103,7 +96,7 @@ const createBrevoWebhookVerifier = (options = {}) => {
         if (isRecord(record)) events.push(eventOf(record));
       }
       if (events.length === 0) {
-        throw new WebhookVerificationError('payload', 'The body is not a Brevo event.');
+        throw new WebhookVerificationError('The body is not a Brevo event.', { reason: 'payload' });
       }
       return deliveryOf(events);
     }),

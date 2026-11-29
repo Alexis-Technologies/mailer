@@ -8,10 +8,13 @@ import {
 } from '../../src/webhooks/index.js';
 
 const store: ReplayStore = createMemoryReplayStore({ maxEntries: 100, now: Date.now });
-const error = new WebhookVerificationError('replay', 'seen');
+const error = new WebhookVerificationError('seen', { reason: 'replay' });
 expectType<WebhookVerificationReason>(error.reason);
-expectType<number>(error.status);
-new WebhookVerificationError('pending', 'held', { status: 503, cause: error });
+expectType<number>(error.statusCode);
+new WebhookVerificationError('held', { reason: 'pending', statusCode: 503, cause: error });
+// The error takes (message, options), not the reason first, and has no `status`.
+expectError(new WebhookVerificationError('replay', 'seen'));
+expectError(new WebhookVerificationError('held', { reason: 'pending', status: 503 }));
 expectType<ReplayState | Promise<ReplayState>>(store.reserve('id', 30_000));
 expectType<ReplayState | Promise<ReplayState>>(store.reserve('id', 30_000, 'token'));
 expectType<void | Promise<void>>(store.commit('id', 60_000, 'token'));

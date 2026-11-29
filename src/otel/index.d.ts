@@ -5,6 +5,7 @@
 
 import type {
   AnyMessage,
+  Logger,
   Message,
   QueueHandler,
   RawMessage,
@@ -197,6 +198,13 @@ export interface OpenTelemetryConfig {
    * @default Math.random, read at each span
    */
   readonly random?: () => number;
+  /**
+   * A pino-like logger: it hears, at `warn`, a tracer, a meter, an
+   * `attributeExtractor` or an `errorClassifier` that throws
+   * (`MAILER_OTEL_FAILED`), which is a process warning without one. The send
+   * goes on and its receipt is the wrapped transport's. `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved configuration with all defaults applied.
@@ -214,8 +222,8 @@ interface ResolvedOpenTelemetryConfig {
  *
  * @param config The input configuration options.
  * @returns A resolved configuration with all defaults applied.
- * @throws {Error} When tracing is enabled but no TracerProvider is provided.
- * @throws {Error} When metrics are enabled but no MeterProvider is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When tracing is enabled but no TracerProvider is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When metrics are enabled but no MeterProvider is provided.
  */
 
 /**
@@ -318,8 +326,9 @@ export declare class OpenTelemetryTransport<
    *
    * @param transport The base transport to wrap with observability.
    * @param config OpenTelemetry configuration options.
-   * @throws {Error} When an enabled feature has no provider.
-   * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When an enabled feature has no provider.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+   *                     `serviceName`, `serviceVersion` or
    *                     `metrics.samplingRate` is set.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: OpenTelemetryConfig);
@@ -393,7 +402,8 @@ export declare class OpenTelemetryTransport<
  *                               types.
  * @returns An OpenTelemetry-enabled transport that instruments all email
  *          operations with traces and metrics.
- * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+ *                     `serviceName`, `serviceVersion` or
  *                     `metrics.samplingRate` is set.
  *
  * @example
@@ -468,7 +478,7 @@ export declare function createOpenTelemetryTransport<
  *   transportVersion: "2.1.0",
  *   customAttributes: (operation, transportName, messageCount, totalSize) => ({
  *     "service.environment": process.env.NODE_ENV || "development",
- *     "email.batch.size": messageCount || 1,
+ *     "mailer.email.batch.size": messageCount || 1,
  *     "email.total.bytes": totalSize || 0,
  *     "transport.type": transportName,
  *   }),
@@ -574,6 +584,12 @@ export interface InstrumentHandlerOptions {
    */
   readonly withSpan?: <T>(span: Span, run: () => Promise<T>) => Promise<T>;
   readonly now?: () => number;
+  /**
+   * A pino-like logger: it hears, at `warn`, a tracer or a meter that throws
+   * (`MAILER_OTEL_FAILED`), which is a process warning without one. The
+   * outcome of the run is the handler's. `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 
 /**
@@ -585,7 +601,9 @@ export interface InstrumentHandlerOptions {
  * and `mailer.queue.redeliveries`, the span and each metric with the
  * `mailer.channel` of the job (`email` for an email job).
  *
- * @throws {TypeError} If a provider is missing or an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the handler is not a
+ * function, `ALX_ERR_INVALID_CONFIG` if a provider is missing or an option is
+ * invalid.
  */
 export declare function instrumentHandler(
   handler: QueueHandler,

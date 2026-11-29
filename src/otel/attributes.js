@@ -5,35 +5,13 @@ const { redactMessageRecipient } = require('../internal/channel/recipient.js');
 const { countSegments } = require('../internal/channel/segments.js');
 const { estimateMessageSize } = require('./message-size.js');
 
-/**
- * Email attribute extractor class for generating OpenTelemetry attributes.
- * Handles extraction of message metadata, error information, and transport details
- * while respecting privacy settings for sensitive data.
- *
- * This class provides methods for extracting attributes from email messages,
- * batch operations, and errors, making them suitable for use in OpenTelemetry
- * spans and metrics.
- *
- * @example
- * ```typescript
- * import { EmailAttributeExtractor } from "@alexify/mailer/otel";
- *
- * const extractor = new EmailAttributeExtractor(
- *   "smtp",           // transport name
- *   false,            // don't record sensitive data
- *   "2.1.0"          // transport version
- * );
- *
- * // Extract attributes from a message
- * const messageAttrs = extractor.extractMessageAttributes(message);
- *
- * // Extract attributes from batch operations
- * const batchAttrs = extractor.extractBatchAttributes(messages, batchSize);
- *
- * // Extract attributes from errors
- * const errorAttrs = extractor.extractErrorAttributes(error, "network");
- * ```
- */
+// Email attribute extractor class for generating OpenTelemetry attributes.
+// Handles extraction of message metadata, error information, and transport details
+// while respecting privacy settings for sensitive data.
+//
+// This class provides methods for extracting attributes from email messages,
+// batch operations, and errors, making them suitable for use in OpenTelemetry
+// spans and metrics.
 // The beginnings of an error message that describe the transport rather than
 // a recipient.
 const SAFE_ERROR_MESSAGE =
@@ -50,26 +28,24 @@ class EmailAttributeExtractor {
     this.transportVersion = transportVersion;
   }
 
-  /**
-   * Extracts attributes for a single message send operation: those of email
-   * for an email, of `extractChannelAttributes` for a message of a channel.
-   */
+  // Extracts attributes for a single message send operation: those of email
+  // for an email, of `extractChannelAttributes` for a message of a channel.
   extractMessageAttributes(message, messageSize = estimateMessageSize(message)) {
     if ((message.channel ?? 'email') !== 'email') {
       return this.extractChannelAttributes(message, messageSize);
     }
     const attributes = {
       // General operation attributes (following OTel patterns)
-      'operation.name': 'email.send',
-      'operation.type': 'email',
+      'mailer.operation.name': 'email.send',
+      'mailer.operation.type': 'email',
 
       // Email-specific attributes (new namespace)
-      'email.to.count': message.recipients.length,
-      'email.cc.count': message.ccRecipients.length,
-      'email.bcc.count': message.bccRecipients.length,
-      'email.attachments.count': message.attachments.length,
-      'email.priority': message.priority,
-      'email.tags': JSON.stringify(message.tags),
+      'mailer.email.to.count': message.recipients.length,
+      'mailer.email.cc.count': message.ccRecipients.length,
+      'mailer.email.bcc.count': message.bccRecipients.length,
+      'mailer.email.attachments.count': message.attachments.length,
+      'mailer.email.priority': message.priority,
+      'mailer.email.tags': JSON.stringify(message.tags),
 
       // Upyo-specific attributes (vendor namespace)
       'mailer.channel': 'email',
@@ -78,42 +54,35 @@ class EmailAttributeExtractor {
       'mailer.batch.size': 1,
     };
 
-    // Add transport version if available
     if (this.transportVersion) {
       attributes['mailer.transport.version'] = this.transportVersion;
     }
     if (message.tenantId !== undefined) attributes['mailer.tenant.id'] = message.tenantId;
 
-    // Conditionally add sensitive data
     if (this.recordSensitiveData) {
-      attributes['email.from.address'] = message.sender.address;
-      attributes['email.subject.length'] = message.subject.length;
+      attributes['mailer.email.from.address'] = message.sender.address;
+      attributes['mailer.email.subject.length'] = message.subject.length;
     } else {
-      // Redacted versions
-      attributes['email.from.domain'] = this.extractDomain(message.sender.address);
-      attributes['email.subject.length'] = message.subject.length;
+      attributes['mailer.email.from.domain'] = this.extractDomain(message.sender.address);
+      attributes['mailer.email.subject.length'] = message.subject.length;
     }
 
-    // Content type detection
-    attributes['email.content.type'] = this.detectContentType(message);
+    attributes['mailer.email.content.type'] = this.detectContentType(message);
 
-    // Calculate message size estimate
-    attributes['email.message.size'] = messageSize;
+    attributes['mailer.email.message.size'] = messageSize;
 
     return attributes;
   }
 
-  /**
-   * Extracts attributes for the send of a message of a channel: its channel,
-   * the length of its text, its media, the segments and the encoding of an
-   * SMS as `countSegments` of `./channels` counts them, and its tenant; its
-   * sender only when sensitive data is recorded, and its recipient never.
-   */
+  // Extracts attributes for the send of a message of a channel: its channel,
+  // the length of its text, its media, the segments and the encoding of an
+  // SMS as `countSegments` of `./channels` counts them, and its tenant; its
+  // sender only when sensitive data is recorded, and its recipient never.
   extractChannelAttributes(message, messageSize) {
     const channel = message.channel;
     const attributes = {
-      'operation.name': `${channel}.send`,
-      'operation.type': channel,
+      'mailer.operation.name': `${channel}.send`,
+      'mailer.operation.type': channel,
       'mailer.channel': channel,
       'mailer.priority': message.priority,
       'mailer.message.tags': JSON.stringify(message.tags),
@@ -137,42 +106,38 @@ class EmailAttributeExtractor {
     return attributes;
   }
 
-  /**
-   * Extracts attributes for the send of serialized MIME: its envelope and
-   * size, with the sender's address under the same rule as a message's.
-   */
+  // Extracts attributes for the send of serialized MIME: its envelope and
+  // size, with the sender's address under the same rule as a message's.
   extractRawMessageAttributes(message, messageSize) {
     const from = message?.envelope?.from;
     const attributes = {
-      'operation.name': 'email.send_raw',
-      'operation.type': 'email',
+      'mailer.operation.name': 'email.send_raw',
+      'mailer.operation.type': 'email',
       'mailer.channel': 'email',
-      'email.to.count': message?.envelope?.to?.length ?? 0,
+      'mailer.email.to.count': message?.envelope?.to?.length ?? 0,
       'mailer.transport.name': this.transportName,
       'mailer.retry.count': 0,
       'mailer.batch.size': 1,
-      'email.message.size': messageSize,
+      'mailer.email.message.size': messageSize,
     };
     if (this.transportVersion) attributes['mailer.transport.version'] = this.transportVersion;
     if (typeof from === 'string') {
-      if (this.recordSensitiveData) attributes['email.from.address'] = from;
-      else attributes['email.from.domain'] = this.extractDomain(from);
+      if (this.recordSensitiveData) attributes['mailer.email.from.address'] = from;
+      else attributes['mailer.email.from.domain'] = this.extractDomain(from);
     }
     return attributes;
   }
 
-  /**
-   * Extracts attributes for batch send operations, from the totals of the
-   * messages the batch read: those of email for a batch of email (or of none),
-   * and for a batch of a channel or of several (`totals.channel` `null`),
-   * those of a batch of messages.
-   */
+  // Extracts attributes for batch send operations, from the totals of the
+  // messages the batch read: those of email for a batch of email (or of none),
+  // and for a batch of a channel or of several (`totals.channel` `null`),
+  // those of a batch of messages.
   extractBatchAttributes(totals) {
     const channel = totals.channel;
     if (channel !== undefined && channel !== 'email') {
       const attributes = {
-        'operation.name': `${channel ?? 'message'}.send_batch`,
-        'operation.type': channel ?? 'message',
+        'mailer.operation.name': `${channel ?? 'message'}.send_batch`,
+        'mailer.operation.type': channel ?? 'message',
         'mailer.batch.size': totals.count,
         'mailer.batch.total_recipients': totals.recipients,
         'mailer.batch.total_media': totals.attachments,
@@ -184,23 +149,19 @@ class EmailAttributeExtractor {
       return attributes;
     }
     const attributes = {
-      // General operation attributes
-      'operation.name': 'email.send_batch',
-      'operation.type': 'email',
+      'mailer.operation.name': 'email.send_batch',
+      'mailer.operation.type': 'email',
 
-      // Batch-specific attributes
-      'email.batch.size': totals.count,
-      'email.batch.total_recipients': totals.recipients,
-      'email.batch.total_attachments': totals.attachments,
-      'email.batch.total_size': totals.size,
+      'mailer.email.batch.size': totals.count,
+      'mailer.email.batch.total_recipients': totals.recipients,
+      'mailer.email.batch.total_attachments': totals.attachments,
+      'mailer.email.batch.total_size': totals.size,
 
-      // Upyo-specific attributes
       'mailer.channel': 'email',
       'mailer.transport.name': this.transportName,
       'mailer.batch.size': totals.count,
     };
 
-    // Add transport version if available
     if (this.transportVersion) {
       attributes['mailer.transport.version'] = this.transportVersion;
     }
@@ -210,9 +171,7 @@ class EmailAttributeExtractor {
 
   // Dead upstream: the transport extracts its own network attributes.
   /* c8 ignore start */
-  /**
-   * Extracts network-related attributes from transport configuration.
-   */
+  // Extracts network-related attributes from transport configuration.
   extractNetworkAttributes(protocol, serverAddress, serverPort) {
     const attributes = {
       'network.protocol.name': protocol,
@@ -230,33 +189,29 @@ class EmailAttributeExtractor {
   }
   /* c8 ignore stop */
 
-  /**
-   * Extracts error-related attributes.
-   */
+  // Extracts error-related attributes.
   extractErrorAttributes(error, errorCategory, message) {
     const attributes = {
       'error.type': errorCategory,
     };
 
     if (error instanceof Error) {
-      attributes['error.name'] = error.name;
+      attributes['mailer.error.name'] = error.name;
 
       // Only record error message if not sensitive data mode or if it's a safe error,
       // and then without the addresses a safe-looking message may still name.
       if (this.recordSensitiveData || this.isSafeErrorMessage(error.message)) {
-        attributes['error.message'] = this.describeError(error.message, message);
+        attributes['mailer.error.message'] = this.describeError(error.message, message);
       }
     }
 
     return attributes;
   }
 
-  /**
-   * Prepares error text for a span status or event: as it is when sensitive
-   * data is recorded, otherwise without the addresses and phone numbers it
-   * names, such as the recipient of an SMTP rejection, nor the recipient of
-   * the message of a channel it is about, as the message names it.
-   */
+  // Prepares error text for a span status or event: as it is when sensitive
+  // data is recorded, otherwise without the addresses and phone numbers it
+  // names, such as the recipient of an SMTP rejection, nor the recipient of
+  // the message of a channel it is about, as the message names it.
   describeError(text, message) {
     return this.recordSensitiveData ? text : redactMessageRecipient(text, message);
   }
@@ -270,11 +225,10 @@ class EmailAttributeExtractor {
     // A calendar is a second body part wherever it goes: an alternative beside
     // the text and HTML on the transports that compose one, and a synthesized
     // invite.ics attachment on the rest.
-    if (message.calendar != null) {
+    if (message.calendar !== undefined && message.calendar !== null) {
       return 'multipart';
     }
 
-    // For content without attachments
     if ('html' in message.content) {
       return 'html';
     }

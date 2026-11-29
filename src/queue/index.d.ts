@@ -392,8 +392,11 @@ export interface PreparedJob<TData extends JobData = JobData> {
  * Makes the job of a message. Its fields are checked as `createMessage`
  * checks them, and its Message-ID, Content-IDs and id fixed.
  *
- * @throws {TypeError} If a field is invalid.
- * @throws {RangeError} If the job or its attachments are too large.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` If a field is invalid;
+ * `ALX_ERR_INVALID_ARGUMENT` if the template or its context is;
+ * `ALX_ERR_INVALID_CONFIG` if an option is.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the job or its attachments are too
+ * large.
  */
 export declare function prepareJob(
   input: EmailJobInput,
@@ -413,7 +416,7 @@ export declare function prepareJob(input: JobInput, options?: JobOptions): Prepa
  * for a later version, or a field this version does not know; or
  * `queue.hash_mismatch`; `queue.signature_invalid` if `signingKeys` are given
  * and the job is not signed by one of them.
- * @throws {TypeError} If a signing key is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a signing key is invalid.
  */
 export declare function parseJob(
   data: unknown,
@@ -422,7 +425,7 @@ export declare function parseJob(
 
 /** The code of a {@link QueueError}. */
 export type QueueErrorCode =
-  | 'queue.key_reused'
+  | 'ALX_ERR_QUEUE_KEY_REUSED'
   | 'queue.invalid_job'
   | 'queue.unsupported_version'
   | 'queue.hash_mismatch'
@@ -430,14 +433,29 @@ export type QueueErrorCode =
   | 'queue.codec_missing'
   | 'queue.codec_failed';
 
+/** The options of a {@link QueueError}. */
+export interface QueueErrorOptions extends ErrorOptions {
+  /** The code of the failure. */
+  readonly code: QueueErrorCode;
+  /** `ALX_ERR_QUEUE_KEY_REUSED`: the jobs whose keys were used before for other messages. */
+  readonly jobIds?: readonly string[];
+  /** `ALX_ERR_QUEUE_KEY_REUSED` of `enqueueMany`: what the other jobs of the call gave. */
+  readonly answers?: readonly EnqueueResult[];
+}
+
 /** A failure of the queue, by its code. */
 export declare class QueueError extends Error {
   readonly code: QueueErrorCode;
-  /** `queue.key_reused`: the jobs whose keys were used before for other messages. */
+  /** `ALX_ERR_QUEUE_KEY_REUSED`: the jobs whose keys were used before for other messages. */
   readonly jobIds?: readonly string[];
-  /** `queue.key_reused` of `enqueueMany`: what the other jobs of the call gave. */
+  /** `ALX_ERR_QUEUE_KEY_REUSED` of `enqueueMany`: what the other jobs of the call gave. */
   readonly answers?: readonly EnqueueResult[];
-  constructor(code: QueueErrorCode, message: string, options?: ErrorOptions);
+  /**
+   * @param message What happened.
+   * @param options The code, the jobs and answers of a key used again, and
+   * the cause.
+   */
+  constructor(message: string, options: QueueErrorOptions);
 }
 
 /** The input a worker gives its renderer for a template job. */
@@ -544,7 +562,8 @@ export interface JobHandlerOptions {
    * @default 'send'
    */
   readonly redelivered?: 'send' | 'delivery_unknown';
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
   readonly random?: () => number;
   readonly now?: () => number;
 }
@@ -553,7 +572,7 @@ export interface JobHandlerOptions {
  * Makes the handler of jobs, for any driver: render, attachments,
  * message, send, and what the queue does with the receipt.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createJobHandler(options: JobHandlerOptions): QueueHandler;
 
@@ -571,7 +590,8 @@ export interface QueueOptions extends Omit<JobOptions, 'now'> {
    * `() => { const carrier = {}; propagation.inject(context.active(), carrier); return carrier.traceparent; }`.
    */
   readonly traceContext?: () => string | undefined;
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
   readonly now?: () => number;
 }
 
@@ -615,8 +635,11 @@ export interface QueueWorker extends AsyncDisposable {
 export interface MessageQueue<TDriver extends QueueDriver = QueueDriver> {
   readonly driver: TDriver;
   /**
-   * @throws {TypeError} If a field is invalid.
-   * @throws {QueueError} `queue.key_reused` if its key was used for another message.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` If a field is invalid;
+   * `ALX_ERR_INVALID_ARGUMENT` if the template or its context is;
+   * `ALX_ERR_INVALID_CONFIG` if an option is.
+   * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` If the job is too large.
+   * @throws {QueueError} `ALX_ERR_QUEUE_KEY_REUSED` if its key was used for another message.
    */
   enqueue(input: EmailJobInput, options?: QueueEnqueueOptions): Promise<EmailEnqueueResult>;
   enqueue<C extends OtherChannel>(
@@ -643,7 +666,7 @@ export interface MessageQueue<TDriver extends QueueDriver = QueueDriver> {
  * });
  * const worker = queue.createWorker({ transport, renderer: templates });
  * ```
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createQueue<TDriver extends QueueDriver>(
   options: QueueOptions & { readonly driver: TDriver },
@@ -659,23 +682,36 @@ export interface PollingDriverOptions {
   readonly defaultRetryDelayMilliseconds?: number;
   readonly now?: () => number;
   readonly sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
 }
 
 /**
  * Makes a driver of a source that lends its jobs, such as a store's outbox:
  * lanes that reserve a job, keep its lease while it runs, and settle it.
  *
- * @throws {TypeError} If the source or an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the source or an option is invalid.
  */
 export declare function createPollingDriver(
   source: QueueSource,
   options?: PollingDriverOptions,
 ): QueueDriver;
 
+/** The options of a {@link QueueLeaseLostError}. */
+export interface QueueLeaseLostErrorOptions extends ErrorOptions {
+  /** The job whose lease was lost. */
+  readonly jobId: string;
+}
+
 /** The reason a job's signal aborts when its lease is lost. */
 export declare class QueueLeaseLostError extends Error {
-  constructor(jobId: string);
+  /** The job whose lease was lost. */
+  readonly jobId: string;
+  /**
+   * @param message What happened.
+   * @param options The job and the cause.
+   */
+  constructor(message: string, options: QueueLeaseLostErrorOptions);
 }
 
 /** A job of the memory queue, as it holds it. */
@@ -754,7 +790,7 @@ export interface MemoryQueue extends QueueDriver {
   /**
    * A failed job back to ready, its attempts anew: false when it is not a
    * failed job.
-   * @throws {TypeError} If its data was dropped (`retainData`).
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If its data was dropped (`retainData`).
    */
   retryFailed(id: string): boolean;
 }
@@ -762,6 +798,6 @@ export interface MemoryQueue extends QueueDriver {
 /**
  * Makes a queue in memory, for tests and a single process.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMemoryQueue(options?: MemoryQueueOptions): MemoryQueue;

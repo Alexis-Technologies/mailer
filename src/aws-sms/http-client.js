@@ -39,15 +39,11 @@ const RETRYABLE = new Set(['rate-limit', 'server-error']);
 const typeOf = (json, headers) => {
   // oxlint-disable-next-line no-underscore-dangle -- the field of the AWS JSON protocol
   const raw = json?.__type ?? headers.get('x-amzn-errortype') ?? '';
-  const name = String(raw).split(':')[0];
+  const name = `${raw}`.split(':')[0];
   return name.slice(name.lastIndexOf('#') + 1);
 };
 
-/**
- * The category of an error of the SMS API of AWS.
- *
- * @internal
- */
+// The category of an error of the SMS API of AWS.
 const classifyAwsSms = (status, json, headers) => {
   const type = typeOf(json, headers);
   const reason = typeof json?.Reason === 'string' ? json.Reason : undefined;
@@ -61,11 +57,7 @@ const classifyAwsSms = (status, json, headers) => {
   };
 };
 
-/**
- * The client of the SMS API, each attempt signed anew.
- *
- * @internal
- */
+// The client of the SMS API, each attempt signed anew.
 const createAwsSmsClient = (config) => {
   const sign = createSigV4Signer(config.region, SERVICE);
   const client = createApiClient(config, {
@@ -82,7 +74,7 @@ const createAwsSmsClient = (config) => {
         { method: request.method, headers, body: request.body },
         credentials,
       );
-      for (const [name, value] of signed) headers.set(name, value);
+      for (const entry of signed) headers.set(entry[0], entry[1]);
     },
     messageOf: (json) => {
       const message = json?.Message ?? json?.message;

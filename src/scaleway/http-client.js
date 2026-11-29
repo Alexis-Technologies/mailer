@@ -8,7 +8,7 @@ const { createApiClient } = require('../internal/api.js');
 
 // `{ type, message, details: [{ argument_name, reason }] }`.
 const messageOf = (json) => {
-  if (json == null || typeof json !== 'object') return undefined;
+  if (json === undefined || json === null || typeof json !== 'object') return undefined;
   let message = typeof json.message === 'string' ? json.message : '';
   if (json.type === 'invalid_arguments' && Array.isArray(json.details)) {
     let fields = '';
@@ -33,11 +33,7 @@ const classify = (_status, json) => {
   return { ...classified, code: `scaleway.${type}` };
 };
 
-/**
- * The client of the Transactional Email API of Scaleway.
- *
- * @internal
- */
+// The client of the Transactional Email API of Scaleway.
 const createScalewayClient = (config) => {
   const client = createApiClient(config, {
     id: 'scaleway',

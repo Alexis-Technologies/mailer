@@ -24,11 +24,7 @@ const CODES = new Map([
 ]);
 const RETRYABLE = new Set(['rate-limit', 'server-error']);
 
-/**
- * The category of an error of Sinch: by its code, then its status.
- *
- * @internal
- */
+// The category of an error of Sinch: by its code, then its status.
 const classifySinch = (status, json) => {
   const code = typeof json?.code === 'string' ? json.code : undefined;
   const category =
@@ -40,11 +36,7 @@ const classifySinch = (status, json) => {
   };
 };
 
-/**
- * The client of the batches of a service plan.
- *
- * @internal
- */
+// The client of the batches of a service plan.
 const createSinchClient = (config) => {
   const client = createApiClient(config, {
     id: 'sinch',

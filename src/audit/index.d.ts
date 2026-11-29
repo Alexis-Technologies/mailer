@@ -27,7 +27,7 @@ export interface MemoryAuditSinkOptions {
  * Makes an audit sink that holds its events in memory, for tests and a
  * single process. An event told again under its id is written once.
  *
- * @throws {TypeError} If `maxEvents` is not a positive integer.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `maxEvents` is not a positive integer.
  */
 export declare function createMemoryAuditSink(options?: MemoryAuditSinkOptions): MemoryAuditSink;
 
@@ -49,7 +49,7 @@ export interface LoggerAuditSinkOptions {
  * logger, its message `message.<state>` (`mail.<state>` in 1.x), with the
  * `channel` of its message, `email` for an event that names none.
  *
- * @throws {TypeError} If the logger is none or a level is unknown.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the logger is none or a level is unknown.
  */
 export declare function createLoggerAuditSink(
   logger: Logger,
@@ -60,7 +60,7 @@ export declare function createLoggerAuditSink(
  * Makes one sink of several, each told every event in turn whatever another
  * threw; it rejects with what one threw, or an `AggregateError`.
  *
- * @throws {TypeError} If one is not a sink.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If one is not a sink.
  */
 export declare function combineAuditSinks(...sinks: readonly AuditSink[]): AuditSink;
 

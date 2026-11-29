@@ -78,12 +78,14 @@ export interface SmtpConfig extends TransportDependencies {
    */
   readonly tls?: SmtpTlsOptions;
   /**
-   * Connection timeout in milliseconds.
+   * Connection timeout in milliseconds, above 0; `Infinity` waits as long as
+   * a timer of Node can (about 24 days).
    * @default 60000
    */
   readonly connectionTimeout?: number;
   /**
-   * Socket timeout in milliseconds.
+   * Socket timeout in milliseconds, above 0; `Infinity` waits as long as a
+   * timer of Node can (about 24 days).
    * @default 60000
    */
   readonly socketTimeout?: number;
@@ -413,8 +415,9 @@ export declare class SmtpEnvelopeValidationError extends TypeError {
    * Creates an SMTP envelope validation error.
    *
    * @param message A description of the invalid envelope.
+   * @param options The cause.
    */
-  constructor(message: string);
+  constructor(message: string, options?: ErrorOptions);
 }
 /** @internal */
 
@@ -491,16 +494,21 @@ export declare class SmtpDsnValidationError extends TypeError {
    * Creates a delivery status notification validation error.
    *
    * @param message A description of the invalid setting.
+   * @param options The cause.
    */
-  constructor(message: string);
+  constructor(message: string, options?: ErrorOptions);
 }
 /**
  * Error produced when delivery status notifications were requested from an
  * SMTP server that did not advertise the RFC 3461 `DSN` extension.
  */
 export declare class SmtpDsnUnsupportedError extends Error {
-  /** Creates an error for a server without the `DSN` extension. */
-  constructor();
+  /**
+   * Creates an error for a server without the `DSN` extension.
+   * @param message What failed, upstream's message unless given.
+   * @param options The cause.
+   */
+  constructor(message?: string, options?: ErrorOptions);
 }
 /** @internal */
 
@@ -736,8 +744,11 @@ export declare class SmtpTransport
    *
    * @param config SMTP configuration including server details, authentication,
    *               and options.
-   * @throws {RangeError} If `config.poolSize` is neither a positive integer nor
-   *                        `Infinity`.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if `config.poolSize` is
+   *                        neither a positive integer nor `Infinity`.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if the DKIM configuration
+   *                     is invalid, or a PEM key of it cannot be read (unless it
+   *                     sends unsigned), or another option is invalid.
    */
   constructor(config: SmtpConfig);
   /**
@@ -868,15 +879,23 @@ export declare class SmtpTransport
 
 /** A replayable attachment changed between DKIM body reads. @since 0.6.0 */
 export declare class SmtpAttachmentReplayError extends TypeError {
-  /** Creates a replay validation failure. */
-  constructor();
+  /**
+   * Creates a replay validation failure.
+   * @param message What failed, upstream's message unless given.
+   * @param options The cause.
+   */
+  constructor(message?: string, options?: ErrorOptions);
 }
 /** The final bytes and known size of an SMTP DATA transaction. */
 
 /** Missing support for explicitly declared 8-bit MIME bodies. @since 0.6.0 */
 export declare class Smtp8BitMimeUnsupportedError extends TypeError {
-  /** Creates an error for a server without 8BITMIME. */
-  constructor();
+  /**
+   * Creates an error for a server without 8BITMIME.
+   * @param message What failed, upstream's message unless given.
+   * @param options The cause.
+   */
+  constructor(message?: string, options?: ErrorOptions);
 }
 /** @internal */
 
@@ -888,8 +907,9 @@ export declare class SmtpAuthError extends Error {
   /**
    * Creates a new {@link SmtpAuthError}.
    * @param message A human-readable description of the failure.
+   * @param options The cause.
    */
-  constructor(message: string);
+  constructor(message: string, options?: ErrorOptions);
 }
 /**
  * Builds the SASL `XOAUTH2` initial client response for SMTP authentication.
@@ -904,6 +924,15 @@ export declare class SmtpAuthError extends Error {
  * @returns The Base64-encoded XOAUTH2 initial client response.
  */
 
+/** The options of `SmtpAuthResponseError`. */
+export interface SmtpAuthResponseErrorOptions extends ErrorOptions {
+  /** The numeric SMTP reply code returned by the server. */
+  readonly code: number;
+  /** The authentication command that produced the reply. */
+  readonly command: string;
+  /** The textual SMTP reply returned by the server. */
+  readonly response: string;
+}
 /**
  * An authentication failure backed by an SMTP server reply.
  *
@@ -921,11 +950,20 @@ export declare class SmtpAuthResponseError extends SmtpAuthError {
    * Creates an authentication response error.
    *
    * @param message A human-readable description of the authentication failure.
-   * @param code The numeric SMTP reply code.
-   * @param command The authentication command that produced the reply.
-   * @param response The textual SMTP reply returned by the server.
+   * @param options The reply code, the command, the reply and the cause.
    */
-  constructor(message: string, code: number, command: string, response: string);
+  constructor(message: string, options: SmtpAuthResponseErrorOptions);
+}
+/** The options of `SmtpResponseError`. */
+export interface SmtpResponseErrorOptions extends ErrorOptions {
+  /** The numeric SMTP reply code returned by the server. */
+  readonly code: number;
+  /** The SMTP command that produced the reply. */
+  readonly command: string;
+  /** The textual SMTP reply returned by the server. */
+  readonly response: string;
+  /** Recipient-level failures collected for the transaction. */
+  readonly rejectedRecipients?: readonly SmtpRejectedRecipient[];
 }
 /**
  * Error thrown when an SMTP command receives an unsuccessful server reply.
@@ -949,17 +987,8 @@ export declare class SmtpResponseError extends Error {
    * Creates an SMTP response error.
    *
    * @param message Human-readable error message.
-   * @param code The numeric SMTP reply code.
-   * @param command The SMTP command that produced the reply.
-   * @param response The textual SMTP reply returned by the server.
-   * @param rejectedRecipients Recipient-level failures collected for the
-   *                           transaction.
+   * @param options The reply code, the command, the reply, the rejected
+   * recipients and the cause.
    */
-  constructor(
-    message: string,
-    code: number,
-    command: string,
-    response: string,
-    rejectedRecipients?: readonly SmtpRejectedRecipient[],
-  );
+  constructor(message: string, options: SmtpResponseErrorOptions);
 }

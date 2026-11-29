@@ -4,13 +4,7 @@
 
 const { Buffer } = require('node:buffer');
 
-/**
- * Encodes bytes as base64, over the same memory.
- *
- * @param bytes The bytes to encode.
- * @returns The base64 text.
- * @internal
- */
+// Encodes bytes as base64, over the same memory.
 const toBase64 = (bytes) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('base64');
 

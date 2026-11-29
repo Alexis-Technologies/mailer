@@ -41,17 +41,7 @@ const headersOf = (message) => {
   return headers;
 };
 
-/**
- * Converts a message to a request of `/emails`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message has an inline attachment, or is over
- * 2 MB.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to a request of `/emails`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Scaleway');
   refuseScheduledAt(message, 'scaleway');

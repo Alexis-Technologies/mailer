@@ -12,6 +12,7 @@ const { generateSenderMessageId } = require('../core/message-id.js');
 const { parseAddress } = require('../core/address.js');
 const { invalidJob: invalid } = require('./errors.js');
 const { isContent, isObject, isText, storeBytes } = require('./stored.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const EMAIL_JOB_VERSION = 1;
 const EMAIL_JOB_NAME = 'mail';
@@ -55,8 +56,150 @@ const V1_KEYS = new Set([
   'trace',
 ]);
 
+// The strategy of an email job.
+const emailJob = {
+  version: EMAIL_JOB_VERSION,
+  keys: V1_KEYS,
+  // The strings of the data beyond those of every job, and those it needs.
+  strings: ['messageId', 'subject', 'date'],
+  required: ['messageId'],
+  // What is stored and resolved of the message apart from its fields.
+  part: 'attachment',
+
+  // The seed of the id of a job of this key.
+  seedOf: (scoped) => scoped,
+
+  // The fields a job of content adds to its kind, checked.
+  contentBodyOf(input) {
+    if (typeof input.subject !== 'string') {
+      throw new MailerTypeError('A job of content needs its subject.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
+    return { kind: 'content', content: checkContent(input.content) };
+  },
+
+  // The fields of the message of a job, checked as `createMessage` checks
+  // them, with its Message-ID and Content-IDs fixed.
+  prepare(input, context) {
+    const { config, idOf, correlationId } = context;
+    const sender = typeof input.from === 'string' ? parseAddress(input.from) : input.from;
+    const { attachments, probes } = prepareAttachments(
+      input.attachments,
+      String(sender?.address ?? ''),
+      config,
+      idOf,
+    );
+    const probe = createMessage({
+      ...input,
+      subject: input.subject ?? '',
+      content: { text: '' },
+      attachments: probes,
+      scheduledAt: undefined,
+      metadata: { ...input.metadata, correlationId },
+    });
+    if (probe.headers.has('message-id')) {
+      throw new MailerTypeError('A job takes its Message-ID as messageId, not as a header field.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
+    const messageId =
+      probe.messageId ??
+      generateSenderMessageId(probe.sender.address, idOf('message-id', 'message-id'));
+    return {
+      head: {},
+      fields: fieldsOf(input, probe, attachments, messageId),
+      priority: probe.priority,
+    };
+  },
+
+  nameOf: () => EMAIL_JOB_NAME,
+
+  // What an enqueue and every audit event of the job tell beside its id.
+  describe: (data) => ({ messageId: data.messageId }),
+
+  // Checks what is the job's own of its data as read from its queue.
+  check(data) {
+    if (data.kind === 'content' && (typeof data.subject !== 'string' || !isObject(data.content))) {
+      throw invalid('a content job has no subject or content.');
+    }
+    checkAddress(data.from, 'from');
+    checkAddresses(data.to, 'to', true);
+    checkAddresses(data.cc, 'cc', false);
+    checkAddresses(data.bcc, 'bcc', false);
+    checkAddresses(data.replyTo, 'replyTo', false);
+    checkAttachments(data.attachments);
+  },
+
+  // The rendered fields of a job of content.
+  contentOf: (data) => ({ subject: data.subject, content: data.content }),
+
+  // The rendered fields of a template job, or why it cannot be sent:
+  // `{ failure: { code, reason } }`.
+  renderedOf(data, fields) {
+    const subject = data.subject ?? fields.subject;
+    if (typeof subject !== 'string' || subject === '') {
+      return {
+        failure: {
+          code: 'render.no_subject',
+          reason: `The template ${data.template} gave no subject, and the job has none.`,
+        },
+      };
+    }
+    return { fields: { subject, content: fields.content } };
+  },
+
+  // What is stored of the message apart from its fields.
+  partsOf: (data) => data.attachments,
+
+  // A part as the resolver is told it, without its content.
+  partFieldsOf: (stored) => ({
+    filename: stored.filename,
+    contentType: stored.contentType,
+    inline: stored.inline,
+    contentId: stored.contentId,
+  }),
+
+  describePart: (fields) => `the attachment ${fields.filename}`,
+
+  // The part of a resolver's answer: an attachment, or its content.
+  resolvedOf: (fields, resolved) => {
+    const content = isAttachment(resolved) ? resolved.content : resolved;
+    return isContent(content) ? { ...fields, content } : undefined;
+  },
+
+  // The message of a job.
+  build: (data, fields, parts, job) =>
+    createMessage({
+      from: data.from,
+      to: data.to,
+      cc: data.cc,
+      bcc: data.bcc,
+      replyTo: data.replyTo,
+      subject: fields.subject,
+      content: fields.content,
+      attachments: parts,
+      priority: data.priority,
+      tags: data.tags,
+      headers: data.headers,
+      list: data.list,
+      // The job's id: scoped to the tenant, of a fixed length, a hash of the
+      // key (under `idSecret`, one no address can be found from).
+      idempotencyKey: job.id,
+      messageId: data.messageId,
+      date: data.date === undefined ? undefined : new Date(data.date),
+      inReplyTo: data.inReplyTo,
+      references: data.references,
+      calendar: data.calendar,
+      tracking: data.tracking,
+      metadata: data.metadata,
+      // Read by the decorators (a rate limit per tenant, a span), never sent.
+      tenantId: data.tenantId,
+    }),
+};
+
 const addressOf = (address) =>
-  address.name == null
+  address.name === undefined || address.name === null
     ? { address: address.address }
     : { name: address.name, address: address.address };
 
@@ -72,16 +215,25 @@ const domainOf = (address) => address.slice(address.lastIndexOf('@') + 1) || 'lo
 // the worker resolves; and the stand-ins `createMessage` checks them by.
 const prepareAttachments = (given, sender, config, idOf) => {
   if (given === undefined) return { attachments: undefined, probes: [] };
-  if (!Array.isArray(given)) throw new TypeError('attachments must be an array.');
+  if (!Array.isArray(given)) {
+    throw new MailerTypeError('attachments must be an array.', { code: 'ALX_ERR_INVALID_MESSAGE' });
+  }
   const attachments = [];
   const probes = [];
   const counter = { bytes: 0 };
   for (const attachment of given) {
     if (typeof attachment !== 'object' || attachment === null) {
-      throw new TypeError('An attachment of a job is { filename, content } or { filename, ref }.');
+      throw new MailerTypeError(
+        'An attachment of a job is { filename, content } or { filename, ref }.',
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
+      );
     }
     const { filename, content, ref } = attachment;
-    if (!isText(filename, 1024)) throw new TypeError('An attachment of a job needs its filename.');
+    if (!isText(filename, 1024)) {
+      throw new MailerTypeError('An attachment of a job needs its filename.', {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
+    }
     const contentType = attachment.contentType ?? 'application/octet-stream';
     const inline = attachment.inline ?? false;
     const contentId =
@@ -92,8 +244,9 @@ const prepareAttachments = (given, sender, config, idOf) => {
       typeof inline !== 'boolean' ||
       typeof contentId !== 'string'
     ) {
-      throw new TypeError(
+      throw new MailerTypeError(
         `The attachment ${filename} has an invalid contentType, inline or contentId.`,
+        { code: 'ALX_ERR_INVALID_MESSAGE' },
       );
     }
     const stored = { filename, contentType, inline, contentId };
@@ -102,7 +255,9 @@ const prepareAttachments = (given, sender, config, idOf) => {
     } else if (typeof ref === 'string' && ref !== '' && content === undefined) {
       stored.ref = ref;
     } else {
-      throw new TypeError(`The attachment ${filename} needs content as bytes, or a ref.`);
+      throw new MailerTypeError(`The attachment ${filename} needs content as bytes, or a ref.`, {
+        code: 'ALX_ERR_INVALID_MESSAGE',
+      });
     }
     attachments.push(stored);
     probes.push({ filename, contentType, inline, contentId, content: new Uint8Array(0) });
@@ -118,7 +273,9 @@ const checkContent = (content) => {
     (text !== undefined && typeof text !== 'string') ||
     (html === undefined && text === undefined)
   ) {
-    throw new TypeError('The content of a job is { html, text }, one of them at least.');
+    throw new MailerTypeError('The content of a job is { html, text }, one of them at least.', {
+      code: 'ALX_ERR_INVALID_MESSAGE',
+    });
   }
   if (html === undefined) return { text };
   return text === undefined ? { html } : { html, text };
@@ -136,7 +293,7 @@ const fieldsOf = (input, probe, attachments, messageId) => {
   if (probe.tags.length > 0) fields.tags = [...probe.tags];
   if (input.headers !== undefined) {
     fields.headers = {};
-    for (const [name, value] of new Headers(input.headers)) fields.headers[name] = value;
+    for (const pair of new Headers(input.headers)) fields.headers[pair[0]] = pair[1];
   }
   if (input.list !== undefined) fields.list = JSON.parse(JSON.stringify(input.list));
   fields.messageId = messageId;
@@ -182,161 +339,4 @@ const checkAttachments = (attachments) => {
   }
 };
 
-/**
- * The strategy of an email job.
- *
- * @internal
- */
-const emailJob = {
-  version: EMAIL_JOB_VERSION,
-  keys: V1_KEYS,
-  /** The strings of the data beyond those of every job, and those it needs. */
-  strings: ['messageId', 'subject', 'date'],
-  required: ['messageId'],
-  /** What is stored and resolved of the message apart from its fields. */
-  part: 'attachment',
-
-  /** The seed of the id of a job of this key. */
-  seedOf: (scoped) => scoped,
-
-  /** The fields a job of content adds to its kind, checked. */
-  contentBodyOf(input) {
-    if (typeof input.subject !== 'string') {
-      throw new TypeError('A job of content needs its subject.');
-    }
-    return { kind: 'content', content: checkContent(input.content) };
-  },
-
-  /**
-   * The fields of the message of a job, checked as `createMessage` checks
-   * them, with its Message-ID and Content-IDs fixed.
-   *
-   * @param input The input of the job.
-   * @param context `config`, `idOf(kind, what)` and the `correlationId`.
-   * @returns `{ head, fields, priority }`.
-   */
-  prepare(input, context) {
-    const { config, idOf, correlationId } = context;
-    const sender = typeof input.from === 'string' ? parseAddress(input.from) : input.from;
-    const { attachments, probes } = prepareAttachments(
-      input.attachments,
-      String(sender?.address ?? ''),
-      config,
-      idOf,
-    );
-    const probe = createMessage({
-      ...input,
-      subject: input.subject ?? '',
-      content: { text: '' },
-      attachments: probes,
-      scheduledAt: undefined,
-      metadata: { ...input.metadata, correlationId },
-    });
-    if (probe.headers.has('message-id')) {
-      throw new TypeError('A job takes its Message-ID as messageId, not as a header field.');
-    }
-    const messageId =
-      probe.messageId ??
-      generateSenderMessageId(probe.sender.address, idOf('message-id', 'message-id'));
-    return {
-      head: {},
-      fields: fieldsOf(input, probe, attachments, messageId),
-      priority: probe.priority,
-    };
-  },
-
-  nameOf: () => EMAIL_JOB_NAME,
-
-  /** What an enqueue and every audit event of the job tell beside its id. */
-  describe: (data) => ({ messageId: data.messageId }),
-
-  /** Checks what is the job's own of its data as read from its queue. */
-  check(data) {
-    if (data.kind === 'content' && (typeof data.subject !== 'string' || !isObject(data.content))) {
-      throw invalid('a content job has no subject or content.');
-    }
-    checkAddress(data.from, 'from');
-    checkAddresses(data.to, 'to', true);
-    checkAddresses(data.cc, 'cc', false);
-    checkAddresses(data.bcc, 'bcc', false);
-    checkAddresses(data.replyTo, 'replyTo', false);
-    checkAttachments(data.attachments);
-  },
-
-  /** The rendered fields of a job of content. */
-  contentOf: (data) => ({ subject: data.subject, content: data.content }),
-
-  /**
-   * The rendered fields of a template job, or why it cannot be sent:
-   * `{ failure: { code, reason } }`.
-   */
-  renderedOf(data, fields) {
-    const subject = data.subject ?? fields.subject;
-    if (typeof subject !== 'string' || subject === '') {
-      return {
-        failure: {
-          code: 'render.no_subject',
-          reason: `The template ${data.template} gave no subject, and the job has none.`,
-        },
-      };
-    }
-    return { fields: { subject, content: fields.content } };
-  },
-
-  /** What is stored of the message apart from its fields. */
-  partsOf: (data) => data.attachments,
-
-  /** A part as the resolver is told it, without its content. */
-  partFieldsOf: (stored) => ({
-    filename: stored.filename,
-    contentType: stored.contentType,
-    inline: stored.inline,
-    contentId: stored.contentId,
-  }),
-
-  describePart: (fields) => `the attachment ${fields.filename}`,
-
-  /** The part of a resolver's answer: an attachment, or its content. */
-  resolvedOf: (fields, resolved) => {
-    const content = isAttachment(resolved) ? resolved.content : resolved;
-    return isContent(content) ? { ...fields, content } : undefined;
-  },
-
-  /**
-   * The message of a job.
-   *
-   * @param data The data of the job.
-   * @param fields Its rendered fields.
-   * @param parts Its attachments, resolved.
-   * @param job The run of the job.
-   */
-  build: (data, fields, parts, job) =>
-    createMessage({
-      from: data.from,
-      to: data.to,
-      cc: data.cc,
-      bcc: data.bcc,
-      replyTo: data.replyTo,
-      subject: fields.subject,
-      content: fields.content,
-      attachments: parts,
-      priority: data.priority,
-      tags: data.tags,
-      headers: data.headers,
-      list: data.list,
-      // The job's id: scoped to the tenant, of a fixed length, a hash of the
-      // key (under `idSecret`, one no address can be found from).
-      idempotencyKey: job.id,
-      messageId: data.messageId,
-      date: data.date === undefined ? undefined : new Date(data.date),
-      inReplyTo: data.inReplyTo,
-      references: data.references,
-      calendar: data.calendar,
-      tracking: data.tracking,
-      metadata: data.metadata,
-      // Read by the decorators (a rate limit per tenant, a span), never sent.
-      tenantId: data.tenantId,
-    }),
-};
-
-module.exports = { EMAIL_JOB_NAME, EMAIL_JOB_VERSION, emailJob };
+module.exports = { EMAIL_JOB_VERSION, EMAIL_JOB_NAME, emailJob };

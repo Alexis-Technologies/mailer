@@ -338,6 +338,26 @@ fails without it; ported tests that pinned the old behavior say "Changed after t
     the message went out sent it again through the next transport. A bug, as `./retry`
     tells it since 65 (`isProgrammerError`, now `internal/programmer-error.js`), rejects
     the send; a fetch failure still fails over.
+90. otel: the tracer, the meter, the `attributeExtractor` and the `errorClassifier` ran in the
+    `try` of a send, so one that threw after the wrapped transport answered made a message
+    that went out a throw, which a queue retries and sends again, and one that threw before it
+    stopped the send. Every call of the instruments runs under `watch`, which tells its failure
+    (`MAILER_OTEL_FAILED`, to the `logger` the decorator now takes, or as a process warning)
+    and leaves the receipt and what the wrapped transport threw to the caller.
+91. smtp: `connectionTimeout` and `socketTimeout` were taken unchecked, so `0`, a negative
+    number or a string made every timer fire at once, and the timer of a command was the one
+    not bounded by `timerMs`: a `socketTimeout` past 2^31 − 1 ms, such as `Infinity`, fired
+    after 1 ms with a `TimeoutOverflowWarning` and failed each send as a command timeout. Both
+    are numbers above 0 (`ALX_ERR_INVALID_CONFIG`, checked when the transport is made), and
+    every timer of the connection waits `timerMs` of its timeout.
+92. smtp: a send waited for a slot of a full pool with no bound when its caller gave no signal,
+    so a slot held by a `sendMany()` whose reader stopped reading (neither going on nor
+    returning) stranded every send behind it, against the rule that every wait has a deadline.
+    The wait ends at `connectionTimeout` (60 s by default) with a retryable `timeout` failure.
+93. smtp: the reply to the end of DATA was decoded chunk by chunk (`toString('utf8')` of each),
+    so a character of UTF-8 split between two packets (a rejection in Ukrainian, an SMTPUTF8
+    server) became two replacement characters in the receipt, where the reader of commands
+    keeps a `StringDecoder`. The reply of DATA is decoded through one too.
 
 ## Code ported from nodemailer, unemail and sently
 
@@ -1035,3 +1055,112 @@ that fails without it; C for the channels):
   of a transport takes 0 and Infinity as none (bug 28), and FCM, RBM and a Chat app passed it
   none of theirs. Both are bounded by the timeout of the transport, `tokenSignalOf` of
   `internal/token-failure.js`, 0 and Infinity none.
+- C75. retry, pool, queue: a bug a transport threw was told from a failure of delivery by the
+  words of its message, so `this.config.connect is not a function` read as a failure of the
+  network and was retried or failed over, and `reading 'config'` as one of the configuration
+  and hidden in a receipt. A built-in error is a bug unless it carries a code or a cause
+  (`internal/programmer-error.js`), as `fetch failed`, Bun's fetch and refused input do.
+- C76. otel: `instrumentHandler` recorded the metrics and the span of a run after the handler
+  returned, unguarded, so a meter that threw made an `ack` a throw, which the driver retries
+  (`queue.handler_threw`) and so sends again, and a tracer that threw stopped the run. Every
+  call of the instruments runs under `watch` (`MAILER_OTEL_FAILED`, to the `logger` it now
+  takes), and the outcome is the handler's.
+- C77. log: `createLog` called the logger's `child()` and `isLevelEnabled()` outside the guard
+  of its records, so a logger whose `child()` threw failed the constructor of every component
+  given it, and one whose `isLevelEnabled()` threw failed every send that logged. Both are
+  guarded as a record is (`MAILER_LOGGER_FAILED`, told once): a `child()` that throws leaves
+  the logger itself, the bindings merged into each record, and a level that cannot be read is
+  not written.
+- C78. tee, breaker, webhooks: `onMirror`, `onStateChange` and `onVerify` were guarded only
+  against a synchronous throw, so an `async` listener that rejected left an unhandled
+  rejection, which ends the process, where `./hooks` told it. `callListener`
+  (`internal/callback.js`) tells a throw and the rejection of a promise alike.
+- C79. tee: a mirror whose `send` threw rather than rejected threw out of `#mirrorOne` after it
+  had counted the send in flight, so a detached one left an unhandled rejection and a place of
+  `maxPending` never freed, and with `awaitMirrors` the primary's receipt was lost to the
+  throw; a mirror that answered no receipt (`{ successful: false }`) made the report throw the
+  same way. The send of a mirror is started inside a promise, and every mirror's failure is a
+  warning (`MAILER_TEE_MIRROR_FAILED`), never the caller's.
+- C80. mongodb: the outbox reopened a change stream that failed in a promise no one held, so a
+  `watch()` that threw then (no primary yet) was an unhandled rejection, and a `sleep` that
+  failed for another reason than the stop left the stream closed for good, unheard. A reopen
+  that throws is told (`queue.change_stream_failed`) and tried again after a longer wait, and a
+  sleep that fails is told (`queue.change_stream_abandoned`), the polling going on alone.
+- C81. callback: `describeThrown` printed a thrown value that is no error with `String()`,
+  which throws for an object of no prototype or whose `toString` throws, so a warning or a log
+  record of such a value threw in its turn, out of the catch that was to tell it (a lane of a
+  queue consumer died so). Such a value is told as one that cannot be printed.
+- C82. queue: the polling driver of the outbox and the memory queue took a `sleep` of the
+  application that failed for another reason than a wake as a wake, so its lanes reserved in a
+  loop with no wait; a lane that threw (C81) was an unhandled rejection, as `Promise.all` of
+  the lanes was awaited only in `close()`; a lease was kept by `setInterval`, so a store slower
+  than a third of the lease had two extends of it in flight, against the rule of timers that a
+  callback of an interval may overlap; and the consumer's signal stopped the lanes but left the
+  source's subscription, the change stream of the outbox, open until `close()`. The driver
+  waits its own interval after a sleep that fails (`queue.sleep_failed`), tells a lane that
+  throws (`MAILER_QUEUE_WORKER_THREW`), sets each keep once the last answered, and
+  unsubscribes, once, when its lanes end.
+- C83. mongodb, queue: the readers of the outbox (`get`, `retryFailed`, `failed({ after })`) and
+  of its audit sink (`has`, `eventsOf`, `stateOf`, `eventsOfProviderMessage`) put the id they
+  were given in a filter as it came, so an object of an HTTP body (`{ $gt: '' }`) was an
+  operator: the first job, failed or not, was read, and the first failed one sent again. Each
+  id is checked to be a string (`ALX_ERR_INVALID_ARGUMENT`) and matched with `$eq`, and the
+  memory queue refuses the same ids.
+- C84. turbosms, viber: `verify()` threw an error whose `code` was the provider's own
+  (`turbosms.301`, `viber.2`), read from its answer, where the `code` of an error mailer throws
+  is an `ALX_ERR_*` one and a provider's code is that of a receipt; and the checks of every
+  provider, the expired message, a bad device token or subscription and a refused token made
+  plain errors and set their fields after (`Object.assign`), each a shape of its own. A refusal
+  of `verify()` is a `ProviderApiError` with `statusCode` and `receiptCode` (`refusedCheck` of
+  `internal/verify.js`), and a failure that carries its classification a `DeliveryFailure`
+  (`internal/delivery-failure.js`), every field set in its constructor.
+- C85. ratelimit, idempotency: a send waited for the shared store of buckets and for the
+  reserve of its key with no bound, and never gave the store its signal, so a store that did
+  not answer (a Redis of a partition) held the send past its caller's abort and the close of
+  the decorator, against the rule that every wait has a deadline. The decorators stop waiting
+  at the signal (`untilAborted`) and pass it to `take` and `reserve` (`{ signal }`, an
+  argument the stores may read); a key reserved after it is freed when its lease runs out.
+- C86. sendmail: a send waited for a place among `maxConcurrent` processes with no bound when
+  its caller gave no signal, so one process that never exited held the queue behind it until
+  it did. The wait ends at the `timeout` of the transport, a retryable `timeout` failure, and
+  `timeout: 0` (none) keeps it unbounded, as it does the process.
+- C87. attachments: `fromStream` checked its signal between the chunks of its source, so a
+  source that gave nothing (a socket that went quiet) held the read past its caller's abort,
+  against the rule that an abort ends a wait. Each `next()` is waited for until the signal
+  aborts, and the source is told to stop (`return()`), as a `for await` tells it.
+- C88. attachments, webpush: the check of a public address listed the private and reserved
+  ranges of IPv6 one by one, so an address of a range it did not list passed: the
+  benchmarking range 2001:2::/48, ORCHIDv2 2001:20::/28 and the unallocated space outside
+  2000::/3, against node-security's rule of an allow-list. An IPv6 address is public only in
+  the global unicast space, 2000::/3, less the IETF protocol assignments of 2001::/23 and the
+  ranges listed before; an IPv4-mapped one is judged by its IPv4 address.
+- C89. jwt: the key of RS256 was checked to be a private RSA key, never for its length, so a
+  key of 1024 bits signed the tokens of FCM, RBM and Google Chat, against node-crypto-auth's
+  rule that a key's length is bounded. RS256 takes RSA of 2048 bits or more
+  (`ALX_ERR_INVALID_CONFIG`), what Google issues.
+- C90. attachments, webpush: the check of a URL a user gave resolved its name, then `fetch`
+  resolved it again, so a name that answered the check with a public address and the request
+  with this machine or the metadata of a cloud passed (DNS rebinding), a gap SECURITY.md named;
+  and the request went on the pool of the global `fetch`, which unchecked code shares. With
+  neither a `fetch` nor an `allowUrl` (`allowEndpoint`) of the application, the request goes
+  over `node:http`/`node:https` on an agent of its own (`internal/guarded-fetch.js`), whose
+  lookup refuses every address that is not public, so the address checked is the one connected
+  to; an IP literal, which no lookup sees, is checked before. The check of `fromUrl` that may
+  look a name up also ends with its timeout and its caller's signal.
+- C91. apns: `close()` of the fetch over HTTP/2 (`internal/http2.js`) waited for the server to
+  end the socket of a session the process does not hold, as an idle session is not, so the
+  event loop drained first: the promise of `close()` and of `[Symbol.asyncDispose]()` never
+  settled, the code after it never ran, and on Node 22 the test runner cancelled every test
+  of HTTP/2. A session that closes is held until the server has ended it, its socket (which
+  Node's `'connect'` gives) destroyed `pingTimeoutMs` after the last request if the server has
+  not.
+- C92. apns: a `TE` field other than `trailers`, which HTTP/2 refuses (RFC 9113 §8.2.2), was
+  left to the runtime: Node refuses it before the request goes, so it is never sent, and Bun
+  1.4.3 sends it, so the server resets the stream after the request reached it, a push of
+  unknown delivery. `internal/http2.js` refuses it itself, on every runtime.
+- C93. queue: the polling driver stopped a run whose store does not answer when the next keep
+  of its lease would come at or past the lease's end, so at the second failed keep, two thirds
+  in, it stopped only if that timer fired on time or late: one that fired a moment early (39 of
+  60 ms, on the time the event loop cached) let the run go on to a third keep at the end of the
+  lease, when another worker may take the job and send it too. The run stops when the next keep
+  would come within half of its interval of the end of the lease.

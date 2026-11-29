@@ -4,14 +4,7 @@
 const { checkCredential } = require('../internal/api-steps.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-/**
- * Resolves the options of the SMS Club transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the SMS Club transport.
 const createSmsClubConfig = (config = {}) => {
   const resolved = {
     token: checkCredential(config.token, 'token', 'SmsClubTransport'),

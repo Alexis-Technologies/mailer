@@ -53,15 +53,7 @@ const headersOf = (message) => {
   return hasHeaders ? headers : undefined;
 };
 
-/**
- * Converts a message to a request of `email/sending/send`.
- *
- * @param message The message.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message is over a limit of Cloudflare.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to a request of `email/sending/send`.
 const convertMessage = async (message, signal) => {
   checkEmailMessage(message, 'Cloudflare');
   checkLimits(message);
@@ -93,15 +85,8 @@ const convertMessage = async (message, signal) => {
   return payload;
 };
 
-/**
- * Converts a raw message, read with `readRawMessage`, to a request of
- * `email/sending/send_raw`, the envelope routing it.
- *
- * @param raw The envelope and bytes.
- * @returns The request.
- * @throws {RefusalError} If the envelope has no sender, or the bytes are not
- * UTF-8.
- */
+// Converts a raw message, read with `readRawMessage`, to a request of
+// `email/sending/send_raw`, the envelope routing it.
 const convertRawMessage = (raw) => {
   if (raw.envelope.from === null) {
     throw new RefusalError('Cloudflare needs a sender in the envelope.');

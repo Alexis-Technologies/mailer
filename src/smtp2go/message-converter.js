@@ -13,15 +13,18 @@ const { checkEmailMessage } = require('../internal/email-only.js');
 
 // "An array of names and email addresses (up to 100)", in each field.
 const MAX_RECIPIENTS = 100;
+const RECIPIENT_FIELDS = [
+  ['recipients', 'to'],
+  ['ccRecipients', 'cc'],
+  ['bccRecipients', 'bcc'],
+];
 // `schedule` "must be in the future and within the next 3 days".
 const SCHEDULE_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 const checkLimits = (message, config) => {
-  for (const [field, name] of [
-    ['recipients', 'to'],
-    ['ccRecipients', 'cc'],
-    ['bccRecipients', 'bcc'],
-  ]) {
+  for (const entry of RECIPIENT_FIELDS) {
+    const field = entry[0];
+    const name = entry[1];
     if (message[field].length > MAX_RECIPIENTS) {
       throw new RefusalError(`SMTP2GO takes at most ${MAX_RECIPIENTS} ${name} recipients.`);
     }
@@ -57,15 +60,7 @@ const headersOf = (message) => {
   return headers;
 };
 
-/**
- * Converts a message to a request of `/v3/email/send`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message is over a limit of SMTP2GO.
- */
+// Converts a message to a request of `/v3/email/send`.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'SMTP2GO');
   checkLimits(message, config);

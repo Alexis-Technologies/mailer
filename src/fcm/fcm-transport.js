@@ -7,6 +7,7 @@ const { ProviderTransport } = require('../internal/provider-transport.js');
 const { createFcmConfig } = require('./config.js');
 const { createFcmClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
+const { ProviderApiError } = require('../internal/api-client.js');
 
 const PROVIDER = 'fcm';
 
@@ -23,22 +24,13 @@ const receiptOf = (json) => {
   };
 };
 
-/**
- * A transport of push notifications over FCM HTTP v1 (firebase.google.com).
- */
+// A transport of push notifications over FCM HTTP v1 (firebase.google.com).
 class FcmTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createFcmConfig, createFcmClient);
   }
 
-  /**
-   * Sends one push to a token or a topic.
-   *
-   * @param message A push.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the name of the message its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one push to a token or a topic.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -50,13 +42,8 @@ class FcmTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the service account and the project with a message FCM validates
-   * and does not send (`validate_only`), to a topic.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If FCM refuses the account or the project.
-   */
+  // Checks the service account and the project with a message FCM validates
+  // and does not send (`validate_only`), to a topic.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const answer = await this.httpClient.request({
@@ -67,7 +54,11 @@ class FcmTransport extends ProviderTransport {
       isIdempotent: true,
     });
     if (typeof answer.json?.name !== 'string') {
-      throw new Error('FCM answered the dry run with no name.');
+      throw new ProviderApiError('FCM answered the dry run with no name.', {
+        provider: 'fcm',
+        category: 'server-error',
+        retryable: false,
+      });
     }
   }
 }

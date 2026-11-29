@@ -37,6 +37,10 @@ to heed it; an abort while `beforeSend` runs sends nothing.
 | `onRetry(event, context)` | before each retry of the wrapped transport, or of a `./retry` inside it, not awaited | a process warning, a promise that rejects too |
 | `onError(error, message, context)` | when the wrapped transport throws, before the error goes on | a process warning; the error goes on |
 
+A warning of a hook that throws goes to the `logger` of the options at `warn`
+(with its `code`) when there is one, is a process warning when there is none,
+and is silenced by `logger: false`.
+
 A hook may be async; it is awaited. The context, `{ transportId, operation,
 startedAt }`, is made for each send, and `onRetry` goes in the options of that
 send, so concurrent sends never hear each other's retries; the caller's own

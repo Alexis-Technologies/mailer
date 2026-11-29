@@ -5,60 +5,59 @@
 
 const { Buffer } = require('node:buffer');
 const { createPrivateKey, sign } = require('node:crypto');
+const { MailerTypeError } = require('../core/errors.js');
 
 const ALGORITHMS = new Map([
-  ['RS256', { type: 'rsa', options: undefined }],
+  // RSA of 2048 bits at least, as Google issues and NIST asks of RS256.
+  ['RS256', { type: 'rsa', minBits: 2048, options: undefined }],
   ['ES256', { type: 'ec', curve: 'prime256v1', options: { dsaEncoding: 'ieee-p1363' } }],
 ]);
 
 const base64url = (text) => Buffer.from(text).toString('base64url');
 
-/**
- * Reads the private key of an algorithm, a PEM (PKCS#8, or PKCS#1 for RSA) or
- * a key object, and checks that it is a key of that algorithm.
- *
- * @param key The key.
- * @param algorithm `RS256` or `ES256`.
- * @param name How the error names it.
- * @returns The key object.
- * @throws {TypeError} If it is no private key of the algorithm.
- * @internal
- */
+// Reads the private key of an algorithm, a PEM (PKCS#8, or PKCS#1 for RSA) or
+// a key object, and checks that it is a key of that algorithm.
 const privateKeyOf = (key, algorithm, name) => {
   const spec = ALGORITHMS.get(algorithm);
-  if (spec === undefined) throw new TypeError(`No JWT algorithm ${algorithm}.`);
-  let object;
+  if (spec === undefined) {
+    throw new MailerTypeError(`No JWT algorithm ${algorithm}.`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+  }
+  let object = null;
   try {
     object = typeof key === 'string' ? createPrivateKey(key) : key;
   } catch (error) {
-    throw new TypeError(`${name} is no private key in PEM.`, { cause: error });
+    throw new MailerTypeError(`${name} is no private key in PEM.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      cause: error,
+    });
   }
   const details = object?.asymmetricKeyDetails;
+  const isTooShort = spec.minBits !== undefined && !(details?.modulusLength >= spec.minBits);
   if (
     object?.type !== 'private' ||
     object.asymmetricKeyType !== spec.type ||
-    (spec.curve !== undefined && details?.namedCurve !== spec.curve)
+    (spec.curve !== undefined && details?.namedCurve !== spec.curve) ||
+    isTooShort
   ) {
-    throw new TypeError(
-      `${name} must be a private key of ${algorithm === 'ES256' ? 'P-256' : 'RSA'}.`,
+    throw new MailerTypeError(
+      `${name} must be a private key of ${algorithm === 'ES256' ? 'P-256' : 'RSA of 2048 bits or more'}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return object;
 };
 
-/**
- * Signs a JWT: its header and claims as JSON in base64url, and the signature
- * of the algorithm the header names.
- *
- * @param header The header, `alg` among it.
- * @param claims The claims.
- * @param key The key of `privateKeyOf`.
- * @returns The compact form, `header.claims.signature`.
- * @internal
- */
+// Signs a JWT: its header and claims as JSON in base64url, and the signature
+// of the algorithm the header names.
 const signJwt = (header, claims, key) => {
   const spec = ALGORITHMS.get(header.alg);
-  if (spec === undefined) throw new TypeError(`No JWT algorithm ${header.alg}.`);
+  if (spec === undefined) {
+    throw new MailerTypeError(`No JWT algorithm ${header.alg}.`, {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
+  }
   const input = `${base64url(JSON.stringify(header))}.${base64url(JSON.stringify(claims))}`;
   const signature = sign(
     'sha256',

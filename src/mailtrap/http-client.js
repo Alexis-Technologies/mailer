@@ -15,87 +15,19 @@ const {
 const sandboxRateLimitWindowMilliseconds = 10_000;
 const sandboxRateLimitMessage = 'too many emails per second';
 
-/**
- * Mailtrap API error class for API-specific failures.
- */
-class MailtrapApiError extends ProviderApiError {
-  /**
-   * Creates a Mailtrap API error.
-   *
-   * @param message Error message.
-   * @param statusCode HTTP status code.
-   * @param retryAfterMilliseconds Retry delay from the response or Mailtrap's
-   * known sandbox rate-limit window.
-   * @param attempts Number of attempts made before this error.
-   */
-  constructor(message, statusCode, retryAfterMilliseconds, attempts) {
-    super('mailtrap', message, { statusCode, retryAfterMilliseconds, attempts });
-    this.name = 'MailtrapApiError';
-  }
-}
-
-/**
- * Mailtrap request timeout error.
- */
-class MailtrapTimeoutError extends ProviderApiError {
-  /**
-   * Request timeout in milliseconds.
-   */
-  timeout;
-
-  /**
-   * Creates a Mailtrap request timeout error.
-   *
-   * @param timeout Request timeout in milliseconds.
-   * @param attempts Number of attempts made before this error.
-   */
-  constructor(timeout, attempts) {
-    super('mailtrap', `Mailtrap API request timed out after ${timeout} ms.`, {
-      attempts,
-      category: 'timeout',
-      code: 'timeout',
-      retryable: true,
-    });
-    this.name = 'MailtrapTimeoutError';
-    this.timeout = timeout;
-  }
-}
-
-/**
- * Failure to read a successful Mailtrap response after the request was accepted.
- * Retrying the request could send the message again.
- */
-class MailtrapResponseError extends ProviderApiError {
-  /**
-   * Creates an error for an unreadable successful response.
-   *
-   * @param cause The response body error, including a possible timeout.
-   * @param attempts Number of attempts made before this error.
-   */
-  constructor(cause, attempts) {
-    const timedOut = cause instanceof MailtrapTimeoutError;
-    super('mailtrap', cause instanceof Error ? cause.message : String(cause), {
-      cause,
-      attempts,
-      category: timedOut ? 'timeout' : undefined,
-      code: timedOut ? 'timeout' : undefined,
-      retryable: false,
-    });
-    this.name = 'MailtrapResponseError';
-  }
-}
-
 const withAttempts = (error, attempts) => {
   if (error instanceof MailtrapTimeoutError) {
-    return new MailtrapTimeoutError(error.timeout, attempts);
+    return new MailtrapTimeoutError(`Mailtrap API request timed out after ${error.timeout} ms.`, {
+      timeout: error.timeout,
+      attempts,
+    });
   }
   if (error instanceof MailtrapApiError) {
-    return new MailtrapApiError(
-      error.message,
-      error.statusCode,
-      error.retryAfterMilliseconds,
+    return new MailtrapApiError(error.message, {
+      statusCode: error.statusCode,
+      retryAfterMilliseconds: error.retryAfterMilliseconds,
       attempts,
-    );
+    });
   }
   return Object.assign(error, { attempts });
 };
@@ -126,18 +58,57 @@ const parseErrorMessage = (text, statusCode) => {
 const invalidJson = (error) =>
   new SyntaxError(`Invalid JSON response from Mailtrap API: ${error.message}.`, { cause: error });
 
-/**
- * HTTP client wrapper for Mailtrap API requests.
- */
+// Mailtrap API error class for API-specific failures.
+class MailtrapApiError extends ProviderApiError {
+  // Creates a Mailtrap API error.
+  constructor(message, options = {}) {
+    super(message, { ...options, provider: 'mailtrap' });
+    this.name = 'MailtrapApiError';
+  }
+}
+
+// Mailtrap request timeout error.
+class MailtrapTimeoutError extends ProviderApiError {
+  // Request timeout in milliseconds.
+  timeout;
+
+  // Creates a Mailtrap request timeout error.
+  constructor(message, options = {}) {
+    super(message, {
+      ...options,
+      provider: 'mailtrap',
+      category: 'timeout',
+      receiptCode: 'timeout',
+      retryable: true,
+    });
+    this.name = 'MailtrapTimeoutError';
+    this.timeout = options.timeout;
+  }
+}
+
+// Failure to read a successful Mailtrap response after the request was accepted.
+// Retrying the request could send the message again.
+class MailtrapResponseError extends ProviderApiError {
+  // Creates an error for an unreadable successful response.
+  constructor(message, options = {}) {
+    const timedOut = options.cause instanceof MailtrapTimeoutError;
+    super(message, {
+      ...options,
+      provider: 'mailtrap',
+      category: timedOut ? 'timeout' : undefined,
+      receiptCode: timedOut ? 'timeout' : undefined,
+      retryable: false,
+    });
+    this.name = 'MailtrapResponseError';
+  }
+}
+
+// HTTP client wrapper for Mailtrap API requests.
 class MailtrapHttpClient {
   config;
   #request;
 
-  /**
-   * Creates a new Mailtrap HTTP client.
-   *
-   * @param config Resolved Mailtrap configuration.
-   */
+  // Creates a new Mailtrap HTTP client.
   constructor(config) {
     this.config = config;
     const client = createApiClient(config, {
@@ -150,17 +121,24 @@ class MailtrapHttpClient {
       read: (_response, text) => parseAnswer(text, invalidJson),
       reject: (response, text, attempt) => {
         const message = parseErrorMessage(text ?? '', response.status);
-        return new MailtrapApiError(
-          message,
-          response.status,
-          parseRetryAfter(response.headers.get('Retry-After')) ??
+        return new MailtrapApiError(message, {
+          statusCode: response.status,
+          retryAfterMilliseconds:
+            parseRetryAfter(response.headers.get('Retry-After')) ??
             inferSandboxRetryAfter(message, response.status, config.sandbox),
-          attempt + 1,
-        );
+          attempts: attempt + 1,
+        });
       },
-      timeoutError: () => new MailtrapTimeoutError(config.timeout),
+      timeoutError: () =>
+        new MailtrapTimeoutError(`Mailtrap API request timed out after ${config.timeout} ms.`, {
+          timeout: config.timeout,
+        }),
       // A 2xx response means Mailtrap may already have sent the message.
-      acceptedError: (error, attempts) => new MailtrapResponseError(error, attempts),
+      acceptedError: (error, attempts) =>
+        new MailtrapResponseError(error instanceof Error ? error.message : String(error), {
+          cause: error,
+          attempts,
+        }),
       finalError: withAttempts,
     });
     this.log = client.log;
@@ -168,26 +146,12 @@ class MailtrapHttpClient {
     this.#request = client.request;
   }
 
-  /**
-   * Sends a single message via Mailtrap API.
-   *
-   * @param messageData The JSON data to send to Mailtrap.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Mailtrap response.
-   */
+  // Sends a single message via Mailtrap API.
   sendMessage(messageData, signal, onRetry) {
     return this.#send('send', messageData, signal, onRetry);
   }
 
-  /**
-   * Sends multiple messages via Mailtrap batch API.
-   *
-   * @param requests The messages to send to Mailtrap.
-   * @param signal Optional AbortSignal for cancellation.
-   * @param onRetry Optional callback told of each retry.
-   * @returns Promise that resolves to the Mailtrap batch response.
-   */
+  // Sends multiple messages via Mailtrap batch API.
   sendBatch(requests, signal, onRetry) {
     return this.#send('batch', { requests }, signal, onRetry);
   }
@@ -195,7 +159,7 @@ class MailtrapHttpClient {
   resolveUrl(kind) {
     const baseUrl = this.config.sandbox ? this.config.sandboxBaseUrl : this.config.sendBaseUrl;
     const suffix =
-      this.config.sandbox && this.config.inboxId != null
+      this.config.sandbox && this.config.inboxId !== undefined && this.config.inboxId !== null
         ? `/${encodeURIComponent(this.config.inboxId)}`
         : '';
     return `${baseUrl}/api/${kind}${suffix}`;

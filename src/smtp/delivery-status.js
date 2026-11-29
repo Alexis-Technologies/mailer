@@ -1,57 +1,19 @@
 // Ported from upyo v0.7.0 (packages/smtp/src/delivery-status.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-/**
- * Error produced when SMTP delivery status notification settings are invalid.
- */
-class SmtpDsnValidationError extends TypeError {
-  /**
-   * Creates a delivery status notification validation error.
-   *
-   * @param message A description of the invalid setting.
-   */
-  constructor(message) {
-    super(message);
-    this.name = 'SmtpDsnValidationError';
-  }
-}
-
-/**
- * Error produced when delivery status notifications were requested from an
- * SMTP server that did not advertise the RFC 3461 `DSN` extension.
- */
-class SmtpDsnUnsupportedError extends Error {
-  /** Creates an error for a server without the `DSN` extension. */
-  constructor() {
-    super(
-      'Delivery status notifications were requested, but the server does ' +
-        'not advertise the DSN extension.',
-    );
-    this.name = 'SmtpDsnUnsupportedError';
-  }
-}
-
 const NOTIFICATION_CONDITIONS = new Set(['never', 'success', 'failure', 'delay']);
 
-/**
- * Validates and serializes the RFC 3461 envelope parameters for a message.
- *
- * @param envelope The effective SMTP envelope that will carry the parameters.
- * @param dsn The caller-supplied delivery status notification settings.
- * @returns Serialized parameters, or `undefined` when none were requested.
- * @throws {SmtpDsnValidationError} If any setting violates RFC 3461 or does
- * not correspond to the message envelope.
- * @internal
- */
+// Validates and serializes the RFC 3461 envelope parameters for a message.
 const resolveSmtpDsn = (envelope, dsn) => {
-  if (dsn == null) return undefined;
+  if (dsn === undefined || dsn === null) return undefined;
   if (typeof dsn !== 'object' || Array.isArray(dsn)) {
     throw new SmtpDsnValidationError('DSN options must be an object.');
   }
   const mailParameters = dsnMailParameters(dsn);
   const configuredRecipients = dsn.recipients;
+  const hasRecipients = configuredRecipients !== undefined && configuredRecipients !== null;
   if (
-    configuredRecipients != null &&
+    hasRecipients &&
     (typeof configuredRecipients !== 'object' || Array.isArray(configuredRecipients))
   ) {
     throw new SmtpDsnValidationError('DSN recipient options must be an object.');
@@ -59,8 +21,9 @@ const resolveSmtpDsn = (envelope, dsn) => {
 
   const envelopeRecipients = new Set(envelope.to);
   const serializedByAddress = new Map();
-  for (const address in configuredRecipients) {
-    if (!Object.hasOwn(configuredRecipients, address)) continue;
+  const addresses = hasRecipients ? Object.keys(configuredRecipients) : [];
+  for (let i = 0; i < addresses.length; i++) {
+    const address = addresses[i];
     if (!envelopeRecipients.has(address)) {
       throw new SmtpDsnValidationError(`DSN recipient ${address} is not an envelope recipient.`);
     }
@@ -83,13 +46,13 @@ const resolveSmtpDsn = (envelope, dsn) => {
 // RET and ENVID, the parameters of MAIL FROM (RFC 3461 §4.3 and §4.4).
 const dsnMailParameters = (dsn) => {
   const parameters = [];
-  if (dsn.return != null) {
+  if (dsn.return !== undefined && dsn.return !== null) {
     if (dsn.return !== 'full' && dsn.return !== 'headers') {
       throw new SmtpDsnValidationError(`Unsupported DSN return value: ${String(dsn.return)}`);
     }
     parameters.push(`RET=${dsn.return === 'full' ? 'FULL' : 'HDRS'}`);
   }
-  if (dsn.envelopeId != null) {
+  if (dsn.envelopeId !== undefined && dsn.envelopeId !== null) {
     if (dsn.envelopeId === '') {
       throw new SmtpDsnValidationError('DSN envelope ID must not be empty.');
     }
@@ -102,12 +65,14 @@ const dsnMailParameters = (dsn) => {
 
 // NOTIFY and ORCPT, the parameters of a RCPT TO (RFC 3461 §4.1 and §4.2).
 const dsnRecipientParameters = (address, options) => {
-  if (options == null || typeof options !== 'object' || Array.isArray(options)) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     throw new SmtpDsnValidationError(`DSN options for ${address} must be an object.`);
   }
   const parameters = [];
-  if (options.notify != null) parameters.push(notifyParameter(address, options.notify));
-  if (options.originalRecipient != null) {
+  if (options.notify !== undefined && options.notify !== null) {
+    parameters.push(notifyParameter(address, options.notify));
+  }
+  if (options.originalRecipient !== undefined && options.originalRecipient !== null) {
     const encoded = encodeXtext(options.originalRecipient, `DSN original recipient for ${address}`);
     if (options.originalRecipient !== address) {
       throw new SmtpDsnValidationError(
@@ -173,4 +138,27 @@ const assertParameterLength = (parameter, maximum, name) => {
   }
 };
 
-module.exports = { SmtpDsnValidationError, SmtpDsnUnsupportedError, resolveSmtpDsn };
+// Error produced when SMTP delivery status notification settings are invalid.
+class SmtpDsnValidationError extends TypeError {
+  // Creates a delivery status notification validation error.
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'SmtpDsnValidationError';
+  }
+}
+
+// Error produced when delivery status notifications were requested from an
+// SMTP server that did not advertise the RFC 3461 `DSN` extension.
+class SmtpDsnUnsupportedError extends Error {
+  // Creates an error for a server without the `DSN` extension.
+  constructor(
+    message = 'Delivery status notifications were requested, but the server does ' +
+      'not advertise the DSN extension.',
+    options = {},
+  ) {
+    super(message, options);
+    this.name = 'SmtpDsnUnsupportedError';
+  }
+}
+
+module.exports = { resolveSmtpDsn, SmtpDsnValidationError, SmtpDsnUnsupportedError };

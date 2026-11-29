@@ -31,10 +31,8 @@ const receiptOf = (json) => {
   };
 };
 
-/**
- * A transport of Discord: a message with `to` (a channel) through the REST
- * API of a bot, one without it through the webhook.
- */
+// A transport of Discord: a message with `to` (a channel) through the REST
+// API of a bot, one without it through the webhook.
 class DiscordTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createDiscordConfig, createDiscordClient);
@@ -49,14 +47,7 @@ class DiscordTransport extends ProviderTransport {
     return this.httpClient.webhookUrl(query);
   }
 
-  /**
-   * Sends one message, after the bucket of its route has room.
-   *
-   * @param message A message of Discord.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the snowflake of the message its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message, after the bucket of its route has room.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -74,20 +65,20 @@ class DiscordTransport extends ProviderTransport {
       },
       request: async (converted, sendOptions) => {
         const route = this.httpClient.routeOf(converted.url);
-        const delay = this.httpClient.buckets.delayOf(route);
-        if (delay > MAX_BUCKET_WAIT_MS) {
+        const delayMs = this.httpClient.buckets.delayOf(route);
+        if (delayMs > MAX_BUCKET_WAIT_MS) {
           throw new ProviderApiError(
-            PROVIDER,
-            `Discord: the bucket of the route is empty for ${delay} ms.`,
+            `Discord: the bucket of the route is empty for ${delayMs} ms.`,
             {
-              retryAfterMilliseconds: delay,
+              provider: PROVIDER,
+              retryAfterMilliseconds: delayMs,
               category: 'rate-limit',
               retryable: true,
-              code: 'discord.bucket',
+              receiptCode: 'discord.bucket',
             },
           );
         }
-        if (delay > 0) await sleep(delay, sendOptions?.signal);
+        if (delayMs > 0) await sleep(delayMs, sendOptions?.signal);
         return converted.toWebhook
           ? this.httpClient.execute(converted.url, converted.body, sendOptions)
           : this.httpClient.create(converted.url, converted.body, sendOptions);
@@ -97,13 +88,8 @@ class DiscordTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token of the bot by reading the bot (`/users/@me`), or the
-   * webhook by reading it, which posts nothing.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Discord refuses the credential.
-   */
+  // Checks the token of the bot by reading the bot (`/users/@me`), or the
+  // webhook by reading it, which posts nothing.
   async verify(options) {
     if (this.config.botToken !== undefined) {
       await verifyByGet(this, 'Discord', `${this.config.baseUrl}/users/@me`, options);

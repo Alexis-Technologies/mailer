@@ -33,7 +33,7 @@ const cardOf = (message) => {
   if (message.text !== undefined) body.push({ type: 'TextBlock', text: message.text, wrap: true });
   const media = message.media ?? [];
   if (media.length > 1) throw unsupported('a card carries one picture.');
-  const [picture] = media;
+  const picture = media[0];
   if (picture !== undefined) {
     if (
       picture.url === undefined ||
@@ -59,16 +59,8 @@ const isMentioning = (mentions) =>
   mentions !== undefined &&
   (mentions.everyone === true || mentions.users?.length > 0 || mentions.roles?.length > 0);
 
-/**
- * The activity of a message: to the webhook without `to`, or to the
- * conversation of a bot.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns `{ toWebhook, body }`.
- * @throws {InvalidMessageError} If Teams would refuse it.
- * @throws {RefusalError} If it holds what the transport cannot send.
- * @internal
- */
+// The activity of a message: to the webhook without `to`, or to the
+// conversation of a bot.
 const convertMessage = (message) => {
   if (message.channel !== 'teams') {
     throw unsupported(
@@ -83,19 +75,14 @@ const convertMessage = (message) => {
     !toWebhook &&
     message.buttons === undefined &&
     (message.media === undefined || message.media.length === 0);
-  let body;
-  if (plain) {
-    body = { type: 'message' };
-    if (message.text !== undefined) {
-      body.text = message.text;
-      body.textFormat = 'markdown';
-    }
-  } else {
-    body = { type: 'message', attachments: [{ contentType: CARD_TYPE, content: cardOf(message) }] };
+  const body = plain
+    ? { type: 'message' }
+    : { type: 'message', attachments: [{ contentType: CARD_TYPE, content: cardOf(message) }] };
+  if (plain && message.text !== undefined) {
+    body.text = message.text;
+    body.textFormat = 'markdown';
   }
-  if (message.payload !== undefined) {
-    for (const name in message.payload) body[name] = message.payload[name];
-  }
+  if (message.payload !== undefined) Object.assign(body, message.payload);
   if (Buffer.byteLength(JSON.stringify(body)) > MAX_BYTES) {
     throw invalid(`the message is more than the ${MAX_BYTES} bytes of Teams.`);
   }

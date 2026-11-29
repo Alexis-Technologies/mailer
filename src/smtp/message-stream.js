@@ -3,16 +3,7 @@
 
 const { MimeAttachmentReplayError, prepareMimeStream } = require('../mime/stream.js');
 
-/** A replayable attachment changed between DKIM body reads. @since 0.6.0 */
-class SmtpAttachmentReplayError extends TypeError {
-  /** Creates a replay validation failure. */
-  constructor() {
-    super('Attachment content changed between DKIM body reads.');
-    this.name = 'SmtpAttachmentReplayError';
-  }
-}
-
-/** Prepares signatures and sizes under the SMTP preparation timeout. */
+// Prepares signatures and sizes under the SMTP preparation timeout.
 const prepareMessageStream = async (plan, checkSize, progress, signal) => {
   try {
     const knownSize = await plan.size(signal, checkSize);
@@ -47,4 +38,13 @@ const prepareMessageStream = async (plan, checkSize, progress, signal) => {
   }
 };
 
-module.exports = { SmtpAttachmentReplayError, prepareMessageStream };
+// A replayable attachment changed between DKIM body reads. @since 0.6.0
+class SmtpAttachmentReplayError extends TypeError {
+  // Creates a replay validation failure.
+  constructor(message = 'Attachment content changed between DKIM body reads.', options = {}) {
+    super(message, options);
+    this.name = 'SmtpAttachmentReplayError';
+  }
+}
+
+module.exports = { prepareMessageStream, SmtpAttachmentReplayError };

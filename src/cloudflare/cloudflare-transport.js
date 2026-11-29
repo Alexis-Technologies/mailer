@@ -23,13 +23,12 @@ const { createCloudflareConfig } = require('./config.js');
 const { createCloudflareClient, errorCodeOf } = require('./http-client.js');
 const { convertMessage, convertRawMessage } = require('./message-converter.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
+const { refusedCheck } = require('../internal/verify.js');
 
 const listOf = (value) => (Array.isArray(value) ? value : []);
 
-/**
- * The receipt of `{ success, errors, result: { message_id, delivered,
- * queued, permanent_bounces, suppressed_recipients } }`.
- */
+// The receipt of `{ success, errors, result: { message_id, delivered,
+// queued, permanent_bounces, suppressed_recipients } }`.
 const receiptOf = (json, config) => {
   // A 200 with `success: false` is a request Cloudflare read but did not act on.
   if (json?.success === false) {
@@ -77,22 +76,13 @@ const receiptOf = (json, config) => {
   return receipt;
 };
 
-/**
- * A transport over the Email Service API of Cloudflare.
- */
+// A transport over the Email Service API of Cloudflare.
 class CloudflareTransport extends ProviderTransport {
   constructor(config) {
     super('cloudflare', config, createCloudflareConfig, createCloudflareClient);
   }
 
-  /**
-   * Sends one message with `email/sending/send`.
-   *
-   * @param message The message.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, with the `message_id` of the answer.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one message with `email/sending/send`.
   send(message, options) {
     return sendConverted(message, options, {
       provider: 'cloudflare',
@@ -102,15 +92,8 @@ class CloudflareTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Sends a ready MIME message with `email/sending/send_raw`, to the
-   * recipients of its envelope.
-   *
-   * @param message The raw message; its bytes must be UTF-8.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends a ready MIME message with `email/sending/send_raw`, to the
+  // recipients of its envelope.
   async sendRaw(message, options) {
     if (message?.content instanceof Promise) message.content.catch(() => {});
     options?.signal?.throwIfAborted();
@@ -123,14 +106,8 @@ class CloudflareTransport extends ProviderTransport {
     }
   }
 
-  /**
-   * Verifies the API token with Cloudflare's own check, as a token of the
-   * account and, failing that, of a user.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Cloudflare refuses the token, finds it inactive, or
-   * cannot be reached.
-   */
+  // Verifies the API token with Cloudflare's own check, as a token of the
+  // account and, failing that, of a user.
   async verify(options) {
     options?.signal?.throwIfAborted();
     const check = async (url) => {
@@ -142,7 +119,7 @@ class CloudflareTransport extends ProviderTransport {
       });
       const status = answer.json?.result?.status;
       if (status !== 'active') {
-        throw new Error(`Cloudflare: the API token is ${String(status ?? 'not active')}.`);
+        throw refusedCheck('Cloudflare', `Cloudflare: the API token is ${status ?? 'not active'}.`);
       }
     };
     try {

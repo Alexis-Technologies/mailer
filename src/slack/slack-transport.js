@@ -10,12 +10,20 @@ const { sendConverted } = require('../internal/api-steps.js');
 const { channelFailure, noIdReceipt } = require('../internal/channel/failure.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createSlackConfig } = require('./config.js');
 const { classifySlackError, createSlackClient } = require('./http-client.js');
 const { convertMessage } = require('./message-converter.js');
 
 const PROVIDER = 'slack';
+
+const parse = (text) => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
 const sent = (messageId) => ({
   successful: true,
@@ -46,23 +54,14 @@ const apiReceiptOf = (json) => {
   return sent(`${json.channel}:${json.ts}`);
 };
 
-/**
- * A transport of Slack: chat.postMessage of the Web API for a message with
- * `to`, the incoming webhook for one without.
- */
+// A transport of Slack: chat.postMessage of the Web API for a message with
+// `to`, the incoming webhook for one without.
 class SlackTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createSlackConfig, createSlackClient);
   }
 
-  /**
-   * Posts one message.
-   *
-   * @param message A message of Slack.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, `<channel>:<ts>` its id through the Web API.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Posts one message.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -90,33 +89,20 @@ class SlackTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token of the bot with auth.test.  A webhook cannot be
-   * checked without posting to it: a transport of a webhook alone verifies
-   * nothing.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Slack refuses the token.
-   */
+  // Checks the token of the bot with auth.test.  A webhook cannot be
+  // checked without posting to it: a transport of a webhook alone verifies
+  // nothing.
   async verify(options) {
     options?.signal?.throwIfAborted();
     if (this.config.botToken === undefined) return;
     await verifyByGet(this, 'Slack', this.httpClient.urlOf('auth.test'), options, {
       init: { method: 'POST', headers: { Accept: 'application/json' } },
       check: (status, body) => {
-        let json;
-        try {
-          json = JSON.parse(body);
-        } catch {
-          json = undefined;
-        }
+        const json = parse(body);
         if (status >= 200 && status <= 299 && json?.ok !== true) {
-          throw Object.assign(
-            new Error(`Slack refused the token: ${json?.error ?? 'no answer'}.`),
-            {
-              statusCode: status,
-            },
-          );
+          throw refusedCheck('Slack', `Slack refused the token: ${json?.error ?? 'no answer'}.`, {
+            statusCode: status,
+          });
         }
         return false;
       },

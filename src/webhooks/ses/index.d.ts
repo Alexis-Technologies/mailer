@@ -37,7 +37,7 @@ export interface SesWebhookResult extends WebhookResult<'ses'> {
  * is hard (Permanent) or soft (Transient); the `category` tags are the tags
  * of the message, the other tags of the application its metadata.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createSesWebhookVerifier(
   options: SesWebhookVerifierOptions,

@@ -11,16 +11,8 @@ const { isReceiptError } = require('./backoff.js');
 const { isProgrammerError } = require('./programmer-error.js');
 const { messageOf } = require('./decorator.js');
 
-/**
- * The failed receipt of an error a transport threw: the receipt error it is,
- * or one classified from it, an `AbortError` a retryable timeout.
- *
- * @param error What was thrown.
- * @param providerId The provider the receipt names when the error names none.
- * @param attempts The attempts made, if counted.
- * @returns The failed receipt.
- * @internal
- */
+// The failed receipt of an error a transport threw: the receipt error it is,
+// or one classified from it, an `AbortError` a retryable timeout.
 const receiptOfThrown = (error, providerId, attempts) => {
   if (isReceiptError(error)) {
     const receiptError = error;

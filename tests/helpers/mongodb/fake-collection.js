@@ -1,6 +1,6 @@
 // Not ported: a collection of MongoDB in memory for the tests of ./mongodb,
-// with what the stores call of it: filters of equality, `$lte`, `$lt`, `$gt`,
-// `$gte`, `$in`, `$nin` and `$or`; `distinct`;
+// with what the stores call of it: filters of equality, `$eq`, `$lte`, `$lt`,
+// `$gt`, `$gte`, `$in`, `$nin` and `$or`; `distinct`;
 // `$set`, `$setOnInsert`, `$unset`, `$inc` and `$max`; an upsert that meets an id held
 // fails as MongoDB does (E11000); sorts; and a change stream.
 
@@ -24,6 +24,10 @@ const matches = (document, filter) => {
     }
     const value = document[key];
     if (condition !== null && typeof condition === 'object' && !(condition instanceof Date)) {
+      if ('$eq' in condition) {
+        if (!equal(value, condition.$eq)) return false;
+        continue;
+      }
       if ('$lte' in condition) {
         if (
           value === null ||

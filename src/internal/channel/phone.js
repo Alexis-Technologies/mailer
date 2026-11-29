@@ -8,6 +8,7 @@
 // length of a national number against its plan: a provider refuses a number
 // that is no number, as `invalid-recipient`.
 
+const { MailerTypeError } = require('../../core/errors.js');
 const {
   callingCodeIn,
   callingCodeOf,
@@ -25,12 +26,8 @@ const MIN_NATIONAL_DIGITS = 4;
 // parentheses of an area code.
 const SEPARATORS = new Set([' ', ' ', '-', '‐', '‑', '–', '.', '/', '(', ')']);
 
-/**
- * Whether a value is a phone number in E.164: `+`, a country calling code of
- * ITU-T and at least four more digits, fifteen digits at most.
- *
- * @internal
- */
+// Whether a value is a phone number in E.164: `+`, a country calling code of
+// ITU-T and at least four more digits, fifteen digits at most.
 const isE164 = (value) => {
   if (typeof value !== 'string' || !E164.test(value)) return false;
   const code = callingCodeIn(value.slice(1));
@@ -90,31 +87,23 @@ const withoutTrunkZero = (digits) => {
   return code + digits.slice(code.length + 1);
 };
 
-/**
- * A phone number in E.164, from the way people write one: `+38 (067)
- * 123-45-67`, `00380671234567`, or `067 123 45 67` with `defaultCountry`
- * `UA`.
- *
- * @param input The number.
- * @param options `defaultCountry`, the ISO 3166-1 alpha-2 code of the
- * country of a national number.
- * @returns The number, or `undefined` when it is none, or national without
- * `defaultCountry`.
- * @throws {TypeError} If `defaultCountry` is not the code of a country.
- * @internal
- */
+// A phone number in E.164, from the way people write one: `+38 (067)
+// 123-45-67`, `00380671234567`, or `067 123 45 67` with `defaultCountry`
+// `UA`.
 const normalizePhone = (input, options = {}) => {
   const country = options.defaultCountry;
   const countryCode = country === undefined ? undefined : callingCodeOf(country);
   if (country !== undefined && countryCode === undefined) {
-    throw new TypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`);
+    throw new MailerTypeError(`defaultCountry is no country: ${JSON.stringify(country)}.`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   if (typeof input !== 'string') return undefined;
   const text = input.trim();
-  const plus = text.startsWith('+');
-  let digits = digitsOf(plus ? text.slice(1) : text);
+  const hasPlus = text.startsWith('+');
+  let digits = digitsOf(hasPlus ? text.slice(1) : text);
   if (digits === undefined || digits === '') return undefined;
-  let international = plus;
+  let international = hasPlus;
   if (!international) {
     const prefix = prefixOf(digits, country);
     if (prefix !== undefined) {

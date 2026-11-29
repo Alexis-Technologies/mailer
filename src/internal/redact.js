@@ -3,9 +3,7 @@
 
 const { EventEmitter } = require('node:events');
 
-/**
- * The key `util.inspect()` calls a custom inspection method under.
- */
+// The key `util.inspect()` calls a custom inspection method under.
 const INSPECT = Symbol.for('nodejs.util.inspect.custom');
 
 const REDACTED = '[REDACTED]';
@@ -69,40 +67,32 @@ const copyRedacted = (value, ancestors) => {
   if (!isArray && Object.prototype.toString.call(value) !== '[object Object]') return value;
   if (ancestors.has(value)) return '[Circular]';
   ancestors.add(value);
-  let copy;
-  if (isArray) {
-    copy = [];
-    for (let i = 0; i < value.length; i++) copy.push(copyRedacted(value[i], ancestors));
-  } else {
-    copy = {};
-    for (const key of Object.keys(value)) {
-      const isSecret = SECRET_KEYS.has(key.toLowerCase()) && value[key] != null;
-      copy[key] = isSecret ? REDACTED : copyRedacted(value[key], ancestors);
-    }
-  }
+  const copy = isArray ? copyArray(value, ancestors) : copyObject(value, ancestors);
   ancestors.delete(value);
   return copy;
 };
 
-/**
- * Copies an object with every credential replaced by `[REDACTED]`.
- *
- * @param value The object to copy, typically a transport.
- * @returns A plain copy without credentials.
- * @internal
- */
+const copyArray = (value, ancestors) => {
+  const copy = [];
+  for (let i = 0; i < value.length; i++) copy.push(copyRedacted(value[i], ancestors));
+  return copy;
+};
+
+const copyObject = (value, ancestors) => {
+  const copy = {};
+  for (const key of Object.keys(value)) {
+    const field = value[key];
+    const isSecret = SECRET_KEYS.has(key.toLowerCase()) && field !== undefined && field !== null;
+    copy[key] = isSecret ? REDACTED : copyRedacted(field, ancestors);
+  }
+  return copy;
+};
+
+// Copies an object with every credential replaced by `[REDACTED]`.
 const redactSecrets = (value) => copyRedacted(value, new WeakSet());
 
-/**
- * Inspects an object without its credentials, under its class name.
- *
- * @param value The object to inspect.
- * @param options The options `util.inspect()` passed to the custom method.
- * @param inspect The `util.inspect()` function it passed.
- * @returns The inspected text.
- * @internal
- */
+// Inspects an object without its credentials, under its class name.
 const inspectRedacted = (value, options, inspect) =>
   `${value.constructor.name} ${inspect(redactSecrets(value), options)}`;
 
-module.exports = { INSPECT, inspectRedacted, redactSecrets };
+module.exports = { INSPECT, redactSecrets, inspectRedacted };

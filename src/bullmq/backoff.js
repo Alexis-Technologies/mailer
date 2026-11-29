@@ -4,6 +4,8 @@
 // in BullMQ as it does in the queue.  The errors are told apart by name, as
 // BullMQ reads them, so the package imports nothing of it.
 
+const { MailerTypeError } = require('../core/errors.js');
+
 // The backoff type of the jobs of the queue, read by the strategy below.
 const MAILER_BACKOFF_TYPE = 'alexify-mailer';
 
@@ -13,11 +15,7 @@ const delays = new WeakMap();
 // with itself (a job stalled too often).
 const settled = new WeakSet();
 
-/**
- * The error of a retry, its delay kept for the strategy.
- *
- * @internal
- */
+// The error of a retry, its delay kept for the strategy.
 const retryError = (outcome) => {
   const error = new Error(`${outcome.code}: ${outcome.reason}`);
   delays.set(error, outcome.delayMilliseconds);
@@ -25,12 +23,8 @@ const retryError = (outcome) => {
   return error;
 };
 
-/**
- * An error BullMQ reads by its name: `UnrecoverableError`, `DelayedError`,
- * `WaitingError`.
- *
- * @internal
- */
+// An error BullMQ reads by its name: `UnrecoverableError`, `DelayedError`,
+// `WaitingError`.
 const namedError = (name, message) => {
   const error = new Error(message);
   error.name = name;
@@ -38,54 +32,45 @@ const namedError = (name, message) => {
   return error;
 };
 
-/**
- * The error that tells BullMQ the queue is rate limited: the job goes back
- * without spending an attempt.
- *
- * @internal
- */
+// The error that tells BullMQ the queue is rate limited: the job goes back
+// without spending an attempt.
 const rateLimitError = () => {
   const error = new Error('bullmq:rateLimitExceeded');
   settled.add(error);
   return error;
 };
 
-/**
- * Whether the processor threw this error.
- *
- * @internal
- */
+// Whether the processor threw this error.
 const isSettledError = (error) => typeof error === 'object' && error !== null && settled.has(error);
 
-/**
- * Makes the backoff strategy of a worker of the jobs of the queue: the delay the queue
- * chose for a job of the type `alexify-mailer`, and `fallback` for the jobs
- * of other custom types.
- *
- * @param fallback The strategy of the worker's other jobs, if any.
- * @returns `(attemptsMade, type, err, job) => number`.
- * @throws {TypeError} If `fallback` is not a function.
- */
+// Makes the backoff strategy of a worker of the jobs of the queue: the delay the queue
+// chose for a job of the type `alexify-mailer`, and `fallback` for the jobs
+// of other custom types.
 const createBullMQBackoffStrategy = (fallback) => {
   if (fallback !== undefined && typeof fallback !== 'function') {
-    throw new TypeError('The fallback backoff strategy must be a function.');
+    throw new MailerTypeError('The fallback backoff strategy must be a function.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return (attemptsMade, type, error, job) => {
     if (type === MAILER_BACKOFF_TYPE) {
-      const delay = typeof error === 'object' && error !== null ? delays.get(error) : undefined;
+      const delayMs = typeof error === 'object' && error !== null ? delays.get(error) : undefined;
       // A failure the processor did not decide, such as an error BullMQ made.
-      return delay ?? 1000 * attemptsMade;
+      return delayMs ?? 1000 * attemptsMade;
     }
     if (fallback !== undefined) return fallback(attemptsMade, type, error, job);
-    throw new Error(`Unknown backoff strategy ${type}: give the worker's own as the fallback.`);
+    throw new MailerTypeError(
+      `Unknown backoff strategy ${String(type)}: give the worker's own as the fallback.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
   };
 };
 
 module.exports = {
   MAILER_BACKOFF_TYPE,
-  createBullMQBackoffStrategy,
-  isSettledError,
+  retryError,
   namedError,
   rateLimitError,
-  retryError,
+  isSettledError,
+  createBullMQBackoffStrategy,
 };

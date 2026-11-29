@@ -8,28 +8,18 @@ const { createLog } = require('../internal/log.js');
 const { readJson, readText } = require('../internal/body.js');
 const { Buffer } = require('node:buffer');
 
-/**
- * HTTP client for JMAP API requests.
- */
+// HTTP client for JMAP API requests.
 class JmapHttpClient {
   config;
   replayableRequests;
 
-  /**
-   * @param config HTTP and authentication settings.
-   * @param replayableRequests Whether request bodies and failed requests may be replayed.
-   */
   constructor(config, replayableRequests = true) {
     this.config = config;
     this.log = createLog(config.logger, { transport: 'jmap' });
     this.replayableRequests = replayableRequests;
   }
 
-  /**
-   * Fetches the JMAP session from the session URL.
-   * @param signal Optional abort signal.
-   * @returns The JMAP session response.
-   */
+  // Fetches the JMAP session from the session URL.
   fetchSession(signal) {
     signal?.throwIfAborted();
 
@@ -43,25 +33,16 @@ class JmapHttpClient {
         this.fetchWithAuth(this.config.sessionUrl, { method: 'GET' }, attemptSignal),
       read: (response) => readJson(response),
       reject: async (response) =>
-        new JmapApiError(
-          `Session fetch failed: ${response.status}`,
-          response.status,
-          await readText(response),
-          undefined,
-          parseRetryAfter(response.headers.get('Retry-After')),
-          1,
-        ),
+        new JmapApiError(`Session fetch failed: ${response.status}`, {
+          statusCode: response.status,
+          responseBody: await readText(response),
+          retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+          attempts: 1,
+        }),
     });
   }
 
-  /**
-   * Executes a JMAP API request.
-   * @param apiUrl The JMAP API URL.
-   * @param request The JMAP request payload.
-   * @param signal Optional abort signal.
-   * @param onRetry Optional callback of each retry.
-   * @returns The JMAP response.
-   */
+  // Executes a JMAP API request.
   executeRequest(apiUrl, request, signal, onRetry) {
     signal?.throwIfAborted();
     // Serialized once rather than on every attempt.
@@ -92,33 +73,23 @@ class JmapHttpClient {
         ),
       read: (response) => readJson(response),
       reject: async (response, attempt) =>
-        new JmapApiError(
-          `JMAP request failed: ${response.status}`,
-          response.status,
-          await readText(response),
-          undefined,
-          parseRetryAfter(response.headers.get('Retry-After')),
-          attempt + 1,
-        ),
+        new JmapApiError(`JMAP request failed: ${response.status}`, {
+          statusCode: response.status,
+          responseBody: await readText(response),
+          retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
+          attempts: attempt + 1,
+        }),
       // The cause tells a request that never left (a refused connection) from
       // one that may have reached the server.
       finalError: (error, attempts) => {
         if (error instanceof JmapApiError) return error;
         const message = isAbortError(error) ? 'JMAP request timed out.' : error.message;
-        return new JmapApiError(message, undefined, undefined, undefined, undefined, attempts, {
-          cause: error,
-        });
+        return new JmapApiError(message, { attempts, cause: error });
       },
     });
   }
 
-  /**
-   * Makes an authenticated fetch request.
-   * @param url The URL to fetch.
-   * @param options Fetch options.
-   * @param signal The signal of the attempt, with its deadline.
-   * @returns The fetch response.
-   */
+  // Makes an authenticated fetch request.
   fetchWithAuth(url, options, signal) {
     const headers = new Headers(options.headers);
     if (this.config.bearerToken) {
@@ -129,10 +100,9 @@ class JmapHttpClient {
       headers.set('Authorization', `Basic ${credentials}`);
     }
 
-    // Add custom headers from config
-    for (const [key, value] of Object.entries(this.config.headers)) {
-      headers.set(key, value);
-    }
+    const custom = this.config.headers;
+    const names = Object.keys(custom);
+    for (let i = 0; i < names.length; i++) headers.set(names[i], custom[names[i]]);
 
     // A redirect comes back as a response rather than being followed, so the
     // credentials in the headers never reach another origin.

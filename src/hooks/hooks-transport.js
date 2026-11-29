@@ -23,42 +23,54 @@ const {
   verifyWrapped,
 } = require('../internal/decorator.js');
 const { gatedSendMany } = require('../internal/gate.js');
+const { createLog } = require('../internal/log.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 
 const HOOK_FAILED = 'MAILER_HOOK_FAILED';
 const HOOKS = ['beforeSend', 'beforeSendRaw', 'afterSend', 'onRetry', 'onError'];
 
-/**
- * A transport that calls the hooks of the application around each send of
- * the one it wraps.
- */
+// What a hook may hand on in place of the message: one of `createMessage`
+// or of `createChannelMessage` for beforeSend, which the converters of the
+// providers rely on to have checked its fields, and a raw message with its
+// envelope for beforeSendRaw.
+const isShaped = (name, value) => {
+  if (value === null || typeof value !== 'object') return false;
+  if (name === 'beforeSendRaw') {
+    return typeof value.envelope === 'object' && value.envelope !== null;
+  }
+  if (isChannelMessage(value)) return true;
+  return typeof value.sender?.address === 'string' && Array.isArray(value.recipients);
+};
+
+const warnRetryHook = (log, error) =>
+  warnThrown(log, 'The onRetry hook of HooksTransport', error, HOOK_FAILED);
+
+const abandonedError = () =>
+  new DOMException(
+    'The batch was left before the message was answered; it may have been sent.',
+    'AbortError',
+  );
+
+// A transport that calls the hooks of the application around each send of
+// the one it wraps.
 class HooksTransport {
   id;
   config;
   wrappedTransport;
+  #log;
 
-  /**
-   * @param transport The transport to wrap.
-   * @param hooks `beforeSend`, `beforeSendRaw`, `afterSend`, `onRetry`,
-   * `onError`, and `now`.
-   * @throws {TypeError} If a hook is not a function.
-   */
   constructor(transport, hooks = {}) {
     this.wrappedTransport = transport;
     this.id = transport.id;
     const config = {};
     for (const name of HOOKS) config[name] = checkOptionalFunction(hooks[name], name);
     config.now = checkOptionalFunction(hooks.now, 'now') ?? Date.now;
+    config.logger = hooks.logger;
     this.config = config;
+    this.#log = createLog(hooks.logger, { transport: transport.id, decorator: 'hooks' });
   }
 
-  /**
-   * Sends one message between its hooks.
-   *
-   * @returns The receipt of the wrapped transport, or a `rejected` one when
-   * `beforeSend` throws.
-   * @throws What the wrapped transport throws, after `onError`.
-   */
+  // Sends one message between its hooks.
   async send(message, options) {
     options?.signal?.throwIfAborted();
     const context = this.#contextOf('send', options?.signal);
@@ -71,11 +83,9 @@ class HooksTransport {
     );
   }
 
-  /**
-   * Sends a raw message between `beforeSendRaw` and `afterSend`.  A wrapped
-   * transport without `sendRaw()` gives a failed receipt of the category
-   * `configuration`.
-   */
+  // Sends a raw message between `beforeSendRaw` and `afterSend`.  A wrapped
+  // transport without `sendRaw()` gives a failed receipt of the category
+  // `configuration`.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
@@ -88,10 +98,8 @@ class HooksTransport {
     );
   }
 
-  /**
-   * Sends messages through the `sendMany()` of the wrapped transport, each
-   * between its hooks; one `beforeSend` refuses is answered in place.
-   */
+  // Sends messages through the `sendMany()` of the wrapped transport, each
+  // between its hooks; one `beforeSend` refuses is answered in place.
   sendMany(messages, options) {
     const batch = this.#contextOf('sendMany', options?.signal);
     return gatedSendMany(this.wrappedTransport, messages, this.#optionsOf(options, batch), {
@@ -113,12 +121,12 @@ class HooksTransport {
     });
   }
 
-  /** Verifies the wrapped transport. */
+  // Verifies the wrapped transport.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /** Disposes of the wrapped transport when it supports disposal. */
+  // Disposes of the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -139,9 +147,11 @@ class HooksTransport {
           // Not awaited, as a retry does not wait for it; a promise that
           // rejects is told all the same.
           const result = hook(event, context);
-          if (typeof result?.then === 'function') result.then(undefined, warnRetryHook);
+          if (typeof result?.then === 'function') {
+            result.then(undefined, (error) => warnRetryHook(this.#log, error));
+          }
         } catch (error) {
-          warnRetryHook(error);
+          warnRetryHook(this.#log, error);
         }
         onRetry?.(event);
       },
@@ -152,7 +162,7 @@ class HooksTransport {
   async #before(name, message, context) {
     const hook = this.config[name];
     if (hook === undefined) return { message };
-    let replaced;
+    let replaced = undefined;
     try {
       replaced = await hook(message, context);
     } catch (error) {
@@ -194,7 +204,7 @@ class HooksTransport {
   }
 
   async #around(message, context, options, send) {
-    let receipt;
+    let receipt = undefined;
     try {
       receipt = await send(this.#optionsOf(options, context));
     } catch (error) {
@@ -210,7 +220,7 @@ class HooksTransport {
     try {
       await this.config.afterSend(receipt, message, context);
     } catch (error) {
-      warnThrown('The afterSend hook of HooksTransport', error, HOOK_FAILED);
+      warnThrown(this.#log, 'The afterSend hook of HooksTransport', error, HOOK_FAILED);
     }
   }
 
@@ -219,31 +229,9 @@ class HooksTransport {
     try {
       await this.config.onError(error, message, context);
     } catch (hookError) {
-      warnThrown('The onError hook of HooksTransport', hookError, HOOK_FAILED);
+      warnThrown(this.#log, 'The onError hook of HooksTransport', hookError, HOOK_FAILED);
     }
   }
 }
-
-// What a hook may hand on in place of the message: one of `createMessage`
-// or of `createChannelMessage` for beforeSend, which the converters of the
-// providers rely on to have checked its fields, and a raw message with its
-// envelope for beforeSendRaw.
-const isShaped = (name, value) => {
-  if (value === null || typeof value !== 'object') return false;
-  if (name === 'beforeSendRaw') {
-    return typeof value.envelope === 'object' && value.envelope !== null;
-  }
-  if (isChannelMessage(value)) return true;
-  return typeof value.sender?.address === 'string' && Array.isArray(value.recipients);
-};
-
-const warnRetryHook = (error) =>
-  warnThrown('The onRetry hook of HooksTransport', error, HOOK_FAILED);
-
-const abandonedError = () =>
-  new DOMException(
-    'The batch was left before the message was answered; it may have been sent.',
-    'AbortError',
-  );
 
 module.exports = { HooksTransport };

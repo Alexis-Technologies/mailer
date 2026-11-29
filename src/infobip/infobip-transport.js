@@ -31,7 +31,9 @@ const isObject = (value) => typeof value === 'object' && value !== null && !Arra
 // The fields of a payload over those of the message, an object of both
 // merged one level down (`options`, `webhooks`, `content`).
 const applyPayload = (entry, payload) => {
-  for (const name in payload) {
+  const names = Object.keys(payload);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     const value = payload[name];
     if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
     if (name === 'content' && value?.text !== undefined) {
@@ -106,22 +108,13 @@ const receiptOf = (json, message) => {
   };
 };
 
-/**
- * A transport of SMS over the SMS API of Infobip.
- */
+// A transport of SMS over the SMS API of Infobip.
 class InfobipTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createInfobipConfig, createInfobipClient);
   }
 
-  /**
-   * Sends one SMS.
-   *
-   * @param message An SMS.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the id Infobip gave the message its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -133,13 +126,8 @@ class InfobipTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the key by reading the balance of the account; a key whose
-   * scopes leave out the balance is refused it with a 403, and verified.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If Infobip refuses the key.
-   */
+  // Checks the key by reading the balance of the account; a key whose
+  // scopes leave out the balance is refused it with a 403, and verified.
   verify(options) {
     return verifyByGet(this, 'Infobip', this.httpClient.balanceUrl, options, {
       acceptForbidden: true,

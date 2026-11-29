@@ -30,13 +30,9 @@ const OWN_FIELDS = new Set(['nonce', 'enforce_nonce']);
 const invalid = (message) => new InvalidMessageError(`Discord: ${message}`);
 const unsupported = (message) => new RefusalError(`Discord: ${message}`);
 
-/**
- * The nonce of a message: a hash of its key, or of an id of its own, of the
- * 25 characters Discord takes, so that the same message sent again is the
- * one Discord created.
- *
- * @internal
- */
+// The nonce of a message: a hash of its key, or of an id of its own, of the
+// 25 characters Discord takes, so that the same message sent again is the
+// one Discord created.
 const nonceOf = (message, config) => {
   const key = message.idempotencyKey ?? generateId('idempotency-key', config.generateId);
   return createHash('sha256').update(key).digest('base64url').slice(0, MAX_NONCE);
@@ -117,25 +113,15 @@ const bodyOf = (fields, files) => {
   return form;
 };
 
-/**
- * The request of a message of Discord: through the REST API of a bot to the
- * channel of `to` (or of `thread`), or through the webhook without `to`.
- *
- * @param message The message, of `createChannelMessage`.
- * @param config The configuration.
- * @param signal Cancels the read of its media.
- * @returns `{ toWebhook, channelId, thread, body, hasButtons }`.
- * @throws {InvalidMessageError} If Discord would refuse it.
- * @throws {RefusalError} If it holds what Discord cannot send.
- * @internal
- */
+// The request of a message of Discord: through the REST API of a bot to the
+// channel of `to` (or of `thread`), or through the webhook without `to`.
 const convertMessage = async (message, config, signal) => {
   if (message.channel !== 'discord') {
     throw unsupported(
       `the transport sends messages of discord, not of ${message.channel ?? 'email'}.`,
     );
   }
-  const toWebhook = message.to === undefined;
+  const isToWebhook = message.to === undefined;
   for (const id of [message.to, message.thread]) {
     if (id !== undefined && !SNOWFLAKE.test(id)) {
       throw invalid('a channel or a thread is named by its id, of decimal digits.');
@@ -162,15 +148,17 @@ const convertMessage = async (message, config, signal) => {
     if (message.payload?.components !== undefined) {
       throw invalid('give the buttons in the components of the payload, or neither.');
     }
-    fields.components = componentsOf(message.buttons, toWebhook);
+    fields.components = componentsOf(message.buttons, isToWebhook);
   }
   if (message.priority === 'low') fields.flags = SUPPRESS_NOTIFICATIONS;
-  if (!toWebhook) {
+  if (!isToWebhook) {
     fields.nonce = nonceOf(message, config);
     fields.enforce_nonce = true;
   }
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       fields[name] = message.payload[name];
     }
@@ -182,7 +170,7 @@ const convertMessage = async (message, config, signal) => {
     media.files.length > 0;
   if (!hasBody) throw invalid('a message needs a text, embeds, components or files.');
   return {
-    toWebhook,
+    toWebhook: isToWebhook,
     channelId: message.thread ?? message.to,
     thread: message.thread,
     hasButtons: fields.components !== undefined,
@@ -190,4 +178,4 @@ const convertMessage = async (message, config, signal) => {
   };
 };
 
-module.exports = { convertMessage, nonceOf };
+module.exports = { nonceOf, convertMessage };

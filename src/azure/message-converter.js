@@ -18,7 +18,7 @@ const { trackingSwitchOf } = require('../internal/tracking.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { checkEmailMessage } = require('../internal/email-only.js');
 
-/** Azure takes a request of at most 10 MB, its attachments included. */
+// Azure takes a request of at most 10 MB, its attachments included.
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024;
 
 const addressesOf = (addresses) => mailboxesOf(addresses, 'address', 'displayName');
@@ -45,18 +45,8 @@ const headersOf = (message) => {
   return hasHeaders ? headers : undefined;
 };
 
-/**
- * Converts a message to a request of `emails:send`.  The sender goes as its
- * address alone: its display name is that of the sender in the resource.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message asks for one kind of tracking without
- * the other, or the request would be over 10 MB.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to a request of `emails:send`.  The sender goes as its
+// address alone: its display name is that of the sender in the resource.
 const convertMessage = async (message, config, signal) => {
   checkEmailMessage(message, 'Azure');
   refuseScheduledAt(message, 'azure');

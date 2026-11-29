@@ -8,7 +8,7 @@ import type { SignedBodyWebhookVerifierOptions, WebhookResult, WebhookVerifier }
  * in hexadecimal in `Signature`.  The metadata is read from the
  * `X-Metadata-<key>` header fields of the email, when the event carries them.
  *
- * @throws {TypeError} If the secret is missing.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the secret is missing.
  */
 export declare function createMailerSendWebhookVerifier(
   options: SignedBodyWebhookVerifierOptions,

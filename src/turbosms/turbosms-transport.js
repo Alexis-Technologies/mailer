@@ -18,9 +18,9 @@ const { countSegments } = require('../internal/channel/segments.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { toUuid } = require('../internal/uuid.js');
-const { verifyByGet } = require('../internal/verify.js');
+const { refusedCheck, verifyByGet } = require('../internal/verify.js');
 const { createTurboSmsConfig } = require('./config.js');
-const { classifyCode, createTurboSmsClient } = require('./http-client.js');
+const { classifyCode, createTurboSmsClient, parse } = require('./http-client.js');
 
 const PROVIDER = 'turbosms';
 // What TurboSMS takes of an SMS, ten parts: 1521 characters of GSM-7, 661 of
@@ -70,7 +70,7 @@ const viberOf = (message, config) => {
     viber.image_url = media[0].url;
   }
   if (message.buttons !== undefined) {
-    const [button] = message.buttons;
+    const button = message.buttons[0];
     if (message.buttons.length > 1 || button.type !== 'url') {
       throw unsupported('a message of Viber carries one button, a link.');
     }
@@ -102,7 +102,9 @@ const bodyOf = (message, config, sequenceId) => {
   const channel = body.sms ?? body.viber;
   if (channel.sender === undefined) throw invalid('a message needs a sender: from.');
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }
@@ -128,7 +130,7 @@ const duplicate = (message) =>
 // The receipt of an answer: its code, then the code of its recipient.
 const receiptOf = (json, message) => {
   const fail = (code, reason) =>
-    createFailedReceipt(`TurboSMS: ${reason ?? `code ${String(code)}`}`, {
+    createFailedReceipt(`TurboSMS: ${reason ?? `code ${code}`}`, {
       provider: PROVIDER,
       channel: message.channel,
       ...classifyCode(code),
@@ -145,7 +147,7 @@ const receiptOf = (json, message) => {
       deliveryUnknownReason: 'unreadable-answer',
     });
   }
-  const [recipient] = Array.isArray(json.response_result) ? json.response_result : [];
+  const recipient = Array.isArray(json.response_result) ? json.response_result[0] : undefined;
   if (!ACCEPTED.has(code)) {
     // A request refused whole, unless the code is its recipient's.
     if (recipient?.response_code === undefined) {
@@ -176,36 +178,23 @@ const receiptOf = (json, message) => {
 
 // The balance answers a refused token in a 200 too, by its code.
 const checkBalance = (_status, text) => {
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = undefined;
-  }
+  const json = parse(text);
   if (json?.response_code !== 0) {
-    throw Object.assign(
-      new Error(`TurboSMS refused the token: ${json?.response_status ?? text.slice(0, 200)}`),
-      { statusCode: 200, code: `turbosms.${json?.response_code}` },
+    throw refusedCheck(
+      'TurboSMS',
+      `TurboSMS refused the token: ${json?.response_status ?? text.slice(0, 200)}`,
+      { statusCode: 200, receiptCode: `turbosms.${json?.response_code}` },
     );
   }
 };
 
-/**
- * A transport of SMS and Viber over the HTTP API of TurboSMS.
- */
+// A transport of SMS and Viber over the HTTP API of TurboSMS.
 class TurboSmsTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createTurboSmsConfig, createTurboSmsClient);
   }
 
-  /**
-   * Sends one SMS or message of Viber, under a sequence_id of its own.
-   *
-   * @param message An SMS, or a message of Viber to a phone number.
-   * @param options Optional abort signal and retry callback.
-   * @returns The receipt, the `message_id` its id.
-   * @throws The reason of the signal if it aborts.
-   */
+  // Sends one SMS or message of Viber, under a sequence_id of its own.
   send(message, options) {
     // A UUID, 36 characters, within the 40 a sequence_id takes, whatever the
     // generator of the transport gives.
@@ -220,12 +209,7 @@ class TurboSmsTransport extends ProviderTransport {
     });
   }
 
-  /**
-   * Checks the token by reading the balance of the account.
-   *
-   * @param options Optional abort signal.
-   * @throws {Error} If TurboSMS refuses it.
-   */
+  // Checks the token by reading the balance of the account.
   verify(options) {
     return verifyByGet(this, 'TurboSMS', this.httpClient.balanceUrl, options, {
       init: { method: 'POST', headers: { Accept: 'application/json' } },

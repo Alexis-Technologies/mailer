@@ -18,11 +18,7 @@ const messageOf = (json) => {
   return json?.ErrorMessage;
 };
 
-/**
- * The client of the Mailjet API.
- *
- * @internal
- */
+// The client of the Mailjet API.
 const createMailjetClient = (config) => {
   const authorization = `Basic ${Buffer.from(`${config.apiKey}:${config.apiSecret}`, 'utf8').toString('base64')}`;
   const client = createApiClient(config, {

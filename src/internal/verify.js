@@ -3,6 +3,7 @@
 
 const { readText } = require('./body.js');
 const { requestWithRetry } = require('./http.js');
+const { ProviderApiError } = require('./api-client.js');
 
 const MAX_DETAIL = 200;
 // The refusals a check reads in a 2xx: an answer of the provider, given once,
@@ -18,24 +19,27 @@ const failureOf = (provider, status, text) => {
   const detail = detailOf(text);
   const reason =
     status === 401 ? 'refused the credentials' : `answered the check with HTTP ${status}`;
-  const error = new Error(`${provider} ${reason}${detail === '' ? '.' : `: ${detail}`}`);
-  error.statusCode = status;
-  return error;
+  return new ProviderApiError(`${provider} ${reason}${detail === '' ? '.' : `: ${detail}`}`, {
+    provider,
+    statusCode: status,
+  });
 };
 
-/**
- * Verifies the credentials of an HTTP provider with one read of its API.  A
- * 2xx verifies them; so does a 403 with `acceptForbidden`, for a provider
- * whose keys that may only send are refused that read with it; a 401, or
- * any other status, fails, unless `check` takes it.
- *
- * @param request `provider`, the name in the error; `send(signal)`, the
- * authenticated request; `check(status, body)`, which may throw on a 2xx or
- * return `true` to take another status; `acceptForbidden`; and `retries`,
- * `timeoutMs`, `signal` and `log` of the transport.
- * @throws {Error} With the `statusCode` of the answer, if the check fails.
- * @internal
- */
+// The refusal a check reads in a 2xx: the provider's answer, its code that of
+// a receipt (`turbosms.301`), never the `code` of the error.
+const refusedCheck = (provider, message, options = {}) =>
+  new ProviderApiError(message, {
+    provider,
+    statusCode: options.statusCode,
+    receiptCode: options.receiptCode,
+    category: 'auth',
+    retryable: false,
+  });
+
+// Verifies the credentials of an HTTP provider with one read of its API.  A
+// 2xx verifies them; so does a 403 with `acceptForbidden`, for a provider
+// whose keys that may only send are refused that read with it; a 401, or
+// any other status, fails, unless `check` takes it.
 const verifyByRequest = (request) =>
   requestWithRetry({
     log: request.log,
@@ -66,18 +70,8 @@ const verifyByRequest = (request) =>
     },
   });
 
-/**
- * Verifies the credentials of a transport with one authenticated read of
- * `url`, a GET by default.
- *
- * @param transport The transport, with its `config` and `httpClient`.
- * @param label The provider's name, for the error.
- * @param url The URL read.
- * @param options The caller's options.
- * @param request `init` of the request in place of a GET, `check` and
- * `acceptForbidden`.
- * @internal
- */
+// Verifies the credentials of a transport with one authenticated read of
+// `url`, a GET by default.
 const verifyByGet = async (transport, label, url, options, request = {}) => {
   options?.signal?.throwIfAborted();
   const init = request.init ?? { method: 'GET', headers: { Accept: 'application/json' } };
@@ -93,4 +87,4 @@ const verifyByGet = async (transport, label, url, options, request = {}) => {
   });
 };
 
-module.exports = { verifyByGet, verifyByRequest };
+module.exports = { refusedCheck, verifyByRequest, verifyByGet };

@@ -59,6 +59,7 @@ Package manager is **pnpm** (pinned in `packageManager`).
 ## Commands
 
 ```bash
+pnpm install                       # also links the alexiskills skills into .claude/skills (prepare)
 pnpm test                          # node --test tests/unit/*.test.js
 pnpm test:runtime                  # tests/runtime: the package by its name, no mock (sockets, TLS, fetch, spawn)
 pnpm test:bun                      # tests/unit and tests/runtime on Bun (bun test --parallel)
@@ -73,6 +74,7 @@ node --test --test-name-pattern="Bundle" tests/unit/*.test.js   # filter by name
 pnpm run test:coverage             # c8 over src/, gated at 98 lines/statements, 90 branches, 100 functions
 pnpm run test:types                # tsd: tests/types/*.test-d.ts, one file per entry
 pnpm run check:dts                 # tsc --noEmit --strict over the d.ts of every entry
+pnpm run check:consumer            # every entry imported by name under nodenext, from ESM and CommonJS
 pnpm run check:pack                # the files `pnpm publish` would pack: the exports map, nothing else
 pnpm run lint                      # oxlint src tests scripts bench
 pnpm run format                    # oxfmt src tests scripts bench (format:check in CI)
@@ -83,7 +85,7 @@ pnpm run docs:dev                  # VitePress dev server for docs/ (docs:build,
 ```
 
 `prepublishOnly` runs lint + format:check + test:coverage + test:runtime + test:types + check:dts +
-the size gate + check:pack. CI adds the comparison drift check, the docs build, and the unit and
+check:consumer + the size gate + check:pack. CI adds the comparison drift check, the docs build, and the unit and
 runtime suites on Bun and Deno. Treat that as the pre-merge gate. There is no build step.
 
 ## No build step: CommonJS + hand-written types
@@ -157,8 +159,9 @@ Copyright 2025 Hong Minhee; the notice is in `LICENSE`): one subpath per upyo pa
   every file the package ships.
 - **The port keeps upstream's behavior.** What changes is the platform: CommonJS and the code
   style below, `node:crypto` instead of `@noble/hashes`, the OpenTelemetry providers and the
-  logger passed in, fallbacks for runtimes older than Node 22 dropped, and the `@since` tags of
-  upyo versions removed. A known upstream bug is fixed afterwards in its own `fix:` commit with a
+  logger passed in, fallbacks for runtimes older than Node 22 dropped, the `@since` tags of
+  upyo versions removed, and, from 2.0, the positional arguments of its error classes moved into
+  their `options` (see "Conventions"). A known upstream bug is fixed afterwards in its own `fix:` commit with a
   test that fails without it, not during the port.
 - **The HTTP clients are this package's, the API of each provider upstream's.** The fixes 24 to
   39 had to land in seven copies of the same client, and one missed a copy (Mailtrap, bug 29), so
@@ -176,12 +179,13 @@ Copyright 2025 Hong Minhee; the notice is in `LICENSE`): one subpath per upyo pa
   refactor, like TS `private` fields, which stay plain properties (the tests reach into them).
   Style-only rules (`curly`, `object-shorthand`) are fixed instead, and a property access split
   over lines in a test goes through a variable (`no-unexpected-multiline`).
-- **Coverage keeps the gates of the package.** Paths that upstream reached only end to end get flat
-  suites against fakes (`tests/unit/<subpath>.test.js`); `/* c8 ignore */` marks only code that is
+- **Coverage keeps the gates of the package.** Paths that upstream reached only end to end get
+  suites of their own against fakes (`tests/unit/<subpath>.test.js`); `/* c8 ignore */` marks only code that is
   unreachable on Node, each with its reason; code that is dead upstream is removed. Upstream tests of a runtime without `AbortSignal.any` are left out with a comment.
-- Ported test suites keep upstream's `describe`/`it`, so they can be compared with upyo's; new
-  suites use the flat style of "Testing notes". Tests for paths that upstream's suites leave out go
-  into a new flat suite (`tests/unit/core.test.js` for `src/core/`).
+- Ported test suites keep upstream's `describe` and the wording of its `it` titles, `should` put
+  in front (`'sends a message'` is `'should send a message'`), so they can be compared with
+  upyo's. Tests for paths that upstream's suites leave out go into a suite of their own
+  (`tests/unit/core.test.js` for `src/core/`), in the style of "Testing notes".
 
 The known bugs of upstream (1–14) and those found and fixed after the port (15–89) are in
 [`BUGS.md`](BUGS.md), "Code ported from upyo"; a new one adds its entry there.
@@ -210,8 +214,9 @@ sendx contributors). Their notices are in `LICENSE`.
   The notice of unemail is `// https://github.com/productdevbook/unemail — MIT, Copyright 2025
   Wind`, that of sently `// https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx
   contributors`. A file with a second source names it further down, `// Also ported from <name>
-  v<version> (<path>)` followed by its notice. Ported test suites keep their `describe`/`it`, as
-  upyo's do; the `expect` of vitest and bun:test becomes `node:assert`.
+  v<version> (<path>)` followed by its notice. Ported test suites keep their `describe` and the
+  wording of their `it` titles after `should`, as upyo's do; the `expect` of vitest and bun:test
+  becomes `node:assert/strict`.
 - **Not ported, on purpose:** the DKIM, SES over the AWS SDK, `addressparser`, `fetch`, `punycode`
   and plugin pipeline of nodemailer (this package does each better or has it); the SMTP client,
   MIME builder, DKIM, fallback, round-robin and retry of unemail (`./smtp`, `./mime`, `./pool` and
@@ -259,7 +264,8 @@ whose bugs were read but whose code no shipped file takes, left them before 2.0,
   each, so that the package stays MIT; their test vectors live in `tests/`, which is not
   published, with a line of attribution in the test file. `web-push` (MPL-2.0) and the WhatsApp
   Node SDK (Facebook Platform License) are not copied at all.
-- Ported suites keep their `describe`/`it`; `expect` becomes `node:assert`,
+- Ported suites keep their `describe` and their wording after `should`; `expect` becomes
+  `node:assert/strict`,
   `vi.stubGlobal('fetch')` becomes `t.mock.method(globalThis, 'fetch')`, `vi.useFakeTimers`
   becomes `t.mock.timers`, and `vi.mock('node:http2')` a local h2c server.
 - A source that no shipped file names when 2.0 is released leaves `LICENSE` and `SOURCES`.
@@ -281,10 +287,13 @@ src/
                     api.js for the conversions of the providers of 1.1, api-steps.js for
                     what a provider of any channel shares of them, body.js, unsent.js,
                     delivery-unknown.js, config.js, loopback.js, public-url.js (the check of
-                    ./attachments and of Web Push), validate-ssl.js, verify.js, sigv4.js for
+                    ./attachments and of Web Push) with guarded-fetch.js (their request,
+                    whose socket checks the address it connects to), validate-ssl.js, verify.js, sigv4.js for
                     the services of AWS, jwt.js, token-cache.js, token-failure.js and google-auth.js for the
                     tokens of the channels, http2.js, a fetch over node:http2 for APNs),
-                    receipts (provider.js, refusal.js, email-only.js), message fields (message-checks.js,
+                    receipts (provider.js, refusal.js, email-only.js, delivery-failure.js,
+                    a failure that carries its classification), diagnostics.js (the
+                    channels of node:diagnostics_channel), message fields (message-checks.js,
                     which every channel shares, headers.js, raw.js, schedule.js, tracking.js,
                     capabilities.js, batch.js, base64.js, uuid.js),
                     the decorators of 1.1 (gate.js, callback.js, options.js, decorator.js),
@@ -319,7 +328,7 @@ docs/               VitePress site (mailerat.vercel.app), not published
   comparison-channels.json  the matrix of 11 libraries of SMS, chat apps and push
 PLAN-channels.md    the plan of 2.0 to 2.2 (the channels), in stages
 BUGS.md             the ledgers of the bugs fixed, of the sources and of the reviews
-.claude/skills/     metaskills v1.0.5 skills (js-conventions, npm-publish adapted)
+.claude/skills      a symlink to the alexiskills of node_modules (made by prepare, git-ignored)
 ```
 
 ## Architecture
@@ -588,7 +597,21 @@ definitions of BullMQ 6 have no group options.
 
 ## Platform
 
-Node.js ≥ 22 is the target: `engines` is `>=22.0.0`, and CI runs 22 and 24 on Linux and Windows.
+Node.js ≥ 22 is the target: `engines` is `>=22.0.0`. CI runs the unit and runtime suites on
+22.12.0 (Linux), on the newest 22.x and on 24 (Linux and Windows), and `tests/runtime` alone on the
+exact floor, 22.0.0 (the `floor` job, Linux).
+
+**The unit suite starts at 22.12.0, not at the floor of `engines`, on purpose** (an exception to
+the CI of `node-tooling-testing`, which runs every suite on the exact floor). On 22.0.0, 374 of its
+3263 tests fail for its own tools, not for the package: `require()` of the ESM-only `juice` (a
+devDependency of `./templates`'s tests) needs `require(esm)`, which 22.12 turns on;
+`t.mock.method(globalThis, 'fetch', …)` refuses the `fetch` that 22.0 defines as a lazy getter;
+and `mock.timers` of 22.0 throws on `priorityQueuePosition`. The package itself is held to 22.0.0
+by `tests/runtime`, which runs it by its name with no mock (sockets, TLS, `fetch`, a child process,
+HTTP/2) and passes there whole. `engines` stays `>=22.0.0`, the maintainer's choice of
+2026-11-25: raising it would refuse users the package serves. A test that needs a Node of 22.12 or
+later for the package's own code, not for its tools, goes into `tests/runtime` or raises
+`engines`.
 Bun 1.4.3 and Deno 2.9.6 run the unit suite and `tests/runtime` in CI too, on Linux, through
 their Node compatibility; their versions are pinned in `ci.yml` and named in the docs
 (getting started), and `engines` names neither. A Deno user imports `npm:@alexify/mailer`. What
@@ -609,7 +632,11 @@ differs on them, as of those versions:
 - **The channels (2.0):** APNs goes over `node:http2`, which Bun and Deno implement through their
   Node compatibility, so `tests/runtime` sends to a local HTTP/2 server on all three. The replay
   of Deno's `fetch` above would send an SMS twice from a provider without an idempotency key, so
-  the providers of the channels are tested for it on Deno as the email ones are.
+  the providers of the channels are tested for it on Deno as the email ones are. Bun's
+  `node:http2` (1.4.3) closes a stream the server refused (`REFUSED_STREAM`) with no `rstCode`,
+  so a push APNs refused is of unknown delivery there rather than unsent, and sends a `TE` other
+  than `trailers`, which `internal/http2.js` refuses itself; Deno's `getPrivateKey()` of ECDH
+  writes every scalar in 32 bytes, where Node drops its leading zeros.
 
 There is no `browser.js` and no `browser` field: sending from a browser would expose the
 credentials, and SMTP needs sockets. `src/` may use `node:*` modules freely. Edge runtimes are not
@@ -618,64 +645,192 @@ separate entry with no `node:*`, and a platform test would enforce it as in prot
 
 ## Conventions (oxlint/oxfmt + review)
 
+The style is `js-conventions` of alexiskills, its Library profile (CommonJS, hand-written
+`.d.ts`, `node:test` with c8, no runtime dependency). This section is what mailer adds to it or
+does otherwise, and it wins.
+
 - Formatting: 2 spaces, single quotes, semicolons, trailing commas, **100 columns**, LF
   (`.oxfmtrc.json`, `.editorconfig`). Lint: `.oxlintrc.json` (shared with protoarray: the explicit
   rule list, plus the `correctness` and `suspicious` categories as errors and `no-console`
-  everywhere but `scripts/`, `bench/` and the opt-in suites, `tests/e2e/` and `tests/helpers/`).
-  The code style below is enforced where a rule exists: `func-style` (expressions),
-  `no-nested-ternary` and `max-depth` 4 everywhere; in `src/`, `no-restricted-properties` on the
-  array iteration methods, the unicorn rules `no-array-for-each`, `no-array-reduce`,
-  `no-useless-spread` and `prefer-set-has`, and `max-lines-per-function` 80 as a warning.
+  everywhere but `scripts/`, `bench/` and the opt-in suites, `tests/e2e/` and `tests/helpers/`),
+  with the rules of alexiskills 1.1 since 2026-11-25:
+  - everywhere: `func-style: expression`, `no-nested-ternary`, `max-depth` 4, and `eqeqeq`
+    `always` with `null` included (`===` and `!==` only); `no-void` is off, as
+    `return void fn()` is the call-then-return;
+  - in `src/`: every array iteration method (`map`, `filter`, `some`, `every`, `find`,
+    `findIndex`, `findLast`, `findLastIndex`, `reduce`, `reduceRight`, `flatMap`, `forEach`)
+    through `no-restricted-properties`, the unicorn rules `no-array-for-each`, `no-array-reduce`,
+    `no-useless-spread` and `prefer-set-has`, and `max-lines-per-function` 80 as a warning; tests
+    under `src/` would be exempt, and there are none.
+
   Suppress a rule only for an intentional construct, with a targeted
   `// oxlint-disable-next-line <rule>`; `pnpm lint` fails on a directive that suppresses nothing.
-- Code style:
-  - module-level functions are arrow functions assigned to `const`; classes and prototype objects
-    use method shorthand; no `function` declarations;
-  - `Object.create(null)` for dictionaries;
-  - **loops, one pass, keyed collections** (stricter than the metaskills): `src/` uses no array
-    iteration method (`map`, `filter`, `some`, `every`, `find`, `findIndex`, `findLast`, `reduce`,
-    `flatMap`, `forEach`), cold paths included, but `for` and `for…of` loops, index loops on hot
-    paths (bytes, characters, lines, the messages of a batch), with no destructuring in them;
-    whatever a collection gives is computed in one pass with an early exit, never in chained
-    passes (`.map().join()`, `Object.entries().filter()`), and no array is made only to be
-    iterated (a spread iterable, `Array.from(string)`, `split` only to test); membership goes
-    through a module-level `Set`, keyed lookups through a `Map` built once, and caches or
-    metadata on objects the library does not own (a `Message`, a config, a transport) through a
-    `WeakMap` or `WeakSet` rather than a property on them. Plain objects stay for fixed shapes,
-    and `tests/`, `scripts/` and `bench/` are exempt;
-  - prefer `const`; no `var`;
-  - private class members with `#`.
-- Built-ins with the `node:` prefix; relative requires always end in `.js`.
-- Self-descriptive code; comments explain *why*, not what.
+- What mailer adds to the rules of the skill:
+  - **every shipped file starts with its attribution:** `// Ported from <source> v<version>
+    (<path>)` and the notice of its license, or `// Not ported:` and what the file is
+    (`tests/unit/attribution.test.js`; "Code ported from upyo" and the two sections after it
+    give the headers);
+  - **a lint rule that upstream code breaks** is suppressed on the line,
+    `// oxlint-disable-next-line <rule> -- upstream`, rather than rewritten in the port;
+  - **no JSDoc in `src/`,** ported files included: the public API is documented in the `.d.ts`,
+    and a comment of `src/` is a `//` line that says why (a gotcha, a protocol, a bug it keeps
+    from coming back), never a label that restates the next line, a `@param` or an example
+    (moved there on 2026-11-27, 1233 blocks);
+  - **observers never fail what they watch:** a logger, a listener (`onMirror`, `onVerify`,
+    `onStateChange`, `onRetry`), an instrument of `./otel` and a subscriber's application code
+    run through `callListener` of `src/internal/callback.js` or a guard of their own, which tells
+    a throw and the rejection of a returned promise and goes on; a step that must block (an
+    audit sink under `auditStrict`) is a step, not an observer;
+  - **every wait has a deadline,** the caller's signal or a timeout of the component: a slot of
+    a pool, a place of `./sendmail`, a store passed in, a lookup;
+  - **one pass, keyed collections:** whatever a collection gives is computed in one pass with an
+    early exit, and no array is made only to be iterated (a spread iterable, `Array.from(string)`,
+    `split` only to test); membership goes through a module-level `Set`, keyed lookups through a
+    `Map` built once, and caches or metadata on objects the library does not own (a `Message`, a
+    config, a transport) through a `WeakMap` or `WeakSet` rather than a property on them; plain
+    objects stay for fixed shapes;
+  - **`Object.create(null)`** for dictionaries and for tables keyed by the caller's or a peer's
+    input (headers, metadata, the fields of a provider's JSON);
+  - **one loop over an object, `Object.keys` and an index loop**, a peer's JSON and a literal
+    included, where alexiskills 1.1.2 would let `for…in` walk those two: `src/` holds no
+    `for…in`, so a reader never asks whether an object is of known origin;
+  - **logging:** a component tells what happens to the pino-like `logger` it is given
+    (`createLog` of `src/internal/log.js`), and never logs on its own. Without one it prints
+    only what the application must hear: a degradation of mail (`warnDegradation`,
+    `console.warn`), and the failure of a function of the application or of a token, as a
+    process warning of a few a minute (`warnProcess` and `warnThrown` of
+    `src/internal/callback.js`), which go to the logger at `warn` when there is one. Every
+    entry that can print takes `logger: false`, which silences those too. The one print left
+    is a logger that throws (`MAILER_LOGGER_FAILED`, and `./logger`'s own), told once as a
+    process warning: it is the logger the application gave;
+  - **`"type": "commonjs"`** stays in `package.json`, though it is Node's default: Deno reads a
+    `.js` without it as ESM;
+  - **a transport reports a failure in its `Receipt`** (`{ successful: false, errors }`) rather
+    than throwing (see "Architecture"): this is the one place mailer returns an error value, which
+    `error-handling` otherwise leaves to hot system code, because a send's outcome is data the
+    caller routes (a retry, a failover, the audit, the queue's outcome) and a store persists. A
+    transport throws only for input it refuses;
+  - **errors of refused input** are `MailerTypeError` and `MailerRangeError` of
+    `src/core/errors.js` (the root exports them), with a code of the six `ALX_ERR_*` of
+    `ErrorCode` (`index.d.ts`): `INVALID_CONFIG` for an option, `INVALID_ARGUMENT` for another
+    argument, `INVALID_MESSAGE` for a message or a field of one, `UNSUPPORTED` for what a
+    transport cannot express, `LIMIT_EXCEEDED` and `NOT_ALLOWED`. A class keeps the built-in of
+    the plain error it replaced (`TypeError` → `MailerTypeError`, `RangeError` →
+    `MailerRangeError`), so that `instanceof` holds; the text of the message is not part of
+    the contract, the code is. A throw writes its code, though `INVALID_ARGUMENT` is the
+    default: `new MailerTypeError(message, { code: 'ALX_ERR_INVALID_CONFIG', cause })`. A new
+    code goes into the union, the table of
+    `docs/guide/errors.md` and the source together (`tests/unit/error-codes.test.js`), and a
+    test asserts every code a subpath throws. `InvalidMessageError` and `RefusalError` of
+    `src/internal/` are subclasses that tell a converter's refusal from another throw;
+  - **every error class takes `(message, options = {})`,** as `error-handling` of alexiskills
+    1.2.0 asks: its fields and the `cause` are in `options`, passed to `super` whole, so a cause
+    is set only when given, and a call never passes `cause: undefined`. A subclass sets what is
+    fixed in the options it passes on (the code of `RefusalError`, the provider of
+    `SendGridApiError`); a message the constructor used to write is the caller's, written by a
+    helper where several throw it (`notFoundError`, `renderError` and `loadError` of
+    `./templates`, `leaseLost` of the polling driver); a class with a message of its own takes
+    it as the default of `message`. A field is named as the option that sets it
+    (`receiptCode` of `ProviderApiError`, as `code` is the error's), an HTTP status is
+    `statusCode` (`WebhookVerificationError`), and the `code` of an SMTP reply stays its number,
+    a code of the wire. A class with fields declares the type of its options
+    (`QueueErrorOptions`…), the others `ErrorOptions`;
+- Where mailer keeps a way of its own, on purpose:
+  - `String(value)` stays where the value may be a symbol: an invalid option or field the caller
+    passed, printed in the message of its error, and a value that was thrown, printed in a
+    receipt or a warning. A value known to be a string, a number or a peer's JSON is in a
+    template literal;
+  - `delete` stays on `jobOptions` in `src/queue/queue.js`: `prepareJob` spreads them over their
+    defaults, so a key set to `undefined` would override a default where a missing one does not;
+  - `let` that holds what the application's code returned (a hook, a callback, a store) starts as
+    `undefined`, the value of no return, and so does one whose absence a later reader tells from
+    `null` (a field `createEvent` drops when it is `undefined`);
+  - the waiting lists of `src/internal/gate.js`, `./ratelimit` and `./sendmail` are arrays read
+    with `shift()`: the application's own calls grow them, bounded by its concurrency, never a
+    peer;
+  - a hole of an array the caller passes (recipients, attachments, buttons, media, mirrors,
+    transports, signing keys) reads as `undefined` and is refused by the check of its item, as
+    on 1.x: the loops of `src/` replaced no array method in 2.0 (they were loops before it), so
+    the skip of holes alexiskills 1.1.2 asks of such a loop changed nothing here (checked against
+    `feature/messenger` on 2026-11-25, sparse arrays of each option giving the same result);
+  - the SMTP client keeps upstream's plain `TypeError` for a connection that closed, a timeout
+    and a reply out of turn (`smtp-connection.js`, `data-stream.js`): they are failures of a
+    send, which become its receipt, not input refused;
+  - timers with an `AbortController`, not `AbortSignal.timeout`, where a deadline restarts on
+    each step of progress (the DATA of SMTP, a raw upload of JMAP, which `AbortSignal.timeout`
+    cannot restart) or where the code must tell its own deadline from the caller's abort (an
+    attempt of `src/internal/http.js` by `isExpired`, the timeout of `./pool` by
+    `abortedByCaller`): each runs through `timerMs`, so 0 and `Infinity` mean none;
+  - `let current` at the top of `src/templates/includes.js` is the one mutable reference of a
+    module: the bounds of the render whose engine runs now, set and restored around each
+    synchronous call of an engine, a dynamic scope rather than state, which `AsyncLocalStorage`
+    would carry past an `await` where no render is running;
+  - `./sendmail` reads `process.env.PATH` to find its command for `verify()`, as `spawn` finds it
+    for a send, so that the check and the child look in the same places; the child gets the
+    environment of the process (see "Platform");
+  - the structural types of drivers passed in (`MongoCollectionLike` of `src/mongodb/index.d.ts`,
+    the child process of `./sendmail`) take `any` where the driver's own types are generic, so
+    that the classes of the real drivers fit them;
+  - three request layers of upstream (`mailtrap`, `lettermint`, `maileroo` `http-client.js`) set
+    `attempts` on an error they did not make, which the readers of a receipt read along its
+    causes; a `WeakMap` would be the rule's form, and is a later refactor;
+  - **codes that are data keep their format, for good:** the codes of a job's failure and
+    outcome (`queue.*`, `render.*`) and of its audit events, which the outbox, BullMQ and an
+    audit sink keep, so a new name would split the records of one failure in two; the
+    `category` and `code` of a receipt's errors, a classification and the provider's own codes
+    (`telegram.bad_request`, `http.429`), which route a retry or a failover rather than being
+    thrown; the codes of process warnings and of log records (`MAILER_*`, `queue.lease.lost`),
+    which are told, not thrown, as Node's warnings have codes of their own form. `ALX_ERR_` names
+    the `code` of an error mailer throws;
+  - **thrown codes that are persisted too, a temporary exception until 3.0:** the six codes
+    `parseJob` throws in a `QueueError` (`queue.invalid_job`, `queue.unsupported_version`,
+    `queue.hash_mismatch`, `queue.signature_invalid`, `queue.codec_missing`,
+    `queue.codec_failed`) are also the codes of a job's failure in a store and the audit; 3.0
+    gives the thrown error an `ALX_ERR_QUEUE_*` code of its own and leaves the failure its code.
+    The codes that were only thrown took the prefix in 2.0: `ALX_ERR_QUEUE_KEY_REUSED` (was
+    `queue.key_reused`) and `ALX_ERR_TEMPLATE_NOT_FOUND`, `_RENDER` and `_LOAD` (were
+    `MAILER_TEMPLATE_*`).
 - Conventional Commits (`feat(scope):`, `fix:`, `docs:`, `chore:`, `ci:`, `test:`, `refactor!:`).
   A commit per subpath and per fix: a feature that spans subpaths lands as a commit for each, so
   that a review reads one at a time (the 1.2 commit of four subpaths, 88 files, was not).
 
 ## Skills
 
-`.claude/skills/` holds the seven [metaskills](https://github.com/metarhia/metaskills) v1.0.5
-skills: `js-conventions`, `js-data-structures`, `data-structures`, `metautil-data-structures`,
-`js-gof`, `error-handling` and `npm-publish`.
+The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.2.0, a
+devDependency: the skills of the Alexis libraries, forked from
+[metarhia/metaskills](https://github.com/metarhia/metaskills). All 37 of them are linked, from
+the seven packs (`core`, `design`, `library`, `runtime`, `backend`, `security`, `realtime`).
+`.claude/skills` is one symlink to `node_modules/@alexify/metaskills/skills`, made by the
+`prepare` script (`alexiskills claude`) on every `pnpm install`, a worktree's included, and left
+out by `.gitignore`; a skill a `pnpm update` brings appears without a relink. Until 2026-11-25
+the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` and
+`npm-publish` adapted to this repository; what they said of mailer alone is in this file now.
 
-- **`js-conventions` is adapted to this toolchain** (the same copy as protoarray, plus the rule of
-  loops, one pass and keyed collections from "Conventions", which replaces upstream's "use array
-  methods when they improve readability"): oxlint/oxfmt instead of ESLint/Prettier, pnpm, 100
-  columns, plus a Modules section (CommonJS, no `'use strict'`, `node:` prefix, `.js` in relative
-  requires). Its other naming, best-practice and optimization rules are upstream's.
-- **`npm-publish` is adapted to the release process below:** pnpm commands, the `prepublishOnly`
-  gates (the size gate and the tarball check among them) plus the CI ones (comparison drift, docs
-  build), this CHANGELOG's format, docs and
-  `pnpm pack` checks, and `pnpm run release`.
-- **The other five are verbatim copies.**
+- **The skills are not edited here.** A change to one goes to `Alexis-Technologies/metaskills`
+  and comes back with a release of the package. A skill of this repository's own beside them
+  would turn the symlink into a directory of links (the pack mode of the CLI, with a block of its
+  own in `.gitignore`), and one named like a skill of the package hides that skill.
+- **`js-conventions` and `npm-publish` are the Alexis ones, for every library.** What mailer
+  does differently or adds is here: "Conventions" for the style, "Release process" for the
+  release. `alexis-libraries` describes mailer 1.x and this unreleased 2.0 to the other
+  repositories; keep it true when a release changes what it says (through the package).
+- `npm-publish` runs only as `/npm-publish`; the agent does not call it on its own
+  (`disable-model-invocation: true`).
+- `pnpm pack` runs `prepare` too, so `scripts/check-pack.js` packs with
+  `--config.ignore-scripts=true`, whose JSON would otherwise follow the output of the link.
 
-Keep the two adapted skills in sync with this file when conventions or the release process
-change. **This file wins** if they ever disagree.
+**This file wins** if a skill and this file ever disagree.
 
 ## Testing notes
 
-- Runner: Node's built-in `node:test` + `node:assert`. Suites use flat
-  `test('Area: description', …)`; keep that style. The suites ported from upyo are the exception:
-  they keep upstream's `describe`/`it` (see "Code ported from upyo").
+- Runner: Node's built-in `node:test` + `node:assert/strict`, in every tier. Suites are
+  `describe('Area', () => { it('should …', …) })`: the area a noun (`'Queue'`, `'SesTransport'`,
+  `'parseAddress()'`), every `it` title starting with `should` and reading as a sentence with the
+  area as its subject. A table of cases is a loop around `it` (or around a `describe` per case,
+  as the e2e suites do per provider). Until 2026-11-25 the suites of this repository were flat
+  `test('Area: description', …)` calls, and the ported ones `describe`/`it` without `should`;
+  both moved to this form with alexiskills 1.1, the ported ones keeping upstream's wording (see
+  "Code ported from upyo").
 - `pnpm test` passes the glob unquoted (`tests/unit/*.test.js`): the shell expands it on Linux and
   macOS, and Node ≥ 22 expands it itself where cmd.exe does not, so Windows runs every version.
 - `tests/unit/bundle.test.js` builds every entry of the exports map with esbuild in memory
@@ -743,13 +898,16 @@ change. **This file wins** if they ever disagree.
   proxy, with DKIM checked by `tests/helpers/mime/verify-dkim.js`; an HTTP provider and
   `fromUrl` on the runtime's own `fetch` (a redirect, a body over 4 MiB, a lost answer); and
   `./sendmail` spawning a shell script (POSIX only). The same files run on Node, Bun and Deno, so
-  they use `node:test` and `node:assert` alone, never `t.mock`.
+  they use `node:test` and `node:assert/strict` alone, never `t.mock`.
 - **Bun and Deno** (`pnpm test:bun`, `pnpm test:deno`) run each file in a fresh global
   (`--parallel`), as `node --test` runs each in a process of its own; in one global, the mocks of
-  one file reach the next. Deno keeps mocked timers enabled and mocked methods in place after a
-  test (`t.after` resets and restores them, `t.mock.restoreAll()`), a TLS server reads no SNI as `null` on Deno and `undefined` on Bun (`false` on Node), the
-  JMAP tests of a lost answer are skipped on Deno, whose `fetch` sends it again, and the import
-  by name of `export-parity` spawns the node CLI, which Deno is not.
+  one file reach the next. Deno 2.9.6 gives every test one mock (`t.mock` is the `mock` of
+  `node:test`) and runs no `t.after()` of a test inside a `describe`, only `afterEach`, so a
+  method or the timers one test mocked stay mocked for the next: a file whose tests mock either
+  calls `restoreMocksAfterEach()` of `tests/helpers/restore-mocks.js` at its top. A TLS server
+  reads no SNI as `null` on Deno and `undefined` on Bun (`false` on Node), the JMAP tests of a
+  lost answer are skipped on Deno, whose `fetch` sends it again, and the import by name of
+  `export-parity` spawns the node CLI, which Deno is not.
 
 ## Documentation site
 
@@ -789,7 +947,9 @@ published to npm, and lint/format do not cover it.
 ## Release process
 
 Manual, as in the sibling repositories: no workflow publishes, and GitHub CI is not changed for
-it. The `npm-publish` skill walks through it step by step:
+it. The `npm-publish` skill of alexiskills walks through it step by step; it runs only as
+`/npm-publish` (its frontmatter has `disable-model-invocation: true`), and this section wins
+where the two differ:
 
 1. Bump `version` in `package.json` and in `src/version.js` (`tests/unit/version.test.js` fails
    while they differ).
@@ -806,9 +966,28 @@ it. The `npm-publish` skill walks through it step by step:
    date, version, commit } }`), and `node scripts/provider-places.js <subpath>` lists where a
    provider to take out is. A source in `LICENSE` that no shipped file names leaves it before the
    release (`attribution.test.js` fails on one).
-4. Commit, merge into `main` (a squash merge, as #2 and #3), then tag `vX.Y.Z` on the commit of
-   `main`, never on the feature branch.
+4. Commit (`chore(release): X.Y.Z`), merge into `main` (a squash merge, as #2 and #3), then tag
+   `vX.Y.Z` on the commit of `main`, never on the feature branch.
 5. Run `pnpm run release` (`scripts/check-live-runs.js`, which fails while a provider of a
    channel of the exports map has no live run recorded, then `pnpm publish`, gated by
    `prepublishOnly`, which includes the size gate and the tarball check; `publishConfig.access`
    is public).
+
+What mailer adds to the steps of the skill:
+
+- **Gates (its step 1).** `prepublishOnly`, then what CI runs and `prepublishOnly` does not: the
+  comparison drift check (`pnpm docs:comparison` and `git diff --exit-code` of the two pages),
+  `pnpm docs:build`, and the unit and runtime suites on Bun and Deno; then step 3 above.
+  `pnpm outdated` and `pnpm audit` are about the devDependencies only: the package has no
+  runtime dependency.
+- **Docs (its step 5).** `docs/public/llms.txt` holds the key facts (entries, Node.js version,
+  transports and providers); `docs/comparison*.json` change with a feature a comparison tracks,
+  and their tables are regenerated, never edited; `SECURITY.md` keeps its threat model true when
+  a transport, a provider or a security default changed.
+- **Publishing (its step 8).** `pnpm run release` rather than a bare `pnpm publish`, on purpose:
+  the check of the live runs is what holds a provider of a channel to its e2e suite, and it is
+  not in `prepublishOnly`, which is also the gate of a merge (see "Commands") and would fail
+  there until every provider has run. It ends in `pnpm publish`, never `npm publish`. The
+  check of `scripts` the skill makes since alexiskills 1.2.0, which asks to remove a `release`
+  script that publishes, does not apply here: `release` stays, as the one way to publish that
+  runs the check of the live runs.

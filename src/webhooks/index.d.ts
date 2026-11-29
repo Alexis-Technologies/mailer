@@ -1,7 +1,7 @@
 // Types ported from sently v1.2.2 (src/webhooks)
 // https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx contributors
 
-import type { DeliveryEvent } from '../../index.js';
+import type { DeliveryEvent, Logger } from '../../index.js';
 
 /**
  * A request as a webhook receives it: its raw body, before any parsing, as
@@ -31,24 +31,26 @@ export type WebhookVerificationReason =
  * The options of a {@link WebhookVerificationError}.
  */
 export interface WebhookVerificationErrorOptions extends ErrorOptions {
+  /** Why the request was refused. */
+  readonly reason: WebhookVerificationReason;
   /** The HTTP status to answer with, when it is not that of the reason. */
-  readonly status?: number;
+  readonly statusCode?: number;
 }
 
 /**
- * A request a verifier refused.  Answer the provider with `status`: 200 for
- * a `replay`, which arrived before; 503 for a `pending` request, and for a
- * signing certificate that could not be read, so that the provider tries
+ * A request a verifier refused.  Answer the provider with `statusCode`: 200
+ * for a `replay`, which arrived before; 503 for a `pending` request, and for
+ * a signing certificate that could not be read, so that the provider tries
  * again; 400 for a `payload` that cannot be read; 401 otherwise.
  */
 export declare class WebhookVerificationError extends Error {
   readonly reason: WebhookVerificationReason;
-  readonly status: number;
-  constructor(
-    reason: WebhookVerificationReason,
-    message: string,
-    options?: WebhookVerificationErrorOptions,
-  );
+  readonly statusCode: number;
+  /**
+   * @param message What failed.
+   * @param options The reason, the status to answer with and the cause.
+   */
+  constructor(message: string, options: WebhookVerificationErrorOptions);
 }
 
 /**
@@ -106,6 +108,12 @@ export interface MemoryReplayStoreOptions {
    * default, which no change of the time of day moves.
    */
   readonly now?: () => number;
+  /**
+   * Hears, at `warn`, the ids dropped before their time
+   * (`MAILER_REPLAY_EVICTED`); without one that is a process warning, and
+   * `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 
 /**
@@ -113,7 +121,7 @@ export interface MemoryReplayStoreOptions {
  * application of one process.  Several processes, or a function that makes
  * its verifier for each request, share a store of their own.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMemoryReplayStore(options?: MemoryReplayStoreOptions): ReplayStore;
 
@@ -148,6 +156,11 @@ export type WebhookVerifyListener = (report: WebhookVerifyReport) => void;
 export interface WebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The clock, in milliseconds. */
   readonly now?: () => number;
   /** How far from now a request may be signed, in milliseconds. */
@@ -201,7 +214,7 @@ export interface WebhookVerifier<TResult> {
    * Verifies a request and reads its events.
    *
    * @throws {WebhookVerificationError} If the request is refused.
-   * @throws {TypeError} If the body is not raw.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the body is not raw.
    */
   verify(request: WebhookRequest): Promise<TResult>;
 }
@@ -251,6 +264,11 @@ export interface SnsConfirmation {
 export interface BasicWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   readonly username: string;
   readonly password: string;
   /**
@@ -268,6 +286,11 @@ export interface BasicWebhookVerifierOptions {
 export interface SignedBodyWebhookVerifierOptions {
   /** Hears each request taken or refused. */
   readonly onVerify?: WebhookVerifyListener;
+  /**
+   * Hears, at `warn`, an `onVerify` that throws; without one that is a
+   * process warning, and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** The signing secret of the webhook. */
   readonly secret: string;
   /** The ids taken, as {@link WebhookVerifierOptions.replayStore}. */

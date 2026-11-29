@@ -25,6 +25,7 @@ const {
   stringListOf,
   stringOf,
 } = require('../request.js');
+const { MailerTypeError } = require('../../core/errors.js');
 
 const SIGNATURE = 'x-twilio-email-event-webhook-signature';
 const TIMESTAMP = 'x-twilio-email-event-webhook-timestamp';
@@ -82,22 +83,37 @@ const OWN_FIELDS = new Set([
   'newsletter',
 ]);
 
+// A bounce is hard, a block or a message that expired after its retries soft;
+// one of no type does not say.
+const SENDGRID_BOUNCE_KINDS = new Map([
+  ['bounce', 'hard'],
+  ['blocked', 'soft'],
+  ['expired', 'soft'],
+]);
+
 const publicKeyOf = (value) => {
   if (typeof value !== 'string' || value.trim() === '') {
-    throw new TypeError('publicKey is the verification key of the Signed Event Webhook.');
+    throw new MailerTypeError('publicKey is the verification key of the Signed Event Webhook.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   try {
     return value.includes('-----BEGIN')
       ? createPublicKey(value)
       : createPublicKey({ key: Buffer.from(value, 'base64'), format: 'der', type: 'spki' });
   } catch (error) {
-    throw new TypeError('publicKey is not a public key.', { cause: error });
+    throw new MailerTypeError('publicKey is not a public key.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+      cause: error,
+    });
   }
 };
 
 const metadataOf = (record) => {
   const metadata = Object.create(null);
-  for (const name in record) {
+  const names = Object.keys(record);
+  for (let i = 0; i < names.length; i++) {
+    const name = names[i];
     if (!OWN_FIELDS.has(name) && typeof record[name] === 'string') metadata[name] = record[name];
   }
   return metadata;
@@ -112,17 +128,9 @@ const messageIdOf = (record) => {
   return dot > 0 ? id.slice(0, dot) : id;
 };
 
-// A bounce is hard, a block or a message that expired after its retries soft;
-// one of no type does not say.
-const SENDGRID_BOUNCE_KINDS = new Map([
-  ['bounce', 'hard'],
-  ['blocked', 'soft'],
-  ['expired', 'soft'],
-]);
-
 const eventOf = (record, index, timestamp) => {
   const type = TYPES.get(record.event) ?? 'unknown';
-  let bounce;
+  let bounce = undefined;
   if (record.event === 'bounce') {
     bounce = { kind: SENDGRID_BOUNCE_KINDS.get(record.type) ?? 'undetermined' };
     if (stringOf(record.status) !== undefined) bounce.code = record.status;
@@ -149,15 +157,7 @@ const eventOf = (record, index, timestamp) => {
   });
 };
 
-/**
- * Makes the verifier of SendGrid's Signed Event Webhook.
- *
- * @param options `publicKey`, its verification key (base64 of the key, or
- * PEM); `replayStore`; `now`, `toleranceMs` (five minutes), `leaseMs` and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of SendGrid's Signed Event Webhook.
 const createSendGridWebhookVerifier = (options = {}) => {
   const key = publicKeyOf(options.publicKey);
   const common = resolveCommonOptions(options, DEFAULT_TOLERANCE_MS);
@@ -167,16 +167,22 @@ const createSendGridWebhookVerifier = (options = {}) => {
       const signature = headerOf(request, SIGNATURE);
       const timestamp = headerOf(request, TIMESTAMP);
       if (signature === undefined || timestamp === undefined) {
-        throw new WebhookVerificationError('signature', 'The request has no SendGrid signature.');
+        throw new WebhookVerificationError('The request has no SendGrid signature.', {
+          reason: 'signature',
+        });
       }
       const signed = Buffer.concat([Buffer.from(timestamp, 'utf8'), bytes]);
       if (!verifySignature('sha256', signed, key, Buffer.from(signature, 'base64'))) {
-        throw new WebhookVerificationError('signature', 'The SendGrid signature does not match.');
+        throw new WebhookVerificationError('The SendGrid signature does not match.', {
+          reason: 'signature',
+        });
       }
       checkSignedSeconds(timestamp, common, 'SendGrid');
       const payload = parseJsonOf(bytes);
       if (!Array.isArray(payload)) {
-        throw new WebhookVerificationError('payload', 'The body is not a list of SendGrid events.');
+        throw new WebhookVerificationError('The body is not a list of SendGrid events.', {
+          reason: 'payload',
+        });
       }
       // A batch SendGrid sends again keeps the ids of its events: those taken
       // before are left out, and a batch of nothing new is a replay.

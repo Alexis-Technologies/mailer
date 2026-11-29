@@ -6,6 +6,7 @@
 // `info`.
 
 const { createLog } = require('../internal/log.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const DEFAULT_LEVELS = Object.freeze({
   queued: 'info',
@@ -24,22 +25,20 @@ const DEFAULT_LEVELS = Object.freeze({
 
 const LEVELS = new Set(['trace', 'debug', 'info', 'warn', 'error', 'fatal']);
 
-/**
- * Makes an audit sink of a logger.
- *
- * @param logger A pino-like logger.
- * @param options `levels`, the level of each state, over the defaults.
- * @returns The sink.
- * @throws {TypeError} If the logger is none or a level is unknown.
- */
+// Makes an audit sink of a logger.
 const createLoggerAuditSink = (logger, options = {}) => {
-  if (logger == null || typeof logger !== 'object') {
-    throw new TypeError('createLoggerAuditSink needs a logger, such as pino().');
+  if (logger === null || typeof logger !== 'object') {
+    throw new MailerTypeError('createLoggerAuditSink needs a logger, such as pino().', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const levels = { ...DEFAULT_LEVELS, ...options.levels };
   for (const state of Object.keys(levels)) {
     if (!LEVELS.has(levels[state])) {
-      throw new TypeError(`The level of ${state} must be one of a logger's: ${levels[state]}`);
+      throw new MailerTypeError(
+        `The level of ${state} must be one of a logger's: ${levels[state]}`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
+      );
     }
   }
   const log = createLog(logger, { component: 'audit' });

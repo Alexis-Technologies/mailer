@@ -63,10 +63,10 @@ const describeRecord = (record) => {
     const known =
       BOUNCES.get(record.Type) ??
       (record.Type === undefined ? { type: 'bounced', kind: 'undetermined' } : { type: 'unknown' });
-    let bounce;
+    let bounce = undefined;
     if (known.kind !== undefined) {
       bounce = { kind: known.kind };
-      if (record.TypeCode !== undefined) bounce.code = String(record.TypeCode);
+      if (record.TypeCode !== undefined) bounce.code = `${record.TypeCode}`;
       const diagnostic = stringOf(record.Details) ?? stringOf(record.Description);
       if (diagnostic !== undefined) bounce.diagnostic = diagnostic;
     }
@@ -116,16 +116,8 @@ const eventOf = (record) => {
   });
 };
 
-/**
- * Makes the verifier of Postmark's webhooks, whose URL carries credentials
- * (`https://user:password@…`), as Postmark signs nothing.
- *
- * @param options `username` and `password` of the webhook's URL, and
- * `maxBodyBytes`.
- * @returns `{ verify(request) }`, which gives `{ events, commit, release }`;
- * committing does nothing, as nothing is kept.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes the verifier of Postmark's webhooks, whose URL carries credentials
+// (`https://user:password@…`), as Postmark signs nothing.
 const createPostmarkWebhookVerifier = (options = {}) => {
   const expected = basicCredentialsOf(options, 'Postmark');
   // No time or id to hold a request to: the credentials alone stand for it.
@@ -136,7 +128,9 @@ const createPostmarkWebhookVerifier = (options = {}) => {
       checkBasicCredentials(request, expected);
       const record = parseJsonOf(bytes);
       if (!isRecord(record) || typeof record.RecordType !== 'string') {
-        throw new WebhookVerificationError('payload', 'The body is not a Postmark event.');
+        throw new WebhookVerificationError('The body is not a Postmark event.', {
+          reason: 'payload',
+        });
       }
       return deliveryOf([eventOf(record)]);
     }),

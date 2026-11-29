@@ -97,16 +97,8 @@ const blocksOf = (message, text) => {
   return blocks;
 };
 
-/**
- * The body of a message of Slack, and whether it goes to the Web API (`to`)
- * or to the webhook.
- *
- * @param message The message, of `createChannelMessage`.
- * @returns `{ toWebhook, body }`.
- * @throws {InvalidMessageError} If Slack would refuse it.
- * @throws {RefusalError} If it holds what Slack cannot post.
- * @internal
- */
+// The body of a message of Slack, and whether it goes to the Web API (`to`)
+// or to the webhook.
 const convertMessage = (message) => {
   if (message.channel !== 'slack') {
     throw unsupported(
@@ -129,7 +121,9 @@ const convertMessage = (message) => {
   }
   if (message.thread !== undefined) body.thread_ts = message.thread;
   if (message.payload !== undefined) {
-    for (const name in message.payload) {
+    const names = Object.keys(message.payload);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
       body[name] = message.payload[name];
     }

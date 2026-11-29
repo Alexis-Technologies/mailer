@@ -174,8 +174,9 @@ export interface RetryConfig<TProviderId extends string = string> extends IdOpti
   readonly sendMany?: SendManyRetryConfig;
   /**
    * A logger: it hears each retry it schedules at `debug`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved retry configuration with defaults applied.
@@ -194,7 +195,8 @@ interface ResolvedRetryConfig<TProviderId extends string = string> {
  *
  * @param config Retry configuration.
  * @returns The resolved configuration.
- * @throws {RangeError} If a numeric option is out of range.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if a numeric option is
+ * out of range.
  */
 
 /**
@@ -216,7 +218,8 @@ export declare class RetryTransport<
    *
    * @param transport The transport to wrap.
    * @param config Retry configuration.
-   * @throws {RangeError} If retry configuration is invalid.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if retry configuration is
+   *         invalid.
    */
   constructor(transport: Transport<TProviderId, TMessage>, config?: RetryConfig<TProviderId>);
   /**
@@ -266,7 +269,8 @@ export declare class RetryTransport<
  * @param baseTransport The transport to wrap.
  * @param config Retry configuration.
  * @returns A retrying transport decorator.
- * @throws {RangeError} If retry configuration is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if retry configuration is
+ *         invalid.
  */
 export declare function createRetryTransport<
   TProviderId extends string = string,

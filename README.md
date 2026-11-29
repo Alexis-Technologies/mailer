@@ -57,7 +57,8 @@ dependencies.
   application is passed in: the OpenTelemetry providers, a pino-like logger, BullMQ's classes,
   your template engine (EJS, Handlebars, Pug, MJML, Liquid, Nunjucks, Eta, Mustache, React Email)
   and the collections of MongoDB. CommonJS with ESM named imports and hand-written TypeScript
-  typings, no build step.
+  typings, no build step. The requests of the providers, the runs of the queue and the webhooks
+  are published on `node:diagnostics_channel` (`DIAGNOSTICS_CHANNELS`) for your instrumentation.
 
 ## Channels (2.0, in progress)
 

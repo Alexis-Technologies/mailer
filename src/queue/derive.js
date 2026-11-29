@@ -11,6 +11,7 @@ const { Buffer } = require('node:buffer');
 const { createHash, createHmac } = require('node:crypto');
 const { isDotAtomText } = require('../core/text.js');
 const { toKeyedUuid, toUuid } = require('../internal/uuid.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const MAX_JOB_ID_LENGTH = 128;
 const MAX_ID_LENGTH = 256;
@@ -41,18 +42,7 @@ const seedOf = (text, secret) =>
     .update(Buffer.from(text, 'utf8'))
     .digest('hex');
 
-/**
- * Derives an identifier of a job.
- *
- * @param kind `job-id`, `message-id` or `content-id`.
- * @param text What it derives from: the namespace, tenant and key of the job
- * for its id; its id and what is named for the others.
- * @param config `deriveId` and `idSecret`, both optional.
- * @returns The identifier: a UUID of the hash by default.
- * @throws {TypeError} If `deriveId` gives an identifier that is not one, or
- * another one for the same seed.
- * @internal
- */
+// Derives an identifier of a job.
 const deriveJobId = (kind, text, config) => {
   const secret = kind === 'job-id' ? config.idSecret : undefined;
   if (config.deriveId === undefined) {
@@ -61,14 +51,16 @@ const deriveJobId = (kind, text, config) => {
   const seed = seedOf(text, secret);
   const value = config.deriveId(kind, seed);
   if (!isValid(kind, value)) {
-    throw new TypeError(
+    throw new MailerTypeError(
       `Invalid ${kind} from deriveId: ${JSON.stringify(String(value).slice(0, 100))}.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   // A generator of new identifiers given by mistake breaks every duplicate.
   if (config.deriveId(kind, seed) !== value) {
-    throw new TypeError(
+    throw new MailerTypeError(
       `deriveId gave another ${kind} for the same seed: it must derive, not generate.`,
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   return value;

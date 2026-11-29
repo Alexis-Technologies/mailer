@@ -55,26 +55,14 @@ const strategyOf = (data) => {
   if (strategy !== undefined) return strategy;
   if (Number.isInteger(data.v) && data.v > LATEST_VERSION) {
     throw new QueueError(
-      'queue.unsupported_version',
       `The job is of version ${data.v}, which this worker does not read: it reads up to ${LATEST_VERSION}.`,
+      { code: 'queue.unsupported_version' },
     );
   }
   throw invalid(`its version is ${JSON.stringify(data.v)}.`);
 };
 
-/**
- * Checks the data of a job as read from its queue.
- *
- * @param data The data of the job.
- * @param options `signingKeys`: a job must then be signed by one of them.
- * @returns The same data, checked.
- * @throws {QueueError} `queue.signature_invalid` if it is not signed by a
- * key of `signingKeys`, checked first; `queue.invalid_job` if it is not the
- * data of a job, `queue.unsupported_version` if a later version wrote it (its
- * version, or a field this one does not know), and `queue.hash_mismatch` if it
- * is not what was enqueued.
- * @throws {TypeError} If a signing key is invalid.
- */
+// Checks the data of a job as read from its queue.
 const parseJob = (data, options = {}) => {
   const keyring = keyringOf(options.signingKeys);
   if (!isObject(data)) throw invalid('its data is no object.');
@@ -85,10 +73,9 @@ const parseJob = (data, options = {}) => {
     throw invalid('its data inherits fields of another object.');
   }
   if (typeof data.enc === 'string') {
-    throw new QueueError(
-      'queue.codec_missing',
-      'The job is sealed: open it with its codec before it is read.',
-    );
+    throw new QueueError('The job is sealed: open it with its codec before it is read.', {
+      code: 'queue.codec_missing',
+    });
   }
   // Under signing keys the signature comes first: it reads no field by its
   // schema, so a job of a later version verifies here, while one a writer to
@@ -101,8 +88,8 @@ const parseJob = (data, options = {}) => {
   for (const key of Object.keys(data)) {
     if (!strategy.keys.has(key)) {
       throw new QueueError(
-        'queue.unsupported_version',
         `The job holds the field ${JSON.stringify(key)}, which this worker does not read.`,
+        { code: 'queue.unsupported_version' },
       );
     }
   }
@@ -114,10 +101,9 @@ const parseJob = (data, options = {}) => {
   checkRequired(data, REQUIRED);
   if (!isObject(data.metadata)) throw invalid('metadata is no object.');
   if (hashJson(data, UNHASHED) !== data.hash) {
-    throw new QueueError(
-      'queue.hash_mismatch',
-      'The job is not what was enqueued: its hash differs.',
-    );
+    throw new QueueError('The job is not what was enqueued: its hash differs.', {
+      code: 'queue.hash_mismatch',
+    });
   }
   return data;
 };

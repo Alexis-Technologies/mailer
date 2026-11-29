@@ -31,12 +31,8 @@ const HTTP_STATUSES = new Map([
 ]);
 const RETRYABLE = new Set(['rate-limit', 'server-error', 'service-unavailable']);
 
-/**
- * The category of a refusal of the API: by the status of its error, then
- * its HTTP status.
- *
- * @internal
- */
+// The category of a refusal of the API: by the status of its error, then
+// its HTTP status.
 const classifyRbm = (status, json) => {
   const named = typeof json?.error?.status === 'string' ? json.error.status : undefined;
   const category =
@@ -50,14 +46,11 @@ const classifyRbm = (status, json) => {
   };
 };
 
-/**
- * The client of the messages of an agent, with the token of its account.
- *
- * @internal
- */
+// The client of the messages of an agent, with the token of its account.
 const createRbmClient = (config) => {
   const auth = createGoogleAuth({
     serviceAccount: config.serviceAccount,
+    logger: config.logger,
     scopes: SCOPES,
     fetch: (url, init) => (config.fetch ?? globalThis.fetch)(url, init),
     tokenUrl: config.tokenUrl,
