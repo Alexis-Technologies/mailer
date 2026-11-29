@@ -1158,3 +1158,9 @@ that fails without it; C for the channels):
   left to the runtime: Node refuses it before the request goes, so it is never sent, and Bun
   1.4.3 sends it, so the server resets the stream after the request reached it, a push of
   unknown delivery. `internal/http2.js` refuses it itself, on every runtime.
+- C93. queue: the polling driver stopped a run whose store does not answer when the next keep
+  of its lease would come at or past the lease's end, so at the second failed keep, two thirds
+  in, it stopped only if that timer fired on time or late: one that fired a moment early (39 of
+  60 ms, on the time the event loop cached) let the run go on to a third keep at the end of the
+  lease, when another worker may take the job and send it too. The run stops when the next keep
+  would come within half of its interval of the end of the lease.

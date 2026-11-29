@@ -543,6 +543,66 @@ describe('Queue', () => {
     assert.ok(records.includes('queue.lease.lost'));
   });
 
+  it('should stop a run at its second failed keep, though its timer fired a moment early', async () => {
+    // Before: the run stopped when the next keep would come at or past the
+    // end of the lease, so a second keep whose timer fired 1 ms early (39 of
+    // 60 ms, as the time the event loop cached allows) let the run go on to
+    // a third, at the end of the lease, when another worker may take the job.
+    let reserved = false;
+    let keeps = 0;
+    const source = {
+      id: 'early',
+      enqueue: async () => ({ id: 'x', duplicate: false }),
+      reserve: async () => {
+        if (reserved) return {};
+        reserved = true;
+        const job = { id: 'j', name: 'mail', data: {}, attempt: 1, maxAttempts: 1 };
+        return { lease: { job, token: 't' } };
+      },
+      extend: async () => {
+        keeps++;
+        throw new Error('connection reset');
+      },
+      ack: async () => {},
+      retry: async () => {},
+      fail: async () => {},
+      release: async () => {},
+    };
+    // The lease is taken at 0, the keeps fail at 19, 39 and 59 ms.
+    const times = [0, 19, 39, 59];
+    let reads = 0;
+    const driver = createPollingDriver(source, {
+      leaseMilliseconds: 60,
+      pollIntervalMilliseconds: 5,
+      now: () => times[Math.min(reads++, times.length - 1)],
+      logger: false,
+    });
+    let onStopped;
+    const stoppedOnce = new Promise((resolve) => {
+      onStopped = resolve;
+    });
+    const consumer = driver.consume(
+      (job, signal) =>
+        new Promise((resolve) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              onStopped({ reason: signal.reason, keeps });
+              resolve({ type: 'ack' });
+            },
+            { once: true },
+          );
+        }),
+    );
+    const stopped = await Promise.race([
+      stoppedOnce,
+      new Promise((resolve) => setTimeout(resolve, 1000)),
+    ]);
+    await consumer.close({ timeoutMilliseconds: 50 });
+    assert.ok(stopped?.reason instanceof QueueLeaseLostError);
+    assert.strictEqual(stopped.keeps, 2);
+  });
+
   it('should leave out of the records of a failing source the addresses its errors name', async () => {
     // A store's error can quote what it was given, such as a duplicate key
     // holding an address.

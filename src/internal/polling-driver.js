@@ -163,10 +163,12 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
         () => ({ jobId: lease.job.id, error: describeThrown(error) }),
         'queue.lease.extend_failed',
       );
-      // The store does not answer: past the next keep the lease will have run
-      // out, and another worker may take the job. The run stops now, before
-      // it sends what the other would send too.
-      if (config.now() - keptAt + every >= config.leaseMilliseconds) {
+      // The store does not answer: the next keep would come too near the end
+      // of the lease to count on, and past it another worker may take the
+      // job. The run stops now, before it sends what the other would send
+      // too. Half of `every` is the margin: a timer may fire a moment early,
+      // on the time the event loop cached, and an extend takes time to answer.
+      if (config.now() - keptAt + every + every / 2 >= config.leaseMilliseconds) {
         lost.abort(leaseLost(lease.job.id));
       }
     }

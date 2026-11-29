@@ -459,7 +459,9 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 - **The polling driver of the outbox and the memory queue** waits its own interval after a
   `sleep` that fails, keeps a lease with one extend in flight, tells a lane that throws, and
   closes the change stream when the consumer's signal aborts; the outbox reopens a change
-  stream whose `watch()` throws.
+  stream whose `watch()` throws. A run whose store does not answer stops at the second failed
+  keep of its lease even when its timer fires a moment early, rather than at a third, at the end
+  of the lease, when another worker may take the job.
 - **An id given to the outbox or its audit sink is a value, never an operator** of MongoDB.
 - **Every wait has a deadline:** a slot of a full SMTP pool (`connectionTimeout`), a place among
   the processes of `./sendmail` (`timeout`), and the stores of `./ratelimit` and
