@@ -901,10 +901,13 @@ the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` a
   they use `node:test` and `node:assert/strict` alone, never `t.mock`.
 - **Bun and Deno** (`pnpm test:bun`, `pnpm test:deno`) run each file in a fresh global
   (`--parallel`), as `node --test` runs each in a process of its own; in one global, the mocks of
-  one file reach the next. Deno keeps mocked timers enabled and mocked methods in place after a
-  test (`t.after` resets and restores them, `t.mock.restoreAll()`), a TLS server reads no SNI as `null` on Deno and `undefined` on Bun (`false` on Node), the
-  JMAP tests of a lost answer are skipped on Deno, whose `fetch` sends it again, and the import
-  by name of `export-parity` spawns the node CLI, which Deno is not.
+  one file reach the next. Deno 2.9.6 gives every test one mock (`t.mock` is the `mock` of
+  `node:test`) and runs no `t.after()` of a test inside a `describe`, only `afterEach`, so a
+  method or the timers one test mocked stay mocked for the next: a file whose tests mock either
+  calls `restoreMocksAfterEach()` of `tests/helpers/restore-mocks.js` at its top. A TLS server
+  reads no SNI as `null` on Deno and `undefined` on Bun (`false` on Node), the JMAP tests of a
+  lost answer are skipped on Deno, whose `fetch` sends it again, and the import by name of
+  `export-parity` spawns the node CLI, which Deno is not.
 
 ## Documentation site
 

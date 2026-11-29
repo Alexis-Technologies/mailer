@@ -13,6 +13,7 @@ const {
   createEjsEngine,
 } = require('../../src/templates/index.js');
 const ejs = require('ejs');
+const { restoreMocksAfterEach } = require('../helpers/restore-mocks.js');
 
 // Replaces functions of node:fs for a test, and tells whether it could: a
 // runtime whose node:fs is not writable leaves the test to the others. Node
@@ -45,6 +46,8 @@ const makeTree = (t) => {
   fs.writeFileSync(path.join(root, '.env'), 'SECRET=1');
   return { base, root };
 };
+
+restoreMocksAfterEach();
 
 describe('Templates', () => {
   it('should have the file loader read a name under its directory, its BOM dropped', async (t) => {

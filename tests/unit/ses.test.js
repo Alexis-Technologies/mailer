@@ -9,6 +9,7 @@ const { SesHttpClient } = require('../../src/ses/http-client.js');
 const PostalMime = require('postal-mime');
 const { createSesConfig } = require('../../src/ses/config.js');
 const { convertMessage } = require('../../src/ses/message-converter.js');
+const { restoreMocksAfterEach } = require('../helpers/restore-mocks.js');
 
 const message = (extra = {}) =>
   createMessage({
@@ -23,6 +24,8 @@ const authentication = { type: 'credentials', accessKeyId: 'AKID', secretAccessK
 const withFetch = async (t, handler) => {
   t.mock.method(globalThis, 'fetch', handler);
 };
+
+restoreMocksAfterEach();
 
 describe('SES', () => {
   it('should sign session credentials and custom headers', async (t) => {

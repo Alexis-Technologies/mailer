@@ -17,6 +17,7 @@ const {
   TEST_DKIM_PUBLIC_KEY,
 } = require('../helpers/mime/dkim-test-keys.js');
 const { verifyDkim } = require('../helpers/mime/verify-dkim.js');
+const { restoreMocksAfterEach } = require('../helpers/restore-mocks.js');
 
 const message = (fields = {}) =>
   createMessage({
@@ -54,6 +55,8 @@ const fakeSpawn = (exit = { code: 0 }) => {
   };
   return { spawn, calls };
 };
+
+restoreMocksAfterEach();
 
 describe('Sendmail', () => {
   it('should pipe the composed message with -i, -f and -- before the recipients', async () => {

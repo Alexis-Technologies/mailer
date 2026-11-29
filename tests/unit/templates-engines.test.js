@@ -31,6 +31,7 @@ const {
   TemplateNotFoundError,
   TemplateRenderError,
 } = require('../../src/templates/index.js');
+const { restoreMocksAfterEach } = require('../helpers/restore-mocks.js');
 
 // A loader that counts its reads.
 const countingLoader = (templates) => {
@@ -59,6 +60,8 @@ const failureOf = (promise) =>
     () => assert.fail('expected a failure'),
     (error) => error,
   );
+
+restoreMocksAfterEach();
 
 describe('Templates', () => {
   it('should escape in EJS, include through the loader and keep raw output raw', async () => {

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { createMessage } = require('../../index.js');
 const { RateLimitTransport } = require('../../src/ratelimit/index.js');
 const { collect, fakeTransport } = require('../helpers/decorators/fake.js');
+const { restoreMocksAfterEach } = require('../helpers/restore-mocks.js');
 
 const message = (subject = 'Hello', to = 'b@example.com') =>
   createMessage({ from: 'a@example.com', to, subject, content: { text: 'x' } });
@@ -26,6 +27,8 @@ const timeline = (t) => {
     },
   };
 };
+
+restoreMocksAfterEach();
 
 describe('RateLimit', () => {
   it('should let a burst go at once, then one message per refill, in order', async (t) => {
