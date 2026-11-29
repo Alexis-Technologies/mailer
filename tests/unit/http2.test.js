@@ -32,6 +32,18 @@ const serve = async (t, handle) => {
   return { origin: `http://127.0.0.1:${server.address().port}`, sessions, streams };
 };
 
+// A stream of a fake session that tells its close once, as one of Node does,
+// whether it was closed or destroyed.
+const closingStream = (stream) => {
+  let isClosed = false;
+  const close = () => {
+    if (isClosed) return;
+    isClosed = true;
+    setImmediate(() => stream.emit('close'));
+  };
+  return Object.assign(stream, { end() {}, close, destroy: close });
+};
+
 const readBody = (stream) =>
   new Promise((resolve) => {
     let body = '';
@@ -224,9 +236,15 @@ describe('HTTP/2', () => {
       unref() {},
       ref() {},
       ping() {},
+      destroy() {
+        handle.destroyed = true;
+        setImmediate(() => handle.emit('close'));
+      },
+      // As a session of Node, one closed with no stream out is destroyed.
       close(callback) {
         handle.closed = true;
-        callback?.();
+        if (callback !== undefined) handle.once('close', callback);
+        handle.destroy();
       },
       request() {
         const stream = new EventEmitter();
@@ -278,34 +296,38 @@ describe('HTTP/2', () => {
       connecting: true,
       unref() {},
       ref() {},
+      // As a session of Node, one destroyed tells it.
       destroy() {
         handle.destroyed = true;
+        setImmediate(() => handle.emit('close'));
       },
+      // As a session of Node, one closed with no stream out is destroyed.
       close(callback) {
         handle.closed = true;
-        callback?.();
+        if (callback !== undefined) handle.once('close', callback);
+        handle.destroy();
       },
       ping(callback) {
         callback(Object.assign(new Error('Ping was cancelled'), { code: 'ERR_HTTP2_PING_CANCEL' }));
       },
-      request() {
-        return Object.assign(new EventEmitter(), { end() {}, close() {}, destroy() {} });
-      },
+      request: () => closingStream(new EventEmitter()),
     });
     const client = createHttp2Fetch({ connect: () => handle, pingIntervalMs: 5 });
     t.after(() => client.close());
-    client
-      .fetch('https://api.example.com/a', {
-        method: 'POST',
-        body: '1',
-        signal: AbortSignal.timeout(100),
-      })
-      .catch(() => {});
+    const caller = new AbortController();
+    const sent = client.fetch('https://api.example.com/a', {
+      method: 'POST',
+      body: '1',
+      signal: caller.signal,
+    });
     await new Promise((resolve) => setTimeout(resolve, 30));
     assert.strictEqual(handle.destroyed, false, 'not destroyed while connecting');
     handle.connecting = false;
     await new Promise((resolve) => setTimeout(resolve, 30));
     assert.strictEqual(handle.destroyed, false, 'a cancelled ping ends nothing');
+    // The request out ends before close(), which lets it finish.
+    caller.abort();
+    await assert.rejects(sent);
   });
 
   it('should make a session that closes anew, and tell a refused connection never sent', async (t) => {
@@ -382,6 +404,56 @@ describe('HTTP/2', () => {
     assert.strictEqual(code, 0);
   });
 
+  it('should settle close() once its session ended, so that the code after it runs', async (t) => {
+    // Before: close() waited for the server to end the socket of a session the
+    // process does not hold, so the event loop drained first: the promise never
+    // settled, and a script ended without running the code after it.
+    const { spawn } = require('node:child_process');
+    const path = require('node:path');
+    const server = await serve(t, (stream) => {
+      stream.respond({ ':status': 200 });
+      stream.end('ok');
+    });
+    const script = `
+    const { createHttp2Fetch } = require(${JSON.stringify(path.join(__dirname, '../../src/internal/http2.js'))});
+    const client = createHttp2Fetch();
+    client.fetch(${JSON.stringify(`${server.origin}/`)})
+      .then((response) => response.text())
+      .then(() => client.close())
+      .then(() => process.stdout.write('closed'));
+  `;
+    const child = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let output = '';
+    child.stdout.on('data', (chunk) => (output += chunk));
+    const timer = setTimeout(() => child.kill(), 5000);
+    const [code] = await once(child, 'exit');
+    clearTimeout(timer);
+    assert.strictEqual(output, 'closed');
+    assert.strictEqual(code, 0);
+  });
+
+  it('should destroy the socket of a session the server does not end after close()', async (t) => {
+    // The deadline of the wait for the server, now that close() holds the
+    // process: a server that never ends the socket would hold it for good.
+    const server = await serve(t, (stream) => {
+      stream.respond({ ':status': 200 });
+      stream.end('ok');
+    });
+    const client = createHttp2Fetch({ pingTimeoutMs: 50 });
+    assert.strictEqual(await readText(await client.fetch(`${server.origin}/`)), 'ok');
+    // The server takes the GOAWAY of the client and closes nothing.
+    server.sessions[0].close = () => {};
+    let timer;
+    const outcome = await Promise.race([
+      client.close().then(() => 'closed'),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve('held'), 2000);
+      }),
+    ]);
+    clearTimeout(timer);
+    assert.strictEqual(outcome, 'closed');
+  });
+
   it('should fail a stream closed with no answer, and tell a request it cannot make not sent', async (t) => {
     const server = await serve(t, (stream) => stream.close(http2.constants.NGHTTP2_NO_ERROR));
     const client = createHttp2Fetch();
@@ -406,30 +478,46 @@ describe('HTTP/2', () => {
     const streamId = Object.hasOwn(options, 'streamId') ? options.streamId : 1;
     const { pingResult } = options;
     const handle = new EventEmitter();
+    const streams = [];
+    // Held, it keeps the process as the socket of a session does.
+    let holder;
     Object.assign(handle, {
       closed: false,
       destroyed: false,
       connecting: false,
       pings: 0,
       destroyedWith: undefined,
-      unref() {},
-      ref() {},
+      unref() {
+        clearInterval(holder);
+        holder = undefined;
+      },
+      ref() {
+        holder ??= setInterval(() => {}, 1000);
+      },
+      // As a session of Node, one destroyed closes its streams, then itself.
       destroy(error) {
         handle.destroyed = true;
         handle.destroyedWith = error;
+        handle.unref();
+        for (const stream of streams) stream.close();
         setImmediate(() => handle.emit('close'));
       },
+      // As a session of Node, one closed with no stream out is destroyed.
       close(callback) {
         handle.closed = true;
-        callback?.();
+        if (callback !== undefined) handle.once('close', callback);
+        handle.destroy();
       },
       ping() {
         handle.pings++;
         return pingResult;
       },
       request() {
-        const stream = new EventEmitter();
-        Object.assign(stream, { id: streamId, rstCode: 0, end() {}, close() {}, destroy() {} });
+        const stream = Object.assign(closingStream(new EventEmitter()), {
+          id: streamId,
+          rstCode: 0,
+        });
+        streams.push(stream);
         return stream;
       },
     });

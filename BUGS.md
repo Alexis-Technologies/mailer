@@ -1147,3 +1147,10 @@ that fails without it; C for the channels):
   lookup refuses every address that is not public, so the address checked is the one connected
   to; an IP literal, which no lookup sees, is checked before. The check of `fromUrl` that may
   look a name up also ends with its timeout and its caller's signal.
+- C91. apns: `close()` of the fetch over HTTP/2 (`internal/http2.js`) waited for the server to
+  end the socket of a session the process does not hold, as an idle session is not, so the
+  event loop drained first: the promise of `close()` and of `[Symbol.asyncDispose]()` never
+  settled, the code after it never ran, and on Node 22 the test runner cancelled every test
+  of HTTP/2. A session that closes is held until the server has ended it, its socket (which
+  Node's `'connect'` gives) destroyed `pingTimeoutMs` after the last request if the server has
+  not.

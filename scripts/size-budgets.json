@@ -68,7 +68,7 @@
   "./vonage": 10,
   "./infobip": 10,
   "./sinch": 10,
-  "./apns": 12.5,
+  "./apns": 13,
   "./rbm": 11.5,
   "./viber": 9.5,
   "./teams": 11,

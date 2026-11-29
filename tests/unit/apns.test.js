@@ -490,6 +490,10 @@ describe('APNs', () => {
     assert.strictEqual(JSON.parse(seen[1].body).aps.alert.body, 'second');
     assert.strictEqual(sessions.length, 1, 'one session of the origin');
     await apns[Symbol.asyncDispose]();
-    assert.strictEqual(sessions[0].closed || sessions[0].destroyed, true);
+    // The session of the server closes with the client's: before dispose
+    // settles on Node, which waits for it, a moment after on Bun.
+    if (!sessions[0].closed && !sessions[0].destroyed) {
+      await once(sessions[0], 'close', { signal: AbortSignal.timeout(2000) });
+    }
   });
 });

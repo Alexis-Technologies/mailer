@@ -198,7 +198,7 @@ const createHttp2Fetch = (options = {}) => {
       for (const pool of sessions.values()) {
         for (const session of pool) {
           if (session.handle.closed || session.handle.destroyed) continue;
-          closing.push(new Promise((resolve) => session.handle.close(resolve)));
+          closing.push(session.close());
         }
       }
       sessions.clear();
@@ -213,8 +213,13 @@ class Session {
   // The last stream the server said it handles, after a GOAWAY.
   #lastStreamId = Infinity;
   #retired = false;
+  #isClosing = false;
+  #endTimer;
   #forget;
   #handle;
+  // The socket of the session, which Node's 'connect' gives and the session
+  // does not once it closed.
+  #socket;
   #pinger;
   #pingTimer;
   #pingTimeoutMs;
@@ -229,9 +234,13 @@ class Session {
     this.#handle = (options.connect ?? http2.connect)(origin, options.tls ?? {});
     // Not held until a request is out on it.
     this.#handle.unref();
+    this.#handle.once('connect', (session, socket) => {
+      this.#socket = socket;
+    });
     const end = () => {
       clearInterval(this.#pinger);
       clearTimeout(this.#pingTimer);
+      clearTimeout(this.#endTimer);
       forget(this);
     };
     this.#handle.on('goaway', (errorCode, lastStreamId) => {
@@ -327,12 +336,36 @@ class Session {
     if (!this.#handle.closed && !this.#handle.destroyed) this.#handle.close();
   }
 
+  // Closes the session, the requests out on it let finish, held by the
+  // process until the server has ended its socket. Held by nothing, the
+  // session let the event loop drain while the server ended it, so that
+  // `close()` never settled and the code after it never ran. A server that
+  // has not ended it `pingTimeoutMs` after the last request has the socket
+  // destroyed, as Node ends a session closed only with its peer.
+  close() {
+    this.#isClosing = true;
+    // Before close(), which unbinds the socket of a session with no stream.
+    this.#handle.ref();
+    const closed = new Promise((resolve) => this.#handle.once('close', resolve));
+    this.#handle.close();
+    if (this.#active === 0) this.#endSocket();
+    return closed;
+  }
+
+  #endSocket() {
+    const timer = setTimeout(() => this.#socket?.destroy(), this.#pingTimeoutMs);
+    timer.unref();
+    this.#endTimer = timer;
+  }
+
   hold() {
     if (this.#active++ === 0) this.#handle.ref();
   }
 
   release() {
-    if (--this.#active === 0 && !this.#handle.destroyed) this.#handle.unref();
+    if (--this.#active > 0) return;
+    if (this.#isClosing) return void this.#endSocket();
+    if (!this.#handle.destroyed) this.#handle.unref();
   }
 }
 
