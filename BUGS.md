@@ -1164,3 +1164,6 @@ that fails without it; C for the channels):
   60 ms, on the time the event loop cached) let the run go on to a third keep at the end of the
   lease, when another worker may take the job and send it too. The run stops when the next keep
   would come within half of its interval of the end of the lease.
+- C94. telegram: a bot written to as a recipient was `blocked` rather than `invalid-recipient`:
+  the Bot API says "the bot can't send messages to the bot", where the description looked for
+  was "bot can't send messages to bots". Found by the first live run of `./telegram`.

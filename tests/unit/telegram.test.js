@@ -98,6 +98,12 @@ describe('Telegram', () => {
         'invalid-recipient',
         'telegram.bot_recipient',
       ],
+      [
+        403,
+        "Forbidden: the bot can't send messages to the bot",
+        'invalid-recipient',
+        'telegram.bot_recipient',
+      ],
       [403, 'Forbidden: something new', 'blocked', 'telegram.forbidden'],
       [400, 'Bad Request: chat not found', 'invalid-recipient', 'telegram.chat_not_found'],
       [400, 'Bad Request: PEER_ID_INVALID', 'invalid-recipient', 'telegram.chat_not_found'],

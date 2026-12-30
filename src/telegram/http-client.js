@@ -20,7 +20,7 @@ const { createApiClient } = require('../internal/api-client.js');
 // the receipt and a category.
 const FORBIDDEN = [
   [/bot can't initiate conversation/i, 'not_started', 'not-on-channel'],
-  [/bot can't send messages to bots/i, 'bot_recipient', 'invalid-recipient'],
+  [/bot can't send messages to (?:the )?bot/i, 'bot_recipient', 'invalid-recipient'],
   [/user is deactivated/i, 'deactivated', 'invalid-recipient'],
   [/bot was kicked|bot is not a member|bot was blocked/i, 'blocked', 'blocked'],
 ];
