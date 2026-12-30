@@ -533,8 +533,11 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   wording after `should`. The count of tests is the same.
 - **CI on the exact floor of `engines`:** a `floor` job runs `tests/runtime` (the package by
   its name, with no mock) on Node 22.0.0, and the aggregate `ci-success` needs it. The unit
-  suite runs from 22.12.0, the lowest Node its tools take, then on the newest 22.x and 24;
-  `engines` stays `>=22.0.0`.
+  suite runs from 22.12.0, the lowest Node its tools take, then on the newest 22.x, 24 and
+  26; `engines` stays `>=22.0.0`.
+- **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
+  24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
+  issues) reaches the caller there.
 - **The review of the code against alexiskills 1.2.0,** with no change of behavior beyond the
   fixes above: the JSDoc of `src/` goes (1233 blocks, the public API documented in the
   `.d.ts`), the top of every module reads requires, constants, functions, classes and exports

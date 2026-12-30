@@ -598,8 +598,8 @@ definitions of BullMQ 6 have no group options.
 ## Platform
 
 Node.js ≥ 22 is the target: `engines` is `>=22.0.0`. CI runs the unit and runtime suites on
-22.12.0 (Linux), on the newest 22.x and on 24 (Linux and Windows), and `tests/runtime` alone on the
-exact floor, 22.0.0 (the `floor` job, Linux).
+22.12.0 (Linux), on the newest 22.x, on 24 and on 26 (Linux and Windows), and `tests/runtime` alone
+on the exact floor, 22.0.0 (the `floor` job, Linux).
 
 **The unit suite starts at 22.12.0, not at the floor of `engines`, on purpose** (an exception to
 the CI of `node-tooling-testing`, which runs every suite on the exact floor). On 22.0.0, 374 of its

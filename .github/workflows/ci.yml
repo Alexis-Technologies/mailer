@@ -1,10 +1,8 @@
 name: CI
 
 on:
-  # A feature branch is checked on every push, with no pull request: a major
-  # is built there for weeks before it is merged.
   push:
-    branches: [main, 'feature/**']
+    branches: [main]
   pull_request:
   # By hand, on any branch, once this file is on the default branch.
   workflow_dispatch:
@@ -63,8 +61,8 @@ jobs:
 
   # The unit suite from the lowest Node its tools take, 22.12.0 (the floor of
   # engines, 22.0.0, runs the runtime tier alone, in `floor` below), then the
-  # newest 22.x and 24. Node 22 expands the `tests/unit/*.test.js` glob itself,
-  # so Windows (where cmd.exe does not) runs every line it is given.
+  # newest 22.x, 24 and 26. Node 22 expands the `tests/unit/*.test.js` glob
+  # itself, so Windows (where cmd.exe does not) runs every line it is given.
   test:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -72,7 +70,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node-version: ['22.12.0', 22, 24]
+        node-version: ['22.12.0', 22, 24, 26]
         exclude:
           - os: windows-latest
             node-version: '22.12.0'

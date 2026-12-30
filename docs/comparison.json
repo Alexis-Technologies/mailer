@@ -278,7 +278,7 @@
       "cells": {
         "nodeMin": {
           "mark": "✅",
-          "text": "≥22, CI on 22 and 24"
+          "text": "≥22, CI on 22, 24 and 26"
         },
         "deno": {
           "mark": "✅",

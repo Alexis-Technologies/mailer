@@ -50,8 +50,8 @@ dependencies.
   `./retry` and `./pool` never send it again. `./idempotency` reserves a key before the send,
   `./breaker` lets one probe through a failing provider, and `./ratelimit` keeps to its quota.
 - **Correct before broad.** The tests read the composed messages back with an independent parser
-  and check DKIM with an independent verifier, and the suites run on Node 22 and 24, Bun and Deno;
-  golden `.eml` messages and fuzzing of headers, `multipart/related`, dot-stuffing and
+  and check DKIM with an independent verifier, and the suites run on Node 22, 24 and 26, Bun and
+  Deno; golden `.eml` messages and fuzzing of headers, `multipart/related`, dot-stuffing and
   internationalized addresses are planned.
 - **Zero dependencies.** Built on `node:*` modules and `fetch`. What a part needs from your
   application is passed in: the OpenTelemetry providers, a pino-like logger, BullMQ's classes,

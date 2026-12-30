@@ -39,9 +39,9 @@ review of 2.0. Commits, tests and docs name an entry by its number or letter (bu
     with encoded words.
 14. (mostly fixed, see 81) jmap: on Node 24, `fetch` answers a 401 to a streamed request body
     with `TypeError: fetch failed` ("expected non-null body source") instead of the response,
-    so an authentication rejection becomes a retryable network error; Node 22 returns the 401.
-    Still open for a raw message of unknown size, which has to stream; its test is `todo` on
-    Node 24.
+    so an authentication rejection becomes a retryable network error; Node 22 and
+    Node 26 return the 401. Still open for a raw message of unknown size, which has to stream; its
+    test is `todo` on Node 24.
 
 **Upstream bugs found and fixed after the port** (each in its own `fix:` commit, with a test that
 fails without it; ported tests that pinned the old behavior say "Changed after the port"):
