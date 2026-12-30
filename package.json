@@ -353,6 +353,7 @@
     "test:deno": "deno test -A --no-check --parallel tests/unit/ tests/runtime/",
     "test:mailpit": "node --test --test-concurrency=1 tests/mailpit/*.test.js",
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
+    "test:live": "node scripts/live-run.js",
     "test:bullmq": "node --test --test-concurrency=1 tests/bullmq/*.test.js",
     "test:mongodb": "node --test --test-concurrency=1 tests/mongodb/*.test.js",
     "test:stores": "node scripts/test-stores.js",

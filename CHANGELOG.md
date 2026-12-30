@@ -539,6 +539,9 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   its name, with no mock) on Node 22.0.0, and the aggregate `ci-success` needs it. The unit
   suite runs from 22.12.0, the lowest Node its tools take, then on the newest 22.x, 24 and
   26; `engines` stays `>=22.0.0`.
+- **A live run of every channel before a release:** `pnpm test:live <route>` runs a channel of a
+  provider on a real account and records it, and `pnpm run release` stops while a route of a
+  provider has no run that passed, not a provider alone.
 - **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
   24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
   issues) reaches the caller there.

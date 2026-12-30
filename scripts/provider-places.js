@@ -21,7 +21,7 @@ const FILES = [
   'docs/api/exports.md',
   'docs/comparison-channels.json',
   'tests/helpers/delivery/channels.js',
-  'tests/e2e/channels.e2e.test.js',
+  'tests/helpers/e2e/routes.js',
   'tests/e2e/live-runs.json',
 ];
 
@@ -57,6 +57,7 @@ const placesOf = (subpath, root) => {
     `docs/channels/${subpath}.md`,
     `tests/unit/${subpath}.test.js`,
     `tests/types/${subpath}.test-d.ts`,
+    `tests/helpers/e2e/${subpath}.js`,
   ];
   return { places, files: own.filter((file) => fs.existsSync(path.join(root, file))) };
 };

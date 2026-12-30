@@ -1,12 +1,12 @@
 /**
- * Checks that every provider of a channel the exports map ships has run live,
- * run by `pnpm run release` before `pnpm publish`: from 2.0 a provider is released only after its
- * suite of tests/e2e passed on a real account, and one without that run leaves
- * the exports map, the docs and the CHANGELOG of the release. The runs are in
- * tests/e2e/live-runs.json, `{ "<subpath>": { result: 'pass', date, version,
- * commit } }`, written by hand after a green `pnpm test:e2e`;
- * `node scripts/provider-places.js <subpath>` lists what to remove of one that
- * did not run.
+ * Checks that every channel of every provider the exports map ships has run
+ * live, run by `pnpm run release` before `pnpm publish`: from 2.0 a provider is
+ * released only after each of its routes (tests/helpers/e2e/routes.js: a
+ * channel, and a way of signing in where there are two) passed on a real
+ * account. The runs are in tests/e2e/live-runs.json, `{ "<route>": { result:
+ * 'pass', date, version, commit, tests } }`, written by `pnpm test:live
+ * <route>`; `node scripts/provider-places.js <subpath>` lists what to remove
+ * of a provider that did not run.
  *
  * Usage: node scripts/check-live-runs.js [--file <live-runs.json>]
  */
@@ -18,6 +18,22 @@ const ROOT = path.join(__dirname, '..');
 const LIVE_RUNS = path.join(ROOT, 'tests', 'e2e', 'live-runs.json');
 // The module every transport of a channel fails through.
 const CHANNEL_FAILURE = "require('../internal/channel/failure.js')";
+const ROOT_TYPES = /import type \{([^}]*)\} from '\.\.\/\.\.\/index\.js';/;
+// The message of the root types a transport of each channel takes.
+const CHANNEL_OF_MESSAGE = new Map([
+  ['SmsMessage', 'sms'],
+  ['RcsMessage', 'rcs'],
+  ['WhatsAppMessage', 'whatsapp'],
+  ['MessengerMessage', 'messenger'],
+  ['InstagramMessage', 'instagram'],
+  ['TelegramMessage', 'telegram'],
+  ['ViberMessage', 'viber'],
+  ['SlackMessage', 'slack'],
+  ['DiscordMessage', 'discord'],
+  ['TeamsMessage', 'teams'],
+  ['GoogleChatMessage', 'google-chat'],
+  ['PushMessage', 'push'],
+]);
 
 /**
  * The subpaths of the exports map that are providers of a channel.
@@ -44,37 +60,76 @@ const channelProvidersOf = (manifest, root) => {
 };
 
 /**
- * The providers without a live run that passed.
+ * The channels a provider sends: those of the messages its d.ts takes.
  *
- * @param providers The subpaths of the providers.
- * @param runs The runs, by subpath.
- * @returns The subpaths that did not pass.
+ * @param subpath The subpath, without `./`.
+ * @param root The root of the package.
+ * @returns The names of the channels.
  */
-const missingRuns = (providers, runs) => {
-  const missing = [];
-  for (const provider of providers) {
-    if (runs[provider]?.result !== 'pass') missing.push(provider);
+const channelsOf = (subpath, root) => {
+  const types = fs.readFileSync(path.join(root, 'src', subpath, 'index.d.ts'), 'utf8');
+  const channels = [];
+  for (const name of (ROOT_TYPES.exec(types)?.[1] ?? '').split(',')) {
+    const channel = CHANNEL_OF_MESSAGE.get(name.trim());
+    if (channel !== undefined) channels.push(channel);
   }
-  return missing;
+  return channels;
 };
 
+/**
+ * What did not run live: the routes without a run that passed, and the
+ * channels no route runs.
+ *
+ * @param providers `{ subpath, channels }` of each provider.
+ * @param routes `{ id, subpath, channel }` of each route.
+ * @param runs The runs, by the id of their route.
+ * @returns `{ subpath, missing }` of each provider that is not ready, `missing`
+ * the routes, or the channels without one.
+ */
+const missingRuns = (providers, routes, runs) => {
+  const problems = [];
+  for (const { subpath, channels } of providers) {
+    const missing = [];
+    const own = routes.filter((route) => route.subpath === subpath);
+    for (const { id } of own) {
+      if (runs[id]?.result !== 'pass') missing.push(id);
+    }
+    for (const channel of channels) {
+      if (!own.some((route) => route.channel === channel)) missing.push(`${channel} (no route)`);
+    }
+    // A provider whose channels cannot be read is not one that ran.
+    if (own.length === 0 && channels.length === 0) missing.push('its channels are not known');
+    if (missing.length > 0) problems.push({ subpath, missing });
+  }
+  return problems;
+};
+
+const readRuns = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
+
+const providersOf = (manifest, root) =>
+  channelProvidersOf(manifest, root).map((subpath) => ({
+    subpath,
+    channels: channelsOf(subpath, root),
+  }));
+
 if (require.main === module) {
+  const { ROUTES } = require('../tests/helpers/e2e/routes.js');
   const index = process.argv.indexOf('--file');
   const file = index === -1 ? LIVE_RUNS : path.resolve(process.argv[index + 1]);
-  const runs = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  const missing = missingRuns(channelProvidersOf(manifest, ROOT), runs);
-  if (missing.length > 0) {
+  const problems = missingRuns(providersOf(manifest, ROOT), ROUTES, readRuns(file));
+  if (problems.length > 0) {
+    const lines = problems.map(({ subpath, missing }) => `  ${subpath}: ${missing.join(', ')}`);
     console.error(
-      `These providers have no live run that passed (${path.relative(ROOT, file)}):\n` +
-        `  ${missing.join(', ')}\n` +
-        'Run their suite of tests/e2e on a real account and record it, or take them out of the ' +
-        'release: node scripts/provider-places.js <subpath> lists where each is.',
+      `These routes have no live run that passed (${path.relative(ROOT, file)}):\n` +
+        `${lines.join('\n')}\n` +
+        'Run each on a real account, pnpm test:live <route>, or take its provider out of the ' +
+        'release: node scripts/provider-places.js <subpath> lists where it is.',
     );
     process.exitCode = 1;
   } else {
-    console.log('Every provider of a channel has a live run that passed.');
+    console.log('Every channel of every provider has a live run that passed.');
   }
 }
 
-module.exports = { channelProvidersOf, missingRuns };
+module.exports = { LIVE_RUNS, channelProvidersOf, channelsOf, missingRuns, providersOf, readRuns };

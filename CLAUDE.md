@@ -66,6 +66,7 @@ pnpm test:bun                      # tests/unit and tests/runtime on Bun (bun te
 pnpm test:deno                     # tests/unit and tests/runtime on Deno (deno test --parallel)
 pnpm test:mailpit                  # opt-in: tests/mailpit against a local Mailpit (compose file there)
 pnpm test:e2e                      # opt-in: tests/e2e against real providers, from env variables
+pnpm test:live [route]             # a route of a channel on a real account, recorded for the release
 pnpm test:bullmq                   # opt-in: tests/bullmq on BullMQ and Valkey (compose file there)
 pnpm test:mongodb                  # opt-in: tests/mongodb on a MongoDB replica set (compose file there)
 pnpm test:stores                   # both above, failing (not skipping) without MONGODB_URL and BULLMQ_REDIS_URL
@@ -319,7 +320,8 @@ scripts/
   size-budgets.json the min+gzip budget of each entry in KB (the root, and each subpath on top)
   check-dts.js      tsc --strict over the d.ts of every entry of the exports map
   check-pack.js     the tarball holds every file of the exports map and nothing outside `files`
-  check-live-runs.js  every provider of a channel of the exports map has a live run recorded
+  check-live-runs.js  every channel of every provider of the exports map has a live run recorded
+  live-run.js       runs a route of a channel live, asking for its variables, and records it
   provider-places.js  where a provider is, to take out of a release that leaves it
   comparison.js     renders each docs/comparison*.json into its page of docs/guide/
 bench/              zero-dependency ops/sec harness; baseline.json is a snapshot for --compare
@@ -855,9 +857,12 @@ the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` a
   is `deliveryUnknown` without a retry, `Retry-After`, secrets and recipients redacted) with a
   channel message, `delivery.test.js` checking each subpath with an `http-client.js` against one
   matrix or the other. Webhooks are tested against recorded bodies with their real signatures.
-  Each provider has a row of `tests/e2e/channels.e2e.test.js`, one table as
-  `providers.e2e.test.js`, skipped until its variables are set; its live run gates its release
-  (see "Release process").
+  Each way a provider sends a channel (WhatsApp of `./meta`, the bot and the webhook of `./slack`)
+  is a route of `tests/helpers/e2e/routes.js`, which `tests/e2e/channels.e2e.test.js` runs, skipped
+  until its variables are set. A route with tests of its own (`cases`) has a file beside it, as
+  `telegram.js`: they read what the provider answered (`captureAnswers`), not the receipt alone.
+  Its live run gates the release (see "Release process"), and `tests/unit/scripts.test.js` fails
+  on a channel a provider's d.ts takes that no route runs.
 - **Opt-in suites**, outside the gates: `tests/mailpit/` (`pnpm test:mailpit`, serial, as the
   inbox is shared; `docker compose -f tests/mailpit/docker-compose.yml up -d` and
   `MAILPIT_SMTP_HOST`/`MAILPIT_API_URL`, plus `MAILPIT_SENDMAIL="docker exec -i mailer-mailpit
@@ -959,17 +964,19 @@ where the two differ:
    `tests/bullmq`; `pnpm test:bun` and `pnpm test:deno` where they are installed; the bench of the
    outbox (`MONGODB_URL=… node bench/outbox.js`) when the outbox changed; and, as before,
    `pnpm test:mailpit` and the `pnpm test:e2e` suites of the providers that changed.
-   **From 2.0 a new provider is released only after a live run** of its `tests/e2e` suite on a
-   real account: one without it leaves the exports map, the docs and the CHANGELOG of the
-   release, and ships in a later minor once it has run (adding a provider is additive). A run
-   that passed is recorded in `tests/e2e/live-runs.json` (`{ "<subpath>": { result: 'pass',
-   date, version, commit } }`), and `node scripts/provider-places.js <subpath>` lists where a
-   provider to take out is. A source in `LICENSE` that no shipped file names leaves it before the
+   **From 2.0 a new provider is released only after a live run of every route it has** (a
+   channel, and a way of signing in where there are two) on a real account: one without it
+   leaves the exports map, the docs and the CHANGELOG of the release, and ships in a later minor
+   once it has run (adding a provider is additive). `pnpm test:live <route>` runs one, its
+   variables kept in `.env.e2e`, which git ignores, and records it in
+   `tests/e2e/live-runs.json` (`{ "<route>": { result: 'pass', date, version, commit, tests }
+   }`) once `src/` has no change left to commit; a run that fails takes its record back.
+   `node scripts/provider-places.js <subpath>` lists where a provider to take out is. A source in `LICENSE` that no shipped file names leaves it before the
    release (`attribution.test.js` fails on one).
 4. Commit (`chore(release): X.Y.Z`), merge into `main` (a squash merge, as #2 and #3), then tag
    `vX.Y.Z` on the commit of `main`, never on the feature branch.
-5. Run `pnpm run release` (`scripts/check-live-runs.js`, which fails while a provider of a
-   channel of the exports map has no live run recorded, then `pnpm publish`, gated by
+5. Run `pnpm run release` (`scripts/check-live-runs.js`, which fails while a route of a
+   provider of the exports map has no live run recorded, then `pnpm publish`, gated by
    `prepublishOnly`, which includes the size gate and the tarball check; `publishConfig.access`
    is public).
 

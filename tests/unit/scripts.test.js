@@ -8,8 +8,12 @@ const pkg = require('../../package.json');
 
 const ROOT = path.join(__dirname, '../..');
 
-const run = (script, args) =>
-  spawnSync(process.execPath, [path.join(ROOT, script), ...args], { cwd: ROOT, encoding: 'utf8' });
+const run = (script, args, env = process.env) =>
+  spawnSync(process.execPath, [path.join(ROOT, script), ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env,
+  });
 
 describe('Scripts', () => {
   it('should measure a subpath on top of the root entry', async () => {
@@ -183,30 +187,93 @@ describe('Scripts', () => {
     assert.match(half.stderr, /needs BULLMQ_REDIS_URL:/);
   });
 
-  it('should hold every provider of a channel to a live run in check-live-runs', () => {
-    // Before: the rule that a provider is released only after a live run was
-    // kept in memory, and nothing told which had run.
-    const { channelProvidersOf, missingRuns } = require('../../scripts/check-live-runs.js');
+  it('should hold every channel of a provider to a live run in check-live-runs', (t) => {
+    // Before: a run of WhatsApp alone released the Messenger and the Instagram
+    // of ./meta, as the runs were kept by provider.
+    const { channelsOf, missingRuns } = require('../../scripts/check-live-runs.js');
+    assert.deepStrictEqual(channelsOf('meta', ROOT).sort(), ['instagram', 'messenger', 'whatsapp']);
+    const providers = [
+      { subpath: 'chat', channels: ['slack'] },
+      { subpath: 'many', channels: ['sms', 'rcs', 'viber'] },
+    ];
+    const routes = [
+      { id: 'chat-bot', subpath: 'chat', channel: 'slack' },
+      { id: 'chat-webhook', subpath: 'chat', channel: 'slack' },
+      { id: 'many-sms', subpath: 'many', channel: 'sms' },
+      { id: 'many-rcs', subpath: 'many', channel: 'rcs' },
+    ];
+    const pass = { result: 'pass' };
+    assert.deepStrictEqual(
+      missingRuns(providers, routes, { 'chat-bot': pass, 'many-sms': pass, 'many-rcs': {} }),
+      [
+        { subpath: 'chat', missing: ['chat-webhook'] },
+        { subpath: 'many', missing: ['many-rcs', 'viber (no route)'] },
+      ],
+    );
+
+    const { ROUTES } = require('../helpers/e2e/routes.js');
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const file = path.join(directory, 'live-runs.json');
+    const all = Object.fromEntries(ROUTES.map((route) => [route.id, pass]));
+    fs.writeFileSync(file, JSON.stringify({ ...all, 'meta-instagram': {} }));
+    const missing = run('scripts/check-live-runs.js', ['--file', file]);
+    assert.strictEqual(missing.status, 1);
+    assert.match(missing.stderr, /^ {2}meta: meta-instagram$/m);
+    fs.writeFileSync(file, JSON.stringify(all));
+    assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
+  });
+
+  it('should have a route of the live runs for every channel of every provider', () => {
+    const { channelProvidersOf, channelsOf } = require('../../scripts/check-live-runs.js');
+    const { ROUTES } = require('../helpers/e2e/routes.js');
     const providers = channelProvidersOf(pkg, ROOT);
     assert.ok(providers.includes('telegram'));
     assert.ok(providers.includes('apns'));
     assert.ok(!providers.includes('ses'));
     assert.ok(!providers.includes('queue'));
-    assert.deepStrictEqual(missingRuns(['a', 'b', 'c'], { a: { result: 'pass' }, b: {} }), [
-      'b',
-      'c',
-    ]);
+    for (const subpath of providers) {
+      const channels = new Set(channelsOf(subpath, ROOT));
+      assert.ok(channels.size > 0, subpath);
+      const routed = new Set();
+      for (const route of ROUTES) if (route.subpath === subpath) routed.add(route.channel);
+      assert.deepStrictEqual([...routed].sort(), [...channels].sort(), subpath);
+    }
+    assert.strictEqual(new Set(ROUTES.map((route) => route.id)).size, ROUTES.length);
+  });
+
+  it('should keep the variables of a live run as they are, and print none', (t) => {
+    const { envLineOf, redact } = require('../../scripts/live-run.js');
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
-    const file = path.join(directory, 'live-runs.json');
-    fs.writeFileSync(file, '{}');
-    const missing = run('scripts/check-live-runs.js', ['--file', file]);
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const file = path.join(directory, '.env');
+    const { parseEnv } = require('node:util');
+    for (const value of [
+      '123:AA-b_c',
+      'a b#c',
+      `{"key":"-----\\n","it's":1}`,
+      'https://a/?b=c&d',
+    ]) {
+      assert.strictEqual(parseEnv(envLineOf('NAME', value)).NAME, value);
+    }
+    assert.throws(() => envLineOf('NAME', `'"\``), /every kind of quote/);
+    assert.strictEqual(
+      redact('POST /bot1:a/x of 1:a', ['T', 'U'], { T: '1:a' }),
+      'POST /bot<T>/x of <T>',
+    );
+
+    // Without a terminal nothing is asked, and nothing is sent.
+    const missing = run('scripts/live-run.js', ['--variables', file, 'telegram'], {
+      ...process.env,
+      TELEGRAM_BOT_TOKEN: '',
+      TELEGRAM_CHAT_ID: '',
+    });
     assert.strictEqual(missing.status, 1);
-    assert.match(missing.stderr, /telegram/);
-    const all = {};
-    for (const provider of providers) all[provider] = { result: 'pass' };
-    fs.writeFileSync(file, JSON.stringify(all));
-    assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
-    fs.rmSync(directory, { recursive: true });
+    assert.match(missing.stderr, /TELEGRAM_BOT_TOKEN: the token @BotFather gives/);
+    const unknown = run('scripts/live-run.js', ['--variables', file, 'fax']);
+    assert.strictEqual(unknown.status, 1);
+    assert.match(unknown.stderr, /No route is fax/);
+    assert.ok(!fs.existsSync(file));
   });
 
   it('should list where a provider is in provider-places, changing nothing', () => {
