@@ -4,6 +4,7 @@
 // every route of it has passed (CLAUDE.md, Release process).
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
+const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 
 const env = process.env;
@@ -13,34 +14,11 @@ const env = process.env;
 // refuses, and the messages of its channel, which drop the fields the route
 // does not send. What a route of a file of its own may add: `invalid`, a
 // message to a recipient that is none; `help`, where a person finds a
-// variable; `found` and `discover`, the variables the run finds itself; and
+// variable, and `intro`, what to do before; `found` and `discover`, the variables the run finds itself; and
 // `cases`, tests of what this provider alone does.
 const ROUTES = [
   ...TELEGRAM_ROUTES,
-  {
-    id: 'slack-bot',
-    name: 'Slack',
-    subpath: 'slack',
-    channel: 'slack',
-    Transport: require('../../../src/slack/index.js').SlackTransport,
-    needs: ['SLACK_BOT_TOKEN', 'SLACK_CHANNEL'],
-    config: () => ({ botToken: env.SLACK_BOT_TOKEN }),
-    refused: () => ({ botToken: 'xoxb-0000000000-0000000000000-invalid' }),
-    message: (fields) =>
-      createChannelMessage({ channel: 'slack', to: env.SLACK_CHANNEL, ...fields }),
-    invalid: ({ text }) => createChannelMessage({ channel: 'slack', to: 'C00000000', text }),
-  },
-  {
-    id: 'slack-webhook',
-    name: 'Slack webhook',
-    subpath: 'slack',
-    channel: 'slack',
-    Transport: require('../../../src/slack/index.js').SlackTransport,
-    needs: ['SLACK_WEBHOOK_URL'],
-    config: () => ({ webhookUrl: env.SLACK_WEBHOOK_URL }),
-    refused: () => ({ webhookUrl: 'https://hooks.slack.com/services/T000/B000/invalid' }),
-    message: (fields) => createChannelMessage({ channel: 'slack', ...fields }),
-  },
+  ...SLACK_ROUTES,
   ...DISCORD_ROUTES,
   {
     id: 'fcm',

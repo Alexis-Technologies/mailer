@@ -92,6 +92,7 @@ const completeVariables = async (route, file) => {
     const lines = wanted.map((name) => `  ${name}: ${route.help?.[name] ?? 'see its route'}`);
     throw new Error(`${path.relative(ROOT, file)} misses:\n${lines.join('\n')}`);
   }
+  if (wanted.length > 0 && route.intro !== undefined) console.log(route.intro);
   for (const name of wanted) {
     const value = await ask(`${name} (${route.help?.[name] ?? 'see its route'}): `);
     if (value === '') throw new Error(`${name} is needed.`);
@@ -188,17 +189,20 @@ const main = async () => {
   }
   const file = path.resolve(values.variables);
   if (fs.existsSync(file)) process.loadEnvFile(file);
+  const routes = [];
   for (const name of positionals) {
-    const routes = ROUTES.filter((route) => route.id === name || route.subpath === name);
-    if (routes.length === 0) throw new Error(`No route is ${name}: pnpm test:live lists them.`);
-    for (const route of routes) {
-      console.log(`${route.name} (${route.id})`);
-      await completeVariables(route, file);
-      const tally = await runRoute(route);
-      record(values.file, route, tally);
-      console.log(`${tally.passed} passed, ${tally.failed} failed, ${tally.skipped} skipped`);
-      if (tally.failed > 0 || tally.passed === 0) process.exitCode = 1;
-    }
+    const named = ROUTES.filter((route) => route.id === name || route.subpath === name);
+    if (named.length === 0) throw new Error(`No route is ${name}: pnpm test:live lists them.`);
+    routes.push(...named);
+  }
+  // A person is asked for everything first, and may leave the rest to run.
+  for (const route of routes) await completeVariables(route, file);
+  for (const route of routes) {
+    console.log(`${route.name} (${route.id})`);
+    const tally = await runRoute(route);
+    record(values.file, route, tally);
+    console.log(`${tally.passed} passed, ${tally.failed} failed, ${tally.skipped} skipped`);
+    if (tally.failed > 0 || tally.passed === 0) process.exitCode = 1;
   }
 };
 

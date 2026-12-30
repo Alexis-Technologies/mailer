@@ -13,6 +13,20 @@
     "commit": "efe1a05",
     "tests": 15
   },
+  "slack-bot": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "69b6db0",
+    "tests": 19
+  },
+  "slack-webhook": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "69b6db0",
+    "tests": 14
+  },
   "telegram": {
     "result": "pass",
     "date": "2026-12-30",
