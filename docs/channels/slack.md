@@ -49,8 +49,14 @@ With buttons or pictures the text becomes a section of Block Kit before them,
 and stays the text of the notification. Refused before any request: a file,
 which a post cannot carry (Slack uploads files apart), a medium that is no
 picture at a URL, a button that calls a phone, buttons beside the `blocks` of
-a payload, a text of more than 40000 characters, or of more than 3000 beside
-buttons or pictures.
+a payload, a text of more than 40000 characters, of more than 16000 through a
+webhook, or of more than 3000 beside buttons or pictures.
+
+Slack posts a text of more than 4000 characters as several messages, and the
+receipt of the Web API names the last of them. A webhook posts 16000 characters
+and drops the rest with an `ok`, which is why the transport refuses more; an
+emoji counts there as its name (`:tada:`), so a text of little else may lose its
+end sooner.
 
 ## Receipts
 

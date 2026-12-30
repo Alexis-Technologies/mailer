@@ -1174,3 +1174,7 @@ that fails without it; C for the channels):
   the `fetch` of Node tells a connection that was never made, and the send is retried as after a
   refused connection. Found by the live run of `./telegram`: all 8 of the resets of 780 sends
   came in the handshake.
+- C96. slack: an incoming webhook posts the first 16000 characters of a text, answers `ok` and
+  drops the rest, where the transport let 40000 go, the limit of `chat.postMessage`, and said
+  `sent`. A text over 16000 characters to a webhook is refused before the request. Found by the
+  live run of `./slack`, which reads back what the channel holds.

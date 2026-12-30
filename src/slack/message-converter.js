@@ -9,7 +9,11 @@ const { InvalidMessageError } = require('../internal/channel/failure.js');
 const { neutralizeMentions } = require('../internal/channel/markup.js');
 const { RefusalError } = require('../internal/refusal.js');
 
+// Slack posts a longer text than 4000 characters as several messages, up to
+// this many characters of the Web API and of a webhook, which answers `ok` to
+// a longer one too and drops the rest (C96).
 const MAX_TEXT = 40000;
+const MAX_WEBHOOK_TEXT = 16000;
 const MAX_SECTION = 3000;
 const MAX_BUTTON_TEXT = 75;
 const MAX_ACTIONS = 25;
@@ -108,6 +112,11 @@ const convertMessage = (message) => {
   const text = message.text === undefined ? undefined : textOf(message.text, message.mentions);
   if (text !== undefined && text.length > MAX_TEXT) {
     throw invalid(`the text is ${text.length} characters, more than ${MAX_TEXT}.`);
+  }
+  if (message.to === undefined && text !== undefined && text.length > MAX_WEBHOOK_TEXT) {
+    throw invalid(
+      `the text is ${text.length} characters, more than the ${MAX_WEBHOOK_TEXT} a webhook keeps.`,
+    );
   }
   const body = {};
   if (message.to !== undefined) body.channel = message.to;

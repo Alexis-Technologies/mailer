@@ -61,8 +61,10 @@ export type SlackConfig = SlackConfigBase &
  * fields of the body over those the transport writes (`blocks`,
  * `unfurl_links`, `username`), but `channel`.  A file, a medium that is no
  * picture at a URL, and a button that calls a phone are refused before any
- * request, as are a text over 40000 characters, and over 3000 beside
- * buttons or pictures.
+ * request, as are a text over 40000 characters, over 16000 through a
+ * webhook, which would drop the rest, and over 3000 beside buttons or
+ * pictures.  Slack posts a text over 4000 characters as several messages, of
+ * which the receipt names the last.
  *
  * An `ok: false` is told by its error: `channel_not_found` and an archived
  * channel are `invalid-recipient`, `not_in_channel` `not-on-channel`, a

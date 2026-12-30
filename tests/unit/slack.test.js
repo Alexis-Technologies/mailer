@@ -203,6 +203,12 @@ describe('Slack', () => {
     const requests = stubFetch(t, () => posted());
     const cases = [
       [message({ text: 'x'.repeat(40001) }), 'validation', /more than 40000/],
+      // Before: a webhook took it with an `ok` and posted 16000 of it (C96).
+      [
+        message({ to: undefined, text: 'x'.repeat(16001) }),
+        'validation',
+        /16001 characters, more than the 16000 a webhook keeps/,
+      ],
       [
         message({
           text: 'x'.repeat(3001),

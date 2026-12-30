@@ -58,7 +58,7 @@
   "./channels": 6.5,
   "./router": 1.5,
   "./telegram": 10.5,
-  "./slack": 10.5,
+  "./slack": 11,
   "./discord": 10.5,
   "./fcm": 11.5,
   "./webpush": 11.5,
