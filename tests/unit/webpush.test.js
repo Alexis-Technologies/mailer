@@ -218,6 +218,27 @@ describe('Web Push', () => {
     assert.strictEqual(requests.length, 2);
   });
 
+  it('should tell a refusal of Apple by its reason, which a 400 alone hides', async (t) => {
+    // Before (C97): keys that are not those of the subscription, and an
+    // endpoint of nobody, were a fault of the message.
+    const cases = [
+      [400, 'VapidPkHashMismatch', 'auth', 'webpush.VapidPkHashMismatch'],
+      [400, 'BadVapidPublicKey', 'auth', 'webpush.BadVapidPublicKey'],
+      [400, 'BadWebPushToken', 'invalid-recipient', 'webpush.BadWebPushToken'],
+      [403, 'BadJwtToken', 'auth', 'webpush.BadJwtToken'],
+      [400, 'BadTtl', 'validation', 'webpush.bad_request'],
+    ];
+    for (const [status, reason, category, code] of cases) {
+      t.mock.restoreAll();
+      stubFetch(t, () => Response.json({ reason }, { status }));
+      const receipt = await transport().send(push());
+      assert.strictEqual(receipt.errors[0].category, category, reason);
+      assert.strictEqual(receipt.errors[0].code, code, reason);
+      assert.strictEqual(receipt.retryable, false, reason);
+      assert.deepStrictEqual(receipt.errorMessages, [`Web Push: ${reason}`]);
+    }
+  });
+
   it('should take an endpoint of this network, or refused, for no recipient, and send nothing', async (t) => {
     const requests = stubFetch(t, () => created());
     const cases = [

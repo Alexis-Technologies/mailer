@@ -2,7 +2,9 @@
 // to the endpoint of a subscription, with the VAPID of the application, and
 // the categories of its answers: a subscription gone (404, 410) is
 // `unregistered`, a body too large (413) `validation`, a VAPID refused (401,
-// 403) `auth` (V14: visulima classified none of them).
+// 403) `auth` (V14: visulima classified none of them); and what Apple says by
+// the `reason` of its answer, where a 400 stands for the keys and for the
+// subscription as well (C97).
 
 const { createApiClient } = require('../internal/api-client.js');
 const { createVapid } = require('./vapid.js');
@@ -16,8 +18,20 @@ const STATUSES = new Map([
   [413, ['validation', 'webpush.too_large']],
 ]);
 
+const REASONS = new Map([
+  ['VapidPkHashMismatch', 'auth'],
+  ['BadVapidPublicKey', 'auth'],
+  ['BadAuthorizationHeader', 'auth'],
+  ['BadJwtToken', 'auth'],
+  ['BadWebPushToken', 'invalid-recipient'],
+]);
+
 // The category of an answer of a push service.
-const classifyWebPush = (status) => {
+const classifyWebPush = (status, json) => {
+  const category = REASONS.get(json?.reason);
+  if (category !== undefined) {
+    return { category, retryable: false, code: `webpush.${json.reason}` };
+  }
   const named = STATUSES.get(status);
   return named === undefined ? undefined : { category: named[0], retryable: false, code: named[1] };
 };
@@ -29,6 +43,10 @@ const createWebPushClient = (config) => {
     id: 'webpush',
     label: 'Web Push',
     authorize: (headers, { url }) => headers.set('Authorization', authorizationOf(url)),
+    messageOf: (json) => {
+      const message = json?.reason ?? json?.message;
+      return typeof message === 'string' ? message : undefined;
+    },
     classify: classifyWebPush,
   });
   return {

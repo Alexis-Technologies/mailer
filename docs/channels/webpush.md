@@ -83,9 +83,13 @@ the `Location` the service gives the message, or `webpush:<id>` of
 | --- | --- |
 | 404, 410 | `unregistered`: drop the subscription |
 | 413, 400 | `validation` |
-| 401, 403 | `auth`: the VAPID keys are not those the browser subscribed with |
+| 401, 403, and of Apple a 400 of `VapidPkHashMismatch` or `BadVapidPublicKey` | `auth`: the VAPID keys are not those the browser subscribed with |
 | 429 | `rate-limit`, retried after its `Retry-After` |
-| an endpoint refused, keys that are not of P-256 | `invalid-recipient` |
+| an endpoint refused, keys that are not of P-256, and of Apple a `BadWebPushToken` | `invalid-recipient`: drop the subscription |
+
+Google and Mozilla answer the push after a browser unsubscribed with a 410.
+Apple may go on taking pushes for it (a 201), so `sent` does not say that a
+subscription of Safari is still there.
 
 A push whose answer was lost (a timeout, a reset) is never sent again: its
 receipt is `deliveryUnknown`. The VAPID keys are checked when the transport is

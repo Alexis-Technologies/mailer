@@ -1178,3 +1178,8 @@ that fails without it; C for the channels):
   drops the rest, where the transport let 40000 go, the limit of `chat.postMessage`, and said
   `sent`. A text over 16000 characters to a webhook is refused before the request. Found by the
   live run of `./slack`, which reads back what the channel holds.
+- C97. webpush: Apple answers a 400 to VAPID keys that are not those of the subscription
+  (`VapidPkHashMismatch`) and to an endpoint of nobody (`BadWebPushToken`), told by the `reason`
+  of its body alone, so the first was a `validation` rather than `auth`, and the second not a
+  subscription to drop. Found by the live run in Safari; Google and Mozilla answer a 403 and a
+  410.

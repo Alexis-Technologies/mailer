@@ -61,7 +61,7 @@
   "./slack": 11,
   "./discord": 10.5,
   "./fcm": 11.5,
-  "./webpush": 11.5,
+  "./webpush": 12,
   "./meta": 11,
   "./twilio": 10,
   "./aws-sms": 11,

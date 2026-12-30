@@ -83,7 +83,8 @@ export interface WebPushConfig extends TransportDependencies {
  * A push of more than 3993 bytes, the most a body of 4096 bytes carries, is
  * refused before any request; so is an endpoint `allowEndpoint` refuses, and
  * a subscription whose keys are not those of P-256, as `invalid-recipient`.
- * A subscription gone (404, 410) is `unregistered`: drop it.  The receipt
+ * A subscription gone (404, 410) is `unregistered`, and one Apple does not
+ * know `invalid-recipient`: drop it.  The receipt
  * says `state: 'sent'`, its id the `Location` of the message, or an id of
  * `generateId` when the service names none.
  *
