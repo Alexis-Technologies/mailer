@@ -1167,3 +1167,10 @@ that fails without it; C for the channels):
 - C94. telegram: a bot written to as a recipient was `blocked` rather than `invalid-recipient`:
   the Bot API says "the bot can't send messages to the bot", where the description looked for
   was "bot can't send messages to bots". Found by the first live run of `./telegram`.
+- C95. every HTTP provider, email's too: a connection reset in its TLS handshake, before any
+  request went, has the `ECONNRESET` of one reset after it, so the send was of unknown delivery
+  and not retried though it never left; so was a connection that timed out in the making
+  (`UND_ERR_CONNECT_TIMEOUT`). `internal/unsent.js` hears `undici:client:connectError`, by which
+  the `fetch` of Node tells a connection that was never made, and the send is retried as after a
+  refused connection. Found by the live run of `./telegram`: all 8 of the resets of 780 sends
+  came in the handshake.

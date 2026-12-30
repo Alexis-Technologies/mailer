@@ -447,6 +447,10 @@ worker of 1.2 holds reads the same.
 What the review of 2.0 found that an email of 1.x meets too (the fixes of the code of the
 channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 
+- **A send whose connection failed in the making is retried,** through every HTTP provider: one
+  reset in its TLS handshake, or timed out before it, was reported as `deliveryUnknown` and not
+  sent again, though no request had left. On Node, whose `fetch` tells it apart; on Bun and Deno
+  such a reset stays of unknown delivery.
 - **A bug a transport threw is told by its type, code and cause, not by its words:**
   `this.config.connect is not a function` was retried as a failure of the network, and
   `reading 'config'` hidden in a receipt.

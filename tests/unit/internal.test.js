@@ -1,10 +1,29 @@
 // The private modules of src/internal/ that the subpaths share.
+const { once } = require('node:events');
+const net = require('node:net');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { isUnsentRequestError } = require('../../src/internal/unsent.js');
 
 const fetchFailed = (code) =>
   new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) });
+
+// The failure of fetch against a server that resets each connection once it
+// has read something of it: the hello of TLS, or a whole request over http.
+const resetOf = async (t, protocol) => {
+  const server = net.createServer((socket) => {
+    socket.on('error', () => {});
+    socket.once('data', () => socket.resetAndDestroy());
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = `${protocol}://127.0.0.1:${server.address().port}/`;
+  return fetch(url, { method: 'POST', body: '{}' }).then(
+    () => assert.fail('the server answers nothing'),
+    (error) => error,
+  );
+};
 
 describe('Internal', () => {
   it('should hold that a request whose connection was never made was not sent', () => {
@@ -26,6 +45,17 @@ describe('Internal', () => {
       assert.strictEqual(isUnsentRequestError(error), false);
     }
   });
+
+  it(
+    'should hold that a reset in the TLS handshake came before the request, one after it may not',
+    { skip: process.versions.bun || process.versions.deno ? 'the fetch of Node tells it' : false },
+    async (t) => {
+      // Before: both were an ECONNRESET, so a send that never left was of
+      // unknown delivery and not retried (C95).
+      assert.strictEqual(isUnsentRequestError(await resetOf(t, 'https')), true);
+      assert.strictEqual(isUnsentRequestError(await resetOf(t, 'http')), false);
+    },
+  );
 
   it('should tell a bug by its type, code and cause, not by the words of its message', () => {
     const { isProgrammerError } = require('../../src/internal/programmer-error.js');
