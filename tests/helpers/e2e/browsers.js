@@ -113,8 +113,15 @@ const openChrome = async (url) => {
   const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true });
   const evaluate = async (expression) => {
     const options = { expression, awaitPromise: true, returnByValue: true, userGesture: true };
-    return (await call('Runtime.evaluate', options, sessionId)).result.value;
+    const { result, exceptionDetails } = await call('Runtime.evaluate', options, sessionId);
+    if (exceptionDetails !== undefined) throw new Error(`Chrome: ${result.description}`);
+    return result.value;
   };
+  // A target is there before its page is.
+  const isLoaded = "location.href !== 'about:blank' && document.readyState === 'complete'";
+  for (let i = 0; i < START_ATTEMPTS && !(await evaluate(isLoaded)); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
   return { evaluate, close };
 };
 
@@ -149,7 +156,9 @@ const openFirefox = async (url) => {
   await call('browsingContext.navigate', { context, url, wait: 'complete' });
   const evaluate = async (expression) => {
     const options = { expression, target: { context }, awaitPromise: true, userActivation: true };
-    return (await call('script.evaluate', options)).result.value;
+    const { result, exceptionDetails } = await call('script.evaluate', options);
+    if (exceptionDetails !== undefined) throw new Error(`Firefox: ${exceptionDetails.text}`);
+    return result.value;
   };
   return { evaluate, close };
 };

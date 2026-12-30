@@ -16,6 +16,8 @@ const TIMEOUT = 60_000;
 const BUTTON = { type: 'url', text: 'mailerat.vercel.app', url: 'https://mailerat.vercel.app/' };
 const PICTURE = { url: PICTURE_URL, contentType: 'image/png' };
 
+const NO_RECIPIENT = new Set(['invalid-recipient', 'unregistered', 'not-on-channel', 'blocked']);
+
 const pause = () => new Promise((resolve) => setTimeout(resolve, 1000));
 
 const skipOf = (needs) => {
@@ -128,10 +130,7 @@ for (const route of routes) {
         const receipt = await new route.Transport(route.config()).send(route.invalid({ text }));
         assert.equal(receipt.successful, false);
         assert.equal(receipt.retryable, false, receipt.errorMessages.join(', '));
-        assert.ok(
-          ['invalid-recipient', 'not-on-channel', 'blocked'].includes(receipt.errors[0].category),
-          receipt.errors[0].category,
-        );
+        assert.ok(NO_RECIPIENT.has(receipt.errors[0].category), receipt.errors[0].category);
       },
     );
 

@@ -35,10 +35,11 @@ const vapidOf = () => {
 const BROWSERS = [
   { id: 'chrome', browser: 'Chrome', host: '.googleapis.com', open: openChrome },
   { id: 'firefox', browser: 'Firefox', host: '.push.services.mozilla.com', open: openFirefox },
-  { id: 'safari', browser: 'Safari', host: '.push.apple.com' },
+  // Apple takes pushes for a subscription dropped until it learns of it.
+  { id: 'safari', browser: 'Safari', host: '.push.apple.com', isSlowToForget: true },
 ];
 
-const routeOf = ({ id, browser, host, open }) => {
+const routeOf = ({ id, browser, host, open, isSlowToForget = false }) => {
   const prefix = `WEBPUSH_${id.toUpperCase()}`;
   const own = `${prefix}_SUBSCRIPTION`;
   const dropped = `${prefix}_GONE`;
@@ -178,7 +179,9 @@ const routeOf = ({ id, browser, host, open }) => {
         assert.equal(push.topic, undefined);
       },
     },
-    {
+  ];
+  if (!isSlowToForget) {
+    cases.push({
       title: 'should tell a subscription the browser dropped as unregistered',
       run: async () => {
         const message = messageOf({ text: `${label} to nobody.` }, env[dropped]);
@@ -188,8 +191,8 @@ const routeOf = ({ id, browser, host, open }) => {
         assert.equal(receipt.errors[0].category, 'unregistered', told);
         assert.equal(receipt.retryable, false, told);
       },
-    },
-  ];
+    });
+  }
 
   return {
     id: `webpush-${id}`,
@@ -205,6 +208,12 @@ const routeOf = ({ id, browser, host, open }) => {
     // not subscribe with.
     refused: () => ({ vapid: vapidOf() }),
     message: (fields) => messageOf(fields),
+    // The endpoint of the browser, its end another: a subscription of nobody.
+    invalid: (fields) => {
+      const subscription = JSON.parse(env[own]);
+      const endpoint = `${subscription.endpoint.slice(0, -12)}${'A'.repeat(12)}`;
+      return messageOf(fields, JSON.stringify({ ...subscription, endpoint }));
+    },
     cases,
   };
 };

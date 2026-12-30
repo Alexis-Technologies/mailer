@@ -38,14 +38,21 @@
     "result": "pass",
     "date": "2026-12-30",
     "version": "1.2.1",
-    "commit": "664fadf",
-    "tests": 10
+    "commit": "9ad862d",
+    "tests": 11
   },
   "webpush-firefox": {
     "result": "pass",
     "date": "2026-12-30",
     "version": "1.2.1",
-    "commit": "664fadf",
+    "commit": "9ad862d",
+    "tests": 11
+  },
+  "webpush-safari": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "9ad862d",
     "tests": 10
   }
 }
