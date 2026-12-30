@@ -796,7 +796,7 @@ does otherwise, and it wins.
 
 ## Skills
 
-The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.2.0, a
+The skills are [alexiskills](https://alexiskills.vercel.app), `@alexify/metaskills` 1.6.0, a
 devDependency: the skills of the Alexis libraries, forked from
 [metarhia/metaskills](https://github.com/metarhia/metaskills). All 37 of them are linked, from
 the seven packs (`core`, `design`, `library`, `runtime`, `backend`, `security`, `realtime`).

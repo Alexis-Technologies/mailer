@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@alexify/metaskills':
-        specifier: ^1.2.0
-        version: 1.2.0
+        specifier: ^1.6.0
+        version: 1.6.0
       '@css-inline/css-inline':
         specifier: ^0.23.1
         version: 0.23.1
@@ -113,8 +113,8 @@ importers:
 
 packages:
 
-  '@alexify/metaskills@1.2.0':
-    resolution: {integrity: sha512-wqQ0M5a7pBSUGHhqdX1FmukR89G6SiQ2N/DCc77su8JW2Y342C2HNRPQX9IePewXDkC+VENzm+RmzUzNMIugUg==}
+  '@alexify/metaskills@1.6.0':
+    resolution: {integrity: sha512-CI6EFE85H8A8GEJZcUL+bekIhoin9m66RvCFnE1AaHFJctn/UKxMao5MjcXJpOmR+oDqodmG+pBw8Uf4R6LPlg==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -3487,7 +3487,7 @@ packages:
 
 snapshots:
 
-  '@alexify/metaskills@1.2.0': {}
+  '@alexify/metaskills@1.6.0': {}
 
   '@algolia/abtesting@1.26.0':
     dependencies:

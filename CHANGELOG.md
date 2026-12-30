@@ -516,6 +516,9 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   with `cause` and the class's own fields in `options` (see "Changed (breaking)"). Its
   `npm-publish` asks to remove a `release` script that publishes; mailer keeps its own, which
   checks the live runs of the providers before `pnpm publish`.
+- **alexiskills 1.6.0,** whose 1.3 to 1.6 follow the new majors of the sibling libraries (wrpc,
+  Kerberos, protoarray, migronaut) and syncom: the skills that hold mailer's own code and release
+  are those of 1.2.0, so nothing else changes here.
 - **The code of the rules of alexiskills 1.1, with no change of behavior:** strict
   comparisons, `null` included (`eqeqeq` without its `null` option, `no-void` off for
   `return void fn()`); no array destructuring in `src/`; every `let` with a value of its kind;
