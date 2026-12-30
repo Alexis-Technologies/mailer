@@ -75,7 +75,7 @@ The receipt says `state: 'sent'`, the snowflake of the message its id.
 | 10003 unknown channel, 10013 unknown user, 50083 archived thread, a 404 | `invalid-recipient` |
 | 50001 missing access, 50013 missing permissions, 50007 a user who takes no message, a 403 | `blocked` |
 | 10015 unknown webhook, a 401 | `auth` |
-| 50035 invalid form body, 50006 an empty message, 40005 too large, a 400 | `validation` |
+| 50035 invalid form body, 50006 an empty message, 40005 too large, a 400 (a webhook gives an invalid form no code: `discord.http_400`) | `validation` |
 | 429 | `rate-limit` |
 
 `verify()` reads the bot (`/users/@me`) and the webhook, which posts nothing.

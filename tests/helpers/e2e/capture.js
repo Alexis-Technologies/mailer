@@ -1,6 +1,6 @@
 // Not ported: what the live runs share: a fetch that keeps the JSON a provider
 // answered with, as a receipt holds its id alone and a test asks what became of
-// the message, and the media the runs upload.
+// the message, the media the runs upload, and the wait for a person.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -28,11 +28,26 @@ const mediumOf = (filename, contentType) => ({
   filename,
 });
 
+const FIND_MILLISECONDS = 300_000;
+const LOOK_MILLISECONDS = 2000;
+
+// Looks until a person has done what the run waits for, and gives what it found.
+const waitFor = async (look, complaint) => {
+  const deadline = Date.now() + FIND_MILLISECONDS;
+  while (Date.now() < deadline) {
+    const found = await look();
+    if (found !== undefined) return found;
+    await new Promise((resolve) => setTimeout(resolve, LOOK_MILLISECONDS));
+  }
+  throw new Error(complaint);
+};
+
 const PICTURE_URL = 'https://mailerat.vercel.app/logo.png';
 
 module.exports = {
   PICTURE_URL,
   captureAnswers,
+  waitFor,
   picture: () => mediumOf('picture.png', 'image/png'),
   animation: () => mediumOf('animation.gif', 'image/gif'),
   audio: () => mediumOf('audio.m4a', 'audio/mp4'),

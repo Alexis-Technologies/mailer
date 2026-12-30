@@ -165,6 +165,18 @@ describe('Discord', () => {
     }
   });
 
+  it('should tell a form a webhook refuses, which gives it no code, as validation', async (t) => {
+    // The answer of the live webhook to an embed whose title is too long.
+    stubFetch(t, () => json({ embeds: ['0'] }, 400));
+    const receipt = await new DiscordTransport({
+      webhookUrl: 'https://discord.com/api/webhooks/123/secret',
+    }).send(createChannelMessage({ channel: 'discord', text: 'Hi' }));
+    assert.strictEqual(receipt.errors[0].category, 'validation');
+    assert.strictEqual(receipt.errors[0].code, 'discord.http_400');
+    assert.strictEqual(receipt.retryable, false);
+    assert.deepStrictEqual(receipt.errorMessages, ['Discord: {"embeds":["0"]}']);
+  });
+
   it('should count a 429 as an attempt and wait its retry_after', async (t) => {
     // Before (DC1): discord.js did not count a 429 among the attempts, so a
     // route that kept answering it was retried without end.

@@ -3,6 +3,7 @@
 // a real account by `pnpm test:live <id>`, and a provider is released once
 // every route of it has passed (CLAUDE.md, Release process).
 const { createChannelMessage } = require('../../../src/channels/index.js');
+const { DISCORD_ROUTES } = require('./discord.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 
 const env = process.env;
@@ -40,30 +41,7 @@ const ROUTES = [
     refused: () => ({ webhookUrl: 'https://hooks.slack.com/services/T000/B000/invalid' }),
     message: (fields) => createChannelMessage({ channel: 'slack', ...fields }),
   },
-  {
-    id: 'discord-bot',
-    name: 'Discord',
-    subpath: 'discord',
-    channel: 'discord',
-    Transport: require('../../../src/discord/index.js').DiscordTransport,
-    needs: ['DISCORD_BOT_TOKEN', 'DISCORD_CHANNEL_ID'],
-    config: () => ({ botToken: env.DISCORD_BOT_TOKEN }),
-    refused: () => ({ botToken: 'MTAwMDAwMDAwMDAwMDAwMDAw.invalid.invalid' }),
-    message: (fields) =>
-      createChannelMessage({ channel: 'discord', to: env.DISCORD_CHANNEL_ID, ...fields }),
-    invalid: ({ text }) => createChannelMessage({ channel: 'discord', to: '1', text }),
-  },
-  {
-    id: 'discord-webhook',
-    name: 'Discord webhook',
-    subpath: 'discord',
-    channel: 'discord',
-    Transport: require('../../../src/discord/index.js').DiscordTransport,
-    needs: ['DISCORD_WEBHOOK_URL'],
-    config: () => ({ webhookUrl: env.DISCORD_WEBHOOK_URL }),
-    refused: () => ({ webhookUrl: 'https://discord.com/api/webhooks/1/invalid' }),
-    message: (fields) => createChannelMessage({ channel: 'discord', ...fields }),
-  },
+  ...DISCORD_ROUTES,
   {
     id: 'fcm',
     name: 'FCM',

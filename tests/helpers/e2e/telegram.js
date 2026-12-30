@@ -3,13 +3,19 @@
 const assert = require('node:assert/strict');
 const { createChannelMessage, escapeTelegramHtml } = require('../../../src/channels/index.js');
 const { TelegramTransport } = require('../../../src/telegram/index.js');
-const { PICTURE_URL, animation, audio, captureAnswers, picture, video } = require('./capture.js');
+const {
+  PICTURE_URL,
+  animation,
+  audio,
+  captureAnswers,
+  picture,
+  video,
+  waitFor,
+} = require('./capture.js');
 
 const env = process.env;
 const LABEL = '[E2E] Telegram:';
-const FIND_MILLISECONDS = 300_000;
 const POLL_SECONDS = 25;
-const PAUSE_MILLISECONDS = 2000;
 
 // Calls the Bot API itself, for what the transport does not: the token is in
 // the URL, so no error of fetch is passed on.
@@ -65,14 +71,10 @@ const discover = async (say) => {
   if (env.TELEGRAM_CHAT_ID) return chatsOf(await callBot('getUpdates', allowed));
   const bot = await callBot('getMe');
   say(`Open https://t.me/${bot.username} and press Start (or write it anything).`);
-  const deadline = Date.now() + FIND_MILLISECONDS;
-  while (Date.now() < deadline) {
+  return waitFor(async () => {
     const chats = await chatsOf(await callBot('getUpdates', { timeout: POLL_SECONDS, ...allowed }));
-    if (chats.TELEGRAM_CHAT_ID !== undefined) return chats;
-    // Updates of a group alone are answered at once, again and again.
-    await new Promise((resolve) => setTimeout(resolve, PAUSE_MILLISECONDS));
-  }
-  throw new Error(`Nobody wrote to @${bot.username}.`);
+    return chats.TELEGRAM_CHAT_ID === undefined ? undefined : chats;
+  }, `Nobody wrote to @${bot.username}.`);
 };
 
 const send = async (fields, config = {}) => {
