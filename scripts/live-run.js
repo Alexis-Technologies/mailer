@@ -199,7 +199,14 @@ const main = async () => {
   for (const route of routes) await completeVariables(route, file);
   for (const route of routes) {
     console.log(`${route.name} (${route.id})`);
-    const tally = await runRoute(route);
+    const session = await route.session?.();
+    Object.assign(process.env, session?.variables);
+    let tally;
+    try {
+      tally = await runRoute(route);
+    } finally {
+      await session?.close();
+    }
     record(values.file, route, tally);
     console.log(`${tally.passed} passed, ${tally.failed} failed, ${tally.skipped} skipped`);
     if (tally.failed > 0 || tally.passed === 0) process.exitCode = 1;

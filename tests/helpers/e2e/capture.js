@@ -32,8 +32,8 @@ const FIND_MILLISECONDS = 300_000;
 const LOOK_MILLISECONDS = 2000;
 
 // Looks until a person has done what the run waits for, and gives what it found.
-const waitFor = async (look, complaint) => {
-  const deadline = Date.now() + FIND_MILLISECONDS;
+const waitFor = async (look, complaint, milliseconds = FIND_MILLISECONDS) => {
+  const deadline = Date.now() + milliseconds;
   while (Date.now() < deadline) {
     const found = await look();
     if (found !== undefined) return found;

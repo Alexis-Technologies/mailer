@@ -33,5 +33,19 @@
     "version": "1.2.1",
     "commit": "ba0394a",
     "tests": 22
+  },
+  "webpush-chrome": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "664fadf",
+    "tests": 10
+  },
+  "webpush-firefox": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "664fadf",
+    "tests": 10
   }
 }

@@ -861,6 +861,8 @@ the directory held seven skills of metarhia/metaskills 1.0.5, `js-conventions` a
   is a route of `tests/helpers/e2e/routes.js`, which `tests/e2e/channels.e2e.test.js` runs, skipped
   until its variables are set. A route with tests of its own (`cases`) has a file beside it, as
   `telegram.js`: they read what the provider answered (`captureAnswers`), not the receipt alone.
+  Web Push runs by itself in the Chrome and the Firefox of the machine (`browsers.js`), whose
+  service worker gives back what it decrypted; Safari is opened by hand.
   Its live run gates the release (see "Release process"), and `tests/unit/scripts.test.js` fails
   on a channel a provider's d.ts takes that no route runs.
 - **Opt-in suites**, outside the gates: `tests/mailpit/` (`pnpm test:mailpit`, serial, as the

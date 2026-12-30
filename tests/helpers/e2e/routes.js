@@ -6,6 +6,7 @@ const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
+const { WEBPUSH_ROUTES } = require('./webpush.js');
 
 const env = process.env;
 
@@ -14,8 +15,9 @@ const env = process.env;
 // refuses, and the messages of its channel, which drop the fields the route
 // does not send. What a route of a file of its own may add: `invalid`, a
 // message to a recipient that is none; `help`, where a person finds a
-// variable, and `intro`, what to do before; `found` and `discover`, the variables the run finds itself; and
-// `cases`, tests of what this provider alone does.
+// variable, and `intro`, what to do before; `found` and `discover`, the
+// variables the run finds itself; `session`, what is started for the run and
+// gives its variables; and `cases`, tests of what this provider alone does.
 const ROUTES = [
   ...TELEGRAM_ROUTES,
   ...SLACK_ROUTES,
@@ -479,43 +481,7 @@ const ROUTES = [
     refused: () => ({ token: 'invalid', sender: env.SMSCLUB_SENDER }),
     message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.SMSCLUB_TO, text }),
   },
-  {
-    id: 'webpush',
-    name: 'Web Push',
-    subpath: 'webpush',
-    channel: 'push',
-    Transport: require('../../../src/webpush/index.js').WebPushTransport,
-    // The keys the browser subscribed with, and the JSON of its subscription.
-    needs: ['WEBPUSH_VAPID_PUBLIC_KEY', 'WEBPUSH_VAPID_PRIVATE_KEY', 'WEBPUSH_SUBSCRIPTION'],
-    config: () => ({
-      vapid: {
-        subject: 'mailto:e2e@example.com',
-        publicKey: env.WEBPUSH_VAPID_PUBLIC_KEY,
-        privateKey: env.WEBPUSH_VAPID_PRIVATE_KEY,
-      },
-    }),
-    // Another pair: the push service refuses a JWT of a key the browser did
-    // not subscribe with.
-    refused: () => {
-      const other = require('node:crypto').createECDH('prime256v1');
-      other.generateKeys();
-      return {
-        vapid: {
-          subject: 'mailto:e2e@example.com',
-          publicKey: other.getPublicKey().toString('base64url'),
-          privateKey: other.getPrivateKey().toString('base64url'),
-        },
-      };
-    },
-    message: ({ text, media }) =>
-      createChannelMessage({
-        channel: 'push',
-        to: JSON.parse(env.WEBPUSH_SUBSCRIPTION),
-        title: '@alexify/mailer',
-        text,
-        media: media?.slice(0, 1),
-      }),
-  },
+  ...WEBPUSH_ROUTES,
 ];
 
 module.exports = { ROUTES };
