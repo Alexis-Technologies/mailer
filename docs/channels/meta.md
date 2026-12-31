@@ -57,7 +57,7 @@ await meta.send(
 | Message                  | Send API                                                                                                                      |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `to`                     | `recipient.id`, the page-scoped or Instagram-scoped id                                                                        |
-| `text` or one medium     | `message.text` (2000 characters of Messenger, 1000 bytes of Instagram), or an attachment at its URL or of its `attachment_id` |
+| `text` or one medium     | `message.text` (2000 characters of Messenger, 1000 of Instagram), or an attachment at its URL or of its `attachment_id` |
 | buttons of Messenger     | a button template, three at most: a link (`web_url`) or a `postback`                                                          |
 | buttons of Instagram     | quick replies, thirteen at most                                                                                               |
 | `metadata.correlationId` | the `metadata` of the message, which its echo gives back                                                                      |

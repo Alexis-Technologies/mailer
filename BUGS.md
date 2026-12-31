@@ -1212,3 +1212,6 @@ that fails without it; C for the channels):
   `invalid-recipient`: Meta refuses some with the code of any parameter (100) and no subcode, told
   by its words alone. And a text of Messenger was counted in units of UTF-16, as those of C101.
   Found by the live run of Messenger.
+- C104. meta: the text of Instagram was held to a thousand bytes, as Meta documents and C32 made
+  it, where Instagram takes a thousand characters, so a text of Cyrillic was refused past 500
+  letters. Found by the live run of Instagram.

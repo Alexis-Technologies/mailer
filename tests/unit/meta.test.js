@@ -322,8 +322,8 @@ describe('Meta', () => {
         /quick reply/,
       ],
       // Before (C32): Instagram was held to Messenger's 2000 characters, past
-      // the 1000 bytes it takes.
-      [instagram({ text: 'ж'.repeat(501) }), 'validation', /1000 bytes of Instagram/],
+      // the 1000 it takes.
+      [instagram({ text: 'ж'.repeat(1001) }), 'validation', /more than 1000 characters/],
       [
         instagram({ text: undefined, data: undefined, buttons: replies(1), payload: { tag: 'x' } }),
         'validation',
@@ -437,6 +437,17 @@ describe('Meta', () => {
       { text: 'a', buttons: [button('🎉'.repeat(21))] },
     ]) {
       assert.match((await send(fields)).errorMessages[0], /is more than \d+ characters/);
+    }
+    assert.strictEqual(requests.length, 2);
+  });
+
+  it('should send a thousand characters of Instagram, not bytes', async (t) => {
+    // Before (C104): a thousand bytes, as Meta documents, so a text of Cyrillic
+    // was refused past 500 letters, where Instagram takes a thousand.
+    const requests = stubFetch(t, () => sent());
+    for (const text of ['щ'.repeat(1000), '🎉'.repeat(1000)]) {
+      const receipt = await transport().send(instagram({ text }));
+      assert.strictEqual(receipt.successful, true, receipt.errorMessages?.join());
     }
     assert.strictEqual(requests.length, 2);
   });

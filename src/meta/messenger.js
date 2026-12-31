@@ -6,13 +6,13 @@
 // the correlation id as the `metadata` of the message, which its echo gives
 // back. thinwrap and visulima have neither channel.
 
-const { Buffer } = require('node:buffer');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
 const { charactersOf } = require('../internal/channel/length.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_TEXT = 2000;
-const MAX_INSTAGRAM_BYTES = 1000;
+// Meta documents a thousand bytes, and takes a thousand characters.
+const MAX_INSTAGRAM_TEXT = 1000;
 const MAX_TEMPLATE_TEXT = 640;
 const MAX_BUTTONS = 3;
 const MAX_QUICK_REPLIES = 13;
@@ -100,17 +100,9 @@ const messengerBodyOf = (message) => {
       payload: medium.url === undefined ? { attachment_id: medium.id } : { url: medium.url },
     };
   } else if (message.text !== undefined && message.text !== '') {
-    // Instagram takes 1000 bytes of UTF-8, Messenger 2000 characters.
-    if (
-      isInstagram
-        ? Buffer.byteLength(message.text) > MAX_INSTAGRAM_BYTES
-        : charactersOf(message.text) > MAX_TEXT
-    ) {
-      throw invalid(
-        isInstagram
-          ? `the text is more than the ${MAX_INSTAGRAM_BYTES} bytes of Instagram.`
-          : `the text is more than ${MAX_TEXT} characters.`,
-      );
+    const limit = isInstagram ? MAX_INSTAGRAM_TEXT : MAX_TEXT;
+    if (charactersOf(message.text) > limit) {
+      throw invalid(`the text is more than ${limit} characters.`);
     }
     content.text = message.text;
   }
