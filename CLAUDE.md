@@ -290,8 +290,9 @@ src/
                     delivery-unknown.js, config.js, loopback.js, public-url.js (the check of
                     ./attachments and of Web Push) with guarded-fetch.js (their request,
                     whose socket checks the address it connects to), validate-ssl.js, verify.js, sigv4.js for
-                    the services of AWS, jwt.js, token-cache.js, token-failure.js and google-auth.js for the
-                    tokens of the channels, http2.js, a fetch over node:http2 for APNs),
+                    the services of AWS, jwt.js, token-cache.js, token-failure.js, google-auth.js and
+                    client-credentials.js (Teams, Sinch) for the tokens of the channels,
+                    http2.js, a fetch over node:http2 for APNs),
                     receipts (provider.js, refusal.js, email-only.js, delivery-failure.js,
                     a failure that carries its classification), diagnostics.js (the
                     channels of node:diagnostics_channel), message fields (message-checks.js,
