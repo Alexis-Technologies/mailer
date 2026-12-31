@@ -5,6 +5,7 @@
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { FCM_ROUTES } = require('./fcm.js');
+const { META_ROUTES } = require('./meta.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 const { WEBPUSH_ROUTES } = require('./webpush.js');
@@ -17,37 +18,15 @@ const env = process.env;
 // does not send. What a route of a file of its own may add: `invalid`, a
 // message to a recipient that is none; `help`, where a person finds a
 // variable, and `intro`, what to do before; `found` and `discover`, the
-// variables the run finds itself; `session`, what is started for the run and
-// gives its variables; and `cases`, tests of what this provider alone does.
+// variables the run finds itself, and `stale`, those that serve no more;
+// `session`, what is started for the run and gives its variables; and `cases`,
+// tests of what this provider alone does.
 const ROUTES = [
   ...TELEGRAM_ROUTES,
   ...SLACK_ROUTES,
   ...DISCORD_ROUTES,
   ...FCM_ROUTES,
-  {
-    id: 'meta-whatsapp',
-    name: 'WhatsApp',
-    subpath: 'meta',
-    channel: 'whatsapp',
-    Transport: require('../../../src/meta/index.js').MetaTransport,
-    // The test number of a business, and a number it may write to.
-    needs: ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TO'],
-    config: () => ({
-      accessToken: env.WHATSAPP_ACCESS_TOKEN,
-      whatsapp: { phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID },
-    }),
-    refused: () => ({
-      accessToken: 'EAAGinvalid',
-      whatsapp: { phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID },
-    }),
-    // Outside the window of the test number, the template every account has.
-    message: () =>
-      createChannelMessage({
-        channel: 'whatsapp',
-        to: env.WHATSAPP_TO,
-        template: { name: 'hello_world', language: 'en_US' },
-      }),
-  },
+  ...META_ROUTES,
   {
     id: 'meta-messenger',
     name: 'Messenger',

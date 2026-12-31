@@ -243,7 +243,7 @@ describe('Scripts', () => {
   });
 
   it('should keep the variables of a live run as they are, and print none', (t) => {
-    const { envLineOf, redact } = require('../../scripts/live-run.js');
+    const { envLineOf, onceOf, redact, withVariable } = require('../../scripts/live-run.js');
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     const file = path.join(directory, '.env');
@@ -257,6 +257,12 @@ describe('Scripts', () => {
       assert.strictEqual(parseEnv(envLineOf('NAME', value)).NAME, value);
     }
     assert.throws(() => envLineOf('NAME', `'"\``), /every kind of quote/);
+    const token = `EAA${'x1'.repeat(40)}`;
+    assert.strictEqual(onceOf(` ${token}${token}\n`), token);
+    assert.strictEqual(onceOf(token), token);
+    assert.strictEqual(onceOf('1212'), '1212');
+    assert.strictEqual(withVariable('', 'T', 'a'), 'T=a\n');
+    assert.strictEqual(withVariable('T=old\nTT=1', 'T', 'new'), 'TT=1\nT=new\n');
     assert.strictEqual(
       redact('POST /bot1:a/x of 1:a', ['T', 'U'], { T: '1:a' }),
       'POST /bot<T>/x of <T>',

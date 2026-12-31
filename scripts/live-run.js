@@ -58,34 +58,69 @@ const redact = (text, names, env) => {
   return redacted;
 };
 
+/**
+ * The text of an env file with a value of a variable, in place of the one it
+ * had: a token that ran out is not kept.
+ *
+ * @param text The text of the file.
+ * @param name The name of the variable.
+ * @param value Its value.
+ * @returns The text.
+ */
+const withVariable = (text, name, value) => {
+  const lines = text.split('\n').filter((line) => line !== '' && !line.startsWith(`${name}=`));
+  return `${[...lines, envLineOf(name, value)].join('\n')}\n`;
+};
+
 const saveVariables = (file, values) => {
-  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  let text = before === '' || before.endsWith('\n') ? before : `${before}\n`;
+  let text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
   for (const [name, value] of Object.entries(values)) {
-    text += `${envLineOf(name, value)}\n`;
+    text = withVariable(text, name, value);
     process.env[name] = value;
   }
   fs.writeFileSync(file, text, { mode: 0o600 });
 };
 
-// Asks for a value without writing it on the screen.
+/**
+ * A value as it was meant: one pasted unseen is easily pasted twice.
+ *
+ * @param text What was given.
+ * @returns The value, once.
+ */
+const onceOf = (text) => {
+  const value = text.trim();
+  const half = value.slice(0, value.length / 2);
+  return half.length > 30 && value === half + half ? half : value;
+};
+
+// Asks for a value without writing it on the screen, but that it came.
 const ask = (question) =>
   new Promise((resolve) => {
-    const output = new Writable({ write: (chunk, encoding, callback) => callback() });
+    let isTold = false;
+    const output = new Writable({
+      write: (chunk, encoding, callback) => {
+        if (!isTold && reader.line.length > 0) {
+          isTold = true;
+          process.stdout.write('[got it, not shown: press Enter]');
+        }
+        callback();
+      },
+    });
     const reader = readline.createInterface({ input: process.stdin, output, terminal: true });
     reader.on('SIGINT', () => process.exit(130));
     process.stdout.write(question);
     reader.question('', (answer) => {
       reader.close();
       process.stdout.write('\n');
-      resolve(answer.trim());
+      resolve(onceOf(answer));
     });
   });
 
-// The variables of a route: those of the environment, those a person is
-// asked for, and those the route finds itself.
+// The variables of a route: those of the environment that still serve, those a
+// person is asked for, and those the route finds itself.
 const completeVariables = async (route, file) => {
   const found = route.found ?? [];
+  for (const name of (await route.stale?.()) ?? []) delete process.env[name];
   const isMissing = (name) => !process.env[name];
   const wanted = route.needs.filter((name) => isMissing(name) && !found.includes(name));
   if (wanted.length > 0 && !process.stdin.isTTY) {
@@ -99,7 +134,8 @@ const completeVariables = async (route, file) => {
     saveVariables(file, { [name]: value });
   }
   if (route.discover !== undefined && found.some(isMissing)) {
-    const values = await route.discover((text) => console.log(text));
+    const confirm = process.stdin.isTTY ? ask : undefined;
+    const values = await route.discover((text) => console.log(text), confirm);
     const news = Object.entries(values).filter(([name]) => isMissing(name));
     if (news.length === 0) return;
     saveVariables(file, Object.fromEntries(news));
@@ -220,4 +256,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { envLineOf, redact };
+module.exports = { envLineOf, onceOf, redact, withVariable };
