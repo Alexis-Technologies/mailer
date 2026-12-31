@@ -2,7 +2,9 @@
 // given. Until the account has a sender of its own it writes from those of
 // TurboSMS, a text that says it is a test; in Viber to the number of its
 // profile alone, five of them. What became of a message is asked of the API,
-// which takes and charges an SMS to a number that is none, so none is tried.
+// which takes an SMS to a number that is none, so none is tried. Moderators read
+// the first messages of an account, so one may be queued for some minutes: that
+// they came is to be seen in the account before a record is committed.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { countSegments, createChannelMessage } = require('../../../src/channels/index.js');

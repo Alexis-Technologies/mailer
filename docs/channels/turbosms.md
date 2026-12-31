@@ -73,6 +73,12 @@ fails the message; the receipt of one that went says `state: 'accepted'`, the
 | 503, 504 (the SMS or Viber not sent)                                                                 | `server-error`, retried                                                       |
 | another of 2xx to 4xx                                                                                | `validation`                                                                  |
 
+TurboSMS takes an SMS to a number that is none, and even to one of a wrong
+length, charges it, and gives the money back when it tells the message
+`Rejected`. The first messages of a new account wait for its moderators for some
+minutes (`Queued`), a one-time code among them. A receipt says neither: ask
+`message/status`, or read the webhook.
+
 `verify()` reads the balance of the account, whose refusal is a code in a
 200 too. The delivery comes to the webhook of the account, which the webhooks
 of a later release read.
