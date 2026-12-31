@@ -3,12 +3,16 @@
 // each push and gives back what the browser decrypted of it, so a run tells
 // what arrived, not what a push service took.
 const { createServer } = require('node:http');
+const { waitFor } = require('./capture.js');
 
 // One port for every run: a service worker belongs to its origin, and reports
 // to the run of the day.
 const PORT = 4517;
 const ORIGIN = `http://localhost:${PORT}`;
 const MAX_BODY_BYTES = 65_536;
+const ARRIVE_MILLISECONDS = 30_000;
+// Google answers one new subscription in five as gone, in its first seconds.
+const SETTLE_MILLISECONDS = 15_000;
 
 const page = (publicKey) => `<!doctype html>
 <html lang="en">
@@ -69,7 +73,9 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
   const text = event.data.text();
-  const { title, ...options } = JSON.parse(text);
+  // What FCM pushes holds the notification in a field, and none for data alone.
+  const push = JSON.parse(text);
+  const { title = 'mailer e2e', ...options } = push.notification ?? push;
   const report = fetch('/received', { method: 'POST', body: text }).catch(() => {});
   const show = self.registration.showNotification(title, { ...options, tag: 'mailer-e2e' });
   event.waitUntil(Promise.all([report, show]));
@@ -122,4 +128,19 @@ const withPage = async ({ publicKey = '', onSubscription, onPush }, run) => {
   }
 };
 
-module.exports = { ORIGIN, withPage };
+// What the browser decrypted of the push `send` sends it, told by its mark.
+const receivePush = async (mark, send, complaint) => {
+  const arrived = [];
+  const onPush = (text) => {
+    arrived.push(text);
+  };
+  return withPage({ onPush }, async () => {
+    await send();
+    const look = async () => arrived.find((push) => push.includes(mark));
+    return waitFor(look, complaint, ARRIVE_MILLISECONDS);
+  });
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, SETTLE_MILLISECONDS));
+
+module.exports = { ORIGIN, receivePush, settle, withPage };

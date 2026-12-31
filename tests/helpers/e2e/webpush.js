@@ -7,14 +7,13 @@ const { createChannelMessage } = require('../../../src/channels/index.js');
 const { WebPushTransport } = require('../../../src/webpush/index.js');
 const { openChrome, openFirefox } = require('./browsers.js');
 const { PICTURE_URL, waitFor } = require('./capture.js');
-const { ORIGIN, withPage } = require('./webpush-page.js');
+const { ORIGIN, receivePush, settle, withPage } = require('./webpush-page.js');
 
 const env = process.env;
 const LINK = 'https://mailerat.vercel.app/';
 // The most JSON the body of a push carries.
 const MAX_JSON_BYTES = 3993;
 const ALLOW_MILLISECONDS = 1_800_000;
-const ARRIVE_MILLISECONDS = 30_000;
 
 const vapidOf = () => {
   const pair = createECDH('prime256v1');
@@ -33,13 +32,13 @@ const vapidOf = () => {
 // `open` are started for the run; Safari, which nothing drives so, is opened
 // by the person, and keeps its subscription for the next run.
 const BROWSERS = [
-  { id: 'chrome', browser: 'Chrome', host: '.googleapis.com', open: openChrome },
+  { id: 'chrome', browser: 'Chrome', host: '.googleapis.com', open: openChrome, isSettling: true },
   { id: 'firefox', browser: 'Firefox', host: '.push.services.mozilla.com', open: openFirefox },
   // Apple takes pushes for a subscription dropped until it learns of it.
   { id: 'safari', browser: 'Safari', host: '.push.apple.com', isSlowToForget: true },
 ];
 
-const routeOf = ({ id, browser, host, open, isSlowToForget = false }) => {
+const routeOf = ({ id, browser, host, open, isSettling = false, isSlowToForget = false }) => {
   const prefix = `WEBPUSH_${id.toUpperCase()}`;
   const own = `${prefix}_SUBSCRIPTION`;
   const dropped = `${prefix}_GONE`;
@@ -87,6 +86,7 @@ const routeOf = ({ id, browser, host, open, isSlowToForget = false }) => {
         const said = await started.evaluate('press()');
         if (!said.startsWith('Done')) throw new Error(`${browser}: ${said}`);
       });
+      if (isSettling) await settle();
       return { variables, close: started.close };
     } catch (error) {
       await started?.close();
@@ -107,24 +107,16 @@ const routeOf = ({ id, browser, host, open, isSlowToForget = false }) => {
   // What the browser decrypted of a push, found by the mark of its data.
   const received = async (fields) => {
     const mark = randomUUID();
-    const arrived = [];
-    const onPush = (text) => {
-      arrived.push(text);
-    };
-    return withPage({ onPush }, async () => {
-      const message = messageOf({ ...fields, data: { ...fields.data, mark } });
+    const message = messageOf({ ...fields, data: { ...fields.data, mark } });
+    const send = async () => {
       const receipt = await new WebPushTransport(configOf()).send(message);
       assert.equal(receipt.successful, true, receipt.errorMessages?.join(', '));
       assert.equal(receipt.state, 'sent');
-      const text = await waitFor(
-        async () => arrived.find((push) => push.includes(mark)),
-        `${browser} showed no such push: is it open?`,
-        ARRIVE_MILLISECONDS,
-      );
-      const push = JSON.parse(text);
-      delete push.data.mark;
-      return { ...push, bytes: Buffer.byteLength(text) };
-    });
+    };
+    const text = await receivePush(mark, send, `${browser} showed no such push: is it open?`);
+    const push = JSON.parse(text);
+    delete push.data.mark;
+    return { ...push, bytes: Buffer.byteLength(text) };
   };
 
   const cases = [

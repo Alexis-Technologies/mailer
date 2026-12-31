@@ -4,6 +4,7 @@
 // every route of it has passed (CLAUDE.md, Release process).
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
+const { FCM_ROUTES } = require('./fcm.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 const { WEBPUSH_ROUTES } = require('./webpush.js');
@@ -22,32 +23,7 @@ const ROUTES = [
   ...TELEGRAM_ROUTES,
   ...SLACK_ROUTES,
   ...DISCORD_ROUTES,
-  {
-    id: 'fcm',
-    name: 'FCM',
-    subpath: 'fcm',
-    channel: 'push',
-    Transport: require('../../../src/fcm/index.js').FcmTransport,
-    needs: ['FCM_SERVICE_ACCOUNT', 'FCM_TOKEN'],
-    config: () => ({ serviceAccount: JSON.parse(env.FCM_SERVICE_ACCOUNT) }),
-    // The account of the project with a key Google never issued.
-    refused: () => ({
-      serviceAccount: {
-        ...JSON.parse(env.FCM_SERVICE_ACCOUNT),
-        private_key: require('node:crypto')
-          .generateKeyPairSync('rsa', { modulusLength: 2048 })
-          .privateKey.export({ type: 'pkcs8', format: 'pem' }),
-      },
-    }),
-    message: ({ text, media }) =>
-      createChannelMessage({
-        channel: 'push',
-        to: { token: env.FCM_TOKEN },
-        title: '@alexify/mailer',
-        text,
-        media: media?.slice(0, 1),
-      }),
-  },
+  ...FCM_ROUTES,
   {
     id: 'meta-whatsapp',
     name: 'WhatsApp',
