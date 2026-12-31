@@ -8,6 +8,7 @@ const { FCM_ROUTES } = require('./fcm.js');
 const { META_ROUTES } = require('./meta.js');
 const { SINCH_ROUTES } = require('./sinch.js');
 const { SLACK_ROUTES } = require('./slack.js');
+const { TEAMS_ROUTES } = require('./teams.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 const { TWILIO_ROUTES } = require('./twilio.js');
 const { VONAGE_ROUTES } = require('./vonage.js');
@@ -154,51 +155,7 @@ const ROUTES = [
     message: ({ text, buttons, media }) =>
       createChannelMessage({ channel: 'viber', to: env.VIBER_TO, text, buttons, media }),
   },
-  {
-    id: 'teams-webhook',
-    name: 'Teams',
-    subpath: 'teams',
-    channel: 'teams',
-    Transport: require('../../../src/teams/index.js').TeamsTransport,
-    // The URL of a webhook of Workflows that posts to a channel.
-    needs: ['TEAMS_WEBHOOK_URL'],
-    config: () => ({ webhookUrl: env.TEAMS_WEBHOOK_URL }),
-    // A workflow that does not exist: Azure refuses its signature.
-    refused: () => ({ webhookUrl: env.TEAMS_WEBHOOK_URL.replace(/sig=[^&]+/, 'sig=invalid') }),
-    message: ({ text, buttons, media }) =>
-      createChannelMessage({ channel: 'teams', text, buttons, media }),
-  },
-  {
-    id: 'teams-bot',
-    name: 'Teams bot',
-    subpath: 'teams',
-    channel: 'teams',
-    Transport: require('../../../src/teams/index.js').TeamsTransport,
-    // The app of a bot, and a conversation it is in (from an activity it got).
-    needs: ['TEAMS_APP_ID', 'TEAMS_CLIENT_SECRET', 'TEAMS_SERVICE_URL', 'TEAMS_CONVERSATION_ID'],
-    config: () => ({
-      bot: {
-        appId: env.TEAMS_APP_ID,
-        clientSecret: env.TEAMS_CLIENT_SECRET,
-        ...(env.TEAMS_TENANT_ID && { tenantId: env.TEAMS_TENANT_ID }),
-      },
-    }),
-    refused: () => ({
-      bot: {
-        appId: env.TEAMS_APP_ID,
-        clientSecret: 'invalid',
-        ...(env.TEAMS_TENANT_ID && { tenantId: env.TEAMS_TENANT_ID }),
-      },
-    }),
-    message: ({ text, buttons, media }) =>
-      createChannelMessage({
-        channel: 'teams',
-        to: { serviceUrl: env.TEAMS_SERVICE_URL, conversationId: env.TEAMS_CONVERSATION_ID },
-        text,
-        buttons,
-        media,
-      }),
-  },
+  ...TEAMS_ROUTES,
   {
     id: 'google-chat-webhook',
     name: 'Google Chat',
