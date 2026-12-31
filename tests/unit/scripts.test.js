@@ -232,31 +232,31 @@ describe('Scripts', () => {
     assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
   });
 
-  it('should release no route without a live run but one, and say so in its docs', (t) => {
+  it('should release no route without a live run but two, and say so in their docs', (t) => {
     const { ROUTES } = require('../helpers/e2e/routes.js');
     const exempt = ROUTES.filter((route) => route.exempt !== undefined);
     assert.deepStrictEqual(
       exempt.map(({ id }) => id),
-      ['twilio-rcs'],
+      ['twilio-rcs', 'sinch'],
     );
     const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
     for (const { subpath } of exempt) {
       assert.match(read(`docs/channels/${subpath}.md`), /has not been tested live/);
     }
-    assert.match(
-      read('docs/guide/known-issues.md'),
-      /RCS through `\.\/twilio` has not been tested/,
-    );
+    const issues = read('docs/guide/known-issues.md');
+    assert.match(issues, /RCS through `\.\/twilio` has not been tested/);
+    assert.match(issues, /`\.\/sinch` has not been tested live/);
 
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     const file = path.join(directory, 'live-runs.json');
     const runs = Object.fromEntries(ROUTES.map((route) => [route.id, { result: 'pass' }]));
-    delete runs['twilio-rcs'];
+    for (const { id } of exempt) delete runs[id];
     fs.writeFileSync(file, JSON.stringify(runs));
     const released = run('scripts/check-live-runs.js', ['--file', file]);
     assert.strictEqual(released.status, 0, released.stderr);
     assert.match(released.stdout, /^Released without a live run: twilio-rcs, /m);
+    assert.match(released.stdout, /^Released without a live run: sinch, /m);
   });
 
   it('should have a route of the live runs for every channel of every provider', () => {

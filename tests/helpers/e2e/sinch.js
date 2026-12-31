@@ -81,6 +81,7 @@ const SINCH_ROUTES = [
     name: 'Sinch',
     subpath: 'sinch',
     channel: 'sms',
+    exempt: 'as Sinch refused the sign-up of its maintainer, so there is no account to run it on',
     Transport: SinchTransport,
     needs: [
       'SINCH_PROJECT_ID',

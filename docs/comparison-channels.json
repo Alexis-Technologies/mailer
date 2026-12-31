@@ -287,7 +287,8 @@
         },
         "sms": {
           "mark": "🔜",
-          "text": "Twilio, Vonage, Infobip, Sinch, AWS End User Messaging"
+          "text": "Twilio, Vonage, Infobip, Sinch, AWS End User Messaging",
+          "note": "Sinch has not been tested live: it refused our sign-up."
         },
         "rcs": {
           "mark": "🔜",

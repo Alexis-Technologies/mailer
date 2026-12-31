@@ -372,7 +372,8 @@ worker of 1.2 holds reads the same.
   host of its region, with the token of an access key held until it nears its end; the sender as
   `SMS_SENDER`, `expiresAt` as `ttl`, a `high` priority as the fast queue, and the correlation id
   as the `message_metadata` its receipts give back. The SMS API of a service plan is not used: since
-  its end of sale on 15 April 2026 it is for existing integrations only.
+  its end of sale on 15 April 2026 it is for existing integrations only. It has not been tested
+  live: Sinch refused our sign-up.
 - **`./apns`, the Apple Push Notification service:** pushes over one HTTP/2 session of its
   origin (`internal/http2.js`), with the ES256 token of the team signed once for 55 minutes and
   shared, and made anew once when APNs says it expired; the environment named, never read from
@@ -544,7 +545,7 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 - **A live run of every channel before a release:** `pnpm test:live <route>` runs a channel of a
   provider on a real account and records it, and `pnpm run release` stops while a route of a
   provider has no run that passed, not a provider alone. A route may be exempt, with its reason,
-  and its docs say so: RCS through Twilio is the one.
+  and its docs say so: RCS through Twilio and SMS through Sinch are the two.
 - **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
   24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
   issues) reaches the caller there.

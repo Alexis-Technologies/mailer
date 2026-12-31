@@ -63,6 +63,8 @@ export interface SinchConfig extends TransportDependencies {
  * the sender, `processing_strategy`), but the app, the recipient and the
  * message, whose text is of 2000 characters at most.
  *
+ * Untested live: it is written from the documentation of Sinch.
+ *
  * The SMS API of a service plan (`servicePlanId`, `apiToken`) is not used: since
  * its end of sale on 15 April 2026 it is for existing integrations only.
  *

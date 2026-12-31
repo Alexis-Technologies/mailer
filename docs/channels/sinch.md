@@ -5,6 +5,14 @@
 of Sinch, a message to one number each
 (`/v1/projects/<projectId>/messages:send`), with an access key of the project.
 
+::: warning Sinch has not been tested live
+No message of this transport has gone through a real account: Sinch refused our
+sign-up, so there was none to run it on. Its requests, its errors and the token
+are written from Sinch's documentation and checked by the unit tests alone. Send
+to a phone of your own before you rely on it, read the delivery receipts, and
+tell us what you find.
+:::
+
 ```js
 const { SinchTransport } = require('@alexify/mailer/sinch');
 const { createChannelMessage } = require('@alexify/mailer/channels');

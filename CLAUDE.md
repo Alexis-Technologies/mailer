@@ -975,8 +975,9 @@ where the two differ:
    leaves the exports map, the docs and the CHANGELOG of the release, and ships in a later minor
    once it has run (adding a provider is additive). A route is exempt only by the maintainer's
    decision, its reason in the `exempt` of the route, its docs page, the known issues and the
-   CHANGELOG saying that it is untested live: RCS through Twilio alone (2026-12-31; a paid account
-   and an RCS sender, and no RCS of Twilio in Ukraine). `pnpm test:live <route>` runs one, its
+   CHANGELOG saying that it is untested live: RCS through Twilio (2026-12-31; a paid account and an
+   RCS sender, and no RCS of Twilio in Ukraine) and Sinch (2026-12-31; its sign-up refused the
+   maintainer's phone number). `pnpm test:live <route>` runs one, its
    variables kept in `.env.e2e`, which git ignores, and records it in
    `tests/e2e/live-runs.json` (`{ "<route>": { result: 'pass', date, version, commit, tests }
    }`) once `src/` has no change left to commit; a run that fails takes its record back.
