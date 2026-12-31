@@ -18,6 +18,8 @@ const LABEL = '[E2E] AWS SMS:';
 const COUNTRY = 'UA';
 const SENDER = 'MailerE2E';
 const DRY = { DryRun: true };
+// A code that is of no country, which AWS refuses before the sandbox does.
+const NO_NUMBER = '+88812345678';
 
 // The credentials of the profile, as a role's: they may run out.
 const credentialsOf = async () => {
@@ -66,6 +68,14 @@ const AWS_SMS_CASES = [
     run: async () => {
       const payload = { ...DRY, MaxPrice: '0.00001' };
       assertRefused(await send({ text: `${LABEL} refused.`, payload }), 'configuration');
+    },
+  },
+  {
+    title: 'should tell a number the sandbox did not verify as a configuration',
+    run: async () => {
+      const receipt = await send({ to: '+380441234567', text: `${LABEL} refused.`, payload: DRY });
+      assertRefused(receipt, 'configuration');
+      assert.equal(receipt.errors[0].code, 'aws-sms.DESTINATION_PHONE_NUMBER_NOT_VERIFIED');
     },
   },
   {
@@ -162,6 +172,7 @@ const AWS_SMS_ROUTES = [
       region: env.AWS_SMS_REGION,
     }),
     message: ({ text }) => messageOf({ text, payload: DRY }),
+    invalid: ({ text }) => messageOf({ to: NO_NUMBER, text, payload: DRY }),
     cases: AWS_SMS_CASES,
   },
 ];

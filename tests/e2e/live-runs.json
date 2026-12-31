@@ -1,4 +1,11 @@
 {
+  "aws-sms": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "f805336",
+    "tests": 8
+  },
   "discord-bot": {
     "result": "pass",
     "date": "2026-12-31",
