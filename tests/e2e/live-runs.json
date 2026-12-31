@@ -69,6 +69,13 @@
     "commit": "69b6db0",
     "tests": 14
   },
+  "teams-webhook": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "c336652",
+    "tests": 11
+  },
   "telegram": {
     "result": "pass",
     "date": "2026-12-31",
