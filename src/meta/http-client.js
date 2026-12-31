@@ -68,6 +68,8 @@ const SUBCODES = new Map([
   [2018108, 'blocked'],
 ]);
 const RETRYABLE = new Set(['rate-limit', 'service-unavailable']);
+// The code of any parameter, with no subcode, for an id that is no person's.
+const NO_PERSON = /You cannot send messages to this id/i;
 
 // The category of an error of the Graph API: by its subcode, its code (the
 // permissions 200 to 299 are `configuration`, the parameters 100 and 131008
@@ -77,6 +79,9 @@ const classifyMeta = (status, json) => {
   const code = typeof error?.code === 'number' ? error.code : undefined;
   const subcode = typeof error?.error_subcode === 'number' ? error.error_subcode : undefined;
   let category = SUBCODES.get(subcode) ?? CODES.get(code);
+  if (code === 100 && typeof error.message === 'string' && NO_PERSON.test(error.message)) {
+    category = 'invalid-recipient';
+  }
   if (category === undefined && code !== undefined) {
     if (code >= 200 && code <= 299) category = 'configuration';
     else if (code === 100 || (code >= 131008 && code <= 132999)) category = 'validation';

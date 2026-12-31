@@ -1208,3 +1208,7 @@ that fails without it; C for the channels):
   refused a token of `pages_messaging` alone, the one the console of an app gives, though every
   send of it goes. It reads the Messenger profile of the page, which that permission opens. Found
   by the live run of Messenger.
+- C103. meta: an id that is no person of Messenger was a `validation` rather than
+  `invalid-recipient`: Meta refuses some with the code of any parameter (100) and no subcode, told
+  by its words alone. And a text of Messenger was counted in units of UTF-16, as those of C101.
+  Found by the live run of Messenger.

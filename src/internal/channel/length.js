@@ -1,5 +1,5 @@
-// Not ported: the length of a text in characters, as WhatsApp, Telegram and
-// Discord count it: an emoji is one, though two units of UTF-16.
+// Not ported: the length of a text in characters, as WhatsApp, Messenger,
+// Telegram and Discord count it: an emoji is one, though two units of UTF-16.
 
 const charactersOf = (text) => {
   let characters = 0;

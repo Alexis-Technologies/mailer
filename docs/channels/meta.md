@@ -96,7 +96,7 @@ It is `accepted` all the same.
 | 131026, a recipient not on WhatsApp                          | `not-on-channel`: fall back to another channel |
 | 131047, 2018065, 2018278, 2534022, outside the window        | `outside-window`: send a template              |
 | 131050, 1893015, a user who stopped marketing                | `opted-out`                                    |
-| 131021, 131030, 2018001, 2534014                             | `invalid-recipient`                            |
+| 131021, 131030, 2018001, 2534014, 100 of an id Meta sends nothing to | `invalid-recipient`                    |
 | 551, a person not available; 130403, one the business blocked | `blocked`                                      |
 | 130472, 130497, 131049, held back by Meta                    | `rejected`                                     |
 | 0, 190, 131005                                               | `auth`                                         |

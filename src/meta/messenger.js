@@ -8,6 +8,7 @@
 
 const { Buffer } = require('node:buffer');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
+const { charactersOf } = require('../internal/channel/length.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_TEXT = 2000;
@@ -39,7 +40,7 @@ const kindOf = (medium) => {
 // text in its place.
 const withButtons = (message, sent, isInstagram, invalid, unsupported) => {
   for (const button of message.buttons) {
-    if (button.text.length > MAX_TITLE) {
+    if (charactersOf(button.text) > MAX_TITLE) {
       throw invalid(`the text of a button is more than ${MAX_TITLE} characters.`);
     }
     if (button.type === 'call') throw unsupported('a button cannot call a phone.');
@@ -59,7 +60,7 @@ const withButtons = (message, sent, isInstagram, invalid, unsupported) => {
     return sent;
   }
   if (sent.text === undefined) throw invalid('a message with buttons needs a text.');
-  if (sent.text.length > MAX_TEMPLATE_TEXT) {
+  if (charactersOf(sent.text) > MAX_TEMPLATE_TEXT) {
     throw invalid(`a text with buttons is more than ${MAX_TEMPLATE_TEXT} characters.`);
   }
   if (message.buttons.length > MAX_BUTTONS) {
@@ -103,7 +104,7 @@ const messengerBodyOf = (message) => {
     if (
       isInstagram
         ? Buffer.byteLength(message.text) > MAX_INSTAGRAM_BYTES
-        : message.text.length > MAX_TEXT
+        : charactersOf(message.text) > MAX_TEXT
     ) {
       throw invalid(
         isInstagram

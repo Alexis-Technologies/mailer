@@ -423,6 +423,38 @@ describe('Meta', () => {
     assert.strictEqual(requests.length, fits.length);
   });
 
+  it('should count the characters of a text of Messenger, an emoji as one', async (t) => {
+    // Before (C103): the units of UTF-16 were counted, two for an emoji.
+    const requests = stubFetch(t, () => sent());
+    const button = (text) => ({ type: 'reply', id: 'a', text });
+    const send = (fields) => transport().send(messenger(fields));
+    const buttons = [button('🎉'.repeat(20))];
+    assert.strictEqual((await send({ text: '🎉'.repeat(2000) })).successful, true);
+    assert.strictEqual((await send({ text: '🎉'.repeat(640), buttons })).successful, true);
+    for (const fields of [
+      { text: '🎉'.repeat(2001) },
+      { text: '🎉'.repeat(641), buttons },
+      { text: 'a', buttons: [button('🎉'.repeat(21))] },
+    ]) {
+      assert.match((await send(fields)).errorMessages[0], /is more than \d+ characters/);
+    }
+    assert.strictEqual(requests.length, 2);
+  });
+
+  it('should tell an id that is no person of Messenger by the words of Meta', async (t) => {
+    // Before (C103): `validation`, as Meta gives it the code of any parameter.
+    const refused = (message) =>
+      json({ error: { message, type: 'OAuthException', code: 100 } }, 400);
+    stubFetch(t, () => refused('(#100) Parameter error: You cannot send messages to this id'));
+    const receipt = await transport().send(messenger());
+    assert.strictEqual(receipt.errors[0].category, 'invalid-recipient');
+    assert.strictEqual(receipt.retryable, false);
+    t.mock.restoreAll();
+    stubFetch(t, () => refused('(#100) Length of param message[text] must be less than 2000'));
+    const other = await transport().send(messenger());
+    assert.strictEqual(other.errors[0].category, 'validation');
+  });
+
   it('should refuse a channel without its block, and check the blocks when made', async (t) => {
     const requests = stubFetch(t, () => wamid());
     const onlyWhatsApp = transport({ messenger: undefined, instagram: undefined });
