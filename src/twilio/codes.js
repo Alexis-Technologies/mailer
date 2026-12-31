@@ -24,6 +24,8 @@ const CODES = new Map([
   [63016, 'outside-window'],
   [30004, 'blocked'],
   [30007, 'rejected'],
+  // Held for a while by the protection of Twilio against SMS pumping.
+  [30450, 'rejected'],
   [63049, 'rejected'],
   [20003, 'auth'],
   [20404, 'configuration'],

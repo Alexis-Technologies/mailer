@@ -135,6 +135,7 @@ describe('Twilio', () => {
       [refused(63015), 'invalid-recipient', false],
       [refused(21635), 'invalid-recipient', false],
       [refused(63049), 'rejected', false],
+      [refused(30450), 'rejected', false],
       [refused(21608), 'configuration', false],
       [refused(572002, 422), 'configuration', false],
       [refused(21611), 'rate-limit', true],

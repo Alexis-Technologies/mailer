@@ -74,7 +74,7 @@ receipt says `state: 'accepted'`, its id the sid of the message, and its
 | 63003, a recipient not on WhatsApp; 63036, a phone without RCS | `not-on-channel` |
 | 63016, outside the window of WhatsApp    | `outside-window`       |
 | 30004                                    | `blocked`              |
-| 30007, filtered by the carrier; 63049, by Meta | `rejected`       |
+| 30007, filtered by the carrier; 63049, by Meta; 30450, by Twilio's protection against SMS pumping | `rejected`       |
 | 20003                                    | `auth`                 |
 | 21408, 21606, 21608 (a trial account), 21612, 21212, 21659, 21703, 30034, 20404 | `configuration` |
 | 21602, 21617, 21620, 21623               | `validation`           |
