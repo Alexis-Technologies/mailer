@@ -12,6 +12,7 @@ const { SINCH_ROUTES } = require('./sinch.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TEAMS_ROUTES } = require('./teams.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
+const { TURBOSMS_ROUTES } = require('./turbosms.js');
 const { TWILIO_ROUTES } = require('./twilio.js');
 const { VONAGE_ROUTES } = require('./vonage.js');
 const { WEBPUSH_ROUTES } = require('./webpush.js');
@@ -137,17 +138,7 @@ const ROUTES = [
   },
   ...TEAMS_ROUTES,
   ...GOOGLE_CHAT_ROUTES,
-  {
-    id: 'turbosms-sms',
-    name: 'TurboSMS',
-    subpath: 'turbosms',
-    channel: 'sms',
-    Transport: require('../../../src/turbosms/index.js').TurboSmsTransport,
-    needs: ['TURBOSMS_TOKEN', 'TURBOSMS_SENDER', 'TURBOSMS_TO'],
-    config: () => ({ token: env.TURBOSMS_TOKEN, sender: env.TURBOSMS_SENDER }),
-    refused: () => ({ token: 'invalid', sender: env.TURBOSMS_SENDER }),
-    message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.TURBOSMS_TO, text }),
-  },
+  ...TURBOSMS_ROUTES,
   {
     id: 'alphasms-sms',
     name: 'AlphaSMS',
@@ -158,17 +149,6 @@ const ROUTES = [
     config: () => ({ apiKey: env.ALPHASMS_API_KEY, sender: env.ALPHASMS_SENDER }),
     refused: () => ({ apiKey: 'invalid', sender: env.ALPHASMS_SENDER }),
     message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.ALPHASMS_TO, text }),
-  },
-  {
-    id: 'turbosms-viber',
-    name: 'TurboSMS Viber',
-    subpath: 'turbosms',
-    channel: 'viber',
-    Transport: require('../../../src/turbosms/index.js').TurboSmsTransport,
-    needs: ['TURBOSMS_TOKEN', 'TURBOSMS_VIBER_SENDER', 'TURBOSMS_TO'],
-    config: () => ({ token: env.TURBOSMS_TOKEN, viberSender: env.TURBOSMS_VIBER_SENDER }),
-    refused: () => ({ token: 'invalid', viberSender: env.TURBOSMS_VIBER_SENDER }),
-    message: ({ text }) => createChannelMessage({ channel: 'viber', to: env.TURBOSMS_TO, text }),
   },
   {
     id: 'alphasms-viber',
