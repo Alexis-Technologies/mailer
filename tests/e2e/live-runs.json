@@ -20,11 +20,18 @@
     "commit": "a5e8752",
     "tests": 19
   },
+  "google-chat-app": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "feff277",
+    "tests": 20
+  },
   "google-chat-webhook": {
     "result": "pass",
     "date": "2026-12-31",
     "version": "1.2.1",
-    "commit": "14bc8db",
+    "commit": "feff277",
     "tests": 16
   },
   "meta-instagram": {
