@@ -234,7 +234,24 @@ describe('Google Chat', () => {
       [status(400, 'INVALID_ARGUMENT'), {}, 'validation'],
       [status(429, 'RESOURCE_EXHAUSTED'), {}, 'rate-limit'],
       [status(404, 'NOT_FOUND'), { app: true }, 'invalid-recipient'],
-      [status(403, 'PERMISSION_DENIED'), { app: true }, 'configuration'],
+      // A space that is none, or without the app, on 2026-12-31; and a token of
+      // another scope.
+      [status(403, 'PERMISSION_DENIED'), { app: true }, 'invalid-recipient'],
+      [
+        json(
+          {
+            error: {
+              code: 403,
+              status: 'PERMISSION_DENIED',
+              message: 'Request had insufficient authentication scopes.',
+              details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }],
+            },
+          },
+          403,
+        ),
+        { app: true },
+        'configuration',
+      ],
       [status(401, 'UNAUTHENTICATED'), { app: true }, 'auth'],
     ];
     for (const [response, { app }, category] of cases) {

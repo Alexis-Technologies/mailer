@@ -63,14 +63,14 @@ or `'MARKUP_SYNTAX_CHAT'`.
 
 The receipt says `state: 'sent'`, the `name` of the message its id.
 
-| Answer                                                | Category                  |
-| ----------------------------------------------------- | ------------------------- |
-| webhook: a 400 of a wrong token or key, 401, 403, 404 | `auth`                    |
-| app: 404, a space it is not in                        | `invalid-recipient`       |
-| app: 403                                              | `configuration`           |
-| app: 401                                              | `auth`, the token dropped |
-| 429                                                   | `rate-limit`, retried     |
-| 400                                                   | `validation`              |
+| Answer                                                                          | Category                  |
+| ------------------------------------------------------------------------------- | ------------------------- |
+| webhook: a 400 of a wrong token or key, 401, 403, 404                           | `auth`                    |
+| app: a 403 without a reason, or a 404: a space that is none, or without the app | `invalid-recipient`       |
+| app: a 403 with a reason (the API off, a token of another scope)                | `configuration`           |
+| app: 401                                                                        | `auth`, the token dropped |
+| 429                                                                             | `rate-limit`, retried     |
+| 400                                                                             | `validation`              |
 
 The API answers a `requestId` again with the message it made under it: a
 message of the app whose answer was lost is sent again under it. A webhook

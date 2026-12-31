@@ -1247,3 +1247,6 @@ that fails without it; C for the channels):
 - C113. google-chat: a webhook whose token or key is wrong is refused with a 400
   (`INVALID_ARGUMENT`), as a message Chat does not take is, so a revoked webhook was a `validation`
   failure of each message. It is `auth`. Found by the live run of the webhook.
+- C114. google-chat: a space that is none, or that the Chat app is not in, answers 403 with no
+  reason, not a 404, and was a `configuration` failure. It is `invalid-recipient`; a 403 with a
+  reason, of the project or the token, stays `configuration`. Found by the live run of the app.

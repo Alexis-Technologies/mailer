@@ -37,15 +37,21 @@ const APP_STATUSES = new Map([
 // status as a message refused, and the token no reason of its own.
 const REFUSED_TOKEN = /malformed token in the request/i;
 
+// The reason Google gives among the details of an error, if any.
+const reasonOf = (json) => {
+  const details = json?.error?.details;
+  if (!Array.isArray(details)) return undefined;
+  for (let i = 0; i < details.length; i++) {
+    if (typeof details[i]?.reason === 'string') return details[i].reason;
+  }
+  return undefined;
+};
+
 const isWebhookRefused = (status, json) => {
   if (status !== 400) return false;
-  const { details, message } = json?.error ?? {};
+  const message = json?.error?.message;
   if (typeof message === 'string' && REFUSED_TOKEN.test(message)) return true;
-  if (!Array.isArray(details)) return false;
-  for (let i = 0; i < details.length; i++) {
-    if (details[i]?.reason === 'API_KEY_INVALID') return true;
-  }
-  return false;
+  return reasonOf(json) === 'API_KEY_INVALID';
 };
 
 const RETRYABLE = new Set(['rate-limit', 'server-error', 'service-unavailable']);
@@ -61,11 +67,20 @@ const classifyWith = (statuses) => (status, json) => {
   };
 };
 
-const classifyByStatus = classifyWith(WEBHOOK_STATUSES);
+const classifyWebhookStatus = classifyWith(WEBHOOK_STATUSES);
+const classifyAppStatus = classifyWith(APP_STATUSES);
 
 const classifyWebhook = (status, json) => {
-  const classified = classifyByStatus(status, json);
+  const classified = classifyWebhookStatus(status, json);
   return isWebhookRefused(status, json) ? { ...classified, category: 'auth' } : classified;
+};
+
+// A 403 gives its reason when it is of the project or the token; one without
+// is of the space, which is none, or has not the app in it.
+const classifyApp = (status, json) => {
+  const classified = classifyAppStatus(status, json);
+  const isOfSpace = status === 403 && reasonOf(json) === undefined;
+  return isOfSpace ? { ...classified, category: 'invalid-recipient' } : classified;
 };
 
 const messageOf = (json) =>
@@ -102,7 +117,7 @@ const createGoogleChatClient = (config) => {
         headers.set('Authorization', `Bearer ${await auth.token(signal)}`);
       },
       messageOf,
-      classify: classifyWith(APP_STATUSES),
+      classify: classifyApp,
       // A 5xx may come once the message was posted: retried under the
       // requestId, its last failure of unknown delivery.
       isAmbiguousStatus: (status) => status >= 500,
