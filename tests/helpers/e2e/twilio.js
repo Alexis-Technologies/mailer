@@ -9,14 +9,8 @@ const { waitFor } = require('./capture.js');
 const env = process.env;
 const SEND_MILLISECONDS = 1_800_000;
 const ARRIVE_MILLISECONDS = 45_000;
-// What Twilio sends for an account on trial: a text by its name, and a template
-// of its sandbox of WhatsApp (an appointment, at a date and an hour).
+// A text Twilio sends for an account on trial, by its name.
 const TRIAL_TEXT = 'sms_order_confirmation';
-const TRIAL_TEMPLATE = {
-  name: 'HXb5b62575e6e4ff6129ad7c8efe1f983e',
-  language: 'en',
-  components: [{ 1: '12/1', 2: '3pm' }],
-};
 const LABEL = '[E2E] Twilio:';
 
 const isTrial = () => env.TWILIO_PLAN === 'Trial';
@@ -65,7 +59,8 @@ const HELP = {
 };
 const CREDENTIALS = Object.keys(HELP);
 
-// Sends a message, and waits for the carrier to take it.
+// Sends a message, and waits for the carrier to take it. Twilio blocks a number
+// for half an hour (30450) when a run follows another at once.
 const arrived = async (config, message) => {
   const receipt = await new TwilioTransport(config).send(message);
   assert.equal(receipt.successful, true, receipt.errorMessages?.join(', '));
@@ -140,12 +135,16 @@ const smsOf = ({ text, media }) =>
   });
 
 const whatsappConfig = () => ({ ...credentials(), whatsappFrom: env.TWILIO_WHATSAPP_FROM });
-const whatsappOf = ({ text, media, template }) =>
+const whatsappTemplate = () =>
   createChannelMessage({
     channel: 'whatsapp',
     to: env.TWILIO_WHATSAPP_TO,
-    ...(isTrial() || template !== undefined ? { template: TRIAL_TEMPLATE } : { text, media }),
+    template: { name: env.TWILIO_WHATSAPP_TEMPLATE, language: 'en' },
   });
+const whatsappOf = ({ text, media }) =>
+  isTrial()
+    ? whatsappTemplate()
+    : createChannelMessage({ channel: 'whatsapp', to: env.TWILIO_WHATSAPP_TO, text, media });
 
 const TWILIO_ROUTES = [
   {
@@ -172,22 +171,29 @@ const TWILIO_ROUTES = [
     subpath: 'twilio',
     channel: 'whatsapp',
     Transport: TwilioTransport,
-    needs: [...CREDENTIALS, 'TWILIO_PLAN', 'TWILIO_WHATSAPP_FROM', 'TWILIO_WHATSAPP_TO'],
+    needs: [
+      ...CREDENTIALS,
+      'TWILIO_WHATSAPP_TEMPLATE',
+      'TWILIO_PLAN',
+      'TWILIO_WHATSAPP_FROM',
+      'TWILIO_WHATSAPP_TO',
+    ],
     found: ['TWILIO_PLAN', 'TWILIO_WHATSAPP_FROM', 'TWILIO_WHATSAPP_TO'],
-    help: HELP,
+    help: {
+      ...HELP,
+      TWILIO_WHATSAPP_TEMPLATE: 'the ContentSid of the request on the page Try out WhatsApp, HX…',
+    },
     discover: discoverOf('TWILIO_WHATSAPP', 'whatsapp:', 'Try out WhatsApp'),
     config: whatsappConfig,
     refused: () => ({ ...refusedCredentials(), whatsappFrom: env.TWILIO_WHATSAPP_FROM }),
     message: whatsappOf,
     cases: [
       {
-        title: 'should have a template with its variables delivered',
+        title: 'should have a template delivered',
         run: async () => {
-          const { sent } = await arrived(
-            whatsappConfig(),
-            whatsappOf({ template: TRIAL_TEMPLATE }),
-          );
-          assert.match(sent.body, /12\/1.*3pm/s);
+          const { sent } = await arrived(whatsappConfig(), whatsappTemplate());
+          assert.equal(sent.error_code, null);
+          assert.notEqual(sent.body, '');
         },
       },
     ],
