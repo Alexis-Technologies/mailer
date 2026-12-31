@@ -231,8 +231,9 @@ const cases = [
   {
     title: 'should send the longest text, and tell one longer as validation',
     run: async () => {
-      const result = await sent({ text: 'x'.repeat(4096) });
-      assert.equal(result.text.length, 4096);
+      // Characters are counted, an emoji as one.
+      const result = await sent({ text: '🎉'.repeat(4096) });
+      assert.equal([...result.text].length, 4096);
       const invalid = { category: 'validation', code: 'telegram.invalid' };
       await refused({ text: 'x'.repeat(4097) }, { parseMode: 'HTML' }, invalid);
     },

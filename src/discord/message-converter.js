@@ -10,6 +10,7 @@ const { createHash } = require('node:crypto');
 const { readAttachmentContent } = require('../core/attachment.js');
 const { generateId } = require('../core/id.js');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
+const { charactersOf } = require('../internal/channel/length.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_CONTENT = 2000;
@@ -47,7 +48,7 @@ const allowedMentionsOf = (mentions) => {
 };
 
 const buttonOf = (button, toWebhook) => {
-  if (button.text.length > MAX_LABEL) {
+  if (charactersOf(button.text) > MAX_LABEL) {
     throw invalid(`the text of a button is more than ${MAX_LABEL} characters.`);
   }
   if (button.type === 'url') return { type: 2, style: 5, label: button.text, url: button.url };
@@ -127,8 +128,9 @@ const convertMessage = async (message, config, signal) => {
       throw invalid('a channel or a thread is named by its id, of decimal digits.');
     }
   }
-  if (message.text !== undefined && message.text.length > MAX_CONTENT) {
-    throw invalid(`the text is ${message.text.length} characters, more than ${MAX_CONTENT}.`);
+  const length = message.text === undefined ? 0 : charactersOf(message.text);
+  if (length > MAX_CONTENT) {
+    throw invalid(`the text is ${length} characters, more than ${MAX_CONTENT}.`);
   }
   const fields = {};
   if (message.text !== undefined) fields.content = message.text;

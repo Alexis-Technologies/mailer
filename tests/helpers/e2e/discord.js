@@ -200,8 +200,9 @@ const sharedCasesOf = (way) => [
   {
     title: 'should send the longest text, and tell an embed Discord refuses as validation',
     run: async () => {
-      const answer = await sent(way, { text: 'x'.repeat(2000) });
-      assert.equal(answer.content.length, 2000);
+      // Characters are counted, an emoji as one.
+      const answer = await sent(way, { text: '🎉'.repeat(2000) });
+      assert.equal([...answer.content].length, 2000);
       const { receipt } = await send(way, { payload: { embeds: [{ title: 'x'.repeat(300) }] } });
       assert.equal(receipt.successful, false);
       assert.equal(receipt.errors[0].category, 'validation', receipt.errorMessages.join(', '));

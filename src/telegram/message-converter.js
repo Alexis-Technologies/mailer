@@ -8,6 +8,7 @@
 
 const { readAttachmentContent } = require('../core/attachment.js');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
+const { charactersOf } = require('../internal/channel/length.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_TEXT = 4096;
@@ -71,9 +72,9 @@ const checkLength = (text, max, what, config, payload) => {
   // With markup, Telegram counts the text after its entities are parsed,
   // which only it can do.
   const markup = payload?.parse_mode ?? config.parseMode;
-  if (markup === undefined && text.length > max) {
-    throw invalid(`${what} is ${text.length} characters, more than ${max}.`);
-  }
+  if (markup !== undefined) return;
+  const length = charactersOf(text);
+  if (length > max) throw invalid(`${what} is ${length} characters, more than ${max}.`);
 };
 
 // What a medium is sent as: a URL or a file_id as it is, bytes as a file of

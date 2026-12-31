@@ -9,6 +9,7 @@
 // of the Cloud API are checked before the request.
 
 const { InvalidMessageError } = require('../internal/channel/failure.js');
+const { charactersOf } = require('../internal/channel/length.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_TEXT = 4096;
@@ -50,7 +51,7 @@ const mediumOf = (message) => {
   const object = medium.url === undefined ? { id: medium.id } : { link: medium.url };
   const caption = medium.caption ?? message.text;
   if (caption !== undefined && kind !== 'audio') {
-    if (caption.length > MAX_CAPTION) {
+    if (charactersOf(caption) > MAX_CAPTION) {
       throw invalid(`a caption is more than ${MAX_CAPTION} characters.`);
     }
     object.caption = caption;
@@ -63,12 +64,12 @@ const mediumOf = (message) => {
 const interactiveOf = (message) => {
   const text = message.text;
   if (text === undefined || text === '') throw invalid('a message with buttons needs a text.');
-  if (text.length > MAX_INTERACTIVE_BODY) {
+  if (charactersOf(text) > MAX_INTERACTIVE_BODY) {
     throw invalid(`a text with buttons is more than ${MAX_INTERACTIVE_BODY} characters.`);
   }
   const { buttons } = message;
   for (const button of buttons) {
-    if (button.text.length > MAX_BUTTON_TITLE) {
+    if (charactersOf(button.text) > MAX_BUTTON_TITLE) {
       throw invalid(`the text of a button is more than ${MAX_BUTTON_TITLE} characters.`);
     }
     if (button.type === 'call') throw unsupported('a button cannot call a phone.');
@@ -119,7 +120,7 @@ const whatsappBodyOf = (message) => {
   } else if (hasMedia) {
     Object.assign(body, mediumOf(message));
   } else if (message.text !== undefined && message.text !== '') {
-    if (message.text.length > MAX_TEXT) {
+    if (charactersOf(message.text) > MAX_TEXT) {
       throw invalid(`the text is more than ${MAX_TEXT} characters.`);
     }
     body.type = 'text';

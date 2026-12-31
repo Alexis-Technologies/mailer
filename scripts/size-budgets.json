@@ -59,7 +59,7 @@
   "./router": 1.5,
   "./telegram": 10.5,
   "./slack": 11,
-  "./discord": 10.5,
+  "./discord": 11,
   "./fcm": 11.5,
   "./webpush": 12,
   "./meta": 11,

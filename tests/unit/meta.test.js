@@ -394,6 +394,35 @@ describe('Meta', () => {
     assert.strictEqual(requests.length, 0);
   });
 
+  it('should count the characters of a text of WhatsApp, an emoji as one', async (t) => {
+    // Before (C101): the units of UTF-16 were counted, two for an emoji, so a
+    // text WhatsApp takes was refused.
+    const requests = stubFetch(t, () => wamid());
+    const medium = { url: 'https://example.com/a.png', contentType: 'image/png' };
+    const button = (text) => ({ type: 'reply', id: 'a', text });
+    const fits = [
+      { text: '🎉'.repeat(4096) },
+      { text: '🎉'.repeat(1024), media: [medium] },
+      { text: '🎉'.repeat(1024), buttons: [button('🎉'.repeat(20))] },
+    ];
+    for (const fields of fits) {
+      const receipt = await transport().send(whatsapp(fields));
+      assert.strictEqual(receipt.successful, true, receipt.errorMessages?.join());
+    }
+    const over = [
+      { text: '🎉'.repeat(4097) },
+      { text: `🎉${'x'.repeat(4096)}` },
+      { text: '🎉'.repeat(1025), media: [medium] },
+      { text: '🎉'.repeat(1025), buttons: [button('a')] },
+      { text: 'a', buttons: [button('🎉'.repeat(21))] },
+    ];
+    for (const fields of over) {
+      const receipt = await transport().send(whatsapp(fields));
+      assert.match(receipt.errorMessages[0], /is more than \d+ characters/);
+    }
+    assert.strictEqual(requests.length, fits.length);
+  });
+
   it('should refuse a channel without its block, and check the blocks when made', async (t) => {
     const requests = stubFetch(t, () => wamid());
     const onlyWhatsApp = transport({ messenger: undefined, instagram: undefined });

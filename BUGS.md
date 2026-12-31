@@ -1200,3 +1200,7 @@ that fails without it; C for the channels):
   number a test number may not write to (131030) were `validation` rather than
   `invalid-recipient`; and a number, a page or an account that is none or not the token's (33)
   was `validation` rather than `configuration`.
+- C101. whatsapp, telegram, discord: the length of a text, a caption and the text of a button was
+  that of its UTF-16, where an emoji is two, so a text of emoji was refused before the request at
+  half of what the three take: they count characters (`internal/channel/length.js`). Found by the
+  live run of WhatsApp, and measured on all three.

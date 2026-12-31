@@ -120,10 +120,10 @@ const CASES = [
     },
   },
   {
-    title: 'should send the longest text',
+    title: 'should send the longest text, an emoji counted as one character',
     run: async () => {
       const start = `${LABEL} the longest text. `;
-      const text = start + 'щ'.repeat(MAX_TEXT - start.length);
+      const text = start + '🎉'.repeat(MAX_TEXT - start.length);
       await sent({ text, metadata: { correlationId: 'mailer-e2e' } });
     },
   },

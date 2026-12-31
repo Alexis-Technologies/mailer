@@ -285,6 +285,19 @@ describe('Telegram', () => {
     assert.strictEqual(receipt.messageId, '5:3');
   });
 
+  it('should count the characters of a text and a caption, an emoji as one', async (t) => {
+    // Before (C101): the units of UTF-16 were counted, two for an emoji.
+    const requests = stubFetch(t, () => ok());
+    const media = [{ url: 'https://example.com/a.png', contentType: 'image/png' }];
+    const send = (fields) => transport().send(message(fields));
+    assert.strictEqual((await send({ text: '🎉'.repeat(4096) })).successful, true);
+    assert.strictEqual((await send({ text: '🎉'.repeat(1024), media })).successful, true);
+    const over = await send({ text: '🎉'.repeat(4097) });
+    assert.match(over.errorMessages[0], /4097 characters, more than 4096/);
+    assert.strictEqual((await send({ text: '🎉'.repeat(1025), media })).successful, false);
+    assert.strictEqual(requests.length, 2);
+  });
+
   it('should fail what Telegram would refuse before any request', async (t) => {
     const requests = stubFetch(t, () => ok());
     const photo = (extra = {}) => ({

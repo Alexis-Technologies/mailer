@@ -237,6 +237,19 @@ describe('Discord', () => {
     assert.strictEqual(receipt.deliveryUnknown, true);
   });
 
+  it('should count the characters of a text and a button, an emoji as one', async (t) => {
+    // Before (C101): the units of UTF-16 were counted, two for an emoji.
+    const requests = stubFetch(t, () => created());
+    const button = (text) => [{ type: 'url', text, url: 'https://example.com/' }];
+    const send = (fields) => transport().send(message(fields));
+    const fits = await send({ text: '🎉'.repeat(2000), buttons: button('🎉'.repeat(80)) });
+    assert.strictEqual(fits.successful, true, fits.errorMessages?.join());
+    const over = await send({ text: '🎉'.repeat(2001) });
+    assert.match(over.errorMessages[0], /2001 characters, more than 2000/);
+    assert.strictEqual((await send({ buttons: button('🎉'.repeat(81)) })).successful, false);
+    assert.strictEqual(requests.length, 1);
+  });
+
   it('should fail what Discord would refuse before any request', async (t) => {
     const requests = stubFetch(t, () => created());
     const many = (n, make) => Array.from({ length: n }, (_v, i) => make(i));
