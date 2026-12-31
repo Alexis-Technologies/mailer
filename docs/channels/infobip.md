@@ -55,6 +55,10 @@ otherwise the receipt says `state: 'accepted'`, the `messageId` its id and
 the `messageCount` of the answer its segments (those `countSegments` counts
 when the answer has none).
 
+Most refusals come after the answer: a number that is none is accepted first, and
+`REJECTED_PREFIX_MISSING` a moment later, in the delivery report. Watch the
+reports of `notifyUrl`, as a receipt alone does not tell them.
+
 | Status                                                                                                         | Category                |
 | -------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `REJECTED_DND`                                                                                                 | `opted-out`             |
