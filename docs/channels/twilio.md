@@ -68,17 +68,17 @@ receipt says `state: 'accepted'`, its id the sid of the message, and its
 
 | Code                                     | Category               |
 | ---------------------------------------- | ---------------------- |
-| 21610, the recipient sent STOP           | `opted-out`            |
-| 21211, 21601, 21614, 30005, 30006        | `invalid-recipient`    |
+| 21610, 63033, the recipient sent STOP    | `opted-out`            |
+| 21211, 21601, 21614, 21635, 30005, 30006, 63015, 63024 | `invalid-recipient` |
 | 30003, 30008                             | `unreachable`, retried |
-| 63003, a recipient not on WhatsApp       | `not-on-channel`       |
+| 63003, a recipient not on WhatsApp; 63036, a phone without RCS | `not-on-channel` |
 | 63016, outside the window of WhatsApp    | `outside-window`       |
 | 30004                                    | `blocked`              |
-| 30007, filtered by the carrier           | `rejected`             |
+| 30007, filtered by the carrier; 63049, by Meta | `rejected`       |
 | 20003                                    | `auth`                 |
-| 21408, 21606, 21612, 21212, 21659, 20404 | `configuration`        |
+| 21408, 21606, 21608 (a trial account), 21612, 21212, 21659, 21703, 30034, 20404 | `configuration` |
 | 21602, 21617, 21620, 21623               | `validation`           |
-| 20429, 14107, 30022                      | `rate-limit`, retried  |
+| 20429, 14107, 21611, 30022, 63018, 63038 | `rate-limit`, retried  |
 
 The Messages API takes no idempotency key: a send whose answer was lost, or was
 a 500 or a 502, is never retried, and its receipt is `deliveryUnknown`.

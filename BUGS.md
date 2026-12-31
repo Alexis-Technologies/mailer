@@ -1215,3 +1215,8 @@ that fails without it; C for the channels):
 - C104. meta: the text of Instagram was held to a thousand bytes, as Meta documents and C32 made
   it, where Instagram takes a thousand characters, so a text of Cyrillic was refused past 500
   letters. Found by the live run of Instagram.
+- C105. twilio: codes Twilio documents were told by their status, `validation`: a person who
+  stopped the messages of WhatsApp (63033, now `opted-out`), a phone that takes no RCS (63036, now
+  `not-on-channel`, so a fallback goes on), a number that is a landline or did not join the sandbox
+  (21635, 63015), a message Meta held back (63049), a number a trial account did not verify
+  (21608) and the limits of a sender (21611, 63018, 63038, now retried).
