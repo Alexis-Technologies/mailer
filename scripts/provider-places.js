@@ -57,8 +57,12 @@ const placesOf = (subpath, root) => {
     `docs/channels/${subpath}.md`,
     `tests/unit/${subpath}.test.js`,
     `tests/types/${subpath}.test-d.ts`,
-    `tests/helpers/e2e/${subpath}.js`,
   ];
+  // The file of its live runs, and those beside it (meta.js, meta-send.js).
+  const runs = 'tests/helpers/e2e';
+  for (const file of fs.readdirSync(path.join(root, runs))) {
+    if (new RegExp(`^${subpath}(?:-.*)?\\.js$`).test(file)) own.push(`${runs}/${file}`);
+  }
   return { places, files: own.filter((file) => fs.existsSync(path.join(root, file))) };
 };
 

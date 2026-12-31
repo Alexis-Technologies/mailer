@@ -28,38 +28,6 @@ const ROUTES = [
   ...FCM_ROUTES,
   ...META_ROUTES,
   {
-    id: 'meta-messenger',
-    name: 'Messenger',
-    subpath: 'meta',
-    channel: 'messenger',
-    Transport: require('../../../src/meta/index.js').MetaTransport,
-    needs: ['MESSENGER_PAGE_ID', 'MESSENGER_PAGE_TOKEN', 'MESSENGER_PSID'],
-    config: () => ({
-      messenger: { pageId: env.MESSENGER_PAGE_ID, accessToken: env.MESSENGER_PAGE_TOKEN },
-    }),
-    refused: () => ({ messenger: { pageId: env.MESSENGER_PAGE_ID, accessToken: 'EAAGinvalid' } }),
-    message: ({ text, buttons }) =>
-      createChannelMessage({ channel: 'messenger', to: env.MESSENGER_PSID, text, buttons }),
-  },
-  {
-    id: 'meta-instagram',
-    name: 'Instagram',
-    subpath: 'meta',
-    channel: 'instagram',
-    Transport: require('../../../src/meta/index.js').MetaTransport,
-    needs: ['INSTAGRAM_ACCESS_TOKEN', 'INSTAGRAM_ACCOUNT_ID', 'INSTAGRAM_IGSID'],
-    config: () => ({
-      accessToken: env.INSTAGRAM_ACCESS_TOKEN,
-      instagram: { accountId: env.INSTAGRAM_ACCOUNT_ID },
-    }),
-    refused: () => ({
-      accessToken: 'EAAGinvalid',
-      instagram: { accountId: env.INSTAGRAM_ACCOUNT_ID },
-    }),
-    message: ({ text }) =>
-      createChannelMessage({ channel: 'instagram', to: env.INSTAGRAM_IGSID, text }),
-  },
-  {
     id: 'twilio-sms',
     name: 'Twilio',
     subpath: 'twilio',

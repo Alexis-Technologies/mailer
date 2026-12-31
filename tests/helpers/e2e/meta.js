@@ -5,42 +5,15 @@ const assert = require('node:assert/strict');
 const { createChannelMessage, isE164 } = require('../../../src/channels/index.js');
 const { MetaTransport } = require('../../../src/meta/index.js');
 const { audio, captureAnswers, picture, video } = require('./capture.js');
+const { callGraph, isRefused, isWindowOpen } = require('./meta-graph.js');
+const { SEND_ROUTES } = require('./meta-send.js');
 
 const env = process.env;
-const GRAPH = 'https://graph.facebook.com/v27.0';
 const LABEL = '[E2E] WhatsApp:';
 const MAX_TEXT = 4096;
-// The window of a person's last message is 24 hours.
-const WINDOW_MILLISECONDS = 23 * 60 * 60_000;
 
-const callGraph = async (method, path, token, body) => {
-  const isForm = body instanceof FormData;
-  const response = await fetch(`${GRAPH}/${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
-    },
-    body: body === undefined || isForm ? body : JSON.stringify(body),
-  });
-  const json = await response.json().catch(() => ({}));
-  if (response.ok) return json;
-  const { message = `HTTP ${response.status}`, code } = json.error ?? {};
-  throw Object.assign(new Error(`Meta: ${message}`), { code });
-};
-
-// Whether Meta refuses a token: those of its console run out within a day.
-const isRefused = async (token) => {
-  try {
-    await callGraph('GET', 'me?fields=id', token);
-    return false;
-  } catch (error) {
-    if (error.code === 190) return true;
-    throw error;
-  }
-};
-
-const whatsapp = (method, path, body) => callGraph(method, path, env.WHATSAPP_ACCESS_TOKEN, body);
+const whatsapp = (method, path, body) =>
+  callGraph(method, path, env.WHATSAPP_ACCESS_TOKEN, { body });
 
 const stale = async () => {
   const names = [];
@@ -48,9 +21,7 @@ const stale = async () => {
   if (env.WHATSAPP_ACCESS_TOKEN && (await isRefused(env.WHATSAPP_ACCESS_TOKEN))) {
     names.push('WHATSAPP_ACCESS_TOKEN');
   }
-  if (Date.now() - Date.parse(env.WHATSAPP_WROTE_AT) > WINDOW_MILLISECONDS) {
-    names.push('WHATSAPP_WROTE_AT');
-  }
+  if (!isWindowOpen(env.WHATSAPP_WROTE_AT)) names.push('WHATSAPP_WROTE_AT');
   return names;
 };
 
@@ -213,4 +184,4 @@ const WHATSAPP_ROUTE = {
   cases: CASES,
 };
 
-module.exports = { META_ROUTES: [WHATSAPP_ROUTE] };
+module.exports = { META_ROUTES: [WHATSAPP_ROUTE, ...SEND_ROUTES] };
