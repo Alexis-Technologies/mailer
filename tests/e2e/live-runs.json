@@ -69,6 +69,13 @@
     "commit": "984133c",
     "tests": 6
   },
+  "vonage": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "1b681b8",
+    "tests": 7
+  },
   "webpush-chrome": {
     "result": "pass",
     "date": "2026-12-31",

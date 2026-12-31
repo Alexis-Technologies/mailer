@@ -9,6 +9,7 @@ const { META_ROUTES } = require('./meta.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 const { TWILIO_ROUTES } = require('./twilio.js');
+const { VONAGE_ROUTES } = require('./vonage.js');
 const { WEBPUSH_ROUTES } = require('./webpush.js');
 
 const env = process.env;
@@ -52,21 +53,7 @@ const ROUTES = [
     }),
     message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.AWS_SMS_TO, text }),
   },
-  {
-    id: 'vonage',
-    name: 'Vonage',
-    subpath: 'vonage',
-    channel: 'sms',
-    Transport: require('../../../src/vonage/index.js').VonageTransport,
-    needs: ['VONAGE_API_KEY', 'VONAGE_API_SECRET', 'VONAGE_FROM', 'VONAGE_TO'],
-    config: () => ({
-      apiKey: env.VONAGE_API_KEY,
-      apiSecret: env.VONAGE_API_SECRET,
-      from: env.VONAGE_FROM,
-    }),
-    refused: () => ({ apiKey: env.VONAGE_API_KEY, apiSecret: 'invalid', from: env.VONAGE_FROM }),
-    message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.VONAGE_TO, text }),
-  },
+  ...VONAGE_ROUTES,
   {
     id: 'infobip',
     name: 'Infobip',
