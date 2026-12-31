@@ -13,6 +13,13 @@
     "commit": "efe1a05",
     "tests": 15
   },
+  "fcm": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "a5e8752",
+    "tests": 19
+  },
   "slack-bot": {
     "result": "pass",
     "date": "2026-12-30",
@@ -36,9 +43,9 @@
   },
   "webpush-chrome": {
     "result": "pass",
-    "date": "2026-12-30",
+    "date": "2026-12-31",
     "version": "1.2.1",
-    "commit": "9ad862d",
+    "commit": "a5e8752",
     "tests": 11
   },
   "webpush-firefox": {
