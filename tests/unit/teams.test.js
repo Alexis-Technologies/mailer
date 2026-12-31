@@ -229,6 +229,17 @@ describe('Teams', () => {
     assert.deepEqual(warned, [], 'no process warning, no console.warn');
   });
 
+  it('should keep the lines of a text the bot sends as Markdown, as a card does', async (t) => {
+    const { posts } = stub(t, () => json({ id: '1:activity-1' }, 201));
+    const bot = transport({ bot: BOT });
+    const text = 'Disk full\nhost: db-1\n\nCheck it';
+    await bot.send(toBot({ text }));
+    assert.strictEqual(posts[0].json.text, 'Disk full  \nhost: db-1\n\nCheck it');
+    const buttons = [{ type: 'url', text: 'Open', url: 'https://example.com/' }];
+    await bot.send(toBot({ text, buttons }));
+    assert.strictEqual(posts[1].json.attachments[0].content.body[0].text, text);
+  });
+
   it('should ask the tenant for the token of the bot, and ask anew on a 401', async (t) => {
     const requests = stubFetch(t, (request, index) => {
       if (request.url.includes('login.microsoftonline.com')) {

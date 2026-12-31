@@ -1250,3 +1250,6 @@ that fails without it; C for the channels):
 - C114. google-chat: a space that is none, or that the Chat app is not in, answers 403 with no
   reason, not a 404, and was a `configuration` failure. It is `invalid-recipient`; a 403 with a
   reason, of the project or the token, stays `configuration`. Found by the live run of the app.
+- C115. teams: the text of a bot without a card is Markdown, where a line end alone is a space, so
+  an alert of several lines came as one, while a card of the same text kept them. Its lines end
+  with a hard break. Found by the live run of the bot.

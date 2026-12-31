@@ -11,6 +11,7 @@
 
 const { Buffer } = require('node:buffer');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
+const { keepLines } = require('../internal/channel/lines.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const CARD_TYPE = 'application/vnd.microsoft.card.adaptive';
@@ -81,7 +82,8 @@ const convertMessage = (message) => {
     ? { type: 'message' }
     : { type: 'message', attachments: [{ contentType: CARD_TYPE, content: cardOf(message) }] };
   if (plain && message.text !== undefined) {
-    body.text = message.text;
+    // A card keeps the lines of its text, and a text of Markdown joins them.
+    body.text = keepLines(message.text);
     body.textFormat = 'markdown';
   }
   if (message.payload !== undefined) Object.assign(body, message.payload);

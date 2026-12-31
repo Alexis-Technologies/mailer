@@ -65,7 +65,8 @@ connector that lives says it posted. Make the webhook again in Workflows.
 A message with `to`, the `serviceUrl` and the `conversationId` of an
 activity the bot got, goes through the Connector API
 (`/v3/conversations/<id>/activities`), its text alone (Markdown) when it has
-no button or picture, else the card. The token of the app is asked for with
+no button or picture, else the card. Markdown joins the lines of a paragraph,
+so each is ended with two spaces, and a text keeps its lines as in a card. The token of the app is asked for with
 its client credentials (at the tenant of `bot.tenantId`, or `botframework.com`
 for a multi-tenant app, which Microsoft makes no more since 31 July 2025; `login.microsoftonline.us` and the scope of
 `api.botframework.us` for GCC High and DoD, by a `tokenUrl` of `.us`), once, and

@@ -304,7 +304,7 @@ src/
                     canonical-json.js, json.js, path.js), the driver of a QueueSource
                     (polling-driver.js), the messages of the channels (channel/: channels.js,
                     which ./router reads alone, message.js, phone.js and calling-codes.js,
-                    segments.js and gsm7.js, markup.js, which ./channels exports and the
+                    segments.js and gsm7.js, lines.js, markup.js, which ./channels exports and the
                     transports of the channels require, and recipient.js, the recipient of
                     one as a string for the decorators), job-channel.js (the channel of a
                     job without opening it, for ./bullmq and the spans of a worker), and
