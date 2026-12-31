@@ -4,14 +4,12 @@
 // Firebase registers a browser, which gives back what it decrypted.
 const assert = require('node:assert/strict');
 const { generateKeyPairSync, randomBytes, randomUUID } = require('node:crypto');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { FcmTransport } = require('../../../src/fcm/index.js');
 const { createGoogleAuth } = require('../../../src/internal/google-auth.js');
 const { openChrome } = require('./browsers.js');
-const { PICTURE_URL, waitFor } = require('./capture.js');
+const { PICTURE_URL } = require('./capture.js');
+const { waitForKey } = require('./google-key.js');
 const { ORIGIN, receivePush, settle, withPage } = require('./webpush-page.js');
 
 const env = process.env;
@@ -23,7 +21,6 @@ const TOPIC = 'mailer-e2e';
 // browser takes, less what FCM adds to it.
 const MAX_PAYLOAD_BYTES = 4096;
 const MAX_BROWSER_BYTES = 3970;
-const DOWNLOAD_MILLISECONDS = 1_800_000;
 const ATTEMPTS = 30;
 const ATTEMPT_MILLISECONDS = 3000;
 // The key every project sends with until it has one of its own, public: the
@@ -166,28 +163,8 @@ const session = async () => {
 
 const KEY_FILE = /-firebase-adminsdk-.*\.json$/;
 
-// Waits for the key a person makes in the console. One that was there before is
-// left alone: it may be of a project that is not for tests.
-const discover = async (say) => {
-  if (env.FCM_SERVICE_ACCOUNT) return {};
-  const folder = path.join(os.homedir(), 'Downloads');
-  const keysOf = () => fs.readdirSync(folder).filter((name) => KEY_FILE.test(name));
-  const before = new Set(keysOf());
-  say(`Waiting for a new key in ${folder}…`);
-  const look = async () => {
-    const name = keysOf().find((found) => !before.has(found));
-    if (name === undefined) return undefined;
-    try {
-      return { name, account: JSON.parse(fs.readFileSync(path.join(folder, name), 'utf8')) };
-    } catch {
-      // Not written whole yet.
-      return undefined;
-    }
-  };
-  const { name, account } = await waitFor(look, 'No key came.', DOWNLOAD_MILLISECONDS);
-  say(`The key of the project ${account.project_id}, kept in .env.e2e: ${name} may be deleted.`);
-  return { FCM_SERVICE_ACCOUNT: JSON.stringify(account) };
-};
+const discover = async (say) =>
+  env.FCM_SERVICE_ACCOUNT ? {} : { FCM_SERVICE_ACCOUNT: await waitForKey(KEY_FILE, say) };
 
 const messageOf = (fields) =>
   createChannelMessage({
