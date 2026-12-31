@@ -29,7 +29,7 @@ export interface MetaConfig extends TransportDependencies {
   readonly instagram?: { readonly accountId: string; readonly accessToken?: string };
   /**
    * The version of the Graph API, which Meta keeps two years each.
-   * @default "v23.0" (May 2025)
+   * @default "v27.0" (November 2026)
    */
   readonly graphVersion?: string;
   /**

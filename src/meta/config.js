@@ -6,9 +6,8 @@
 const { MailerTypeError } = require('../core/errors.js');
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 
-// The version of the Graph API the transport was written against (May
-// 2025); each lives two years.
-const DEFAULT_GRAPH_VERSION = 'v23.0';
+// The version of the Graph API of November 2026; each lives two years.
+const DEFAULT_GRAPH_VERSION = 'v27.0';
 const VERSION = /^v\d{1,3}\.\d$/;
 const NUMERIC_ID = /^\d{1,32}$/;
 const TOKEN = /^\S+$/;

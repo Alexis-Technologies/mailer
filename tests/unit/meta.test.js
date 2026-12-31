@@ -47,7 +47,7 @@ describe('Meta', () => {
   it('should send a text of WhatsApp through the Cloud API, its correlation id given back by webhooks', async (t) => {
     const requests = stubFetch(t, () => wamid());
     const receipt = await transport().send(whatsapp({ metadata: { correlationId: 'order-42' } }));
-    assert.strictEqual(requests[0].url, 'https://graph.facebook.com/v23.0/1111/messages');
+    assert.strictEqual(requests[0].url, 'https://graph.facebook.com/v27.0/1111/messages');
     assert.strictEqual(requests[0].headers.get('authorization'), 'Bearer EAAG-system');
     assert.deepStrictEqual(requests[0].json, {
       messaging_product: 'whatsapp',
@@ -134,7 +134,7 @@ describe('Meta', () => {
   it('should send a message of Messenger through the Send API with the token of its page', async (t) => {
     const requests = stubFetch(t, () => sent());
     const receipt = await transport().send(messenger({ metadata: { correlationId: 'c-1' } }));
-    assert.strictEqual(requests[0].url, 'https://graph.facebook.com/v23.0/2222/messages');
+    assert.strictEqual(requests[0].url, 'https://graph.facebook.com/v27.0/2222/messages');
     assert.strictEqual(requests[0].headers.get('authorization'), 'Bearer EAAG-page');
     assert.deepStrictEqual(requests[0].json, {
       recipient: { id: '7001' },
@@ -184,7 +184,7 @@ describe('Meta', () => {
   it('should send a message of Instagram with the shared token, its buttons as quick replies', async (t) => {
     const requests = stubFetch(t, () => sent('ig_1'));
     await transport().send(instagram({ buttons: [{ type: 'reply', text: 'Yes', id: 'yes' }] }));
-    assert.strictEqual(requests[0].url, 'https://graph.facebook.com/v23.0/3333/messages');
+    assert.strictEqual(requests[0].url, 'https://graph.facebook.com/v27.0/3333/messages');
     assert.strictEqual(requests[0].headers.get('authorization'), 'Bearer EAAG-system');
     assert.deepStrictEqual(requests[0].json.message, {
       text: 'Hi',
@@ -429,9 +429,9 @@ describe('Meta', () => {
     assert.deepStrictEqual(
       requests.map((request) => [request.url, request.headers.get('authorization')]),
       [
-        ['https://graph.facebook.com/v23.0/1111', 'Bearer EAAG-system'],
-        ['https://graph.facebook.com/v23.0/2222', 'Bearer EAAG-page'],
-        ['https://graph.facebook.com/v23.0/3333', 'Bearer EAAG-system'],
+        ['https://graph.facebook.com/v27.0/1111', 'Bearer EAAG-system'],
+        ['https://graph.facebook.com/v27.0/2222', 'Bearer EAAG-page'],
+        ['https://graph.facebook.com/v27.0/3333', 'Bearer EAAG-system'],
       ],
     );
     t.mock.restoreAll();

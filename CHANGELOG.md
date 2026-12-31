@@ -344,7 +344,7 @@ worker of 1.2 holds reads the same.
   button template or quick replies, as a `RESPONSE` unless the payload tags it. An error is told
   by its code and subcode: a recipient not on WhatsApp is `not-on-channel`, a message outside
   the 24-hour window `outside-window`, a user who stopped marketing `opted-out`. The receipt
-  says `accepted`; `graphVersion` is `v23.0` by default.
+  says `accepted`; `graphVersion` is `v27.0` by default.
 - **`./twilio`, SMS, MMS, WhatsApp and RCS over the Messages API:** the recipient with the
   prefix of its channel, the sender of its channel or the Messaging Service, media as the URLs
   of an MMS, a template of the Content API by its ContentSid, `expiresAt` as `ValidityPeriod`,
