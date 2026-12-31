@@ -1220,3 +1220,6 @@ that fails without it; C for the channels):
   `not-on-channel`, so a fallback goes on), a number that is a landline or did not join the sandbox
   (21635, 63015), a message Meta held back (63049), a number a trial account did not verify
   (21608) and the limits of a sender (21611, 63018, 63038, now retried).
+- C106. twilio: `verify()` read the account, which Twilio closes to a Standard API key, the kind it
+  advises, so a key that sends was refused. It reads one message of the account. Found by the
+  live run of Twilio.

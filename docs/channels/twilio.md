@@ -83,4 +83,5 @@ receipt says `state: 'accepted'`, its id the sid of the message, and its
 The Messages API takes no idempotency key: a send whose answer was lost, or was
 a 500 or a 502, is never retried, and its receipt is `deliveryUnknown`.
 
-`verify()` reads the account.
+`verify()` reads one message of the account, which a Standard API key may do: a
+Restricted one needs the permission to read messages.

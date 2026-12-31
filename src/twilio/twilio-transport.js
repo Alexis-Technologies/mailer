@@ -60,9 +60,11 @@ class TwilioTransport extends ProviderTransport {
     });
   }
 
-  // Checks the credentials by reading the account.
+  // Checks the credentials by reading a message of the account: the account
+  // itself is closed to a Standard API key, though it sends.
   verify(options) {
-    return verifyByGet(this, 'Twilio', `${this.httpClient.accountUrl}.json`, options);
+    const url = `${this.httpClient.accountUrl}/Messages.json?PageSize=1`;
+    return verifyByGet(this, 'Twilio', url, options);
   }
 }
 

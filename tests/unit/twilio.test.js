@@ -256,14 +256,18 @@ describe('Twilio', () => {
     assert.ok(!JSON.stringify(transport()).includes('auth-token'));
   });
 
-  it('should sign in with an API key in its place, and read the account in verify', async (t) => {
+  it('should sign in with an API key in its place, and read a message in verify', async (t) => {
     const requests = stubFetch(t, () => json({ sid: SID, status: 'active' }));
     const keyed = new TwilioTransport({
       accountSid: SID,
       apiKey: { sid: `SK${'2'.repeat(32)}`, secret: 'key-secret' },
     });
     await keyed.verify();
-    assert.strictEqual(requests[0].url, `https://api.twilio.com/2010-04-01/Accounts/${SID}.json`);
+    // Before (C106): the account, which a Standard API key may not read.
+    assert.strictEqual(
+      requests[0].url,
+      `https://api.twilio.com/2010-04-01/Accounts/${SID}/Messages.json?PageSize=1`,
+    );
     assert.strictEqual(
       requests[0].headers.get('authorization'),
       `Basic ${Buffer.from(`SK${'2'.repeat(32)}:key-secret`).toString('base64')}`,
