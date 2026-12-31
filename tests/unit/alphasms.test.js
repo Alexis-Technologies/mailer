@@ -152,6 +152,11 @@ describe('AlphaSMS', () => {
         'configuration',
       ],
       [
+        // As AlphaSMS words it for Viber (31 December 2026).
+        json({ success: true, data: [{ success: false, error: 'Error in viber alphaname' }] }),
+        'configuration',
+      ],
+      [
         json({ success: true, data: [{ success: false, error: 'Invalid phone' }] }),
         'invalid-recipient',
       ],

@@ -39,6 +39,8 @@ still open; the fixed ones are in the [changelog](https://github.com/Alexis-Tech
   with that plan as its SMS channel.
 - `./sinch` has not been tested live. Sinch refused our sign-up, so there was no account to run it
   on: it ships written from Sinch's documentation and checked by the unit tests alone.
+- Viber through `./alphasms` has not been tested live. It takes a contract and 200 euros a month at
+  least, so it ships written from the documentation of AlphaSMS and checked by the unit tests alone.
 - RCS through `./twilio` has not been tested live. It takes a paid account and an RCS sender, so it
   ships written from Twilio's documentation and checked by the unit tests alone. Every other
   channel of every other provider runs on a real account before it is released.

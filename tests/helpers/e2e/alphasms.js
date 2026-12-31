@@ -126,6 +126,7 @@ const ALPHASMS_ROUTES = [
   routeOf(VIBER, {
     id: 'alphasms-viber',
     name: 'AlphaSMS Viber',
+    exempt: 'as Viber of AlphaSMS takes a contract and 200 euros a month at least',
     needs: ['ALPHASMS_API_KEY', 'ALPHASMS_VIBER_SENDER', 'ALPHASMS_TO'],
     help: {
       ALPHASMS_API_KEY: KEY_HELP,

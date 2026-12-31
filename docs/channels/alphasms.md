@@ -5,6 +5,14 @@
 (`api/json.php`), to a phone number, with the key of the account in the body
 of each request.
 
+::: warning Viber has not been tested live
+Viber through AlphaSMS takes a contract, a sender of your own and
+[200 euros a month](https://alphasms.ua/viber/) at least, so it has had no live
+run. Its requests are written from the documentation of AlphaSMS and checked by
+the unit tests alone: send to a phone of your own before you rely on it, and tell
+us what you find.
+:::
+
 ```js
 const { AlphaSmsTransport } = require('@alexify/mailer/alphasms');
 const { createChannelMessage } = require('@alexify/mailer/channels');

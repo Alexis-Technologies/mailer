@@ -232,12 +232,12 @@ describe('Scripts', () => {
     assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
   });
 
-  it('should release no route without a live run but two, and say so in their docs', (t) => {
+  it('should release no route without a live run but three, and say so in their docs', (t) => {
     const { ROUTES } = require('../helpers/e2e/routes.js');
     const exempt = ROUTES.filter((route) => route.exempt !== undefined);
     assert.deepStrictEqual(
       exempt.map(({ id }) => id),
-      ['twilio-rcs', 'sinch'],
+      ['twilio-rcs', 'sinch', 'alphasms-viber'],
     );
     const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
     for (const { subpath } of exempt) {
@@ -246,6 +246,7 @@ describe('Scripts', () => {
     const issues = read('docs/guide/known-issues.md');
     assert.match(issues, /RCS through `\.\/twilio` has not been tested/);
     assert.match(issues, /`\.\/sinch` has not been tested live/);
+    assert.match(issues, /Viber through `\.\/alphasms` has not been tested live/);
 
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -257,6 +258,7 @@ describe('Scripts', () => {
     assert.strictEqual(released.status, 0, released.stderr);
     assert.match(released.stdout, /^Released without a live run: twilio-rcs, /m);
     assert.match(released.stdout, /^Released without a live run: sinch, /m);
+    assert.match(released.stdout, /^Released without a live run: alphasms-viber, /m);
   });
 
   it('should have a route of the live runs for every channel of every provider', () => {

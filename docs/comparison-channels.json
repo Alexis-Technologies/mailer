@@ -313,7 +313,8 @@
         },
         "viber": {
           "mark": "🔜",
-          "text": "Bot API, Ukrainian providers"
+          "text": "Bot API, Ukrainian providers",
+          "note": "Viber through AlphaSMS has not been tested live: it takes a contract and 200 euros a month at least."
         },
         "slack": {
           "mark": "🔜",
