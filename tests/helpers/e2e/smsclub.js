@@ -1,6 +1,7 @@
-// Not ported: the live runs of ./smsclub, on the few SMS a new account is given
-// and the common sender it writes from, which its API names, so a run asks for
-// the token alone. What became of an SMS is asked of the API by its id.
+// Not ported: the live runs of ./smsclub, exempt until someone has an account:
+// on the few SMS a new one is given and the common sender it writes from, which
+// its API names, so a run asks for the token alone. What became of an SMS is
+// asked of the API by its id.
 const assert = require('node:assert/strict');
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { SmsClubTransport } = require('../../../src/smsclub/index.js');
@@ -88,6 +89,7 @@ const SMSCLUB_ROUTES = [
   {
     id: 'smsclub',
     name: 'SMS Club',
+    exempt: 'as its maintainer has no account of SMS Club',
     subpath: 'smsclub',
     channel: 'sms',
     Transport: SmsClubTransport,

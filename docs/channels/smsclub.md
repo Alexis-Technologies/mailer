@@ -4,6 +4,13 @@
 [JSON API](https://smsclub.mobi/api) of SMS Club (`/sms/send`), with the
 token of the account.
 
+::: warning SMS Club has not been tested live
+No SMS of this transport has been delivered yet, as we have no account of SMS
+Club. Its real API refused a wrong token as the unit tests have it; the rest is
+written from its documentation. Send to a phone of your own before you rely on
+it, and tell us what you find.
+:::
+
 ```js
 const { SmsClubTransport } = require('@alexify/mailer/smsclub');
 const { createChannelMessage } = require('@alexify/mailer/channels');

@@ -43,6 +43,8 @@ still open; the fixed ones are in the [changelog](https://github.com/Alexis-Tech
   business, and Viber a contract and 200 euros a month at least, so it ships written from the
   documentation of AlphaSMS: its API took our key and gave its refusals, but no message has been
   delivered.
+- `./smsclub` has not been tested live. We have no account of SMS Club, so it ships written from its
+  documentation: its API gave the refusal of a wrong token, but no SMS has been delivered.
 - RCS through `./twilio` has not been tested live. It takes a paid account and an RCS sender, so it
   ships written from Twilio's documentation and checked by the unit tests alone. Every other
   channel of every other provider runs on a real account before it is released.

@@ -203,7 +203,7 @@ for every channel, with one suppression list and one fallback across them and em
 43. Also Rocket.Chat, Ryver, GetStream, Grafana OnCall, a generic chat webhook, and tool steps (PagerDuty, Opsgenie, webhook). There is no voice channel.
 44. Conversations still lists <code>gbm</code> (Google Business Messages), a channel Google shut down in 2024.
 45. Apple Messages for Business is the Conversation channel <code>APPLEBC</code>; verification is in <code>@sinch/verification</code>.
-46. AlphaSMS has not been tested live: an SMS takes a signature approved for a registered business.
+46. AlphaSMS and SMSClub have not been tested live: AlphaSMS approves the signature of an SMS for a registered business, and we have no account of SMSClub.
 47. 6 SMS, 4 chat, 4 push, in-app, outbound webhook; plus <code>failover</code>, <code>roundrobin</code>, <code>opentelemetry</code> and <code>mock</code> wrappers.
 48. 10 SMS, 9 chat (WhatsApp and Telegram included), 6 push, 10 email; you can also pass a connector of your own.
 49. Counted in <code>@novu/shared</code> 2.10.0 <code>types/providers.js</code>: 23 email, 38 SMS, 16 chat, 8 push and 1 in-app. These include Novu's own demo and webhook providers. <code>@novu/providers</code> 2.6.6, the last version on npm, has 66 implementations.

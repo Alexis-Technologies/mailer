@@ -345,7 +345,7 @@
         "uaProviders": {
           "mark": "🔜",
           "text": "TurboSMS, AlphaSMS, SMSClub",
-          "note": "AlphaSMS has not been tested live: an SMS takes a signature approved for a registered business."
+          "note": "AlphaSMS and SMSClub have not been tested live: AlphaSMS approves the signature of an SMS for a registered business, and we have no account of SMSClub."
         },
         "providers": {
           "mark": "🔜",
