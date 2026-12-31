@@ -61,7 +61,7 @@ await meta.send(
 | buttons of Messenger     | a button template, three at most: a link (`web_url`) or a `postback`                                                          |
 | buttons of Instagram     | quick replies, thirteen at most                                                                                               |
 | `metadata.correlationId` | the `metadata` of the message, which its echo gives back                                                                      |
-| `payload`                | the fields of the body over those, such as `messaging_type: 'MESSAGE_TAG'` and its `tag` outside the window, but `recipient`  |
+| `payload`                | the fields of the body over those, such as `messaging_type: 'MESSAGE_TAG'` and the `tag` `HUMAN_AGENT` outside the window, but `recipient` |
 
 A message goes as a `RESPONSE`, within the 24 hours of the user's last
 message, unless the payload says otherwise.
@@ -79,6 +79,17 @@ without its template, and a block missing for the channel of the message.
 
 Meta tells of the delivery through its webhooks: a receipt says
 `state: 'accepted'`, the id Meta gives the message its id.
+
+`accepted` is not delivered. WhatsApp takes a text to a person outside the 24
+hours with a 200, and tells that it failed (131047) a second later, through its
+webhook alone, as it does with a medium whose URL does not answer (131053). The
+`biz_opaque_callback_data` of that webhook is the `metadata.correlationId` of
+the message. Send a template when you do not know that the person wrote to you
+within a day.
+
+A template may come late: Meta holds one it has not judged yet, and sends it
+some minutes later, or drops it (132015) if people complain of the first ones.
+It is `accepted` all the same.
 
 | Error                                                        | Category                                       |
 | ------------------------------------------------------------ | ---------------------------------------------- |
