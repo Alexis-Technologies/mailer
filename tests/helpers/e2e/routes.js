@@ -5,6 +5,7 @@
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { FCM_ROUTES } = require('./fcm.js');
+const { GOOGLE_CHAT_ROUTES } = require('./google-chat.js');
 const { META_ROUTES } = require('./meta.js');
 const { SINCH_ROUTES } = require('./sinch.js');
 const { SLACK_ROUTES } = require('./slack.js');
@@ -156,52 +157,7 @@ const ROUTES = [
       createChannelMessage({ channel: 'viber', to: env.VIBER_TO, text, buttons, media }),
   },
   ...TEAMS_ROUTES,
-  {
-    id: 'google-chat-webhook',
-    name: 'Google Chat',
-    subpath: 'google-chat',
-    channel: 'google-chat',
-    Transport: require('../../../src/google-chat/index.js').GoogleChatTransport,
-    // The URL of a webhook of a space.
-    needs: ['GOOGLE_CHAT_WEBHOOK_URL'],
-    config: () => ({ webhookUrl: env.GOOGLE_CHAT_WEBHOOK_URL }),
-    refused: () => ({
-      webhookUrl: env.GOOGLE_CHAT_WEBHOOK_URL.replace(/token=[^&]+/, 'token=invalid'),
-    }),
-    message: ({ text, buttons, media }) =>
-      createChannelMessage({
-        channel: 'google-chat',
-        text,
-        buttons: buttons?.filter((button) => button.type === 'url'),
-        media,
-      }),
-  },
-  {
-    id: 'google-chat-app',
-    name: 'Google Chat app',
-    subpath: 'google-chat',
-    channel: 'google-chat',
-    Transport: require('../../../src/google-chat/index.js').GoogleChatTransport,
-    // The service account of a Chat app, and a space it was added to.
-    needs: ['GOOGLE_CHAT_SERVICE_ACCOUNT', 'GOOGLE_CHAT_SPACE'],
-    config: () => ({ serviceAccount: JSON.parse(env.GOOGLE_CHAT_SERVICE_ACCOUNT) }),
-    refused: () => ({
-      serviceAccount: {
-        ...JSON.parse(env.GOOGLE_CHAT_SERVICE_ACCOUNT),
-        private_key: require('node:crypto')
-          .generateKeyPairSync('rsa', { modulusLength: 2048 })
-          .privateKey.export({ type: 'pkcs8', format: 'pem' }),
-      },
-    }),
-    message: ({ text, buttons, media }) =>
-      createChannelMessage({
-        channel: 'google-chat',
-        to: env.GOOGLE_CHAT_SPACE,
-        text,
-        buttons: buttons?.filter((button) => button.type === 'url'),
-        media,
-      }),
-  },
+  ...GOOGLE_CHAT_ROUTES,
   {
     id: 'turbosms-sms',
     name: 'TurboSMS',
