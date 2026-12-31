@@ -3,6 +3,7 @@
 // a real account by `pnpm test:live <id>`, and a provider is released once
 // every route of it has passed (CLAUDE.md, Release process).
 const { createChannelMessage } = require('../../../src/channels/index.js');
+const { ALPHASMS_ROUTES } = require('./alphasms.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { FCM_ROUTES } = require('./fcm.js');
 const { GOOGLE_CHAT_ROUTES } = require('./google-chat.js');
@@ -139,28 +140,7 @@ const ROUTES = [
   ...TEAMS_ROUTES,
   ...GOOGLE_CHAT_ROUTES,
   ...TURBOSMS_ROUTES,
-  {
-    id: 'alphasms-sms',
-    name: 'AlphaSMS',
-    subpath: 'alphasms',
-    channel: 'sms',
-    Transport: require('../../../src/alphasms/index.js').AlphaSmsTransport,
-    needs: ['ALPHASMS_API_KEY', 'ALPHASMS_SENDER', 'ALPHASMS_TO'],
-    config: () => ({ apiKey: env.ALPHASMS_API_KEY, sender: env.ALPHASMS_SENDER }),
-    refused: () => ({ apiKey: 'invalid', sender: env.ALPHASMS_SENDER }),
-    message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.ALPHASMS_TO, text }),
-  },
-  {
-    id: 'alphasms-viber',
-    name: 'AlphaSMS Viber',
-    subpath: 'alphasms',
-    channel: 'viber',
-    Transport: require('../../../src/alphasms/index.js').AlphaSmsTransport,
-    needs: ['ALPHASMS_API_KEY', 'ALPHASMS_VIBER_SENDER', 'ALPHASMS_TO'],
-    config: () => ({ apiKey: env.ALPHASMS_API_KEY, viberSender: env.ALPHASMS_VIBER_SENDER }),
-    refused: () => ({ apiKey: 'invalid', viberSender: env.ALPHASMS_VIBER_SENDER }),
-    message: ({ text }) => createChannelMessage({ channel: 'viber', to: env.ALPHASMS_TO, text }),
-  },
+  ...ALPHASMS_ROUTES,
   {
     id: 'smsclub',
     name: 'SMS Club',
