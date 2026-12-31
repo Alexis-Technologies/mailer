@@ -116,6 +116,25 @@ describe('Google Chat', () => {
     assert.strictEqual(posts[1].json.text, 'Hi <users/all> and <users/123> and <​users/456>');
   });
 
+  it('should keep the lines of a text Chat may read as Markdown', async (t) => {
+    const posts = stub(t, () => created());
+    const text = 'Disk full\nhost: db-1\n\nCheck it';
+    const kept = 'Disk full  \nhost: db-1\n\nCheck it';
+    const markdown = { markupSyntax: 'MARKUP_SYNTAX_MARKDOWN' };
+    const own = { markupSyntax: 'MARKUP_SYNTAX_CHAT' };
+    const cases = [
+      [{ text }, text],
+      [{ text, payload: markdown }, kept],
+      [{ text, to: 'spaces/AAAA' }, kept],
+      [{ text, to: 'spaces/AAAA', payload: markdown }, kept],
+      [{ text, to: 'spaces/AAAA', payload: own }, text],
+    ];
+    for (const [fields, expected] of cases) {
+      await transport({ serviceAccount: ACCOUNT }).send(chat(fields));
+      assert.strictEqual(posts.at(-1).json.text, expected);
+    }
+  });
+
   it('should notify only the mentions a message names in Markdown', async (t) => {
     const posts = stub(t, () => created());
     const all = '<chat-user data-user="users/all">';

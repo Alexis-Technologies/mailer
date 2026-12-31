@@ -56,9 +56,9 @@ refused before any request.
 The text goes as it is, and Chat reads it by one of two markups: `*bold*` and
 `<https://example.com|a link>` of its own for a webhook, Markdown (`**bold**`,
 `[a link](https://example.com)`) for a new Chat app, or what the settings of the
-app say. Markdown joins the lines of a paragraph: `\n` alone becomes a space, so
-an alert of several lines, whole through a webhook, is one line through a new
-app. Name the markup to be sure: `payload: { markupSyntax: 'MARKUP_SYNTAX_MARKDOWN' }`,
+app say. Markdown joins the lines of a paragraph, so a text it may read has each
+of them ended with two spaces, and an alert of several lines keeps them either
+way. Name the markup to be sure: `payload: { markupSyntax: 'MARKUP_SYNTAX_MARKDOWN' }`,
 or `'MARKUP_SYNTAX_CHAT'`.
 
 ## Receipts

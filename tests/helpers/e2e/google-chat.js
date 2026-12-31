@@ -215,14 +215,14 @@ const appCases = [
     },
   },
   {
-    title: 'should keep the lines of a text in the markup of Chat, which Markdown joins',
+    title: 'should keep the lines of a text, in either markup and that of the app',
     run: async () => {
       const text = `${APP.label} one line\nand another`;
-      const chat = await posted(APP, { text, payload: CHAT_MARKUP });
-      assert.equal(chat.text, text);
-      await pause();
-      const markdown = await posted(APP, { text, payload: MARKDOWN });
-      assert.equal(markdown.text, text.replace('\n', ' '));
+      for (const payload of [CHAT_MARKUP, MARKDOWN, undefined]) {
+        const message = await posted(APP, { text, payload });
+        assert.equal(message.text, text);
+        await pause();
+      }
     },
   },
   {

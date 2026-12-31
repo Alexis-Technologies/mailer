@@ -33,9 +33,6 @@ still open; the fixed ones are in the [changelog](https://github.com/Alexis-Tech
   The work chats and the pushes end at `sent`, as their providers tell no delivery; a webhook
   of Slack, Discord or Teams, or a push with no `Location`, has an id of the transport's own
   (`webhook:<uuid>`), which no event will name.
-- A new Chat app of Google reads a text as Markdown, where a line end alone is a space, and a webhook
-  as the markup of Chat, where it is a line end. `./google-chat` sends the text as it is; name the
-  markup in the payload, `markupSyntax: 'MARKUP_SYNTAX_CHAT'`, for a text of several lines.
 - `./sinch` sends through the Conversation API of Sinch, with an app and an access key. The SMS API
   of a service plan (`servicePlanId`, `apiToken`), for existing integrations only since its end of
   sale on 15 April 2026, is not supported: an account of it needs an app of the Conversation API

@@ -1253,3 +1253,6 @@ that fails without it; C for the channels):
 - C115. teams: the text of a bot without a card is Markdown, where a line end alone is a space, so
   an alert of several lines came as one, while a card of the same text kept them. Its lines end
   with a hard break. Found by the live run of the bot.
+- C116. google-chat: so did a text of a Chat app, whose default is Markdown, while a webhook kept
+  its lines. They end with a hard break where Chat may read Markdown. Found by the live run of the
+  app.

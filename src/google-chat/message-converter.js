@@ -9,6 +9,7 @@
 
 const { Buffer } = require('node:buffer');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
+const { keepLines } = require('../internal/channel/lines.js');
 const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_BYTES = 32_000;
@@ -39,6 +40,11 @@ const textOf = (text, mentions) => {
     .replace(USER_MENTION, (match, id) => (isAllowed(id) ? match : `<​users/${id}>`))
     .replace(TAG_MENTION, (match, tag) => (isAllowedTag(tag) ? match : `<​${tag}`));
 };
+
+// Whether Chat may read a text as Markdown, which joins its lines: when the
+// payload says so, or by the settings of an app, Markdown for a new one.
+const isMarkdown = (markupSyntax, toWebhook) =>
+  markupSyntax === undefined ? !toWebhook : markupSyntax === 'MARKUP_SYNTAX_MARKDOWN';
 
 const widgetsOf = (message) => {
   const widgets = [];
@@ -85,8 +91,12 @@ const convertMessage = (message) => {
   if (message.to !== undefined && !SPACE.test(message.to)) {
     throw invalid('the recipient of a Chat app is a space: spaces/ and its id.');
   }
+  const toWebhook = message.to === undefined;
   const body = {};
-  if (message.text !== undefined) body.text = textOf(message.text, message.mentions);
+  if (message.text !== undefined) {
+    const text = textOf(message.text, message.mentions);
+    body.text = isMarkdown(message.payload?.markupSyntax, toWebhook) ? keepLines(text) : text;
+  }
   const widgets = widgetsOf(message);
   if (widgets.length > 0) body.cardsV2 = [{ cardId: 'message', card: { sections: [{ widgets }] } }];
   if (message.thread !== undefined) body.thread = { threadKey: message.thread };
@@ -94,7 +104,7 @@ const convertMessage = (message) => {
   if (Buffer.byteLength(JSON.stringify(body)) > MAX_BYTES) {
     throw invalid(`the message is more than the ${MAX_BYTES} bytes of Chat.`);
   }
-  return { toWebhook: message.to === undefined, body };
+  return { toWebhook, body };
 };
 
 module.exports = { convertMessage };
