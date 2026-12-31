@@ -91,6 +91,11 @@ Google and Mozilla answer the push after a browser unsubscribed with a 410.
 Apple may go on taking pushes for it (a 201), so `sent` does not say that a
 subscription of Safari is still there.
 
+A subscription made seconds ago is another matter: Google may answer a 410 to it
+though it is live (3 of 15 subscriptions of Chrome in our runs, none after ten
+seconds). An application that sends a welcome push at once should send it later,
+or keep a subscription younger than a minute when it is told `unregistered`.
+
 A push whose answer was lost (a timeout, a reset) is never sent again: its
 receipt is `deliveryUnknown`. The VAPID keys are checked when the transport is
 made (the curve, the pair, the subject), and a JWT is held per origin of a push
