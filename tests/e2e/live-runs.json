@@ -97,6 +97,20 @@
     "commit": "66dcddb",
     "tests": 22
   },
+  "turbosms-sms": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "f1dcaed",
+    "tests": 7
+  },
+  "turbosms-viber": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "f1dcaed",
+    "tests": 6
+  },
   "twilio-whatsapp": {
     "result": "pass",
     "date": "2026-12-31",
