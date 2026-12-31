@@ -64,8 +64,9 @@ export interface FcmConfig extends TransportDependencies {
  * token or a topic (not to a subscription of Web Push, which `./webpush`
  * sends), its `title` and `text` as the notification, one picture at a URL as
  * its image, and its `data`, whose keys FCM keeps for itself (`from`,
- * `notification`, `message_type`, `google.…`, `gcm.…`) are refused before any
- * request.  A `high` or `low` priority and `expiresAt` go to each platform:
+ * `message_type`, `google.…`, `gcm.notification.…`) are refused before any
+ * request, as are more than 4096 bytes of keys and values.  The `token` may be
+ * a Firebase Installation ID.  A `high` or `low` priority and `expiresAt` go to each platform:
  * Android's `priority` and `ttl`, the `apns-priority` and `apns-expiration`
  * of APNs, the `Urgency` and `TTL` of Web Push.  `payload` holds the fields
  * of the message over those, merged key by key (`android.notification`,

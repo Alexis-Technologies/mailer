@@ -1188,3 +1188,8 @@ that fails without it; C for the channels):
   And the answer Firebase documents to a token that is none, an `FcmError` of `INVALID_ARGUMENT`
   with no field named, was a `validation` rather than `unregistered`; FCM itself names
   `message.token` in the live run, by which it was told already.
+- C99. fcm: pushes FCM takes were refused before the request. The size was that of the JSON of the
+  push, where FCM counts the bytes of its keys and values, so data that holds JSON, whose quotes
+  are escaped again, was refused at as little as half of the 4096 bytes. And a key of data named
+  `notification`, or starting with `gcm.`, was refused as FCM's own, which are `from`,
+  `message_type`, `google.` and `gcm.notification.` alone. Found by the live run of `./fcm`.

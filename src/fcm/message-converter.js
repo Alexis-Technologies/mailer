@@ -11,12 +11,12 @@ const { RefusalError } = require('../internal/refusal.js');
 
 // The longest FCM keeps a message, four weeks.
 const MAX_TTL_SECONDS = 28 * 24 * 60 * 60;
-// The most a push of FCM carries, its notification and its data (FCM refuses
-// more with a 400 of MessageTooBig).
+// The most a push of FCM carries, the keys and the values of its notification
+// and its data (a browser takes less, which its token does not tell).
 const MAX_PAYLOAD_BYTES = 4096;
 // The keys of data FCM refuses: its own words, and its prefixes.
-const RESERVED_KEYS = new Set(['from', 'notification', 'message_type']);
-const RESERVED_PREFIXES = ['google.', 'gcm.'];
+const RESERVED_KEYS = new Set(['from', 'message_type']);
+const RESERVED_PREFIXES = ['google.', 'gcm.notification.'];
 const TARGETS = new Set(['token', 'topic', 'condition']);
 
 const invalid = (message) => new InvalidMessageError(`FCM: ${message}`);
@@ -48,6 +48,20 @@ const checkData = (data) => {
       if (key.startsWith(prefix)) throw invalid(`a key of data starts with ${prefix}, FCM's own.`);
     }
   }
+};
+
+// The bytes of some fields as FCM counts them: a quote of a value is one, not
+// the two of its JSON.
+const bytesOf = (fields) => {
+  let bytes = 0;
+  if (!isPlainObject(fields)) return bytes;
+  const keys = Object.keys(fields);
+  for (let i = 0; i < keys.length; i++) {
+    const value = fields[keys[i]];
+    const text = typeof value === 'string' ? value : `${JSON.stringify(value)}`;
+    bytes += Buffer.byteLength(keys[i]) + Buffer.byteLength(text);
+  }
+  return bytes;
 };
 
 // The priority and the expiry, as each platform takes them (V16: not on
@@ -121,9 +135,7 @@ const convertMessage = (message, config) => {
   if (fcm.notification === undefined && fcm.data === undefined && message.payload === undefined) {
     throw invalid('a push needs a title, a text, data or a payload.');
   }
-  const bytes = Buffer.byteLength(
-    JSON.stringify({ notification: sent.notification, data: sent.data }),
-  );
+  const bytes = bytesOf(sent.notification) + bytesOf(sent.data);
   if (bytes > MAX_PAYLOAD_BYTES) {
     throw invalid(`the push carries ${bytes} bytes, more than the ${MAX_PAYLOAD_BYTES} of FCM.`);
   }

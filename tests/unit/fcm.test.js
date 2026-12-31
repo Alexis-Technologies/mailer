@@ -345,7 +345,8 @@ describe('FCM', () => {
     const cases = [
       [push({ data: { from: 'x' } }), 'validation', /key from of data/],
       [push({ data: { 'google.c': 'x' } }), 'validation', /starts with google\./],
-      [push({ data: { 'gcm.n': 'x' } }), 'validation', /starts with gcm\./],
+      [push({ data: { 'gcm.notification.n': 'x' } }), 'validation', /starts with gcm\./],
+      [push({ data: { message_type: 'x' } }), 'validation', /key message_type of data/],
       [push({ to: subscription }), 'unsupported', /subscription of Web Push/],
       [
         push({ buttons: [{ type: 'url', text: 'x', url: 'https://example.com/' }] }),
@@ -402,7 +403,7 @@ describe('FCM', () => {
   });
 
   it('should refuse a push over the 4096 bytes of FCM before any request', async (t) => {
-    // Before: it was sent, for FCM to refuse with a 400 of MessageTooBig.
+    // Before: it was sent, for FCM to refuse as too large.
     const { sends } = stub(t, () => named());
     const big = await transport().send(push({ data: { blob: 'x'.repeat(4100) } }));
     assert.strictEqual(big.errors[0].category, 'validation');
@@ -410,6 +411,30 @@ describe('FCM', () => {
     assert.strictEqual(sends().length, 0);
     const fits = await transport().send(push({ data: { blob: 'x'.repeat(3900) } }));
     assert.strictEqual(fits.successful, true);
+  });
+
+  it('should count the keys and the values of a push, as FCM does, not its JSON', async (t) => {
+    // Before (C99): the bytes of its JSON were counted, where a quote is two,
+    // so data that held JSON was refused at half of what FCM takes.
+    stub(t, () => named());
+    const send = (length) =>
+      transport().send(
+        push({ title: undefined, text: undefined, data: { k: '"'.repeat(length) } }),
+      );
+    assert.strictEqual((await send(4095)).successful, true);
+    const over = await send(4096);
+    assert.match(over.errorMessages[0], /carries 4097 bytes/);
+    const cyrillic = await transport().send(push({ data: { k: 'я'.repeat(2100) } }));
+    assert.strictEqual(cyrillic.errors[0].category, 'validation');
+  });
+
+  it('should send the keys of data FCM takes, though they look like its own', async (t) => {
+    // Before (C99): `notification` and any key of `gcm.` were refused.
+    const { sends } = stub(t, () => named());
+    const data = { notification: '1', 'gcm.a': '2', gcm: '3', to: '4' };
+    const receipt = await transport().send(push({ data }));
+    assert.strictEqual(receipt.successful, true);
+    assert.deepStrictEqual(JSON.parse(sends()[0].body).message.data, data);
   });
 
   it('should make a token refused with a 401 anew and send the push once more', async (t) => {

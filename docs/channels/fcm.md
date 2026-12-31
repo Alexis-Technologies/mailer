@@ -37,11 +37,15 @@ minute, and none with `logger: false`, so the failure is heard before the sends 
 not followed: a file of credentials does not choose where its signed assertion
 goes.
 
+Google may refuse the key of a new service account for a minute or so after it
+is made (`Invalid JWT Signature`, an `auth` failure): make it before the deploy
+that needs it.
+
 ## What goes
 
 | Message | `message` of `messages:send` |
 | --- | --- |
-| `to` | `token`, or `topic` |
+| `to` | `token` (a registration token or a Firebase Installation ID), or `topic` |
 | `title`, `text` | `notification.title`, `notification.body` |
 | `media` | one picture at its URL, `notification.image` |
 | `data` | `data`, its strings as they are |
@@ -50,10 +54,20 @@ goes.
 | `payload` | the fields of the message over those, merged key by key: `android.notification`, `apns.payload`, `webpush`, `fcm_options` |
 
 Refused before any request: a key of `data` FCM keeps for itself (`from`,
-`notification`, `message_type`, or one starting with `google.` or `gcm.`), a
+`message_type`, or one starting with `google.` or `gcm.notification.`), a
 subscription of Web Push (which [`./webpush`](/channels/webpush) sends), buttons,
 more than one picture or a picture as bytes, a payload that sets the target, and a
-notification and data over the 4096 bytes FCM takes.
+notification and data over 4096 bytes, their keys and values, as FCM counts them.
+
+A browser takes less than a phone: what FCM sends it is JSON of at most some
+4080 bytes, a hundred of them FCM's own and each quote of a value escaped. FCM
+refuses a longer push with `Invalid argument.`, a `validation`.
+
+## Firebase Installation IDs
+
+Google is moving FCM from registration tokens to
+[Firebase Installation IDs](https://firebase.google.com/docs/cloud-messaging/migrate/tokens-to-fids).
+Pass one as the `token`: FCM takes both there while the move lasts.
 
 ## Receipts
 
