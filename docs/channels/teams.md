@@ -49,8 +49,11 @@ envelope of an activity: its text a `TextBlock`, one picture by URL an
 `Image`, its buttons actions (`Action.OpenUrl`, `Action.Submit` with the id of
 a reply). A webhook of Workflows answers 202 before its flow posts the card,
 so the receipt says `state: 'accepted'`, with an id of the transport's own,
-as Teams gives none. A button of a reply needs a workflow
-that handles the answer of a card; the templates of Workflows only post.
+as Teams gives none. A flow posts in its own time: cards sent one after
+another may come to the channel in another order, so number them when it
+matters. A button of a reply needs a workflow that handles the answer of a card;
+the templates of Workflows only post, and whoever presses it is told "Unable to
+reach app". A button that opens a link works.
 
 Microsoft retired the webhooks of the Office 365 connectors
 (`*.webhook.office.com`) in May 2026. Their address still answers 200, with
