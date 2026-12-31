@@ -6,6 +6,7 @@ const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { FCM_ROUTES } = require('./fcm.js');
 const { GOOGLE_CHAT_ROUTES } = require('./google-chat.js');
+const { INFOBIP_ROUTES } = require('./infobip.js');
 const { META_ROUTES } = require('./meta.js');
 const { SINCH_ROUTES } = require('./sinch.js');
 const { SLACK_ROUTES } = require('./slack.js');
@@ -57,29 +58,7 @@ const ROUTES = [
     message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.AWS_SMS_TO, text }),
   },
   ...VONAGE_ROUTES,
-  {
-    id: 'infobip',
-    name: 'Infobip',
-    subpath: 'infobip',
-    channel: 'sms',
-    Transport: require('../../../src/infobip/index.js').InfobipTransport,
-    needs: ['INFOBIP_API_KEY', 'INFOBIP_BASE_URL', 'INFOBIP_TO'],
-    config: () => ({
-      apiKey: env.INFOBIP_API_KEY,
-      baseUrl: env.INFOBIP_BASE_URL,
-      ...(env.INFOBIP_FROM && { from: env.INFOBIP_FROM }),
-    }),
-    refused: () => ({ apiKey: 'invalid', baseUrl: env.INFOBIP_BASE_URL }),
-    // The validity period too, which the unit suite cannot check against
-    // Infobip itself.
-    message: ({ text }) =>
-      createChannelMessage({
-        channel: 'sms',
-        to: env.INFOBIP_TO,
-        text,
-        expiresAt: new Date(Date.now() + 10 * 60_000),
-      }),
-  },
+  ...INFOBIP_ROUTES,
   ...SINCH_ROUTES,
   {
     id: 'apns',
