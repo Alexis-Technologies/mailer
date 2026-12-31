@@ -33,6 +33,15 @@ const withBotToken = (fetch) =>
             )
           : fetch(url, init);
 
+// That of Sinch, answered apart from the messages of an app.
+const withSinchToken = (fetch) =>
+  fetch === undefined
+    ? undefined
+    : (url, init) =>
+        String(url).startsWith('https://auth.sinch.com/')
+          ? Promise.resolve(Response.json({ access_token: 'SinchTokenSecret', expires_in: 3599 }))
+          : fetch(url, init);
+
 const APNS_KEY = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
   .privateKey.export({ type: 'pkcs8', format: 'pem' })
   .toString();
@@ -364,23 +373,22 @@ const channelProviders = [
       new SinchTransport({
         retries: 1,
         ...extra,
-        servicePlanId: 'plan-1',
-        apiToken: 'SinchApiToken0123456789',
+        fetch: withSinchToken(extra?.fetch),
+        projectId: 'project-1',
+        appId: 'app-1',
+        keyId: 'key-1',
+        keySecret: 'SinchKeySecret0123456789',
         from: 'MyBrand',
       }),
     message: () =>
       createChannelMessage({ channel: 'sms', to: '+380671234567', text: 'Your code is 1234' }),
-    ok: () =>
-      Response.json(
-        { id: 'sinch-1', to: ['380671234567'], from: 'MyBrand', body: 'Your code is 1234' },
-        { status: 201 },
-      ),
+    ok: () => Response.json({ message_id: 'sinch-1', accepted_time: '2026-12-31T10:00:00Z' }),
     rateLimited: (seconds) =>
       Response.json(
-        { code: 'too_many_requests', text: 'Too many requests' },
+        { error: { code: 429, message: 'Too many requests', status: 'RESOURCE_EXHAUSTED' } },
         { status: 429, headers: { 'Retry-After': String(seconds) } },
       ),
-    secrets: ['SinchApiToken0123456789'],
+    secrets: ['SinchKeySecret0123456789', 'SinchTokenSecret'],
     recipient: '380671234567',
   },
   {

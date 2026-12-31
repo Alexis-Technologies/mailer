@@ -1223,3 +1223,7 @@ that fails without it; C for the channels):
 - C106. twilio: `verify()` read the account, which Twilio closes to a Standard API key, the kind it
   advises, so a key that sends was refused. It reads one message of the account. Found by the
   live run of Twilio.
+- C107. sinch: the transport sent through the SMS API of a service plan, for existing
+  integrations only since its end of sale on 15 April 2026, so a new account could not use it. It
+  sends through the Conversation API. Found while its live run was prepared, from the
+  documentation of Sinch.

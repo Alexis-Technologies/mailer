@@ -1,5 +1,5 @@
-// Not ported: the types of ./sinch, a transport of SMS over the SMS API of
-// Sinch.
+// Not ported: the types of ./sinch, a transport of SMS over the Conversation
+// API of Sinch.
 
 import type {
   Receipt,
@@ -9,37 +9,30 @@ import type {
   VerifiableTransport,
 } from '../../index.js';
 
-/** A region of the SMS API of Sinch, the host of its account. */
-export type SinchRegion = 'us' | 'eu' | 'au' | 'br' | 'ca';
-
-/** The delivery reports Sinch posts to the callback of a batch. */
-export type SinchDeliveryReport =
-  | 'none'
-  | 'summary'
-  | 'full'
-  | 'per_recipient'
-  | 'per_recipient_final';
+/** A region of the Conversation API of Sinch, that of its app. */
+export type SinchRegion = 'us' | 'eu' | 'br';
 
 /**
  * The options of {@link SinchTransport}.
  */
 export interface SinchConfig extends TransportDependencies {
-  readonly servicePlanId: string;
-  /** The API token of the service plan, sent as a Bearer token. */
-  readonly apiToken: string;
-  /** @default "us" */
+  /** The project of the account. */
+  readonly projectId: string;
+  /** The app of the Conversation API, with an SMS channel. */
+  readonly appId: string;
+  /** The access key of the project, exchanged for a token held until it nears its end. */
+  readonly keyId: string;
+  readonly keySecret: string;
+  /** The region the app was made in. @default "us" */
   readonly region?: SinchRegion;
-  /** @default "https://<region>.sms.api.sinch.com" */
+  /** @default "https://<region>.conversation.api.sinch.com" */
   readonly baseUrl?: string;
-  /** The sender of an SMS without `from`, else the default originator of the plan. */
+  /** @default "https://auth.sinch.com/oauth2/token" */
+  readonly tokenUrl?: string;
+  /** The sender of an SMS without `from`, else the default one of the channel. */
   readonly from?: string;
-  /** The URL the delivery reports of the messages go to, in place of the plan's. */
+  /** The URL the delivery receipts of the messages go to, in place of the app's. */
   readonly callbackUrl?: string;
-  /**
-   * The delivery reports asked for.
-   * @default "per_recipient" with a `callbackUrl`, else the setting of the plan
-   */
-  readonly deliveryReport?: SinchDeliveryReport;
   /**
    * The time a request may take, in milliseconds; 0 or `Infinity` for none.
    * @default 30000
@@ -61,24 +54,27 @@ export interface SinchConfig extends TransportDependencies {
 }
 
 /**
- * A transport of SMS over the batches of the SMS API of Sinch
- * (`/xms/v1/<servicePlanId>/batches`), a batch of one recipient each.  An
- * SMS goes from its `from` or the transport's, `expiresAt` its `expire_at`
- * within the three days Sinch keeps a batch, the correlation id its
- * `client_reference`, which its delivery reports give back; `payload` holds
- * the fields of the batch over those (`flash_message`,
- * `max_number_of_message_parts`), but the recipients and the text, of 2000
- * characters at most.
+ * A transport of SMS over the Conversation API of Sinch
+ * (`/v1/projects/<projectId>/messages:send`).  An SMS goes from its `from` or
+ * the transport's (`SMS_SENDER`), `expiresAt` its `ttl` within the three days
+ * Sinch keeps an SMS, a `high` priority its fast queue, the correlation id its
+ * `message_metadata`, which its delivery receipts give back; `payload` holds
+ * the fields of the request over those (`channel_properties`, merged beside
+ * the sender, `processing_strategy`), but the app, the recipient and the
+ * message, whose text is of 2000 characters at most.
  *
- * The receipt says `state: 'accepted'`, the id of the batch its id, and the
+ * The SMS API of a service plan (`servicePlanId`, `apiToken`) is not used: since
+ * its end of sale on 15 April 2026 it is for existing integrations only.
+ *
+ * The receipt says `state: 'accepted'`, the id of the message its id, and the
  * segments `countSegments` counts, as Sinch tells none.  An error is told by
- * its code, then its status (401 `auth`; 403, 404 and a region not
- * provisioned `configuration`; 429 `rate-limit`).
+ * its status (400 `validation`; 401 `auth`; 403 and 404 `configuration`; 429
+ * `rate-limit`).
  *
  * @example
  * ```js
  * const { SinchTransport } = require('@alexify/mailer/sinch');
- * const sinch = new SinchTransport({ servicePlanId, apiToken, region: 'eu', from: 'MyBrand' });
+ * const sinch = new SinchTransport({ projectId, appId, keyId, keySecret, region: 'eu' });
  * ```
  */
 export declare class SinchTransport implements VerifiableTransport<'sinch', SmsMessage> {
@@ -89,6 +85,6 @@ export declare class SinchTransport implements VerifiableTransport<'sinch', SmsM
     messages: Iterable<SmsMessage> | AsyncIterable<SmsMessage>,
     options?: TransportOptions,
   ): AsyncIterable<Receipt<'sinch'>>;
-  /** Verifies the service plan and its token by listing one batch. */
+  /** Verifies the key, the project, the app and its region by reading the app. */
   verify(options?: TransportOptions): Promise<void>;
 }

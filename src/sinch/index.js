@@ -1,5 +1,5 @@
-// Not ported: the entry of ./sinch, a transport of SMS over the SMS API of
-// Sinch.
+// Not ported: the entry of ./sinch, a transport of SMS over the Conversation
+// API of Sinch.
 
 const { SinchTransport } = require('./sinch-transport.js');
 

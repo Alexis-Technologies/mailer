@@ -368,10 +368,11 @@ worker of 1.2 holds reads the same.
   `callbackData`; a status of the groups REJECTED, UNDELIVERABLE or EXPIRED in the 200 fails
   the message by its name (`REJECTED_DND` is `opted-out`), and the receipt's segments are the
   `messageCount` of the answer.
-- **`./sinch`, the SMS API of Sinch:** a batch of one recipient a message, on the host of its
-  region (`us`, `eu`, `au`, `br`, `ca`) with the token of the service plan; `expiresAt` as
-  `expire_at`, the correlation id as `client_reference`, and reports per recipient to a
-  `callbackUrl` of the transport's.
+- **`./sinch`, SMS over the Conversation API of Sinch:** a message of an app to one number, on the
+  host of its region, with the token of an access key held until it nears its end; the sender as
+  `SMS_SENDER`, `expiresAt` as `ttl`, a `high` priority as the fast queue, and the correlation id
+  as the `message_metadata` its receipts give back. The SMS API of a service plan is not used: since
+  its end of sale on 15 April 2026 it is for existing integrations only.
 - **`./apns`, the Apple Push Notification service:** pushes over one HTTP/2 session of its
   origin (`internal/http2.js`), with the ES256 token of the team signed once for 55 minutes and
   shared, and made anew once when APNs says it expired; the environment named, never read from

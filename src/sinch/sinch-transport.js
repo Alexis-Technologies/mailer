@@ -1,10 +1,7 @@
-// Ported from @thinwrap/notifications v1.2.0 (src/providers/sinch/sinch.connector.ts):
-// a transport over the batches of the SMS API of Sinch, one recipient a batch.
-// https://github.com/thinwrap/notifications-ts — MIT, Copyright 2026 Dmitry Polyanovsky & contributors
-// Changed in the port: the correlation id is the `client_reference` the
-// delivery reports give back, `expiresAt` the `expire_at` within the three
-// days Sinch keeps a batch, and an answer without the id of the batch is of
-// unknown delivery rather than a success with none.
+// Not ported: a transport of SMS over the Conversation API of Sinch, a message
+// to one number: its sender and its expiry, the correlation id as the
+// metadata its delivery receipts give back, and the receipt of the message
+// Sinch took.
 
 const { sendConverted } = require('../internal/api-steps.js');
 const {
@@ -20,13 +17,18 @@ const { createSinchConfig } = require('./config.js');
 const { createSinchClient } = require('./http-client.js');
 
 const PROVIDER = 'sinch';
+// The limits of the SMS API of Sinch, which carries the channel: the reference
+// of the Conversation API names neither, and a refusal of the channel comes to
+// the callback alone.
 const MAX_TEXT = 2000;
-const MAX_EXPIRY_MS = 3 * 86_400_000;
-const OWN_FIELDS = new Set(['to', 'body']);
+const MAX_TTL_SECONDS = 3 * 86_400;
+const MAX_METADATA = 1024;
+const MIN_TTL_SECONDS = 3;
+const OWN_FIELDS = new Set(['app_id', 'recipient', 'message']);
 
 const invalid = (message) => new InvalidMessageError(`Sinch: ${message}`);
 
-const bodyOf = (message, config) => {
+const checkMessage = (message) => {
   if (message.channel !== 'sms') {
     throw new RefusalError(
       `Sinch: the transport sends SMS, not messages of ${message.channel ?? 'email'}.`,
@@ -40,38 +42,50 @@ const bodyOf = (message, config) => {
   if (message.text.length > MAX_TEXT) {
     throw invalid(`the text is more than ${MAX_TEXT} characters.`);
   }
-  const body = { to: [message.to.slice(1)], body: message.text };
+};
+
+const bodyOf = (message, config) => {
+  checkMessage(message);
+  const identity = { channel: 'SMS', identity: message.to.slice(1) };
+  const body = {
+    app_id: config.appId,
+    recipient: { identified_by: { channel_identities: [identity] } },
+    message: { text_message: { text: message.text } },
+    // An app may have other channels, which an SMS does not fall to.
+    channel_priority_order: ['SMS'],
+  };
   const from = message.from ?? config.from;
-  if (from !== undefined) body.from = from;
-  // Past three days, the default of Sinch is the sooner.
-  if (
-    message.expiresAt !== undefined &&
-    message.expiresAt.getTime() - config.now() < MAX_EXPIRY_MS
-  ) {
-    body.expire_at = message.expiresAt.toISOString();
+  if (from !== undefined) body.channel_properties = { SMS_SENDER: from };
+  if (message.priority === 'high') body.queue = 'HIGH_PRIORITY';
+  if (message.expiresAt !== undefined) {
+    const seconds = Math.ceil((message.expiresAt.getTime() - config.now()) / 1000);
+    if (seconds < MAX_TTL_SECONDS) body.ttl = `${Math.max(MIN_TTL_SECONDS, seconds)}s`;
   }
   const correlationId = message.metadata?.correlationId;
-  if (correlationId !== undefined) body.client_reference = correlationId;
+  if (correlationId !== undefined && correlationId.length <= MAX_METADATA) {
+    body.message_metadata = correlationId;
+  }
   if (config.callbackUrl !== undefined) body.callback_url = config.callbackUrl;
-  if (config.deliveryReport !== undefined) body.delivery_report = config.deliveryReport;
   if (message.payload !== undefined) {
     const names = Object.keys(message.payload);
     for (let i = 0; i < names.length; i++) {
       const name = names[i];
       if (OWN_FIELDS.has(name)) throw invalid(`the payload cannot set ${name}.`);
-      body[name] = message.payload[name];
+      const value = message.payload[name];
+      // Its properties go beside the sender, not in its place.
+      body[name] = name === 'channel_properties' ? { ...body.channel_properties, ...value } : value;
     }
   }
   return body;
 };
 
 const receiptOf = (json, message) => {
-  if (typeof json?.id !== 'string' || json.id === '') {
-    return noIdReceipt('Sinch answered without the id of the batch.', PROVIDER, 'sms');
+  if (typeof json?.message_id !== 'string' || json.message_id === '') {
+    return noIdReceipt('Sinch answered without the id of the message.', PROVIDER, 'sms');
   }
   return {
     successful: true,
-    messageId: json.id,
+    messageId: json.message_id,
     provider: PROVIDER,
     channel: 'sms',
     state: 'accepted',
@@ -79,13 +93,13 @@ const receiptOf = (json, message) => {
   };
 };
 
-// A transport of SMS over the batches of the SMS API of Sinch.
+// A transport of SMS over the Conversation API of Sinch.
 class SinchTransport extends ProviderTransport {
   constructor(config) {
     super(PROVIDER, config, createSinchConfig, createSinchClient);
   }
 
-  // Sends one SMS, a batch of one recipient.
+  // Sends one SMS.
   send(message, options) {
     return sendConverted(message, options, {
       provider: PROVIDER,
@@ -97,9 +111,9 @@ class SinchTransport extends ProviderTransport {
     });
   }
 
-  // Checks the service plan and its token by listing one batch.
+  // Checks the key, the project, the app and its region by reading the app.
   verify(options) {
-    return verifyByGet(this, 'Sinch', this.httpClient.listUrl, options);
+    return verifyByGet(this, 'Sinch', this.httpClient.appUrl, options);
   }
 }
 

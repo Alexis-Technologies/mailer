@@ -551,7 +551,7 @@ test:stores` з обома типами задач на окремих черг�
 | `./twilio` (SMS, MMS, WhatsApp-префікс, RCS `rcs:`) | thinwrap (запит, хости), twilio-node (статуси) | `num_segments` у receipt, коди → категорії (21610 → `opted-out`, 21211/21614 → `invalid-recipient`, 21408 → `configuration`, 63016 → `outside-window`, 30003 → `unreachable`) у `src/twilio/codes.js`, `metadata.correlationId` у query `StatusCallback` (підпис його покриває) | T1, T6, T11, V7, V8 | 300 | M |
 | `./vonage` (SMS API) | thinwrap | усі `messages[]`, `message-count` → segments, `client-ref` | T2 | 220 | S |
 | `./infobip` (SMS v3, RCS) | thinwrap, Infobip SDK | REJECTED у 200 → відмова за назвою групи, `callbackData` → correlation | NV4 | 200 | S |
-| `./sinch` (SMS batches) | thinwrap | `client_reference`, регіони | — | 130 | S |
+| `./sinch` (Conversation API, канал SMS) | документація | `message_metadata`, токен ключа доступу, регіони | — | 130 | S |
 | `./aws-sms` (End User Messaging SMS) | `internal/sigv4.js` | `SendTextMessage`, configuration set, `MessageId`, коди помилок AWS | — | 220 | S–M |
 | `./turbosms` (SMS, Viber, гібрид) | документація | `sequence_id` = клієнтський reference → `hasIdempotencyKey` (дедуплікація провайдера, 30 днів) | — | 250 | M |
 | `./alphasms` (SMS, Viber, гібрид) | документація | — | — | 250 | M |

@@ -1,20 +1,22 @@
 # Sinch
 
 `@alexify/mailer/sinch` sends SMS through the
-[SMS API](https://developers.sinch.com/docs/sms/api-reference/) of Sinch, a
-batch of one recipient each (`/xms/v1/<servicePlanId>/batches`), with the API
-token of the service plan.
+[Conversation API](https://developers.sinch.com/docs/conversation/channel-support/sms/)
+of Sinch, a message to one number each
+(`/v1/projects/<projectId>/messages:send`), with an access key of the project.
 
 ```js
 const { SinchTransport } = require('@alexify/mailer/sinch');
 const { createChannelMessage } = require('@alexify/mailer/channels');
 
 const sinch = new SinchTransport({
-  servicePlanId: process.env.SINCH_SERVICE_PLAN_ID,
-  apiToken: process.env.SINCH_API_TOKEN,
-  region: 'eu', // us, eu, au, br or ca: the host of the account
+  projectId: process.env.SINCH_PROJECT_ID,
+  appId: process.env.SINCH_APP_ID, // an app of the Conversation API with an SMS channel
+  keyId: process.env.SINCH_KEY_ID,
+  keySecret: process.env.SINCH_KEY_SECRET,
+  region: 'eu', // us, eu or br: where the app was made
   from: 'MyBrand',
-  callbackUrl: 'https://example.com/webhooks/sinch', // reports per recipient
+  callbackUrl: 'https://example.com/webhooks/sinch', // the delivery receipts
 });
 
 await sinch.send(
@@ -22,6 +24,7 @@ await sinch.send(
     channel: 'sms',
     to: '+380671234567',
     text: `Your code is ${code}`,
+    priority: 'high',
     expiresAt: new Date(Date.now() + 10 * 60_000),
     metadata: { correlationId: login.id },
   }),
@@ -30,42 +33,53 @@ await sinch.send(
 //   state: 'accepted', segments: 1 }
 ```
 
-`region` is taken from Sinch's closed list, as it is written into the host the
-token goes to.
+The access key is exchanged for a token, asked for once, held until it nears its
+end and shared by every send. `region` is taken from Sinch's closed list, as it is
+written into the host the token goes to, and must be the one the app was made in.
+
+::: tip The older SMS API
+The SMS API of a service plan (`servicePlanId`, `apiToken`) reached its end of
+sale on 15 April 2026 and is for existing integrations only, so this transport
+does not use it. To move an account of it, make an app of the Conversation API
+with that service plan as its SMS channel: see Sinch's
+[migration guide](https://developers.sinch.com/docs/sms/migration-guide/overview).
+:::
 
 ## What goes
 
-| Message                  | Batch                                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `to`                     | `to`, the number without `+`                                                                             |
-| `from`, or none          | `from`, else the transport's, else the default originator of the plan                                    |
-| `text`                   | `body`, 2000 characters at most                                                                          |
-| `expiresAt`              | `expire_at`, when it is sooner than the three days Sinch keeps a batch                                   |
-| `metadata.correlationId` | `client_reference`, which the delivery reports give back                                                 |
-| `payload`                | the fields of the batch over those (`flash_message`, `max_number_of_message_parts`), but `to` and `body` |
+| Message | Request |
+| --- | --- |
+| `to` | the `SMS` identity of the recipient, the number without `+` |
+| `from`, or none | `channel_properties.SMS_SENDER`, else the transport's, else the default sender of the channel |
+| `text` | `message.text_message.text`, 2000 characters at most, the limit of Sinch's SMS API |
+| `priority: 'high'` | `queue: 'HIGH_PRIORITY'` |
+| `expiresAt` | `ttl`, when it is sooner than the three days Sinch keeps an SMS |
+| `metadata.correlationId` | `message_metadata`, which the delivery receipts give back |
+| `payload` | the fields of the request over those (`channel_properties` beside the sender, `processing_strategy`), but the app, the recipient and the message |
 
-The transport's `callbackUrl` is the `callback_url` of each batch, with
-`delivery_report: 'per_recipient'` unless `deliveryReport` says otherwise.
-Media and buttons are refused before any request.
+The transport's `callbackUrl` is the `callback_url` of each message. An SMS goes
+by its own channel alone (`channel_priority_order: ['SMS']`), whatever others the
+app has. Media and buttons are refused before any request.
 
 ## Receipts
 
-Sinch queues a batch and tells its delivery to the callback: a receipt says
-`state: 'accepted'`, the id of the batch its id, and the segments
-`countSegments` of [`./channels`](/channels/messages) counts, as Sinch tells
-none in its answer.
+Sinch queues a message and tells its delivery to the callback: a receipt says
+`state: 'accepted'`, the id of the message its id, and the segments
+`countSegments` of [`./channels`](/channels/messages) counts, as Sinch tells none
+in its answer. A sender or a number the channel refuses is told by the callback
+too.
 
-| Error                                      | Category                |
-| ------------------------------------------ | ----------------------- |
-| `invalid_recipient`, `invalid_destination` | `invalid-recipient`     |
-| 401                                        | `auth`                  |
-| 403, 404, `unprovisioned_region`           | `configuration`         |
-| 429                                        | `rate-limit`, retried   |
-| 500, 502                                   | of unknown delivery     |
-| 503, another 5xx                           | `server-error`, retried |
-| another 400                                | `validation`            |
+| Error | Category |
+| --- | --- |
+| 400 | `validation` |
+| 401, an access key refused | `auth` |
+| 403 (a key of another project, an account out of credit), 404 (an app of another project or region) | `configuration` |
+| 429 | `rate-limit`, retried |
+| 500, 501, 502 | of unknown delivery |
+| 503, another 5xx | `server-error`, retried |
 
-The batches API takes no idempotency key: a send whose answer was lost, or was a
-500 or a 502, is never retried, and its receipt is `deliveryUnknown`.
+The API takes no idempotency key: a send whose answer was lost, or was a 500, a
+501 or a 502, is never retried, and its receipt is `deliveryUnknown`.
 
-`verify()` lists one batch of the plan, which sends nothing.
+`verify()` reads the app, which checks the key, the project, the app and its
+region, and sends nothing.

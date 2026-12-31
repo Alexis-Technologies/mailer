@@ -67,7 +67,7 @@
   "./aws-sms": 11,
   "./vonage": 10,
   "./infobip": 10.5,
-  "./sinch": 10,
+  "./sinch": 11.5,
   "./apns": 13,
   "./rbm": 11.5,
   "./viber": 9.5,

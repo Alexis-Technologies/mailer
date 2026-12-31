@@ -31,6 +31,7 @@ const SECRET_KEYS = new Set([
   'clientsecret',
   'connectionstring',
   'cookie',
+  'keysecret',
   'pass',
   'password',
   'private_key',

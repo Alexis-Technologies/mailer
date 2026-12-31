@@ -6,6 +6,7 @@ const { createChannelMessage } = require('../../../src/channels/index.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { FCM_ROUTES } = require('./fcm.js');
 const { META_ROUTES } = require('./meta.js');
+const { SINCH_ROUTES } = require('./sinch.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 const { TWILIO_ROUTES } = require('./twilio.js');
@@ -77,32 +78,7 @@ const ROUTES = [
         expiresAt: new Date(Date.now() + 10 * 60_000),
       }),
   },
-  {
-    id: 'sinch',
-    name: 'Sinch',
-    subpath: 'sinch',
-    channel: 'sms',
-    Transport: require('../../../src/sinch/index.js').SinchTransport,
-    needs: ['SINCH_SERVICE_PLAN_ID', 'SINCH_API_TOKEN', 'SINCH_TO'],
-    config: () => ({
-      servicePlanId: env.SINCH_SERVICE_PLAN_ID,
-      apiToken: env.SINCH_API_TOKEN,
-      ...(env.SINCH_REGION && { region: env.SINCH_REGION }),
-      ...(env.SINCH_FROM && { from: env.SINCH_FROM }),
-    }),
-    refused: () => ({
-      servicePlanId: env.SINCH_SERVICE_PLAN_ID,
-      apiToken: 'invalid',
-      ...(env.SINCH_REGION && { region: env.SINCH_REGION }),
-    }),
-    message: ({ text }) =>
-      createChannelMessage({
-        channel: 'sms',
-        to: env.SINCH_TO,
-        text,
-        expiresAt: new Date(Date.now() + 10 * 60_000),
-      }),
-  },
+  ...SINCH_ROUTES,
   {
     id: 'apns',
     name: 'APNs',
