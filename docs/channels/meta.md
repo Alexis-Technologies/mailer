@@ -40,6 +40,28 @@ await meta.send(
 //   state: 'accepted' }
 ```
 
+## Instagram
+
+`accountId` is the id of the professional account, with the token of the unified
+login (Facebook Login for Business), the way Meta has for a new app; or the id of
+the Facebook page the account is linked to, with the token of the page.
+
+An app that signed its accounts in by Instagram itself (Instagram Login, closed to
+new apps) has tokens of another host: give Instagram a transport of its own.
+
+```js
+const instagram = new MetaTransport({
+  baseUrl: 'https://graph.instagram.com',
+  instagram: { accountId, accessToken: instagramUserToken },
+});
+```
+
+Subscribe the app to the `messages` of the account, a `POST` of
+`subscribed_fields=messages` to `/{accountId}/subscribed_apps` or the switch of the
+console. Without it Meta opens no window for the app: every send is refused as
+`outside-window` (2534022), though the person wrote a minute ago, and a message
+that came before the subscription opens none.
+
 ## WhatsApp
 
 | Message                   | Cloud API                                                                                                            |
