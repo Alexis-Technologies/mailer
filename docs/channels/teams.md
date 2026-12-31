@@ -12,7 +12,11 @@ const { createChannelMessage } = require('@alexify/mailer/channels');
 
 const teams = new TeamsTransport({
   webhookUrl: process.env.TEAMS_WEBHOOK_URL,
-  bot: { appId: process.env.TEAMS_APP_ID, clientSecret: process.env.TEAMS_CLIENT_SECRET },
+  bot: {
+    appId: process.env.TEAMS_APP_ID,
+    clientSecret: process.env.TEAMS_CLIENT_SECRET,
+    tenantId: process.env.TEAMS_TENANT_ID,
+  },
 });
 
 // To the channel of the webhook: no `to`.
@@ -60,7 +64,7 @@ activity the bot got, goes through the Connector API
 (`/v3/conversations/<id>/activities`), its text alone (Markdown) when it has
 no button or picture, else the card. The token of the app is asked for with
 its client credentials (at the tenant of `bot.tenantId`, or `botframework.com`
-for a multi-tenant app; `login.microsoftonline.us` and the scope of
+for a multi-tenant app, which Microsoft makes no more since 31 July 2025; `login.microsoftonline.us` and the scope of
 `api.botframework.us` for GCC High and DoD, by a `tokenUrl` of `.us`), once, and
 shared until five minutes before its end;
 it goes only to a service URL of Teams (`smba.trafficmanager.net`, and the
@@ -78,20 +82,22 @@ of a webhook alone verifies nothing.
 `payload` holds the fields of the activity over those (`attachments` for a
 card of your own, `summary`, `channelData`). A mention is an entity of the
 payload with its `<at>` in the text, so `mentions` is refused; so are a call
-button, a medium that is no picture, and a message over the 28 KB of Teams,
-before any request.
+button, a medium that is no picture, and a message over the 28 KB of a webhook or
+the 100 KB of a bot, before any request. Teams counts what a bot sends in
+UTF-16, two bytes a character, and advises to keep it within 80 KB.
 
 ## Receipts
 
-| Answer                                                              | Category                  |
-| ------------------------------------------------------------------- | ------------------------- |
-| webhook: 401 (a wrong signature, `WorkflowNotFound`), 403, 404      | `auth`                    |
-| bot: `BotNotInConversationRoster` (removed, or blocked by the user) | `blocked`                 |
-| bot: `ConversationNotFound`, 404                                    | `invalid-recipient`       |
-| bot: 401                                                            | `auth`, the token dropped |
-| bot: 403                                                            | `configuration`           |
-| 429                                                                 | `rate-limit`, retried     |
-| another 400, 413                                                    | `validation`              |
+| Answer                                                                                      | Category                       |
+| ------------------------------------------------------------------------------------------- | ------------------------------ |
+| webhook: 401 (a wrong signature, `WorkflowNotFound`), 403, 404                              | `auth`                         |
+| bot: `BotNotInConversationRoster`, `MessageWritesBlocked` (removed, or blocked by the user) | `blocked`                      |
+| bot: `ConversationNotFound`, 404                                                            | `invalid-recipient`            |
+| bot: 401                                                                                    | `auth`, the token dropped      |
+| bot: 403                                                                                    | `configuration`                |
+| 429                                                                                         | `rate-limit`, retried          |
+| bot: 412                                                                                    | `service-unavailable`, retried |
+| another 400, 413                                                                            | `validation`                   |
 
 A 5xx, a timeout or a lost answer may come after the flow ran or the
 activity was posted: its receipt is `deliveryUnknown`, never retried.

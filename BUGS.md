@@ -1232,3 +1232,11 @@ that fails without it; C for the channels):
   (`http.401`), as the code was passed under a name the error does not read. The message is that
   of the error, and the code `teams.WorkflowNotFound`, or `teams.http_404` without one. Found while its live run was prepared,
   from an answer of Microsoft.
+- C109. teams: a bot was held to the 28 KB of a webhook, where Teams takes 100 KB of it in UTF-16,
+  so a message of 30 KB was refused that Teams would have posted. Each way has its own limit.
+- C110. teams: a conversation closed to the bot answers 403 with its error as JSON within the
+  `message` (`MessageWritesBlocked`), which was a `configuration` failure with that JSON for its
+  words. It is `blocked`.
+- C111. teams: a 412 of the Connector API, which Microsoft asks to retry as a 429, was a
+  `validation` failure never sent again. It is `service-unavailable`, retried. C109 to C111 were
+  found in Microsoft's documentation while the live run of the bot was prepared.

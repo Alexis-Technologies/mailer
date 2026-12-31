@@ -4,10 +4,10 @@
 // https://github.com/thinwrap/notifications-ts — MIT, Copyright 2026 Dmitry Polyanovsky & contributors
 // Changed in the port: the same activity goes to a conversation of a bot,
 // its text alone when it has no button or picture; a picture is an Image of
-// the card and a button an action; a message over the 28 KB of Teams is
-// refused before the request. visulima sent a MessageCard of the Office 365
-// connectors, which the webhooks of Workflows that replace them do not
-// render (V13).
+// the card and a button an action; a message over the 28 KB of a webhook, or
+// the 100 KB of a bot, is refused before the request. visulima sent a
+// MessageCard of the Office 365 connectors, whose buttons the webhooks of
+// Workflows that replace them do not run (V13).
 
 const { Buffer } = require('node:buffer');
 const { InvalidMessageError } = require('../internal/channel/failure.js');
@@ -15,7 +15,9 @@ const { RefusalError } = require('../internal/refusal.js');
 
 const CARD_TYPE = 'application/vnd.microsoft.card.adaptive';
 const CARD_SCHEMA = 'http://adaptivecards.io/schemas/adaptive-card.json';
-const MAX_BYTES = 28 * 1024;
+const MAX_WEBHOOK_BYTES = 28 * 1024;
+// Teams counts what a bot sends in UTF-16, two bytes a character.
+const MAX_BOT_BYTES = 100 * 1024;
 
 const invalid = (message) => new InvalidMessageError(`Teams: ${message}`);
 const unsupported = (message) => new RefusalError(`Teams: ${message}`);
@@ -83,8 +85,12 @@ const convertMessage = (message) => {
     body.textFormat = 'markdown';
   }
   if (message.payload !== undefined) Object.assign(body, message.payload);
-  if (Buffer.byteLength(JSON.stringify(body)) > MAX_BYTES) {
-    throw invalid(`the message is more than the ${MAX_BYTES} bytes of Teams.`);
+  const json = JSON.stringify(body);
+  if (toWebhook && Buffer.byteLength(json) > MAX_WEBHOOK_BYTES) {
+    throw invalid(`the message is more than the ${MAX_WEBHOOK_BYTES} bytes of a webhook.`);
+  }
+  if (!toWebhook && json.length * 2 > MAX_BOT_BYTES) {
+    throw invalid(`the message is more than the ${MAX_BOT_BYTES} bytes of a bot, in UTF-16.`);
   }
   return { toWebhook, body };
 };

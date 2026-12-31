@@ -15,7 +15,10 @@ export interface TeamsBotApp {
   readonly appId: string;
   /** The client secret of the app (its password in the Bot Framework). */
   readonly clientSecret: string;
-  /** The tenant of a single-tenant app; a multi-tenant one asks botframework.com. */
+  /**
+   * The tenant of a single-tenant app, as every bot made since 31 July 2025 is; a
+   * multi-tenant one asks botframework.com.
+   */
   readonly tenantId?: string;
 }
 
@@ -72,7 +75,8 @@ export interface TeamsConfig extends TransportDependencies {
  * when it has no button or picture.  The token goes only to a service URL of
  * Teams, or of `serviceUrls`.  `payload` holds the fields of the activity
  * over those (`attachments`, `summary`, `channelData`); a mention is an
- * entity of the payload; a message over 28 KB is refused before any request.
+ * entity of the payload; a message over 28 KB to a webhook, or 100 KB in
+ * UTF-16 to a conversation, is refused before any request.
  *
  * A webhook of Workflows answers 202 before its flow posts the card: the
  * receipt says `state: 'accepted'`, with an id of the transport's own.  A

@@ -295,13 +295,32 @@ describe('Teams', () => {
       [json({ error: { code: 'BadArgument', message: 'x' } }, 400), 'validation'],
       [json({ error: { code: 'Forbidden', message: 'x' } }, 403), 'configuration'],
       [json({}, 429, { 'retry-after': '1' }), 'rate-limit'],
+      [json({ error: { code: 'PreconditionFailed' } }, 412), 'service-unavailable'],
     ];
     for (const [response, category] of cases) {
       t.mock.restoreAll();
       stub(t, () => response.clone());
       const receipt = await transport({ bot: BOT }).send(toBot());
       assert.strictEqual(receipt.errors[0].category, category, category);
+      const isRetried = category === 'rate-limit' || category === 'service-unavailable';
+      assert.strictEqual(receipt.retryable, isRetried, category);
     }
+    // The answer of Microsoft's page on proactive messages, its error a JSON
+    // within the message.
+    t.mock.restoreAll();
+    const message = JSON.stringify({
+      subCode: 'MessageWritesBlocked',
+      details: 'Thread is blocked from message writes.',
+      errorCode: null,
+      errorSubCode: null,
+    });
+    stub(t, () => json({ errorCode: 209, message }, 403));
+    const blocked = await transport({ bot: BOT }).send(toBot());
+    assert.strictEqual(blocked.errors[0].category, 'blocked');
+    assert.strictEqual(blocked.errors[0].code, 'teams.MessageWritesBlocked');
+    assert.deepStrictEqual(blocked.errorMessages, [
+      'Teams: Thread is blocked from message writes.',
+    ]);
     t.mock.restoreAll();
     stub(t, () => json({}, 201));
     assert.strictEqual((await transport({ bot: BOT }).send(toBot())).deliveryUnknown, true);
@@ -309,6 +328,7 @@ describe('Teams', () => {
 
   it('should fail what a message of Teams cannot be before any request', async (t) => {
     const { posts } = stub(t, () => accepted());
+    const withoutBot = toBot();
     const cases = [
       [teams({ mentions: { everyone: true } }), 'unsupported', /entity of the payload/],
       [
@@ -321,10 +341,11 @@ describe('Teams', () => {
         'unsupported',
         /picture at its URL/,
       ],
-      [teams({ text: 'x'.repeat(29_000) }), 'validation', /28672 bytes/],
+      [teams({ text: 'x'.repeat(29_000) }), 'validation', /28672 bytes of a webhook/],
+      [toBot({ text: 'x'.repeat(51_200) }), 'validation', /102400 bytes of a bot/],
       // Changed (C21): a transport that lacks what a message needs refuses it
       // as unsupported, which ./pool fails over from.
-      [toBot(), 'unsupported', /has no bot/],
+      [withoutBot, 'unsupported', /has no bot/],
       [
         teams({ to: { serviceUrl: 'https://evil.example/', conversationId: CONVERSATION } }),
         'unsupported',
@@ -334,7 +355,7 @@ describe('Teams', () => {
     ];
     for (const [message, category, pattern] of cases) {
       const receipt = await transport({
-        bot: message.to?.serviceUrl === SERVICE ? undefined : BOT,
+        bot: message === withoutBot ? undefined : BOT,
       }).send(message);
       assert.strictEqual(receipt.errors[0].category, category, String(pattern));
       assert.match(receipt.errorMessages[0], pattern);

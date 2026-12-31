@@ -26,15 +26,19 @@ const CODES = new Map([
   ['BotNotInConversationRoster', 'blocked'],
   ['ConversationNotFound', 'invalid-recipient'],
   ['ConversationBlockedByUser', 'blocked'],
+  ['MessageWritesBlocked', 'blocked'],
 ]);
 const BOT_STATUSES = new Map([
   [400, 'validation'],
   [401, 'auth'],
   [403, 'configuration'],
   [404, 'invalid-recipient'],
+  // Nothing was posted: Microsoft has it retried, as a 429.
+  [412, 'service-unavailable'],
   [413, 'validation'],
   [429, 'rate-limit'],
 ]);
+const RETRYABLE = new Set(['rate-limit', 'service-unavailable']);
 const WEBHOOK_STATUSES = new Map([
   [401, 'auth'],
   [403, 'auth'],
@@ -43,13 +47,25 @@ const WEBHOOK_STATUSES = new Map([
   [429, 'rate-limit'],
 ]);
 
+// The code and the words of an error of the Connector API: in `error`, or, of
+// the service of the chats behind it, as JSON in the `message` of the answer.
+const errorOf = (json) => {
+  if (json?.error !== undefined && json.error !== null) return json.error;
+  if (typeof json?.message !== 'string') return undefined;
+  const inner = parseJson(json.message);
+  return typeof inner?.subCode === 'string'
+    ? { code: inner.subCode, message: inner.details }
+    : { message: json.message };
+};
+
 const classifyBot = (status, json) => {
-  const code = typeof json?.error?.code === 'string' ? json.error.code : undefined;
+  const error = errorOf(json);
+  const code = typeof error?.code === 'string' ? error.code : undefined;
   const category =
     CODES.get(code) ?? BOT_STATUSES.get(status) ?? (status >= 500 ? 'server-error' : undefined);
   return {
     category,
-    retryable: category === undefined ? undefined : category === 'rate-limit',
+    retryable: category === undefined ? undefined : RETRYABLE.has(category),
     code: `teams.${code ?? `http_${status}`}`,
   };
 };
@@ -116,8 +132,10 @@ const createTeamsClient = (config) => {
       authorize: async (headers, { signal }) => {
         headers.set('Authorization', `Bearer ${await auth.token(signal)}`);
       },
-      messageOf: (json) =>
-        typeof json?.error?.message === 'string' ? json.error.message : undefined,
+      messageOf: (json) => {
+        const message = errorOf(json)?.message;
+        return typeof message === 'string' ? message : undefined;
+      },
       classify: classifyBot,
       isAmbiguousStatus: (status) => status >= 500,
     },
