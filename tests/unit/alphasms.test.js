@@ -62,7 +62,7 @@ describe('AlphaSMS', () => {
     await transport().send(sms({ idempotencyKey: 'order-42', expiresAt: new Date(NOW + 1000) }));
     const { id, sms_lifetime: lifetime } = requests[1].json.data[0];
     assert.ok(Number.isSafeInteger(id) && id !== 100500, 'a number of the key');
-    assert.strictEqual(lifetime, 3600);
+    assert.strictEqual(lifetime, 60);
     await transport().send(sms({ idempotencyKey: 'order-42' }));
     assert.strictEqual(requests[2].json.data[0].id, id);
   });
@@ -110,6 +110,20 @@ describe('AlphaSMS', () => {
     });
   });
 
+  it('should keep the lifetime to what AlphaSMS takes: SMS three days, Viber one', async (t) => {
+    const requests = stubFetch(t, () => ok());
+    const cases = [
+      [sms, 'sms_lifetime', 600, 600],
+      [sms, 'sms_lifetime', 400_000, 259_200],
+      [viber, 'viber_lifetime', 600, 600],
+      [viber, 'viber_lifetime', 400_000, 86_400],
+    ];
+    for (const [make, field, seconds, expected] of cases) {
+      await transport().send(make({ expiresAt: new Date(NOW + seconds * 1000) }));
+      assert.strictEqual(requests.at(-1).json.data[0][field], expected, `${field} ${seconds}`);
+    }
+  });
+
   it('should send a text with a link button as viber_type text+link', async (t) => {
     // Before (C29): the type AlphaSMS documents for it was refused.
     const requests = stubFetch(t, () => ok());
@@ -140,6 +154,10 @@ describe('AlphaSMS', () => {
       [
         json({ success: true, data: [{ success: false, error: 'Invalid phone' }] }),
         'invalid-recipient',
+      ],
+      [
+        json({ success: true, data: [{ success: false, error: 'Operator not supported' }] }),
+        'configuration',
       ],
       [json({ success: true, data: [{ success: false, error: 'Something new' }] }), 'rejected'],
     ];
@@ -172,6 +190,8 @@ describe('AlphaSMS', () => {
     const requests = stubFetch(t, () => ok());
     const cases = [
       [sms({ media: [{ url: 'https://example.com/a.png' }] }), 'unsupported', /no media/],
+      [sms({ text: 'x'.repeat(1531) }), 'validation', /more than the 10 parts/],
+      [sms({ text: 'ї'.repeat(671) }), 'validation', /more than the 10 parts/],
       [viber({ text: 'x'.repeat(1001) }), 'validation', /1000 characters/],
       [viber({ to: 'not-a-phone' }), 'validation', /phone number in E.164/],
       [

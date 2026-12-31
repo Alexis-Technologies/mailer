@@ -28,12 +28,12 @@ await alphasms.send(
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `to`                                       | `phone`, the number without `+`                                                                                                   |
 | `idempotencyKey`                           | `id`, a number of the key (a random one without), which the statuses give back                                                    |
-| SMS: `from`, `text`, `expiresAt`           | `sms_signature`, `sms_message`, `sms_lifetime` (an hour to three days)                                                            |
+| SMS: `from`, `text`, `expiresAt`           | `sms_signature`, `sms_message`, `sms_lifetime` (a minute to three days); 10 parts at most                                                            |
 | Viber: a text                              | `viber_type: 'text'`, `viber_message` (1000 characters at most)                                                                   |
 | Viber: a picture alone                     | `viber_type: 'image'`, `viber_image`                                                                                              |
 | Viber: a text and a link button            | `viber_type: 'text+link'`, `viber_link`, `viber_button`                                                                           |
 | Viber: a text, a picture and a link button | `viber_type: 'text+image+link'` with `viber_image`, `viber_link`, `viber_button`                                                  |
-| Viber: `from`, `expiresAt`                 | `viber_signature`, `viber_lifetime` (a minute to three days)                                                                      |
+| Viber: `from`, `expiresAt`                 | `viber_signature`, `viber_lifetime` (a minute to a day)                                                                      |
 | `payload`                                  | the fields of the item over those, but `id` and `phone`: `type: 'viber+sms'` with `sms_message` makes a message of Viber a hybrid |
 
 A message of Viber goes to a phone number in E.164. Media on an SMS, another
@@ -44,8 +44,8 @@ request.
 
 AlphaSMS answers a 200 whose `success`, then that of the item, fails the
 message; as its errors carry no code, their words tell the category:
-`Access denied` `auth`, an error in the alpha name or no money
-`configuration`, a phone `invalid-recipient`, another `rejected`. The receipt
+`Access denied` `auth`, an error in the alpha name, no money or an operator with
+no route `configuration`, a phone `invalid-recipient`, another `rejected`. The receipt
 of one that went says `state: 'accepted'`, the `msg_id` its id and the
 `parts` its segments.
 

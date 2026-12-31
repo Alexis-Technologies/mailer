@@ -1256,3 +1256,10 @@ that fails without it; C for the channels):
 - C116. google-chat: so did a text of a Chat app, whose default is Markdown, while a webhook kept
   its lines. They end with a hard break where Chat may read Markdown. Found by the live run of the
   app.
+- C117. alphasms: an SMS was given an hour at least to live, where AlphaSMS takes a minute, so a
+  one-time code of ten minutes could come after it had expired.
+- C118. alphasms: a message of Viber was given up to three days, where AlphaSMS takes one and
+  refuses more, so one with a later `expiresAt` failed.
+- C119. alphasms: an SMS of more than ten parts went out to be refused by words that told no
+  category. It is a `validation` failure before any request. C117 to C119 were found in the
+  documentation of AlphaSMS, corrected on 28 December 2026, while its live run was prepared.

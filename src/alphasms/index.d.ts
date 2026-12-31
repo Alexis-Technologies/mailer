@@ -53,8 +53,8 @@ export interface AlphaSmsConfig extends Omit<TransportDependencies, 'generateId'
 /**
  * A transport of SMS and Viber over the JSON API of AlphaSMS
  * (`api/json.php`), to a phone number.  An SMS goes as its text from its
- * `from` or the transport's `sender`, `expiresAt` its `sms_lifetime` (an
- * hour to three days); a message of Viber as a text (1000 characters), a
+ * `from` or the transport's `sender`, of ten parts at most, `expiresAt` its
+ * `sms_lifetime` (a minute to three days); a message of Viber as a text (1000 characters), a
  * picture, a text with a link button, or a text with a picture and one; `payload` holds the
  * fields of the item over those: `type: 'viber+sms'` with `sms_message` makes
  * a message of Viber a hybrid, sent as an SMS when Viber does not deliver it.

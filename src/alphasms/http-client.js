@@ -11,6 +11,8 @@ const ERRORS = [
   [/access denied/i, 'auth'],
   [/alpha-?name|signature|sender/i, 'configuration'],
   [/money|balance/i, 'configuration'],
+  // Operator not supported: no route of the account to the number.
+  [/operator/i, 'configuration'],
   [/phone|number/i, 'invalid-recipient'],
 ];
 

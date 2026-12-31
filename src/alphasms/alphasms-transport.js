@@ -12,6 +12,7 @@ const {
   InvalidMessageError,
   noIdReceipt,
 } = require('../internal/channel/failure.js');
+const { countSegments } = require('../internal/channel/segments.js');
 const { ProviderTransport } = require('../internal/provider-transport.js');
 const { RefusalError } = require('../internal/refusal.js');
 const { refusedCheck, verifyByGet } = require('../internal/verify.js');
@@ -21,8 +22,10 @@ const { classifyError, createAlphaSmsClient } = require('./http-client.js');
 const PROVIDER = 'alphasms';
 const E164 = /^\+[1-9]\d{1,14}$/;
 const MAX_VIBER_TEXT = 1000;
-const SMS_LIFETIME = [3600, 259200];
-const VIBER_LIFETIME = [60, 259200];
+const MAX_SMS_PARTS = 10;
+// A minute to three days, and to one day: AlphaSMS refuses a time past them.
+const SMS_LIFETIME = [60, 259200];
+const VIBER_LIFETIME = [60, 86400];
 const OWN_FIELDS = new Set(['id', 'phone']);
 
 const invalid = (message) => new InvalidMessageError(`AlphaSMS: ${message}`);
@@ -53,6 +56,9 @@ const smsOf = (item, message, config) => {
   }
   if (message.buttons !== undefined) throw unsupported('an SMS carries no buttons.');
   if (message.text === undefined) throw invalid('an SMS needs a text.');
+  if (countSegments(message.text).segments > MAX_SMS_PARTS) {
+    throw invalid(`the text is more than the ${MAX_SMS_PARTS} parts AlphaSMS takes.`);
+  }
   item.type = 'sms';
   item.sms_signature = message.from ?? config.sender;
   item.sms_message = message.text;
