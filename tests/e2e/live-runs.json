@@ -20,6 +20,13 @@
     "commit": "a5e8752",
     "tests": 19
   },
+  "google-chat-webhook": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "14bc8db",
+    "tests": 16
+  },
   "meta-instagram": {
     "result": "pass",
     "date": "2026-12-31",
