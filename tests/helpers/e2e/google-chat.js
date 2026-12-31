@@ -21,6 +21,9 @@ const APP_INTRO = [
   `Configuration. Add the app to the space ${SPACE_NAME}, then make a JSON key of a service account.`,
 ].join('\n');
 const ADD_MILLISECONDS = 1_200_000;
+// Google takes a new key at one server and refuses it at the next for a minute
+// or so: the run waits for it to be taken so many times in a row.
+const NEW_KEY_ANSWERS = 20;
 const NO_SPACE = 'spaces/AAAAAAAAAAA';
 const MAX_BYTES = 32_000;
 // The room of `{"text":""}`, and of the end of each line, two bytes of JSON.
@@ -172,7 +175,7 @@ const sharedCasesOf = (way) => [
     title: 'should post the longest text',
     run: async () => {
       const text = longest(way.label);
-      const message = await posted(way, { text });
+      const message = await posted(way, { text, payload: way.markup });
       if (way === APP) assert.equal(message.text, text);
     },
   },
@@ -212,6 +215,17 @@ const appCases = [
     },
   },
   {
+    title: 'should keep the lines of a text in the markup of Chat, which Markdown joins',
+    run: async () => {
+      const text = `${APP.label} one line\nand another`;
+      const chat = await posted(APP, { text, payload: CHAT_MARKUP });
+      assert.equal(chat.text, text);
+      await pause();
+      const markdown = await posted(APP, { text, payload: MARKDOWN });
+      assert.equal(markdown.text, text.replace('\n', ' '));
+    },
+  },
+  {
     title: 'should post one message for two sends under one key',
     run: async () => {
       const idempotencyKey = randomUUID();
@@ -239,17 +253,23 @@ const anotherKey = () => {
 // The key of the app, and the space it was added to, by its name.
 const discover = async (say) => {
   let account = env.GOOGLE_CHAT_SERVICE_ACCOUNT;
+  let answersNeeded = 1;
   if (!account) {
     say(APP_INTRO);
     account = await waitForKey(KEY_FILE, say);
+    answersNeeded = NEW_KEY_ANSWERS;
   }
+  let answers = 0;
   let reason = 'it was not added to it';
   const look = async () => {
     try {
       const { spaces = [] } = await readChat('spaces?pageSize=100', account);
-      return spaces.find((space) => space.displayName === SPACE_NAME)?.name;
+      answers++;
+      const space = spaces.find((found) => found.displayName === SPACE_NAME);
+      return answers < answersNeeded ? undefined : space?.name;
     } catch (error) {
       // A new key, or an API just turned on, is refused for a minute.
+      answers = 0;
       reason = error.message;
       return undefined;
     }

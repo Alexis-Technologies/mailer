@@ -147,7 +147,9 @@ const completeVariables = async (route, file) => {
 // draws under it, and the two values it compared.
 const failureOf = (error) => {
   const failure = error?.cause ?? error;
-  const [message] = String(failure?.message ?? failure).split('\n', 1);
+  // An error of a class of its own may reach this process without its message.
+  const told = failure?.message ?? error?.message ?? failure;
+  const [message] = String(told).split('\n', 1);
   const isComparison =
     failure?.code === 'ERR_ASSERTION' && Object(failure.actual) !== failure.actual;
   if (!isComparison) return message;
