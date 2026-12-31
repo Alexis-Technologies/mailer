@@ -57,12 +57,16 @@ const typeOf = (json, headers) => {
   return name.slice(name.lastIndexOf('#') + 1);
 };
 
+// The field of the number: the API answers with destinationPhoneNumber, where
+// its model and documentation have DestinationPhoneNumber.
+const NUMBER_FIELD = /^destinationPhoneNumber$/i;
+
 // Whether a validation names the number as the field it refused, which no
 // reason of the API tells.
 const isOfNumber = (fields) => {
   if (!Array.isArray(fields)) return false;
   for (let i = 0; i < fields.length; i++) {
-    if (fields[i]?.Name === 'DestinationPhoneNumber') return true;
+    if (NUMBER_FIELD.test(fields[i]?.Name)) return true;
   }
   return false;
 };

@@ -165,25 +165,26 @@ describe('AWS SMS', () => {
 
   it('should tell a number AWS refused by the field it names', async (t) => {
     // Before (C120): by a reason INVALID_PHONE_NUMBER, which the API has not, so
-    // a wrong number was a validation of the message.
-    const refusing = (Name) =>
-      json(
-        {
-          __type: 'ValidationException',
-          Message: 'Invalid field',
-          Reason: 'FIELD_VALIDATION_FAILED',
-          Fields: [
-            { Name: 'MessageType', Message: 'x' },
-            { Name, Message: 'x' },
-          ],
-        },
-        400,
-      );
-    stubFetch(t, () => refusing('DestinationPhoneNumber'));
-    assert.strictEqual((await transport().send(sms())).errors[0].category, 'invalid-recipient');
-    t.mock.restoreAll();
-    stubFetch(t, () => refusing('MessageBody'));
-    assert.strictEqual((await transport().send(sms())).errors[0].category, 'validation');
+    // a wrong number was a validation of the message. The answers are those AWS
+    // gave (31 December 2026), whose fields start in lower case.
+    const refusing = (Name) => ({
+      __type: 'com.amazonaws.smsvoice.exceptions#ValidationException',
+      Fields: [{ Message: 'MEMBER_IS_INVALID', Name }],
+      Message: `Validation Error Occurred - Reason="INVALID_PARAMETER" Fields="${Name}"`,
+      Reason: 'INVALID_PARAMETER',
+    });
+    const cases = [
+      ['destinationPhoneNumber', 'invalid-recipient'],
+      ['DestinationPhoneNumber', 'invalid-recipient'],
+      ['originationIdentity', 'validation'],
+    ];
+    for (const [name, category] of cases) {
+      t.mock.restoreAll();
+      stubFetch(t, () => json(refusing(name), 400));
+      const receipt = await transport().send(sms());
+      assert.strictEqual(receipt.errors[0].category, category, name);
+      assert.strictEqual(receipt.retryable, false, name);
+    }
   });
 
   it('should tell an account that is not set up for the send as a configuration', async (t) => {

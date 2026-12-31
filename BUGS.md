@@ -1265,7 +1265,7 @@ that fails without it; C for the channels):
   documentation of AlphaSMS, corrected on 28 December 2026, while its live run was prepared.
 - C120. aws-sms: a wrong number was told by a reason `INVALID_PHONE_NUMBER`, which the API of AWS
   has not, so it was a `validation` of the message. It is `invalid-recipient` by the field AWS
-  names, `DestinationPhoneNumber`.
+  names, `destinationPhoneNumber`, which its model writes in capitals: the live run told.
 - C121. aws-sms: the reasons of an account that is not set up for the send (a sender not
   registered or not supported, a country not enabled, a price over `MaxPrice`) were a
   `validation`, as if the message were wrong. They are a `configuration`. C120 and C121 were
