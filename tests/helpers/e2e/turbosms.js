@@ -1,7 +1,8 @@
 // Not ported: the live runs of ./turbosms, on the ten SMS a new account is
 // given. Until the account has a sender of its own it writes from those of
 // TurboSMS, a text that says it is a test; in Viber to the number of its
-// profile alone. What became of a message is asked of the API.
+// profile alone, five of them. What became of a message is asked of the API,
+// which takes and charges an SMS to a number that is none, so none is tried.
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { countSegments, createChannelMessage } = require('../../../src/channels/index.js');
@@ -69,23 +70,17 @@ const assertGoing = async (receipt, channel) => {
 
 const SMS_CASES = [
   {
-    title: 'should send a text of Cyrillic in its parts, which the operator takes',
+    title: 'should send Cyrillic in its parts, and once for two requests under one sequence_id',
     run: async () => {
       await rest();
       const text = `${SMS.label} ваш код 482913, він діє десять хвилин. Нікому його не кажіть. 🎉`;
-      const receipt = await sent(SMS, { text });
-      assert.equal(receipt.segments, countSegments(text).segments);
-      await assertGoing(receipt, 'sms');
-    },
-  },
-  {
-    title: 'should send one SMS for two requests under one sequence_id',
-    run: async () => {
       const key = randomUUID();
       const config = { ...SMS.config(), generateId: () => key };
-      const first = await sent(SMS, { text: `${SMS.label} once.` }, config);
-      const again = await sent(SMS, { text: `${SMS.label} once.` }, config);
-      assert.equal(again.messageId, first.messageId);
+      const receipt = await sent(SMS, { text }, config);
+      assert.equal(receipt.segments, countSegments(text).segments);
+      const again = await sent(SMS, { text }, config);
+      assert.equal(again.messageId, receipt.messageId);
+      await assertGoing(receipt, 'sms');
     },
   },
   {
@@ -125,8 +120,6 @@ const routeOf = (way, fields) => ({
   Transport: TurboSmsTransport,
   config: way.config,
   refused: () => ({ ...way.config(), token: 'invalid' }),
-  // No operator of Ukraine has the prefix 00.
-  invalid: ({ text }) => messageOf(way, { to: '+380001234567', text: `${TEST} ${text}` }),
   message: ({ text }) => messageOf(way, { text: `${TEST} ${text}` }),
   ...fields,
 });
@@ -141,7 +134,7 @@ const TURBOSMS_ROUTES = [
     needs: ['TURBOSMS_TOKEN', 'TURBOSMS_SENDER', 'TURBOSMS_TO'],
     help: {
       TURBOSMS_TOKEN: TOKEN_HELP,
-      TURBOSMS_SENDER: 'a sender (підпис) the form of a new SMS offers',
+      TURBOSMS_SENDER: 'a sender of the list of Відправити SMS, such as MSG-UA',
       TURBOSMS_TO: TO_HELP,
     },
     cases: SMS_CASES,
@@ -152,7 +145,7 @@ const TURBOSMS_ROUTES = [
     needs: ['TURBOSMS_TOKEN', 'TURBOSMS_VIBER_SENDER', 'TURBOSMS_TO'],
     help: {
       TURBOSMS_TOKEN: TOKEN_HELP,
-      TURBOSMS_VIBER_SENDER: 'the test sender the form of a new Viber message offers',
+      TURBOSMS_VIBER_SENDER: 'the sender of Відправити VIBER, TurboSMS 1way test',
       TURBOSMS_TO: TO_HELP,
     },
     cases: VIBER_CASES,
