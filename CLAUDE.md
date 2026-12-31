@@ -544,7 +544,7 @@ record of what happened, which is the layer this package has for email.
   SparkPost, ZeptoMail, SMTP2GO, Azure Communication Services, Scaleway and Cloudflare); 2.0 adds
   the nineteen of the channels, few per channel. Each provider adds its webhooks and API drift to
   maintain, so another one waits for a user who needs it, and none is released before a live run
-  of its e2e suite (see "Release process").
+  of its e2e suite, but for a route the maintainer exempts (see "Release process").
 - **The channels in mailer, in a major.** They were planned as `@alexify/messenger`; one package
   shares the queue, the audit, the suppression list and the fallback across email and the other
   channels. 2.0 rather than 1.3: staying additive would have made two families of every name
@@ -972,7 +972,10 @@ where the two differ:
    **From 2.0 a new provider is released only after a live run of every route it has** (a
    channel, and a way of signing in where there are two) on a real account: one without it
    leaves the exports map, the docs and the CHANGELOG of the release, and ships in a later minor
-   once it has run (adding a provider is additive). `pnpm test:live <route>` runs one, its
+   once it has run (adding a provider is additive). A route is exempt only by the maintainer's
+   decision, its reason in the `exempt` of the route, its docs page, the known issues and the
+   CHANGELOG saying that it is untested live: RCS through Twilio alone (2026-12-31; a paid account
+   and an RCS sender, and no RCS of Twilio in Ukraine). `pnpm test:live <route>` runs one, its
    variables kept in `.env.e2e`, which git ignores, and records it in
    `tests/e2e/live-runs.json` (`{ "<route>": { result: 'pass', date, version, commit, tests }
    }`) once `src/` has no change left to commit; a run that fails takes its record back.
@@ -981,7 +984,7 @@ where the two differ:
 4. Commit (`chore(release): X.Y.Z`), merge into `main` (a squash merge, as #2 and #3), then tag
    `vX.Y.Z` on the commit of `main`, never on the feature branch.
 5. Run `pnpm run release` (`scripts/check-live-runs.js`, which fails while a route of a
-   provider of the exports map has no live run recorded, then `pnpm publish`, gated by
+   provider of the exports map has no live run recorded and is not exempt, then `pnpm publish`, gated by
    `prepublishOnly`, which includes the size gate and the tarball check; `publishConfig.access`
    is public).
 

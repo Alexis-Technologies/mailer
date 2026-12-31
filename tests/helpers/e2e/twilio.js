@@ -202,6 +202,7 @@ const TWILIO_ROUTES = [
     // An account on trial has no RCS: an agent of it, and a phone it invited.
     id: 'twilio-rcs',
     name: 'Twilio RCS',
+    exempt: 'as it takes a paid account and an RCS sender, and Twilio names no RCS in Ukraine',
     subpath: 'twilio',
     channel: 'rcs',
     Transport: TwilioTransport,

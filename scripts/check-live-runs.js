@@ -6,7 +6,9 @@
  * account. The runs are in tests/e2e/live-runs.json, `{ "<route>": { result:
  * 'pass', date, version, commit, tests } }`, written by `pnpm test:live
  * <route>`; `node scripts/provider-places.js <subpath>` lists what to remove
- * of a provider that did not run.
+ * of a provider that did not run. A route may be `exempt`, by a decision of the
+ * maintainer whose reason it gives: it ships without a run, its docs page says
+ * so, and this check names it.
  *
  * Usage: node scripts/check-live-runs.js [--file <live-runs.json>]
  */
@@ -77,11 +79,11 @@ const channelsOf = (subpath, root) => {
 };
 
 /**
- * What did not run live: the routes without a run that passed, and the
- * channels no route runs.
+ * What did not run live: the routes without a run that passed, but those
+ * exempt, and the channels no route runs.
  *
  * @param providers `{ subpath, channels }` of each provider.
- * @param routes `{ id, subpath, channel }` of each route.
+ * @param routes `{ id, subpath, channel, exempt? }` of each route.
  * @param runs The runs, by the id of their route.
  * @returns `{ subpath, missing }` of each provider that is not ready, `missing`
  * the routes, or the channels without one.
@@ -91,8 +93,8 @@ const missingRuns = (providers, routes, runs) => {
   for (const { subpath, channels } of providers) {
     const missing = [];
     const own = routes.filter((route) => route.subpath === subpath);
-    for (const { id } of own) {
-      if (runs[id]?.result !== 'pass') missing.push(id);
+    for (const { id, exempt } of own) {
+      if (runs[id]?.result !== 'pass' && exempt === undefined) missing.push(id);
     }
     for (const channel of channels) {
       if (!own.some((route) => route.channel === channel)) missing.push(`${channel} (no route)`);
@@ -117,7 +119,13 @@ if (require.main === module) {
   const index = process.argv.indexOf('--file');
   const file = index === -1 ? LIVE_RUNS : path.resolve(process.argv[index + 1]);
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  const problems = missingRuns(providersOf(manifest, ROOT), ROUTES, readRuns(file));
+  const runs = readRuns(file);
+  const problems = missingRuns(providersOf(manifest, ROOT), ROUTES, runs);
+  for (const { id, exempt } of ROUTES) {
+    if (exempt !== undefined && runs[id]?.result !== 'pass') {
+      console.log(`Released without a live run: ${id}, ${exempt}`);
+    }
+  }
   if (problems.length > 0) {
     const lines = problems.map(({ subpath, missing }) => `  ${subpath}: ${missing.join(', ')}`);
     console.error(
@@ -128,7 +136,7 @@ if (require.main === module) {
     );
     process.exitCode = 1;
   } else {
-    console.log('Every channel of every provider has a live run that passed.');
+    console.log('Every other channel of every provider has a live run that passed.');
   }
 }
 

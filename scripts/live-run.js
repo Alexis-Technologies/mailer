@@ -203,9 +203,10 @@ const record = (file, route, tally) => {
 
 const list = (file) => {
   const runs = readRuns(file);
-  for (const { id, channel } of ROUTES) {
+  for (const { id, channel, exempt } of ROUTES) {
     const last = runs[id];
-    const state = last?.result === 'pass' ? `✔ ${last.date}, ${last.tests} tests` : '· not run';
+    const missing = exempt === undefined ? '· not run' : '· not run, exempt';
+    const state = last?.result === 'pass' ? `✔ ${last.date}, ${last.tests} tests` : missing;
     console.log(`${id.padEnd(22)}${channel.padEnd(13)}${state}`);
   }
 };

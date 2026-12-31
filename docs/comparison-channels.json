@@ -291,7 +291,8 @@
         },
         "rcs": {
           "mark": "🔜",
-          "text": "Google RBM, the SMS providers' RCS"
+          "text": "Google RBM, Twilio",
+          "note": "RCS through Twilio has not been tested live: it takes a paid account and an RCS sender."
         },
         "whatsapp": {
           "mark": "🔜",

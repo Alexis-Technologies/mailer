@@ -210,6 +210,14 @@ describe('Scripts', () => {
         { subpath: 'many', missing: ['many-rcs', 'viber (no route)'] },
       ],
     );
+    // An exempt route ships without a run, and lets no other through.
+    const exempt = routes.map((route) =>
+      route.id === 'many-rcs' ? { ...route, exempt: 'why' } : route,
+    );
+    assert.deepStrictEqual(missingRuns(providers, exempt, { 'many-sms': pass }), [
+      { subpath: 'chat', missing: ['chat-bot', 'chat-webhook'] },
+      { subpath: 'many', missing: ['viber (no route)'] },
+    ]);
 
     const { ROUTES } = require('../helpers/e2e/routes.js');
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
@@ -222,6 +230,33 @@ describe('Scripts', () => {
     assert.match(missing.stderr, /^ {2}meta: meta-instagram$/m);
     fs.writeFileSync(file, JSON.stringify(all));
     assert.strictEqual(run('scripts/check-live-runs.js', ['--file', file]).status, 0);
+  });
+
+  it('should release no route without a live run but one, and say so in its docs', (t) => {
+    const { ROUTES } = require('../helpers/e2e/routes.js');
+    const exempt = ROUTES.filter((route) => route.exempt !== undefined);
+    assert.deepStrictEqual(
+      exempt.map(({ id }) => id),
+      ['twilio-rcs'],
+    );
+    const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+    for (const { subpath } of exempt) {
+      assert.match(read(`docs/channels/${subpath}.md`), /has not been tested live/);
+    }
+    assert.match(
+      read('docs/guide/known-issues.md'),
+      /RCS through `\.\/twilio` has not been tested/,
+    );
+
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mailer-live-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const file = path.join(directory, 'live-runs.json');
+    const runs = Object.fromEntries(ROUTES.map((route) => [route.id, { result: 'pass' }]));
+    delete runs['twilio-rcs'];
+    fs.writeFileSync(file, JSON.stringify(runs));
+    const released = run('scripts/check-live-runs.js', ['--file', file]);
+    assert.strictEqual(released.status, 0, released.stderr);
+    assert.match(released.stdout, /^Released without a live run: twilio-rcs, /m);
   });
 
   it('should have a route of the live runs for every channel of every provider', () => {

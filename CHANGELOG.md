@@ -350,8 +350,9 @@ worker of 1.2 holds reads the same.
   of an MMS, a template of the Content API by its ContentSid, `expiresAt` as `ValidityPeriod`,
   and the correlation id in the query of `StatusCallback`; an auth token or an API key, a
   region and an edge from Twilio's lists. An error is told by its code (`codes.js`: a STOP is
-  `opted-out`, 63016 `outside-window`, 21612 `unreachable`); the receipt says `accepted`, with
-  the `segments` Twilio counted.
+  `opted-out`, 63016 `outside-window`, 21612 `configuration`); the receipt says `accepted`, with
+  the `segments` Twilio counted. RCS has not been tested live: it takes a paid account and an
+  RCS sender.
 - **`./aws-sms`, AWS End User Messaging SMS:** `SendTextMessage` signed with SigV4 at each
   attempt, with credentials or a function that gives them (those of a role); the origination
   identity, the type by the priority, `expiresAt` as `TimeToLive`, the configuration set, and
@@ -541,7 +542,8 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   26; `engines` stays `>=22.0.0`.
 - **A live run of every channel before a release:** `pnpm test:live <route>` runs a channel of a
   provider on a real account and records it, and `pnpm run release` stops while a route of a
-  provider has no run that passed, not a provider alone.
+  provider has no run that passed, not a provider alone. A route may be exempt, with its reason,
+  and its docs say so: RCS through Twilio is the one.
 - **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
   24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
   issues) reaches the caller there.

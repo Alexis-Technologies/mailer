@@ -21,7 +21,7 @@ interface TwilioConfigBase extends TransportDependencies {
   readonly from?: string;
   /** The number of WhatsApp of a sender, in E.164, without `whatsapp:`. */
   readonly whatsappFrom?: string;
-  /** The agent of RCS of a sender, without `rcs:`. */
+  /** The agent of RCS of a sender, without `rcs:`. RCS through Twilio is untested live. */
   readonly rcsFrom?: string;
   /** The Messaging Service, `MG…`, which chooses the sender of a message without one. */
   readonly messagingServiceSid?: string;

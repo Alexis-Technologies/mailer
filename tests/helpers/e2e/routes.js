@@ -20,8 +20,9 @@ const env = process.env;
 // message to a recipient that is none; `help`, where a person finds a
 // variable, and `intro`, what to do before; `found` and `discover`, the
 // variables the run finds itself, and `stale`, those that serve no more;
-// `session`, what is started for the run and gives its variables; and `cases`,
-// tests of what this provider alone does.
+// `session`, what is started for the run and gives its variables; `cases`,
+// tests of what this provider alone does; and `exempt`, why the maintainer
+// releases it without a run (scripts/check-live-runs.js).
 const ROUTES = [
   ...TELEGRAM_ROUTES,
   ...SLACK_ROUTES,

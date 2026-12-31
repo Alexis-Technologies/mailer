@@ -4,6 +4,14 @@
 [Messages API](https://www.twilio.com/docs/messaging/api/message-resource) of
 Twilio, one request for each channel by the prefix of its recipient.
 
+::: warning RCS has not been tested live
+SMS and WhatsApp through Twilio have run on a real account. RCS has not: it takes
+a paid account and an RCS sender of your brand. Its request is written from
+Twilio's documentation and checked by the unit tests alone, so send to a test
+device before you rely on it, and tell us what you find. Twilio lists the
+[countries of its RCS](https://www.twilio.com/docs/rcs/regional).
+:::
+
 ```js
 const { TwilioTransport } = require('@alexify/mailer/twilio');
 const { createChannelMessage } = require('@alexify/mailer/channels');

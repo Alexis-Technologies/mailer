@@ -33,6 +33,9 @@ still open; the fixed ones are in the [changelog](https://github.com/Alexis-Tech
   The work chats and the pushes end at `sent`, as their providers tell no delivery; a webhook
   of Slack, Discord or Teams, or a push with no `Location`, has an id of the transport's own
   (`webhook:<uuid>`), which no event will name.
+- RCS through `./twilio` has not been tested live. Every other channel of every provider runs on
+  a real account before it is released; this one takes a paid account and an RCS sender, so it
+  ships written from Twilio's documentation and checked by the unit tests alone.
 - The default `graphVersion` of `./meta` is `v27.0`, of November 2026. Meta keeps a version of the
   Graph API about two years, so the default is raised in a minor of 2.x before it ends; pass
   `graphVersion` to move earlier.
