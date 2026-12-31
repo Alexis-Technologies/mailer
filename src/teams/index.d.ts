@@ -23,7 +23,7 @@ export interface TeamsBotApp {
  * The options of {@link TeamsTransport}: a webhook, a bot, or both.
  */
 export interface TeamsConfig extends TransportDependencies {
-  /** The URL of a webhook of Workflows (or of an Office 365 connector), a credential itself. */
+  /** The URL of a webhook of the Workflows app, a credential itself. */
   readonly webhookUrl?: string;
   /** The app of the bot that writes to conversations. */
   readonly bot?: TeamsBotApp;

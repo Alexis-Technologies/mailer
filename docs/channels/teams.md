@@ -45,9 +45,13 @@ envelope of an activity: its text a `TextBlock`, one picture by URL an
 `Image`, its buttons actions (`Action.OpenUrl`, `Action.Submit` with the id of
 a reply). A webhook of Workflows answers 202 before its flow posts the card,
 so the receipt says `state: 'accepted'`, with an id of the transport's own,
-as Teams gives none. A webhook of the Office 365 connectors, which Microsoft
-retires, answers 200 with `1`, or with the error it met, which fails the
-receipt by its status.
+as Teams gives none. A button of a reply needs a workflow
+that handles the answer of a card; the templates of Workflows only post.
+
+Microsoft retired the webhooks of the Office 365 connectors
+(`*.webhook.office.com`) in May 2026. Their address still answers 200, with
+nothing in it: such a receipt fails as `deliveryUnknown`, as only the `1` of a
+connector that lives says it posted. Make the webhook again in Workflows.
 
 ## The bot
 
@@ -81,7 +85,7 @@ before any request.
 
 | Answer                                                              | Category                  |
 | ------------------------------------------------------------------- | ------------------------- |
-| webhook: 400 `Invalid webhook URL`, 401, 403, 404                   | `auth`                    |
+| webhook: 401 (a wrong signature, `WorkflowNotFound`), 403, 404      | `auth`                    |
 | bot: `BotNotInConversationRoster` (removed, or blocked by the user) | `blocked`                 |
 | bot: `ConversationNotFound`, 404                                    | `invalid-recipient`       |
 | bot: 401                                                            | `auth`, the token dropped |
