@@ -48,11 +48,13 @@ const ACCOUNTS = [
       const { data } = await graph('GET', 'me/assigned_instagram_accounts?fields=id,username');
       if (data.length === 0) throw new Error('The token has no account of Instagram.');
       const [{ id, username }] = data;
+      // Without it Meta opens no window for the app, whoever writes.
+      await graph('POST', `${id}/subscribed_apps`, { subscribed_fields: ['messages'] });
       return { id, whom: `@${username}, https://ig.me/m/${username}` };
     },
     config: (accountId, accessToken) => ({ instagram: { accountId, accessToken } }),
-    // A thousand bytes.
-    longest: 'щ'.repeat(500),
+    // A thousand characters, though Meta documents bytes.
+    longest: '🎉'.repeat(1000),
     replies: 3,
   },
 ];
@@ -99,7 +101,7 @@ const routeOf = (account) => {
   const arrived = async (fields) => {
     const receipt = await new MetaTransport(configOf()).send(messageOf(fields));
     assert.equal(receipt.successful, true, receipt.errorMessages?.join(', '));
-    const place = `${encodeURIComponent(receipt.messageId)}?fields=message,attachments`;
+    const place = `${encodeURIComponent(receipt.messageId)}?fields=message,attachments,is_unsupported`;
     const look = async () => graph('GET', place).catch(() => undefined);
     return waitFor(look, `${name} has no such message.`, READ_MILLISECONDS);
   };
@@ -161,8 +163,10 @@ const routeOf = (account) => {
     ...Object.entries(media).map(([kind, make]) => ({
       title: `should send a medium uploaded before: ${kind}`,
       run: async () => {
-        const { attachments } = await arrived({ media: [await upload(make())] });
-        assert.equal(attachments?.data.length, 1);
+        const answer = await arrived({ media: [await upload(make())] });
+        // An audio of Instagram is a voice message, which its API does not read.
+        if (channel === 'instagram' && kind === 'audio') assert.equal(answer.is_unsupported, true);
+        else assert.equal(answer.attachments?.data.length, 1);
       },
     })),
     {
