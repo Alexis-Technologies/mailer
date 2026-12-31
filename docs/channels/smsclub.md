@@ -31,7 +31,7 @@ await smsclub.send(
 
 Media and buttons are refused before any request. SMS Club takes 9 requests a
 second of a user; [`./ratelimit`](/transports/ratelimit) holds a transport
-to it. Its Viber, which its JSON API does not document, is not sent.
+to it. Its Viber has an API of its own and is not sent.
 
 ## Receipts
 

@@ -11,6 +11,7 @@ const { INFOBIP_ROUTES } = require('./infobip.js');
 const { META_ROUTES } = require('./meta.js');
 const { SINCH_ROUTES } = require('./sinch.js');
 const { SLACK_ROUTES } = require('./slack.js');
+const { SMSCLUB_ROUTES } = require('./smsclub.js');
 const { TEAMS_ROUTES } = require('./teams.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
 const { TURBOSMS_ROUTES } = require('./turbosms.js');
@@ -141,17 +142,7 @@ const ROUTES = [
   ...GOOGLE_CHAT_ROUTES,
   ...TURBOSMS_ROUTES,
   ...ALPHASMS_ROUTES,
-  {
-    id: 'smsclub',
-    name: 'SMS Club',
-    subpath: 'smsclub',
-    channel: 'sms',
-    Transport: require('../../../src/smsclub/index.js').SmsClubTransport,
-    needs: ['SMSCLUB_TOKEN', 'SMSCLUB_SENDER', 'SMSCLUB_TO'],
-    config: () => ({ token: env.SMSCLUB_TOKEN, sender: env.SMSCLUB_SENDER }),
-    refused: () => ({ token: 'invalid', sender: env.SMSCLUB_SENDER }),
-    message: ({ text }) => createChannelMessage({ channel: 'sms', to: env.SMSCLUB_TO, text }),
-  },
+  ...SMSCLUB_ROUTES,
   ...WEBPUSH_ROUTES,
 ];
 
