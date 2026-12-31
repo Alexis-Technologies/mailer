@@ -17,6 +17,9 @@ const { whatsappBodyOf } = require('./whatsapp.js');
 
 const PROVIDER = 'meta';
 const CHANNELS = new Set(['whatsapp', 'messenger', 'instagram']);
+// What a check reads of a page: its own node takes a permission that sending
+// does not, so a token good for a send alone was refused.
+const PAGE_CHECK = '/messenger_profile?fields=greeting';
 
 // The id of the message an answer names: `messages[0].id` of WhatsApp, the
 // `message_id` of the Send API.
@@ -76,7 +79,9 @@ class MetaTransport extends ProviderTransport {
     for (const channel of CHANNELS) {
       const block = this.config.channels[channel];
       if (block === undefined) continue;
-      await verifyByGet(this, 'Meta', this.httpClient.nodeUrl(block.id), options, {
+      const node = this.httpClient.nodeUrl(block.id);
+      const url = channel === 'messenger' ? `${node}${PAGE_CHECK}` : node;
+      await verifyByGet(this, 'Meta', url, options, {
         init: {
           method: 'GET',
           headers: { Accept: 'application/json', Authorization: `Bearer ${block.accessToken}` },

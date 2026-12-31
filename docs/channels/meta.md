@@ -109,4 +109,5 @@ Neither API takes an idempotency key: a send whose answer was lost, or that
 was answered with a 5xx, after which Meta may have taken it, is never retried,
 and its receipt is `deliveryUnknown`.
 
-`verify()` reads the number, the page and the account, each with its token.
+`verify()` reads the number, the Messenger profile of the page and the account,
+each with its token, which needs no permission beyond those of a send.

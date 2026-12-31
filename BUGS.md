@@ -1204,3 +1204,7 @@ that fails without it; C for the channels):
   that of its UTF-16, where an emoji is two, so a text of emoji was refused before the request at
   half of what the three take: they count characters (`internal/channel/length.js`). Found by the
   live run of WhatsApp, and measured on all three.
+- C102. meta: `verify()` read the page of Messenger, which takes `pages_read_engagement`, so it
+  refused a token of `pages_messaging` alone, the one the console of an app gives, though every
+  send of it goes. It reads the Messenger profile of the page, which that permission opens. Found
+  by the live run of Messenger.

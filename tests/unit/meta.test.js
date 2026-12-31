@@ -459,7 +459,12 @@ describe('Meta', () => {
       requests.map((request) => [request.url, request.headers.get('authorization')]),
       [
         ['https://graph.facebook.com/v27.0/1111', 'Bearer EAAG-system'],
-        ['https://graph.facebook.com/v27.0/2222', 'Bearer EAAG-page'],
+        // Before (C102): the page itself, which a token of pages_messaging
+        // alone may not read.
+        [
+          'https://graph.facebook.com/v27.0/2222/messenger_profile?fields=greeting',
+          'Bearer EAAG-page',
+        ],
         ['https://graph.facebook.com/v27.0/3333', 'Bearer EAAG-system'],
       ],
     );
