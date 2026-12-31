@@ -222,6 +222,13 @@ describe('FCM', () => {
         'fcm.THIRD_PARTY_AUTH_ERROR',
         false,
       ],
+      // Before (C98): `auth`, by its status, as if the service account were refused.
+      [
+        fcmError('PERMISSION_DENIED', 403, 'THIRD_PARTY_PERMISSION_DENIED'),
+        'configuration',
+        'fcm.THIRD_PARTY_PERMISSION_DENIED',
+        false,
+      ],
       [
         fcmError('INVALID_ARGUMENT', 400, 'INVALID_ARGUMENT'),
         'validation',
@@ -260,6 +267,31 @@ describe('FCM', () => {
       assert.strictEqual(receipt.errors[0].code, code, code);
       assert.strictEqual(receipt.retryable, retryable, code);
     }
+  });
+
+  it('should tell a token that is none as unregistered by the words of FCM alone', async (t) => {
+    // Before (C98): the answer Firebase documents to such a token, an FcmError
+    // with no field named, was `validation`. FCM itself names the field.
+    const refused = async (message, errorCode = 'INVALID_ARGUMENT') => {
+      t.mock.restoreAll();
+      const error = { code: 400, message, status: 'INVALID_ARGUMENT', details: [] };
+      error.details.push({
+        '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError',
+        errorCode,
+      });
+      stub(t, () => json({ error }, 400));
+      const receipt = await transport().send(push());
+      assert.strictEqual(receipt.retryable, false);
+      return [receipt.errors[0].category, receipt.errors[0].code];
+    };
+    assert.deepStrictEqual(
+      await refused('The registration token is not a valid FCM registration token'),
+      ['unregistered', 'fcm.INVALID_TOKEN'],
+    );
+    assert.deepStrictEqual(await refused('Android message is too big'), [
+      'validation',
+      'fcm.INVALID_ARGUMENT',
+    ]);
   });
 
   it('should not send a lost answer again, but a 503, after its Retry-After', async (t) => {

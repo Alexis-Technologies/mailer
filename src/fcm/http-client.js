@@ -25,6 +25,7 @@ const ERROR_CODES = new Map([
   ['UNAVAILABLE', ['service-unavailable', true]],
   ['INTERNAL', ['server-error', true]],
   ['THIRD_PARTY_AUTH_ERROR', ['configuration', false]],
+  ['THIRD_PARTY_PERMISSION_DENIED', ['configuration', false]],
   ['INVALID_ARGUMENT', ['validation', false]],
 ]);
 // The status of a google.rpc.Status, when no FcmError says more.
@@ -38,8 +39,12 @@ const STATUSES = new Map([
   ['INTERNAL', ['server-error', true]],
 ]);
 
+// The answer Firebase documents to a token that is none names no field, where
+// FCM itself does: only its words tell it from a message too big.
+const BAD_TOKEN = /not a valid FCM registration token/i;
+
 // The details of an error: its FcmError, and whether a field violation
-// names the token of the message, which FCM refuses as an argument.
+// names the token of the message.
 const detailsOf = (details) => {
   let errorCode = undefined;
   let badToken = false;
@@ -63,8 +68,10 @@ const detailsOf = (details) => {
 const classifyFcm = (status, json) => {
   const error = json?.error;
   const { errorCode, badToken } = detailsOf(error?.details);
+  const isBadToken =
+    badToken || (typeof error?.message === 'string' && BAD_TOKEN.test(error.message));
   // A token that is no token of FCM is a dead recipient, not a bad message.
-  if (badToken && (errorCode === undefined || errorCode === 'INVALID_ARGUMENT')) {
+  if (isBadToken && (errorCode === undefined || errorCode === 'INVALID_ARGUMENT')) {
     return { category: 'unregistered', retryable: false, code: 'fcm.INVALID_TOKEN' };
   }
   const named = ERROR_CODES.get(errorCode) ?? STATUSES.get(error?.status);

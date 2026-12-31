@@ -74,8 +74,8 @@ export interface FcmConfig extends TransportDependencies {
  * A refusal is told by the `errorCode` of its FcmError first: a token
  * unregistered, or one that is no token of FCM, is `unregistered` (drop it),
  * `SENDER_ID_MISMATCH` `invalid-recipient`, `QUOTA_EXCEEDED` `rate-limit`,
- * `THIRD_PARTY_AUTH_ERROR` `configuration`.  The receipt says `state:
- * 'sent'`, the `name` of the message its id.
+ * `THIRD_PARTY_AUTH_ERROR` and `THIRD_PARTY_PERMISSION_DENIED` `configuration`.
+ * The receipt says `state: 'sent'`, the `name` of the message its id.
  *
  * @example
  * ```js

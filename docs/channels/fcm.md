@@ -67,7 +67,7 @@ the device. Its id is the `name` FCM gives the message.
 | `QUOTA_EXCEEDED`, `RESOURCE_EXHAUSTED` | `rate-limit`, retried after its `Retry-After` |
 | `UNAVAILABLE` | `service-unavailable`, retried |
 | `INTERNAL` | `server-error`, retried |
-| `THIRD_PARTY_AUTH_ERROR` | `configuration`: the APNs key or the web credentials of the project |
+| `THIRD_PARTY_AUTH_ERROR`, `THIRD_PARTY_PERMISSION_DENIED` | `configuration`: the APNs key or the web credentials of the project |
 | `UNAUTHENTICATED`, `PERMISSION_DENIED`, a token Google refused | `auth` |
 | `INVALID_ARGUMENT` | `validation` |
 

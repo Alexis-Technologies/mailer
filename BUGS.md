@@ -1183,3 +1183,8 @@ that fails without it; C for the channels):
   of its body alone, so the first was a `validation` rather than `auth`, and the second not a
   subscription to drop. Found by the live run in Safari; Google and Mozilla answer a 403 and a
   410.
+- C98. fcm: `THIRD_PARTY_PERMISSION_DENIED`, a push service that refused the web credentials of
+  the project, was `auth`, as if the service account were refused, rather than `configuration`.
+  And the answer Firebase documents to a token that is none, an `FcmError` of `INVALID_ARGUMENT`
+  with no field named, was a `validation` rather than `unregistered`; FCM itself names
+  `message.token` in the live run, by which it was told already.
