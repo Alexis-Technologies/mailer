@@ -34,6 +34,13 @@
     "commit": "feff277",
     "tests": 16
   },
+  "infobip": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "5f978a2",
+    "tests": 7
+  },
   "meta-instagram": {
     "result": "pass",
     "date": "2026-12-31",
