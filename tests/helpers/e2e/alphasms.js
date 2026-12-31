@@ -1,7 +1,8 @@
-// Not ported: the live runs of ./alphasms: SMS from a signature its moderators
-// approved, and Viber, which takes a contract. A new account is given five
-// hryvnias, three SMS, so the route of SMS needs a little more. What became of
-// a message is asked of the API by the id the transport gave it.
+// Not ported: the live runs of ./alphasms, both exempt: SMS from a signature
+// its moderators approved for a registered business, and Viber, which takes a
+// contract. A new account is given five hryvnias, three SMS, so the route of
+// SMS needs a little more. What became of a message is asked of the API by the
+// id the transport gave it.
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
 const { countSegments, createChannelMessage } = require('../../../src/channels/index.js');
@@ -115,6 +116,8 @@ const ALPHASMS_ROUTES = [
   routeOf(SMS, {
     id: 'alphasms-sms',
     name: 'AlphaSMS',
+    exempt:
+      'as AlphaSMS approves a signature for a registered business, which its maintainer has not',
     needs: ['ALPHASMS_API_KEY', 'ALPHASMS_SENDER', 'ALPHASMS_TO'],
     help: {
       ALPHASMS_API_KEY: KEY_HELP,

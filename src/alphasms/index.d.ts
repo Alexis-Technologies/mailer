@@ -58,7 +58,7 @@ export interface AlphaSmsConfig extends Omit<TransportDependencies, 'generateId'
  * characters), a picture, a text with a link button, or a text with a picture
  * and one; `payload` holds the fields of the item over those:
  * `type: 'viber+sms'` with `sms_message` makes a message of Viber a hybrid,
- * sent as an SMS when Viber does not deliver it.  Viber is untested live: it is
+ * sent as an SMS when Viber does not deliver it.  Untested live: it is
  * written from the documentation of AlphaSMS.
  * The `id` of an item is a number of its idempotency key.
  *

@@ -977,8 +977,9 @@ where the two differ:
    decision, its reason in the `exempt` of the route, its docs page, the known issues and the
    CHANGELOG saying that it is untested live: RCS through Twilio (2026-12-31; a paid account and an
    RCS sender, and no RCS of Twilio in Ukraine), Sinch (2026-12-31; its sign-up refused the
-   maintainer's phone number) and Viber through AlphaSMS (2026-12-31; a contract and 200 euros a
-   month at least). `pnpm test:live <route>` runs one, its
+   maintainer's phone number) and AlphaSMS (2026-12-31; SMS takes a signature approved for a
+   registered business, Viber a contract and 200 euros a month at least). `pnpm test:live <route>`
+   runs one, its
    variables kept in `.env.e2e`, which git ignores, and records it in
    `tests/e2e/live-runs.json` (`{ "<route>": { result: 'pass', date, version, commit, tests }
    }`) once `src/` has no change left to commit; a run that fails takes its record back.

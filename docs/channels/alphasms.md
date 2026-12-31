@@ -5,12 +5,13 @@
 (`api/json.php`), to a phone number, with the key of the account in the body
 of each request.
 
-::: warning Viber has not been tested live
-Viber through AlphaSMS takes a contract, a sender of your own and
-[200 euros a month](https://alphasms.ua/viber/) at least, so it has had no live
-run. Its requests are written from the documentation of AlphaSMS and checked by
-the unit tests alone: send to a phone of your own before you rely on it, and tell
-us what you find.
+::: warning AlphaSMS has not been tested live
+No message of this transport has been delivered yet. An SMS takes a signature that
+AlphaSMS approves for a registered business, and Viber a contract and
+[200 euros a month](https://alphasms.ua/viber/) at least, and we have neither. Its
+real API took our key and refused a wrong one and a signature that was not ours, as
+the unit tests have it; the rest is written from its documentation. Send to a phone
+of your own before you rely on it, and tell us what you find.
 :::
 
 ```js

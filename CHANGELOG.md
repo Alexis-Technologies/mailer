@@ -403,9 +403,10 @@ worker of 1.2 holds reads the same.
   answer is sent again; the `response_code` of the 200, then of its recipient, fails the
   message (404, the stoplist, is `opted-out`).
 - **`./alphasms`, AlphaSMS:** SMS and Viber to a phone number through its JSON API, a hybrid by
-  `type: 'viber+sms'` in the payload; the `success` of the 200, then of its item, fails the
-  message by the words of its error, and the receipt's segments are its `parts`. Viber has not been
-  tested live: it takes a contract and 200 euros a month at least.
+  `type: 'viber+sms'` in the payload; the `success` of the 200, then of its item, fails the message
+  by the words of its error, and the receipt's segments are its `parts`. It has not been tested
+  live: an SMS takes a signature approved for a registered business, and Viber a contract and 200
+  euros a month at least.
 - **`./smsclub`, SMS Club:** SMS through its JSON API with the token of the account, the id of
   the SMS the key of the `info` of the answer; a refusal told by its status (453, the same SMS
   within two minutes, is `rejected`).
@@ -546,8 +547,8 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 - **A live run of every channel before a release:** `pnpm test:live <route>` runs a channel of a
   provider on a real account and records it, and `pnpm run release` stops while a route of a
   provider has no run that passed, not a provider alone. A route may be exempt, with its reason,
-  and its docs say so: RCS through Twilio, SMS through Sinch and Viber through AlphaSMS are the
-  three.
+  and its docs say so: RCS through Twilio, SMS through Sinch, and SMS and Viber through
+  AlphaSMS are the four.
 - **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
   24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
   issues) reaches the caller there.
