@@ -1244,3 +1244,6 @@ that fails without it; C for the channels):
   (`<chat-user data-user="users/all">`), which went as it was: a text of a user could notify a
   whole space the message did not mean to. The tag is held to `mentions`, as `<users/all>` is.
   Found in Google's documentation.
+- C113. google-chat: a webhook whose token or key is wrong is refused with a 400
+  (`INVALID_ARGUMENT`), as a message Chat does not take is, so a revoked webhook was a `validation`
+  failure of each message. It is `auth`. Found by the live run of the webhook.

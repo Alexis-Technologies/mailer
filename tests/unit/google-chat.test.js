@@ -245,6 +245,26 @@ describe('Google Chat', () => {
         : await transport().send(chat());
       assert.strictEqual(receipt.errors[0].category, category, `${category} ${app}`);
     }
+    // What Chat answered on 2026-12-31 to a wrong token, and to a wrong key.
+    const refusals = [
+      {
+        message:
+          'Missing or malformed token in the request. The token can be obtained from incoming webhook configuration screen.',
+      },
+      {
+        message: 'API key not valid. Please pass a valid API key.',
+        details: [
+          { '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID' },
+        ],
+      },
+    ];
+    for (const refusal of refusals) {
+      t.mock.restoreAll();
+      stub(t, () => json({ error: { code: 400, status: 'INVALID_ARGUMENT', ...refusal } }, 400));
+      const receipt = await transport().send(chat());
+      assert.strictEqual(receipt.errors[0].category, 'auth', refusal.message);
+      assert.strictEqual(receipt.retryable, false);
+    }
     t.mock.restoreAll();
     const posts = stub(t, () => status(503, 'UNAVAILABLE'));
     const unknown = await transport({ retries: 3 }).send(chat());

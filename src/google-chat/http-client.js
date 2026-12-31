@@ -33,6 +33,21 @@ const APP_STATUSES = new Map([
   [404, 'invalid-recipient'],
   [429, 'rate-limit'],
 ]);
+// A 400 of a webhook whose token or key is not one of Google: it has the same
+// status as a message refused, and the token no reason of its own.
+const REFUSED_TOKEN = /malformed token in the request/i;
+
+const isWebhookRefused = (status, json) => {
+  if (status !== 400) return false;
+  const { details, message } = json?.error ?? {};
+  if (typeof message === 'string' && REFUSED_TOKEN.test(message)) return true;
+  if (!Array.isArray(details)) return false;
+  for (let i = 0; i < details.length; i++) {
+    if (details[i]?.reason === 'API_KEY_INVALID') return true;
+  }
+  return false;
+};
+
 const RETRYABLE = new Set(['rate-limit', 'server-error', 'service-unavailable']);
 
 const classifyWith = (statuses) => (status, json) => {
@@ -44,6 +59,13 @@ const classifyWith = (statuses) => (status, json) => {
     retryable: category === undefined ? undefined : RETRYABLE.has(category),
     code: `google-chat.${named ?? `http_${status}`}`,
   };
+};
+
+const classifyByStatus = classifyWith(WEBHOOK_STATUSES);
+
+const classifyWebhook = (status, json) => {
+  const classified = classifyByStatus(status, json);
+  return isWebhookRefused(status, json) ? { ...classified, category: 'auth' } : classified;
 };
 
 const messageOf = (json) =>
@@ -91,7 +113,7 @@ const createGoogleChatClient = (config) => {
     label: 'Google Chat',
     authorize: () => {},
     messageOf,
-    classify: classifyWith(WEBHOOK_STATUSES),
+    classify: classifyWebhook,
     // A 5xx may come once the message was posted, and a webhook takes no key.
     isAmbiguousStatus: (status) => status >= 500,
   });
