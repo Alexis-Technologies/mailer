@@ -2,7 +2,8 @@
 // (https://docs.aws.amazon.com/pinpoint/latest/apireference_smsvoicev2/API_SendTextMessage.html),
 // the JSON protocol of AWS signed with SigV4 at each attempt, and the
 // categories of its errors by their type and reason: a number opted out is
-// `opted-out`, a destination not verified in the sandbox `configuration`.
+// `opted-out`, a destination not verified in the sandbox `configuration`. The
+// reasons are those of the model of the API (2022-03-31).
 
 const { untilAborted } = require('../internal/until-aborted.js');
 const { createApiClient } = require('../internal/api-client.js');
@@ -10,15 +11,28 @@ const { createSigV4Signer } = require('../internal/sigv4.js');
 
 const SERVICE = 'sms-voice';
 const TARGET = 'PinpointSMSVoiceV2';
-// The reasons of an error that say more than its type.
-const REASONS = new Map([
-  ['DESTINATION_PHONE_NUMBER_OPTED_OUT', 'opted-out'],
-  ['DESTINATION_PHONE_NUMBER_NOT_VERIFIED', 'configuration'],
-  ['DESTINATION_COUNTRY_BLOCKED', 'configuration'],
-  ['INVALID_PHONE_NUMBER', 'invalid-recipient'],
-  ['INVALID_IDENTITY_FOR_DESTINATION_COUNTRY', 'configuration'],
-  ['MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT', 'configuration'],
-  ['ACCOUNT_DISABLED', 'auth'],
+// The reasons an account that is not set up for the send gives: its sandbox,
+// its limits, its senders and the countries it may reach.
+const CONFIGURATION_REASONS = new Set([
+  'CHANNEL_NOT_ENABLED',
+  'COUNTRY_NOT_ENABLED',
+  'DESTINATION_COUNTRY_BLOCKED',
+  'DESTINATION_COUNTRY_BLOCKED_BY_PROTECT_CONFIGURATION',
+  'DESTINATION_PHONE_NUMBER_BLOCKED_BY_PROTECT_NUMBER_OVERRIDE',
+  'DESTINATION_PHONE_NUMBER_NOT_VERIFIED',
+  'INTERNATIONAL_SENDING_NOT_SUPPORTED',
+  'INVALID_IDENTITY_FOR_DESTINATION_COUNTRY',
+  'MESSAGE_TYPE_MISMATCH',
+  'MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT',
+  'NO_ORIGINATION_IDENTITIES_FOUND',
+  'NUMBER_CAPABILITIES_MISMATCH',
+  'PRICE_OVER_THRESHOLD',
+  'REGISTRATION_NOT_COMPLETE',
+  'RESOURCE_NOT_ACCESSIBLE',
+  'RESOURCE_NOT_ACTIVE',
+  'SENDER_ID_NOT_REGISTERED',
+  'SENDER_ID_NOT_SUPPORTED',
+  'SENDER_ID_REQUIRES_REGISTRATION',
 ]);
 // The types of an error of the AWS JSON protocol.
 const TYPES = new Map([
@@ -43,12 +57,28 @@ const typeOf = (json, headers) => {
   return name.slice(name.lastIndexOf('#') + 1);
 };
 
+// Whether a validation names the number as the field it refused, which no
+// reason of the API tells.
+const isOfNumber = (fields) => {
+  if (!Array.isArray(fields)) return false;
+  for (let i = 0; i < fields.length; i++) {
+    if (fields[i]?.Name === 'DestinationPhoneNumber') return true;
+  }
+  return false;
+};
+
+const categoryOf = (type, reason, json, status) => {
+  if (reason === 'DESTINATION_PHONE_NUMBER_OPTED_OUT') return 'opted-out';
+  if (CONFIGURATION_REASONS.has(reason)) return 'configuration';
+  if (type === 'ValidationException' && isOfNumber(json?.Fields)) return 'invalid-recipient';
+  return TYPES.get(type) ?? (status >= 500 ? 'server-error' : undefined);
+};
+
 // The category of an error of the SMS API of AWS.
 const classifyAwsSms = (status, json, headers) => {
   const type = typeOf(json, headers);
   const reason = typeof json?.Reason === 'string' ? json.Reason : undefined;
-  const category =
-    REASONS.get(reason) ?? TYPES.get(type) ?? (status >= 500 ? 'server-error' : undefined);
+  const category = categoryOf(type, reason, json, status);
   if (category === undefined) return undefined;
   return {
     category,

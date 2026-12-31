@@ -125,7 +125,6 @@ describe('AWS SMS', () => {
         false,
       ],
       [awsError('ValidationException', 'DESTINATION_COUNTRY_BLOCKED'), 'configuration', false],
-      [awsError('ValidationException', 'INVALID_PHONE_NUMBER'), 'invalid-recipient', false],
       [
         awsError('ServiceQuotaExceededException', 'MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT', 402),
         'configuration',
@@ -162,6 +161,50 @@ describe('AWS SMS', () => {
         }),
     );
     assert.strictEqual((await transport().send(sms())).errors[0].category, 'rate-limit');
+  });
+
+  it('should tell a number AWS refused by the field it names', async (t) => {
+    // Before (C120): by a reason INVALID_PHONE_NUMBER, which the API has not, so
+    // a wrong number was a validation of the message.
+    const refusing = (Name) =>
+      json(
+        {
+          __type: 'ValidationException',
+          Message: 'Invalid field',
+          Reason: 'FIELD_VALIDATION_FAILED',
+          Fields: [
+            { Name: 'MessageType', Message: 'x' },
+            { Name, Message: 'x' },
+          ],
+        },
+        400,
+      );
+    stubFetch(t, () => refusing('DestinationPhoneNumber'));
+    assert.strictEqual((await transport().send(sms())).errors[0].category, 'invalid-recipient');
+    t.mock.restoreAll();
+    stubFetch(t, () => refusing('MessageBody'));
+    assert.strictEqual((await transport().send(sms())).errors[0].category, 'validation');
+  });
+
+  it('should tell an account that is not set up for the send as a configuration', async (t) => {
+    // Before (C121): each a validation, as if the message were wrong.
+    const cases = [
+      ['ValidationException', 'SENDER_ID_REQUIRES_REGISTRATION'],
+      ['ValidationException', 'SENDER_ID_NOT_SUPPORTED'],
+      ['ValidationException', 'COUNTRY_NOT_ENABLED'],
+      ['ValidationException', 'PRICE_OVER_THRESHOLD'],
+      ['ConflictException', 'NO_ORIGINATION_IDENTITIES_FOUND'],
+      ['ConflictException', 'DESTINATION_PHONE_NUMBER_NOT_VERIFIED'],
+      ['ConflictException', 'DESTINATION_COUNTRY_BLOCKED_BY_PROTECT_CONFIGURATION'],
+    ];
+    for (const [type, reason] of cases) {
+      t.mock.restoreAll();
+      stubFetch(t, () => awsError(type, reason));
+      const receipt = await transport().send(sms());
+      assert.strictEqual(receipt.errors[0].category, 'configuration', reason);
+      assert.strictEqual(receipt.errors[0].code, `aws-sms.${reason}`);
+      assert.strictEqual(receipt.retryable, false, reason);
+    }
   });
 
   it('should not send a lost answer again, and report no MessageId as of unknown delivery', async (t) => {

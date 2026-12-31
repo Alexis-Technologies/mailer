@@ -1263,3 +1263,10 @@ that fails without it; C for the channels):
 - C119. alphasms: an SMS of more than ten parts went out to be refused by words that told no
   category. It is a `validation` failure before any request. C117 to C119 were found in the
   documentation of AlphaSMS, corrected on 28 December 2026, while its live run was prepared.
+- C120. aws-sms: a wrong number was told by a reason `INVALID_PHONE_NUMBER`, which the API of AWS
+  has not, so it was a `validation` of the message. It is `invalid-recipient` by the field AWS
+  names, `DestinationPhoneNumber`.
+- C121. aws-sms: the reasons of an account that is not set up for the send (a sender not
+  registered or not supported, a country not enabled, a price over `MaxPrice`) were a
+  `validation`, as if the message were wrong. They are a `configuration`. C120 and C121 were
+  found in AWS's own model of the API while its live run was prepared.

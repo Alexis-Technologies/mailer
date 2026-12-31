@@ -58,8 +58,8 @@ count of the parts, so its `segments` are those `countSegments` of
 | Error | Category |
 | --- | --- |
 | `DESTINATION_PHONE_NUMBER_OPTED_OUT` | `opted-out` |
-| `INVALID_PHONE_NUMBER` | `invalid-recipient` |
-| `DESTINATION_PHONE_NUMBER_NOT_VERIFIED` (the sandbox), `DESTINATION_COUNTRY_BLOCKED`, `MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT`, `ResourceNotFoundException` | `configuration` |
+| a `ValidationException` whose `Fields` name `DestinationPhoneNumber` | `invalid-recipient` |
+| `DESTINATION_PHONE_NUMBER_NOT_VERIFIED` (the sandbox), `DESTINATION_COUNTRY_BLOCKED`, `COUNTRY_NOT_ENABLED`, `MONTHLY_SPEND_LIMIT_REACHED_FOR_TEXT`, `PRICE_OVER_THRESHOLD`, `SENDER_ID_REQUIRES_REGISTRATION` and the other reasons of a sender or an account not set up, `ResourceNotFoundException` | `configuration` |
 | `AccessDeniedException`, `UnrecognizedClientException`, `InvalidSignatureException` | `auth` |
 | `ThrottlingException`, `ServiceQuotaExceededException` | `rate-limit`, retried |
 | `InternalServerException`, a 500 or a 502 | of unknown delivery |
