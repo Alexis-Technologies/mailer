@@ -1193,3 +1193,10 @@ that fails without it; C for the channels):
   are escaped again, was refused at as little as half of the 4096 bytes. And a key of data named
   `notification`, or starting with `gcm.`, was refused as FCM's own, which are `from`,
   `message_type`, `google.` and `gcm.notification.` alone. Found by the live run of `./fcm`.
+- C100. meta: codes Meta documents were told by the class of their number. An attachment too
+  large (2018109) was `outside-window`, as if a template would do; a message of Instagram outside
+  the window (2534022) and one of news (2018065) were `configuration`, as was a person who stopped
+  the notifications (1893015, now `opted-out`); a person of Instagram who is none (2534014) and a
+  number a test number may not write to (131030) were `validation` rather than
+  `invalid-recipient`; and a number, a page or an account that is none or not the token's (33)
+  was `validation` rather than `configuration`.
