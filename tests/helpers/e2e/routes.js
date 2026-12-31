@@ -8,6 +8,7 @@ const { FCM_ROUTES } = require('./fcm.js');
 const { META_ROUTES } = require('./meta.js');
 const { SLACK_ROUTES } = require('./slack.js');
 const { TELEGRAM_ROUTES } = require('./telegram.js');
+const { TWILIO_ROUTES } = require('./twilio.js');
 const { WEBPUSH_ROUTES } = require('./webpush.js');
 
 const env = process.env;
@@ -27,76 +28,7 @@ const ROUTES = [
   ...DISCORD_ROUTES,
   ...FCM_ROUTES,
   ...META_ROUTES,
-  {
-    id: 'twilio-sms',
-    name: 'Twilio',
-    subpath: 'twilio',
-    channel: 'sms',
-    Transport: require('../../../src/twilio/index.js').TwilioTransport,
-    needs: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM', 'TWILIO_TO'],
-    config: () => ({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      authToken: env.TWILIO_AUTH_TOKEN,
-      from: env.TWILIO_FROM,
-    }),
-    refused: () => ({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      authToken: 'invalid',
-      from: env.TWILIO_FROM,
-    }),
-    message: ({ text, media }) =>
-      createChannelMessage({
-        channel: 'sms',
-        to: env.TWILIO_TO,
-        text,
-        media: media?.filter((medium) => medium.url !== undefined),
-      }),
-  },
-  {
-    // WhatsApp through Twilio: its sandbox, or a sender it approved.
-    id: 'twilio-whatsapp',
-    name: 'Twilio WhatsApp',
-    subpath: 'twilio',
-    channel: 'whatsapp',
-    Transport: require('../../../src/twilio/index.js').TwilioTransport,
-    needs: [
-      'TWILIO_ACCOUNT_SID',
-      'TWILIO_AUTH_TOKEN',
-      'TWILIO_WHATSAPP_FROM',
-      'TWILIO_WHATSAPP_TO',
-    ],
-    config: () => ({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      authToken: env.TWILIO_AUTH_TOKEN,
-      whatsappFrom: env.TWILIO_WHATSAPP_FROM,
-    }),
-    refused: () => ({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      authToken: 'invalid',
-      whatsappFrom: env.TWILIO_WHATSAPP_FROM,
-    }),
-    message: ({ text }) =>
-      createChannelMessage({ channel: 'whatsapp', to: env.TWILIO_WHATSAPP_TO, text }),
-  },
-  {
-    id: 'twilio-rcs',
-    name: 'Twilio RCS',
-    subpath: 'twilio',
-    channel: 'rcs',
-    Transport: require('../../../src/twilio/index.js').TwilioTransport,
-    needs: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_RCS_FROM', 'TWILIO_RCS_TO'],
-    config: () => ({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      authToken: env.TWILIO_AUTH_TOKEN,
-      rcsFrom: env.TWILIO_RCS_FROM,
-    }),
-    refused: () => ({
-      accountSid: env.TWILIO_ACCOUNT_SID,
-      authToken: 'invalid',
-      rcsFrom: env.TWILIO_RCS_FROM,
-    }),
-    message: ({ text }) => createChannelMessage({ channel: 'rcs', to: env.TWILIO_RCS_TO, text }),
-  },
+  ...TWILIO_ROUTES,
   {
     id: 'aws-sms',
     name: 'AWS SMS',
