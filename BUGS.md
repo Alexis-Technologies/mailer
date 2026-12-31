@@ -1227,3 +1227,8 @@ that fails without it; C for the channels):
   integrations only since its end of sale on 15 April 2026, so a new account could not use it. It
   sends through the Conversation API. Found while its live run was prepared, from the
   documentation of Sinch.
+- C108. teams: a webhook of Workflows tells its refusal as JSON (`{ error: { code, message } }`),
+  which the receipt gave whole as its message, and no refusal of a webhook had a code of Teams
+  (`http.401`), as the code was passed under a name the error does not read. The message is that
+  of the error, and the code `teams.WorkflowNotFound`, or `teams.http_404` without one. Found while its live run was prepared,
+  from an answer of Microsoft.

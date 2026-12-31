@@ -13,7 +13,7 @@
 const { parseRetryAfter } = require('../core/receipt.js');
 const { createApiClient, ProviderApiError } = require('../internal/api-client.js');
 const { createBotAuth } = require('./bot-auth.js');
-const { fetchDroppingRefused } = require('../internal/token-failure.js');
+const { fetchDroppingRefused, parseJson } = require('../internal/token-failure.js');
 
 // The hosts of the service URLs of Teams: commercial, GCC, GCC High, DoD.
 const SERVICE_HOSTS = new Set([
@@ -67,14 +67,20 @@ const classifyWebhook = (status, text) => {
 const webhookRejection = (response, text, attempt) => {
   const body = (text ?? '').trim();
   const classified = classifyWebhook(response.status, body);
+  // Workflows tells its error as JSON, a connector told it as text.
+  const error = parseJson(body)?.error;
+  const reason = typeof error?.message === 'string' ? error.message : body;
+  const code = typeof error?.code === 'string' ? `teams.${error.code}` : classified.code;
   return new ProviderApiError(
-    `Teams: ${body === '' ? `HTTP ${response.status}` : body.slice(0, 200)}`,
+    `Teams: ${reason === '' ? `HTTP ${response.status}` : reason.slice(0, 200)}`,
     {
       provider: 'teams',
       statusCode: response.status,
       retryAfterMilliseconds: parseRetryAfter(response.headers.get('Retry-After')),
       attempts: attempt + 1,
-      ...classified,
+      category: classified.category,
+      retryable: classified.retryable,
+      receiptCode: code,
     },
   );
 };

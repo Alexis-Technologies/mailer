@@ -145,7 +145,16 @@ describe('Teams', () => {
       const receipt = await transport().send(teams());
       assert.strictEqual(receipt.errors[0].category, category, category);
       assert.strictEqual(receipt.retryable, retryable, category);
+      assert.strictEqual(receipt.errors[0].code, `teams.http_${response.status}`);
     }
+    // What Workflows answered on 2026-12-31 for a workflow that is none.
+    t.mock.restoreAll();
+    const message = "The workflow '00' could not be found.";
+    stub(t, () => json({ error: { code: 'WorkflowNotFound', message } }, 401));
+    const none = await transport().send(teams());
+    assert.strictEqual(none.errors[0].category, 'auth');
+    assert.strictEqual(none.errors[0].code, 'teams.WorkflowNotFound');
+    assert.deepStrictEqual(none.errorMessages, [`Teams: ${message}`]);
     t.mock.restoreAll();
     const { posts } = stub(t, () => new Response('', { status: 502 }));
     const receipt = await transport({ retries: 3 }).send(teams());
