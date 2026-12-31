@@ -116,6 +116,34 @@ describe('Google Chat', () => {
     assert.strictEqual(posts[1].json.text, 'Hi <users/all> and <users/123> and <​users/456>');
   });
 
+  it('should notify only the mentions a message names in Markdown', async (t) => {
+    const posts = stub(t, () => created());
+    const all = '<chat-user data-user="users/all">';
+    const one = '<chat-user data-user="users/123">';
+    const email = '<chat-user data-email="ann@example.com">';
+    const mentions = { everyone: true, users: ['123', 'ann@example.com'] };
+    const broken = (text) => text.replaceAll('<chat', '<​chat').replaceAll('<CHAT', '<​CHAT');
+    // Whom a tag names in another way is not told, so it is broken whoever is allowed.
+    const hidden = [
+      `<chat-user ${all}`,
+      '<CHAT-USER title="x" data-user="users/all">',
+      '<chat-user\ndata-user=users/all>',
+      '<chat-user data-user="users&#47;all">',
+      '<chat-user data-user="users/123" data-user="users/all">',
+      '<chat-user data-user="users/123"',
+    ];
+    const cases = [
+      [`${all} ${one} ${email}`, undefined, broken(`${all} ${one} ${email}`)],
+      [`${all} ${one} ${email}`, mentions, `${all} ${one} ${email}`],
+      [`${all} ${one}`, { users: ['123'] }, `${broken(all)} ${one}`],
+      ...hidden.map((text) => [text, { users: ['123'] }, broken(text)]),
+    ];
+    for (const [text, allowed, expected] of cases) {
+      await transport().send(chat({ text, mentions: allowed }));
+      assert.strictEqual(posts.at(-1).json.text, expected);
+    }
+  });
+
   it('should send a message to a space through the app, under its request id', async (t) => {
     const posts = stub(t, (_request, index) => {
       if (index === 0) {

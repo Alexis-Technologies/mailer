@@ -53,8 +53,10 @@ export interface GoogleChatConfig extends TransportDependencies {
  * message without `to` goes to the space of the webhook; one with `to`, a
  * space (`spaces/AAAA…`), through the Chat app, under a `requestId` of its
  * idempotency key, which the API answers again with the message it made.
- * Its text goes as it is, `<users/all>` and the mentions of users it does
- * not name in `mentions` broken; one picture by URL and link buttons are a
+ * Its text goes as it is, read by the markup of the webhook or the app
+ * (`markupSyntax` of the payload names one), `<users/all>` and the mentions of
+ * users it does not name in `mentions` broken, the `<chat-user>` of Markdown
+ * too; one picture by URL and link buttons are a
  * card; `thread` is the key of the thread it creates or replies in.
  * `payload` holds the fields of the message over those (`cardsV2`,
  * `accessoryWidgets`); a message over 32,000 bytes is refused before any

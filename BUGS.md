@@ -1240,3 +1240,7 @@ that fails without it; C for the channels):
 - C111. teams: a 412 of the Connector API, which Microsoft asks to retry as a 429, was a
   `validation` failure never sent again. It is `service-unavailable`, retried. C109 to C111 were
   found in Microsoft's documentation while the live run of the bot was prepared.
+- C112. google-chat: a text read as Markdown, as that of a new Chat app is, mentions by a tag
+  (`<chat-user data-user="users/all">`), which went as it was: a text of a user could notify a
+  whole space the message did not mean to. The tag is held to `mentions`, as `<users/all>` is.
+  Found in Google's documentation.

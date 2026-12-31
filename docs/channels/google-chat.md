@@ -47,9 +47,17 @@ await chat.send(
 
 `<users/all>` notifies a whole space: it is broken with a zero-width space
 unless `mentions.everyone`, and so is `<users/…>` of a user `mentions.users`
-does not name. A reply or call button (an action is an app of its own), a
+does not name. In Markdown a mention is a tag, `<chat-user data-user="users/…">`
+or `<chat-user data-email="…">`, held to the same rule: its id, or its address,
+is in `mentions.users`, or it is broken. A reply or call button (an action is an app of its own), a
 medium that is no picture, and a message over the 32,000 bytes of Chat are
 refused before any request.
+
+The text goes as it is, and Chat reads it by one of two markups: `*bold*` and
+`<https://example.com|a link>` of its own for a webhook, Markdown (`**bold**`,
+`[a link](https://example.com)`) for a new Chat app, or what the settings of the
+app say. Name it to be sure: `payload: { markupSyntax: 'MARKUP_SYNTAX_MARKDOWN' }`,
+or `'MARKUP_SYNTAX_CHAT'`.
 
 ## Receipts
 

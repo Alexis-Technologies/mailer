@@ -3,8 +3,8 @@
 // its thread by its key, and its cards.
 // https://github.com/thinwrap/notifications-ts — MIT, Copyright 2026 Dmitry Polyanovsky & contributors
 // Changed in the port: `<users/all>`, which notifies a whole space, and a
-// mention of a user the message does not name are broken with a zero-width
-// space; a picture and links are a card of the message; a message over the
+// mention of a user the message does not name, in either markup of Chat, are
+// broken with a zero-width space; a picture and links are a card of the message; a message over the
 // 32,000 bytes of Chat is refused before the request.
 
 const { Buffer } = require('node:buffer');
@@ -13,6 +13,10 @@ const { RefusalError } = require('../internal/refusal.js');
 
 const MAX_BYTES = 32_000;
 const USER_MENTION = /<users\/([^>\s]{1,128})>/g;
+// The mention of a text read as Markdown, as that of a new Chat app is: a tag
+// of HTML, whatever its case and its attributes.
+const TAG_MENTION = /<(chat-user\b[^<>]*>?)/gi;
+const TAG_NAMES = /^chat-user\s+data-(user|email)="([^"\s]{1,320})"\s*>$/i;
 const SPACE = /^spaces\/[A-Za-z0-9_-]{1,128}$/;
 
 const invalid = (message) => new InvalidMessageError(`Google Chat: ${message}`);
@@ -22,9 +26,18 @@ const unsupported = (message) => new RefusalError(`Google Chat: ${message}`);
 // `everyone`, the users it names.
 const textOf = (text, mentions) => {
   const users = new Set(mentions?.users ?? []);
-  return text.replace(USER_MENTION, (match, id) =>
-    (id === 'all' ? mentions?.everyone === true : users.has(id)) ? match : `<​users/${id}>`,
-  );
+  const isAllowed = (id) => (id === 'all' ? mentions?.everyone === true : users.has(id));
+  // A tag that names no one the message does, or hides whom it names, is broken.
+  const isAllowedTag = (tag) => {
+    const named = TAG_NAMES.exec(tag);
+    if (named === null) return false;
+    const [, kind, name] = named;
+    if (kind.toLowerCase() === 'email') return users.has(name);
+    return name.startsWith('users/') && isAllowed(name.slice('users/'.length));
+  };
+  return text
+    .replace(USER_MENTION, (match, id) => (isAllowed(id) ? match : `<​users/${id}>`))
+    .replace(TAG_MENTION, (match, tag) => (isAllowedTag(tag) ? match : `<​${tag}`));
 };
 
 const widgetsOf = (message) => {
