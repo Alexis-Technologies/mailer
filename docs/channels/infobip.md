@@ -66,9 +66,12 @@ when the answer has none).
 | another                                                                                                        | `rejected`              |
 
 An error answer is told by its status (401 `auth`, 403 `configuration`, 429
-`rate-limit`), its `errorCode` the code of the receipt. The SMS API takes no
-idempotency key: a send whose answer was lost, or was a 500 or a 502, is never
-retried, and its receipt is `deliveryUnknown`.
+`rate-limit`), its `errorCode` the code of the receipt. A send whose answer was
+lost, or was a 500 or a 502, is never retried, and its receipt is
+`deliveryUnknown`: Infobip
+[drops a duplicate](https://www.infobip.com/docs/developer-resources/api-fundamentals/idempotent-message-sending)
+by its `messageId` only for an account its support turned this on for, which the
+transport cannot know, so it sends none.
 
 `verify()` reads the balance of the account; a 403, which a key whose scopes
 leave out the balance is answered, verifies it too.
