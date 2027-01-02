@@ -5,11 +5,12 @@ import { defineConfig } from 'vitepress';
 // needs no hand-edit here.
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
-const ogTitle = '@alexify/mailer — email for Node.js, with a reliability layer';
+const ogTitle =
+  '@alexify/mailer — email, SMS, chat and push for Node.js, with a reliability layer';
 const ogDescription =
-  'Zero-dependency email for Node.js: its own SMTP client, MIME builder, DKIM, Amazon SES and ' +
-  'seven more HTTP providers, JMAP, failover, retries and OpenTelemetry; a reliability layer ' +
-  '(persistent queue, audit log, delivery events) is next.';
+  'Zero-dependency email, SMS, chat apps and push for Node.js: its own SMTP client, MIME builder ' +
+  'and DKIM, thirty-seven providers, failover and retries, and a reliability layer: a persistent ' +
+  'queue, a MongoDB outbox, an audit log and verified webhooks.';
 const repo = 'https://github.com/Alexis-Technologies/mailer';
 const base = '/';
 const hostname = 'https://mailerat.vercel.app/';
@@ -24,6 +25,9 @@ const keywords = [
   'dkim',
   'amazon ses',
   'transactional email',
+  'sms api',
+  'whatsapp api',
+  'push notifications',
   'email queue',
   'email outbox',
   'email audit log',
