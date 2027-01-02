@@ -48,6 +48,7 @@ const ROUTES = [
   {
     id: 'rbm',
     name: 'RBM',
+    exempt: 'as Google registers a company alone as a partner of RBM, which its maintainer has not',
     subpath: 'rbm',
     channel: 'rcs',
     Transport: require('../../../src/rbm/index.js').RbmTransport,
@@ -74,6 +75,7 @@ const ROUTES = [
   {
     id: 'viber',
     name: 'Viber',
+    exempt: 'as Viber makes a bot on commercial terms alone, at 100 euros a month',
     subpath: 'viber',
     channel: 'viber',
     Transport: require('../../../src/viber/index.js').ViberTransport,

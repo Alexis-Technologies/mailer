@@ -5,6 +5,14 @@
 (`phones.agentMessages.create`), with the token of the agent's service
 account, asked for once and shared, as [`./fcm`](/channels/fcm) shares its.
 
+::: warning RBM has not been tested live
+No message of this transport has been delivered yet: Google registers as a partner
+[a company it approves](https://developers.google.com/business-communications/rcs-business-messaging/guides/get-started/register-partner),
+and we are none. Its real API refused an account of no agent and a key Google never
+issued as the unit tests have it; the rest is written from its documentation. Send
+to a tester of your agent before you rely on it, and tell us what you find.
+:::
+
 ```js
 const { RbmTransport } = require('@alexify/mailer/rbm');
 const { createChannelMessage } = require('@alexify/mailer/channels');

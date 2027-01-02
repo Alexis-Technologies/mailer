@@ -51,6 +51,7 @@ export interface ViberConfig extends TransportDependencies {
  * a user not on Viber or not subscribed to the bot, and 11, no device that
  * can take it, are `not-on-channel`; 2 `auth`; 12 `rate-limit`.  The receipt
  * says `state: 'accepted'`, its id the `message_token`, as its text wrote it.
+ * Untested live: it is written from the documentation of Viber.
  *
  * @example
  * ```js

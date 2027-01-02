@@ -293,7 +293,7 @@
         "rcs": {
           "mark": "🔜",
           "text": "Google RBM, Twilio",
-          "note": "RCS through Twilio has not been tested live: it takes a paid account and an RCS sender."
+          "note": "RCS has not been tested live: Google RBM registers a company alone, and Twilio takes a paid account and an RCS sender."
         },
         "whatsapp": {
           "mark": "🔜",
@@ -314,7 +314,7 @@
         "viber": {
           "mark": "🔜",
           "text": "Bot API, Ukrainian providers",
-          "note": "Viber through AlphaSMS has not been tested live: it takes a contract and 200 euros a month at least."
+          "note": "Viber through TurboSMS has been tested live; a bot (100 euros a month) and AlphaSMS (200 at least) have not."
         },
         "slack": {
           "mark": "🔜",

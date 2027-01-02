@@ -379,15 +379,16 @@ worker of 1.2 holds reads the same.
   shared, and made anew once when APNs says it expired; the environment named, never read from
   `NODE_ENV`; a push of data alone a background one with priority 5; a 5xx of unknown delivery,
   never retried; `Unregistered` is `unregistered`, and the `apns-id` the receipt's id.
-- **`./rbm`, Google's RCS Business Messaging:** a message of RCS from an agent, its text, one
-  medium by URL (a standalone rich card with a text), its buttons as suggestions; a messageId
-  of the idempotency key, which the API takes once, so a lost answer is sent again under it; a
-  user without RCS is `not-on-channel`, and the token of the service account is shared as
-  `./fcm` shares its.
-- **`./viber`, the REST Bot API of Viber:** a text or a picture to a user subscribed to the
-  bot, its buttons as a keyboard, the correlation id as `tracking_data`; the `status` of the
-  200 fails the message (5 and 6, a user not on Viber or not subscribed, are `not-on-channel`),
-  and the `message_token`, a 64-bit integer, keeps every digit.
+- **`./rbm`, Google's RCS Business Messaging:** a message of RCS from an agent, its text, one medium
+  by URL (a standalone rich card with a text), its buttons as suggestions; a messageId of the
+  idempotency key, which the API takes once, so a lost answer is sent again under it; a user without
+  RCS is `not-on-channel`, and the token of the service account is shared as `./fcm` shares its. It
+  has not been tested live: Google registers a company alone as a partner.
+- **`./viber`, the REST Bot API of Viber:** a text or a picture to a user subscribed to the bot, its
+  buttons as a keyboard, the correlation id as `tracking_data`; the `status` of the 200 fails the
+  message (5 and 6, a user not on Viber or not subscribed, are `not-on-channel`), and the
+  `message_token`, a 64-bit integer, keeps every digit. It has not been tested live: a bot is made
+  on commercial terms alone, at 100 euros a month.
 - **`./teams`, Microsoft Teams:** a message to a channel through a webhook of Workflows, as an
   Adaptive Card (its text, a picture, its buttons as actions), whose 202 is `accepted`; or to a
   conversation through a bot of the Bot Framework, with the token of its app (client
@@ -546,9 +547,9 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
   26; `engines` stays `>=22.0.0`.
 - **A live run of every channel before a release:** `pnpm test:live <route>` runs a channel of a
   provider on a real account and records it, and `pnpm run release` stops while a route of a
-  provider has no run that passed, not a provider alone. A route may be exempt, with its reason,
-  and its docs say so: RCS through Twilio, SMS through Sinch and SMS Club, and SMS and Viber
-  through AlphaSMS are the five.
+  provider has no run that passed, not a provider alone. A route may be exempt, with its reason, and
+  its docs say so: RCS through Twilio and Google RBM, SMS through Sinch and SMS Club, SMS and Viber
+  through AlphaSMS, and the bots of Viber are the seven.
 - **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
   24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
   issues) reaches the caller there.

@@ -62,7 +62,8 @@ export interface RbmConfig extends TransportDependencies {
  * the API has already is of unknown delivery (`ALREADY_EXISTS`).  A user
  * without RCS is `NOT_FOUND`, `not-on-channel`, for a fallback to SMS; an
  * agent not launched for the carrier `configuration`.  The receipt says
- * `state: 'accepted'`, the messageId its id.
+ * `state: 'accepted'`, the messageId its id.  Untested live: it is written
+ * from the documentation of Google.
  *
  * @example
  * ```js

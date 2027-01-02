@@ -77,7 +77,8 @@ messages of the channels and their checks are in `@alexify/mailer/channels`
 ([messages of the channels](https://mailerat.vercel.app/channels/messages)), and the transports
 of the nineteen providers are in the code, a subpath each (`@alexify/mailer/twilio`,
 `@alexify/mailer/telegram`…); each is released only after a live run on a real account, but
-Sinch, AlphaSMS, SMS Club and RCS through Twilio, which are untested live.
+Sinch, AlphaSMS, SMS Club, Google RBM, the bots of Viber and RCS through Twilio, which are untested
+live.
 
 ## Installation
 

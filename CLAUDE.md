@@ -979,8 +979,10 @@ where the two differ:
    CHANGELOG saying that it is untested live: RCS through Twilio (2026-12-31; a paid account and an
    RCS sender, and no RCS of Twilio in Ukraine), Sinch (2026-12-31; its sign-up refused the
    maintainer's phone number), AlphaSMS (2026-12-31; SMS takes a signature approved for a
-   registered business, Viber a contract and 200 euros a month at least) and SMS Club (2026-12-31;
-   the maintainer has no account of it). `pnpm test:live <route>` runs one, its
+   registered business, Viber a contract and 200 euros a month at least), SMS Club (2026-12-31;
+   the maintainer has no account of it), RBM (2027-01-02; Google registers a company alone as a
+   partner) and Viber (2027-01-02; a bot on commercial terms alone, 100 euros a month).
+   `pnpm test:live <route>` runs one, its
    variables kept in `.env.e2e`, which git ignores, and records it in
    `tests/e2e/live-runs.json` (`{ "<route>": { result: 'pass', date, version, commit, tests }
    }`) once `src/` has no change left to commit; a run that fails takes its record back.

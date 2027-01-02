@@ -4,6 +4,15 @@
 [REST Bot API](https://developers.viber.com/docs/api/rest-bot-api/)
 (`/pa/send_message`), to the id of a user subscribed to the bot.
 
+::: warning Viber has not been tested live
+No message of this transport has been delivered yet: since 5 February 2024 Viber
+makes a bot [on commercial terms](https://developers.viber.com/docs/api/rest-bot-api/)
+alone, at 100 euros a month, and we have none. Its real API refused a wrong token
+as the unit tests have it; the rest is written from its documentation. Send to an
+account of your own before you rely on it, and tell us what you find. Viber
+through [TurboSMS](/channels/turbosms) has been tested live.
+:::
+
 ```js
 const { ViberTransport } = require('@alexify/mailer/viber');
 const { createChannelMessage } = require('@alexify/mailer/channels');

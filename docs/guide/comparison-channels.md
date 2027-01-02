@@ -170,7 +170,7 @@ for every channel, with one suppression list and one fallback across them and em
 10. <code>@vonage/auth</code> imports Node <code>fs</code> and <code>crypto</code> at load, JWTs use <code>jsonwebtoken</code>, and <code>@vonage/server-client</code> reads <code>process.version</code> on every request.
 11. There is no <code>dangerouslyAllowBrowser</code>-style check, so client-side use ships the API key.
 12. Sinch has not been tested live: it refused our sign-up.
-13. RCS through Twilio has not been tested live: it takes a paid account and an RCS sender.
+13. RCS has not been tested live: Google RBM registers a company alone, and Twilio takes a paid account and an RCS sender.
 14. Plain text sent through a Twilio Messaging Service that has an RCS sender may be upgraded to RCS on Twilio's side; nothing in the library knows about it.
 15. No RCS connector: Twilio Content API templates (<code>contentSid</code>, <code>contentVariables</code>) can go out as RCS when the Messaging Service has an RCS sender; the Infobip and Sinch connectors use SMS endpoints only.
 16. The bundled <code>@vonage/messages</code> README lists RCS as Beta.
@@ -179,7 +179,7 @@ for every channel, with one suppression list and one fallback across them and em
 19. Notify's Facebook Messenger option (<code>facebookMessengerPageId</code>) is marked Deprecated in <code>lib/rest/notify/v1/service.d.ts</code>; Conversations is the remaining path.
 20. The provider sends text and <code>parse_mode</code> only: <code>blocks</code>, <code>threadId</code> and media are dropped. The receiver checks the secret token only when <code>secretToken</code> is set.
 21. The <code>telegram</code> id is in <code>@novu/shared</code> 2.10.0 and in the framework's provider schemas. The last <code>@novu/providers</code> on npm (2.6.6, Feb 2025) has no Telegram code, so the sending code ships only inside the Novu server.
-22. Viber through AlphaSMS has not been tested live: it takes a contract and 200 euros a month at least.
+22. Viber through TurboSMS has been tested live; a bot (100 euros a month) and AlphaSMS (200 at least) have not.
 23. Blocks and threads are sent; the Slack receiver verifies signatures and parses events, slash commands and interactions.
 24. Incoming webhooks by design, with no Web API (<code>chat.postMessage</code>): <code>providerMessageId</code> is <code>null</code>.
 25. In <code>@novu/providers</code> 2.6.6, <code>slack</code> posts to the subscriber's incoming <code>webhookUrl</code>. <code>@novu/shared</code> 2.10.0 adds <code>slack_channel</code>/<code>slack_user</code> endpoints and a signing secret, and Slack is also an agent platform for inbound messages.

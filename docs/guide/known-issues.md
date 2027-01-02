@@ -45,9 +45,16 @@ still open; the fixed ones are in the [changelog](https://github.com/Alexis-Tech
   delivered.
 - `./smsclub` has not been tested live. We have no account of SMS Club, so it ships written from its
   documentation: its API gave the refusal of a wrong token, but no SMS has been delivered.
+- `./rbm` has not been tested live. Google registers a company alone as a partner of RBM, so it
+  ships written from its documentation: its API gave its refusals, but no message has been
+  delivered.
+- `./viber` has not been tested live. Viber makes a bot on commercial terms alone, at 100 euros a
+  month, so it ships written from its documentation: its API gave the refusal of a wrong token, but
+  no message has been delivered. Viber through `./turbosms` has been.
 - RCS through `./twilio` has not been tested live. It takes a paid account and an RCS sender, so it
-  ships written from Twilio's documentation and checked by the unit tests alone. Every other
-  channel of every other provider runs on a real account before it is released.
+  ships written from Twilio's documentation and checked by the unit tests alone. With `./rbm`
+  untested too, no RCS of the package has been. Every other channel of every other provider runs on
+  a real account before it is released.
 - The default `graphVersion` of `./meta` is `v27.0`, of November 2026. Meta keeps a version of the
   Graph API about two years, so the default is raised in a minor of 2.x before it ends; pass
   `graphVersion` to move earlier.
