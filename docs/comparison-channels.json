@@ -1,5 +1,5 @@
 {
-  "legend": "✅ in the code · ⚠️ partial, or only on the provider side · ❌ none · 🔜 planned by the author, no code yet · — does not apply. Every cell was decided by reading the package as published on npm as of 2026-10-22, not its README; the column of @alexify/mailer is its plan for the channels as of 2026-11-07 (2.0 unless a release is named): its reliability layer is in the code for email (1.2), and takes the messages of the channels in 2.0.",
+  "legend": "✅ in the code · ⚠️ partial, or only on the provider side · ❌ none · 🔜 planned by the author, no code yet · — does not apply. Every cell was decided by reading the package as published on npm as of 2026-10-22, not its README; the column of @alexify/mailer is this repository as of 2.0.0 (2027-01-02), 🔜 naming the release a feature is planned for.",
   "groups": [
     {
       "title": "Runtimes (from imports and package metadata, not run)",
@@ -286,54 +286,54 @@
           "text": "credentials stay on a server"
         },
         "sms": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Twilio, Vonage, Infobip, Sinch, AWS End User Messaging",
           "note": "Sinch has not been tested live: it refused our sign-up."
         },
         "rcs": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Google RBM, Twilio",
           "note": "RCS has not been tested live: Google RBM registers a company alone, and Twilio takes a paid account and an RCS sender."
         },
         "whatsapp": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Meta Cloud API"
         },
         "messenger": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Send API of a page"
         },
         "instagram": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Instagram messaging API"
         },
         "telegram": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Bot API"
         },
         "viber": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Bot API, Ukrainian providers",
           "note": "Viber through TurboSMS has been tested live; a bot (100 euros a month) and AlphaSMS (200 at least) have not."
         },
         "slack": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Web API and incoming webhooks"
         },
         "discord": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "bot REST API and webhooks"
         },
         "teams": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "Workflows webhooks, Bot Framework"
         },
         "googleChat": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "space webhooks, Chat API"
         },
         "push": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "FCM HTTP v1, APNs, Web Push",
           "note": "APNs requires HTTP/2, which Node’s `fetch` does not speak: it goes over `node:http2`. The tokens of FCM and APNs and the encryption of Web Push are `node:crypto`."
         },
@@ -343,13 +343,14 @@
           "note": "Email is the channel of 1.x. LINE, WeChat, KakaoTalk, Zalo, Mattermost, Rocket.Chat or Matrix may follow 2.0, each when a user needs it; Signal and iMessage have no official API for this."
         },
         "uaProviders": {
-          "mark": "🔜",
+          "mark": "✅",
           "text": "TurboSMS, AlphaSMS, SMSClub",
           "note": "AlphaSMS and SMSClub have not been tested live: AlphaSMS approves the signature of an SMS for a registered business, and we have no account of SMSClub."
         },
         "providers": {
-          "mark": "🔜",
-          "text": "19 in 2.0, few per channel"
+          "mark": "✅",
+          "text": "19, few per channel",
+          "note": "Fourteen were run on a real account. Sinch, AlphaSMS, SMSClub, Google RBM and the bots of Viber are written from the documentation of their APIs, for want of an account."
         },
         "failover": {
           "mark": "✅",
@@ -389,13 +390,18 @@
           "text": "GSM-7 / UCS-2, before sending"
         },
         "media": {
-          "mark": "🔜"
+          "mark": "✅",
+          "text": "by URL, id or bytes, as a provider takes them",
+          "note": "A medium a provider does not take is refused before any request."
         },
         "buttons": {
-          "mark": "🔜"
+          "mark": "✅",
+          "text": "links, replies and calls, as a channel takes them",
+          "note": "Anything of the channel’s own (Block Kit, an Adaptive Card, an embed) goes in the payload."
         },
         "waTemplates": {
-          "mark": "🔜"
+          "mark": "✅",
+          "text": "Meta, Twilio (Content API)"
         },
         "waWindow": {
           "mark": "🔜",
@@ -406,7 +412,8 @@
           "text": "`./templates`: text by name, engines passed in"
         },
         "batch": {
-          "mark": "🔜"
+          "mark": "✅",
+          "text": "`sendMany` with concurrency, `enqueueMany` of the queue"
         },
         "scheduled": {
           "mark": "✅",

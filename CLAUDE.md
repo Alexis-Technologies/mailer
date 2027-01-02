@@ -40,14 +40,13 @@ Nodemailer, emailjs or Upyo, made of two parts:
 It has zero runtime dependencies and runs on Node.js ≥ 22, and on Bun and Deno through their
 Node compatibility (see "Platform"; no browser entry).
 
-**Status: 1.2 is the transport and the reliability layer on it.** The root entry exports the
-message model and the transport contract of upyo, with the delivery events of 1.1 and the
-contracts of the reliability layer of 1.2 as types; each transport, decorator, driver and helper
-is a subpath, and their API is under semver from 1.0.0. The crypto-shredding of the audit and
-suppression have no API yet; their direction is in "Roadmap" below. **2.0, the channels, is being
-built** on `feature/messenger` after `PLAN-channels.md`; no channel is in the code until its
-stage 2 lands the contracts, and 2.0 is the major in which names and import paths change once
-(see "The channels" in "Roadmap").
+**Status: 2.0 is the transport, the reliability layer and the channels on it.** The root entry
+exports the message model and the transport contract of upyo, with the delivery events of 1.1 and
+the contracts of the reliability layer of 1.2 as types; each transport, decorator, driver and
+helper is a subpath, and their API is under semver from 1.0.0. The crypto-shredding of the audit,
+suppression, the webhooks of the channels and the fallback between them have no API yet; their
+direction is in "Roadmap" below. 2.0 is the major in which names and import paths changed once
+(see "The channels" in "Roadmap"); `PLAN-channels.md` is its plan, and that of 2.1 and 2.2.
 
 It is maintained by Alexis Technologies and set up like the sibling libraries
 `@alexify/metaschema` and `@alexify/protoarray` (the scaffold follows protoarray's

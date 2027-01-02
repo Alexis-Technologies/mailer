@@ -1,11 +1,11 @@
 # @alexify/mailer
 
-> Zero-dependency email for Node.js, Bun and Deno, maintained by Alexis Technologies. Its own SMTP
-> client, sendmail, MIME builder, DKIM signing, eighteen HTTP providers and JMAP, with a
-> reliability layer on top that none of the common Node.js email libraries has: one model of
-> delivery events from verified webhooks, idempotency, a persistent queue on BullMQ or a
-> transactional MongoDB outbox, templates over nine engines and an audit of message states;
-> suppression next.
+> Zero-dependency email, SMS, chat and push for Node.js, Bun and Deno, maintained by Alexis
+> Technologies. Its own SMTP client, sendmail, MIME builder, DKIM signing, eighteen HTTP email
+> providers and JMAP, and nineteen providers of SMS, RCS, chat apps and push, with a reliability
+> layer on top that none of the common Node.js email libraries has: one model of delivery events
+> from verified webhooks, idempotency, a persistent queue on BullMQ or a transactional MongoDB
+> outbox, templates over nine engines and an audit of message states; suppression next.
 
 Key facts:
 - Status: 1.0 is the transport layer, ported from upyo 0.7.0 (MIT); 1.1 ports what nodemailer,
@@ -13,7 +13,7 @@ Key facts:
   queue (`/queue`, `/bullmq`, `/mongodb`), templates (`/templates`), the audit (`/audit`) and
   the spans and metrics of the queue's worker (`instrumentHandler` of `/otel`); jobs are signed
   (HMAC) and may be sealed by a codec, dropped once done with, and tenants can take turns;
-  2.0, in progress and not released, adds SMS, RCS, WhatsApp, Messenger, Instagram, Telegram,
+  2.0 adds SMS, RCS, WhatsApp, Messenger, Instagram, Telegram,
   Viber, Slack, Discord, Teams, Google Chat and push (FCM, APNs, Web Push) on the same layer
   (compared at /guide/comparison-channels)
 - Package (npm): `@alexify/mailer`, installed with `npm install @alexify/mailer`
@@ -33,7 +33,16 @@ Key facts:
   `/zeptomail`, `/smtp2go`, `/azure`, `/scaleway`, `/cloudflare`, `/plunk`, `/mock`; decorators
   `/pool`, `/retry`, `/breaker`, `/ratelimit`, `/idempotency`, `/hooks`, `/tee`, `/otel`, `/logger`;
   the reliability layer `/queue`, `/bullmq`, `/mongodb`, `/templates`, `/audit`
+- Channels (2.0): `/channels` (`createChannelMessage`, phone numbers, the segments of an SMS,
+  escaping), `/router` (a transport per channel); SMS `/twilio` (WhatsApp and RCS too), `/vonage`,
+  `/infobip`, `/sinch`, `/aws-sms`, `/turbosms`, `/alphasms`, `/smsclub`; RCS `/rbm`; `/meta`
+  (WhatsApp, Messenger, Instagram), `/telegram`, `/viber`, `/slack`, `/discord`, `/teams`,
+  `/google-chat`; push `/fcm`, `/apns`, `/webpush`
+- Untested on a real account: `/sinch`, `/alphasms`, `/smsclub`, `/rbm`, `/viber` and RCS through
+  `/twilio`; the other channels of every provider were run live before the release
+- Coming in 2.1: the webhooks of the channels, a suppression list, a fallback between channels
 - Guide: https://mailerat.vercel.app/guide/getting-started
 - API: https://mailerat.vercel.app/api/exports
 - Comparison with 14 alternatives (Nodemailer, emailjs, Upyo, unemail, sently, provider SDKs):
-  https://mailerat.vercel.app/guide/comparison
+  https://mailerat.vercel.app/guide/comparison; the channels with 11 more:
+  https://mailerat.vercel.app/guide/comparison-channels

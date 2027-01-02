@@ -5,7 +5,8 @@ Version 1.0 is the transport layer, ported from [upyo](https://github.com/dahlia
 0.7.0; 1.1 adds sendmail, ten more HTTP providers, verified webhooks into delivery
 events, and decorators for circuit breaking, rate limits, idempotency, hooks and
 mirroring; 1.2 adds [the queue](/guide/queue) on BullMQ or a MongoDB outbox,
-[templates by name](/messages/templates) and [the audit](/guide/audit).
+[templates by name](/messages/templates) and [the audit](/guide/audit); 2.0 adds
+[SMS, RCS, chat apps and push](/channels/messages) on the same layer.
 :::
 
 ## Installation

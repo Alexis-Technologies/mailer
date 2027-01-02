@@ -2,12 +2,12 @@
 layout: home
 
 title: '@alexify/mailer'
-titleTemplate: Email for Node.js, with a reliability layer
+titleTemplate: Email, SMS, chat and push for Node.js, with a reliability layer
 
 hero:
   name: mailer
-  text: Email for Node.js, with a reliability layer
-  tagline: SMTP, sendmail, MIME and DKIM of its own, eighteen HTTP providers and JMAP, with failover, retries, rate limits and idempotency around them, and verified webhooks into one model of delivery events. Zero dependencies. On top, a persistent queue with templates of your engine and an audit of every state.
+  text: Email, SMS, chat and push for Node.js, with a reliability layer
+  tagline: SMTP, sendmail, MIME and DKIM of its own, eighteen HTTP email providers and JMAP, and nineteen providers of SMS, chat apps and push, with failover, retries, rate limits and idempotency around them, and verified webhooks into one model of delivery events. Zero dependencies. On top, a persistent queue with templates of your engine and an audit of every state.
   image:
     src: /logo-mark.svg
     alt: mailer
@@ -38,6 +38,11 @@ features:
     details: "Amazon SES v2, Resend, SendGrid, Mailgun, Postmark, Brevo, Mailjet, MailerSend, SparkPost and nine more on fetch, and JMAP. One Transport contract and one Receipt with classified errors: swap the provider, keep the messages."
     link: /guide/getting-started#choosing-a-transport
     linkText: Choose a transport
+  - icon: 💬
+    title: SMS, chat apps and push
+    details: "Twilio, Vonage, Infobip, Sinch, AWS and three Ukrainian providers; WhatsApp, Messenger and Instagram; Telegram, Viber, Slack, Discord, Teams and Google Chat; FCM, APNs and Web Push. One message model, checked before it goes, through the queue, the audit and the decorators of email."
+    link: /channels/messages
+    linkText: Messages of the channels
   - icon: 🧩
     title: Decorators around any transport
     details: "A pool with strategies and failover, retries with backoff, jitter and Retry-After, a circuit breaker, token-bucket rate limits, idempotency keys, hooks, mirroring, OpenTelemetry spans and metrics, logs through your pino logger, and a mock for tests."
@@ -61,7 +66,8 @@ what [nodemailer](https://github.com/nodemailer/nodemailer),
 [unemail](https://github.com/productdevbook/unemail) and
 [sently](https://github.com/omqkhafi/sently) did better ported in 1.1: one package, with a subpath
 per transport and decorator. Delivery events are here too, and, from 1.2, the
-[queue](/guide/queue), [templates](/messages/templates) and the [audit](/guide/audit). See
+[queue](/guide/queue), [templates](/messages/templates) and the [audit](/guide/audit). 2.0 puts
+[SMS, chat apps and push](/channels/messages) on the same layer. See
 [Why @alexify/mailer?](/guide/why) for the plan.
 :::
 

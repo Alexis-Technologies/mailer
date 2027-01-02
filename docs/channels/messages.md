@@ -6,8 +6,11 @@ Discord, Teams, Google Chat or push is made by `createChannelMessage` of
 `channel` names its type, and a transport of a channel takes the messages of
 that channel alone.
 
-The transports of the channels come later in 2.0: this page describes the
-messages they will take, and the helpers that go with them.
+This page describes the messages and the helpers that go with them; each
+provider has a page of its own, such as [Twilio](/channels/twilio),
+[Telegram](/channels/telegram) or [APNs](/channels/apns), and
+[`./router`](/channels/router) sends each message through the transport of its
+channel.
 
 ```js
 const { createChannelMessage } = require('@alexify/mailer/channels');

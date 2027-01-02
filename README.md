@@ -7,24 +7,26 @@
 [![docs](https://img.shields.io/badge/docs-online-blue)](https://mailerat.vercel.app/)
 [![license](https://img.shields.io/npm/l/%40alexify%2Fmailer)](./LICENSE)
 
-**Email for Node.js, with a reliability layer.** Its own SMTP client, MIME builder, DKIM signing
-and eighteen HTTP providers, and on top of them what the other libraries leave to the
-application: a persistent queue, on BullMQ or a transactional outbox in MongoDB, whose workers
-render templates of the engine you use and know a permanent failure from a temporary one, an
-audit of every state of a message, one model of delivery events and idempotency; next
-suppression. 2.0, in the making, brings SMS, chat apps and push onto the same layer. Zero runtime
-dependencies.
+**Email, SMS, chat and push for Node.js, with a reliability layer.** Its own SMTP client, MIME
+builder, DKIM signing and eighteen HTTP email providers, nineteen providers of the other channels,
+and on top of them what the other libraries leave to the application: a persistent queue, on BullMQ
+or a transactional outbox in MongoDB, whose workers render templates of the engine you use and know
+a permanent failure from a temporary one, an audit of every state of a message, one model of
+delivery events and idempotency; next suppression. Zero runtime dependencies.
 
-> **Status: 1.2 is the transport layer and the reliability layer on it.** 1.0 ported
+> **Status: 2.0 is email, SMS, RCS, chat apps and push on one reliability layer.** 1.0 ported
 > the transport from [upyo](https://github.com/dahlia/upyo) 0.7.0; 1.1 adds what
 > [nodemailer](https://github.com/nodemailer/nodemailer),
 > [unemail](https://github.com/productdevbook/unemail) and
 > [sently](https://github.com/omqkhafi/sently) did better: sendmail, ten more HTTP providers,
 > attachments from paths and URLs, one-click List-Unsubscribe, verified webhooks into one model of
 > delivery events, and decorators for circuit breaking, rate limits, idempotency, hooks and
-> mirroring. 1.2 adds the queue (`./queue`, with a BullMQ driver in `./bullmq` and a
+> mirroring; 1.2 adds the queue (`./queue`, with a BullMQ driver in `./bullmq` and a
 > transactional outbox in `./mongodb`), templates by name over nine engines (`./templates`) and
-> the audit of the states of a message (`./audit`). Suppression is next.
+> the audit of the states of a message (`./audit`); 2.0 adds the [other channels](#channels).
+> Upgrading from 1.x changes some names and import paths, which the
+> [changelog](https://github.com/Alexis-Technologies/mailer/blob/main/CHANGELOG.md) lists.
+> Suppression is next.
 
 ### 📖 [Read the documentation →](https://mailerat.vercel.app/)
 
@@ -60,7 +62,7 @@ dependencies.
   typings, no build step. The requests of the providers, the runs of the queue and the webhooks
   are published on `node:diagnostics_channel` (`DIAGNOSTICS_CHANNELS`) for your instrumentation.
 
-## Channels (2.0, in progress)
+## Channels
 
 2.0 adds the channels that are not email, each provider through its own HTTP API rather than its
 SDK, on the reliability layer above: SMS (Twilio, Vonage, Infobip, Sinch, AWS End User Messaging,
@@ -70,15 +72,14 @@ Instagram (Meta's APIs), Telegram, Viber, Slack, Discord, Microsoft Teams, Googl
 segments of an SMS, the WhatsApp template outside the 24-hour window, text escaped for the
 channel's markup, mentions of everyone off unless allowed), goes through the same queue, audit,
 idempotency and decorators as an email, and fails in classes of its own (an opt-out, a blocked
-bot, an unregistered push token: never retried). 2.1 closes the loop: the verified webhooks of
+bot, an unregistered push token: never retried). 2.1 will close the loop: the verified webhooks of
 the channels, one suppression list for email and the channels, and a fallback from WhatsApp to
-SMS to email on the outcome of a message. 1.x is email only; no channel is released yet. The
-messages of the channels and their checks are in `@alexify/mailer/channels`
-([messages of the channels](https://mailerat.vercel.app/channels/messages)), and the transports
-of the nineteen providers are in the code, a subpath each (`@alexify/mailer/twilio`,
-`@alexify/mailer/telegram`…); each is released only after a live run on a real account, but
-Sinch, AlphaSMS, SMS Club, Google RBM, the bots of Viber and RCS through Twilio, which are untested
-live.
+SMS to email on the outcome of a message. The messages of the channels and their checks are in
+`@alexify/mailer/channels`
+([messages of the channels](https://mailerat.vercel.app/channels/messages)), and the nineteen
+providers are a subpath each (`@alexify/mailer/twilio`, `@alexify/mailer/telegram`…). Each was run
+on a real account before its release, but Sinch, AlphaSMS, SMS Club, Google RBM, the bots of Viber
+and RCS through Twilio, which are untested live.
 
 ## Installation
 
