@@ -35,7 +35,9 @@ const REASONS = new Map([
   ['MissingTopic', 'configuration'],
   ['TopicDisallowed', 'configuration'],
   ['BadCertificateEnvironment', 'configuration'],
-  // A key may be of one environment alone.
+  // A key may be of one environment alone. APNs answers with the first, where
+  // its documentation has the second.
+  ['BadEnvironmentKeyInToken', 'configuration'],
   ['BadEnvironmentKeyIdInToken', 'configuration'],
   ['BadPath', 'configuration'],
   ['MethodNotAllowed', 'configuration'],

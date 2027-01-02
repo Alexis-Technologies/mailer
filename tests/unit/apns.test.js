@@ -312,7 +312,9 @@ describe('APNs', () => {
       [refused(400, 'PayloadEmpty'), 'validation', false],
       [refused(403, 'InvalidProviderToken'), 'auth', false],
       [refused(403, 'BadCertificateEnvironment'), 'configuration', false],
-      // Before (C122): an auth failure, as if the key were wrong.
+      // Before (C122): an auth failure, as if the key were wrong. The first is
+      // what APNs answers (2 January 2027), the second what it documents.
+      [refused(403, 'BadEnvironmentKeyInToken'), 'configuration', false],
       [refused(403, 'BadEnvironmentKeyIdInToken'), 'configuration', false],
       [refused(413, 'PayloadTooLarge'), 'validation', false],
       [refused(429, 'TooManyProviderTokenUpdates'), 'configuration', false],
