@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-02
+
 The channels: SMS, RCS, WhatsApp, Messenger, Instagram, Telegram, Viber, Slack, Discord,
 Teams, Google Chat and push go through the transports, the decorators, the queue and the
 audit of email, under one model of messages. A major, so that there is one name for each
@@ -1364,7 +1366,8 @@ for code written against upyo 0.7:
   `./resend`, `./sendgrid`, `./mailgun`, `./plunk` and `./jmap` used to retry no 4xx at all, and
   waited without jitter, the first three without a cap.
 
-[unreleased]: https://github.com/Alexis-Technologies/mailer/compare/v1.2.1...HEAD
+[unreleased]: https://github.com/Alexis-Technologies/mailer/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Alexis-Technologies/mailer/compare/v1.2.1...v2.0.0
 [1.2.1]: https://github.com/Alexis-Technologies/mailer/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Alexis-Technologies/mailer/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Alexis-Technologies/mailer/compare/v1.0.0...v1.1.0
