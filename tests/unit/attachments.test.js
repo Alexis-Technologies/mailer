@@ -605,7 +605,7 @@ describe('Attachments', () => {
     // The media type was `[^;]+`, which every `<img src=data:` start ran to the end of the
     // input: 30 KB took 80 ms, 240 KB 5 s, a megabyte a minute and a half.
     const sized = (unit, bytes) => unit.repeat(Math.ceil(bytes / unit.length));
-    const time = (html) => {
+    const timeOnce = (html) => {
       const start = process.hrtime.bigint();
       const result = inlineDataUrls(html);
       const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
@@ -613,7 +613,9 @@ describe('Attachments', () => {
       assert.deepStrictEqual(result.attachments, []);
       return elapsed;
     };
-    time(sized('<img src=data:x', 30_000));
+    // The best of three, as a busy machine may stop any one of them for a while.
+    const time = (html) => Math.min(timeOnce(html), timeOnce(html), timeOnce(html));
+    timeOnce(sized('<img src=data:x', 30_000));
     const one = time(sized('<img src=data:x', 1_000_000));
     const two = time(sized('<img src=data:x', 2_000_000));
     assert.ok(one < 100, `1 MB took ${one} ms`);
