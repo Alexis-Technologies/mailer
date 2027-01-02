@@ -1,7 +1,7 @@
 // Every file the package ships says where it comes from: the attribution header
 // of the project it is a port of (upyo for most of the transport; nodemailer,
 // unemail and sently for the features of 1.1; the libraries of the channels
-// for 2.0; the notices are in LICENSE), or that it is not ported (CLAUDE.md,
+// for 2.0; the notices are in THIRD_PARTY_NOTICES.md), or that it is not ported (CLAUDE.md,
 // "Code ported from upyo", "Code ported from nodemailer, unemail and sently"
 // and "Code ported for the channels").
 const { describe, it } = require('node:test');
@@ -23,15 +23,11 @@ const JS_TYPES = 'lib(?:\\/[\\w./-]+)?';
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// The libraries of the channels, whose notices LICENSE carries as "Portions of
-// this software are derived from <name> (<url>), version <version>".
+// A library of the channels.
 const channelSource = ({ name, url, version, holder, file = SRC_FILE, types = SRC_TYPES }) => ({
   name,
   version,
   notice: `// ${url} — MIT, Copyright ${holder}`,
-  license: new RegExp(
-    `derived from ${escape(name)}\\s+\\(${escape(url)}\\), version ${escape(version)}\\b`,
-  ),
   file,
   types,
 });
@@ -41,7 +37,6 @@ const SOURCES = [
     name: 'upyo',
     version: '0.7.0',
     notice: '// https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee',
-    license: /derived from Upyo \(https:\/\/github\.com\/dahlia\/upyo\)[\s\S]*?2025 Hong Minhee/,
     file: UPYO_FILE,
     types: UPYO_TYPES,
   },
@@ -50,8 +45,6 @@ const SOURCES = [
     version: '10.0.16',
     notice:
       '// https://github.com/nodemailer/nodemailer — MIT-0, Copyright 2011-2023 Andris Reinman',
-    license:
-      /derived from Nodemailer\s+\(https:\/\/github\.com\/nodemailer\/nodemailer\), version 10\.0\.16[\s\S]*?2011-2023 Andris Reinman/,
     file: SRC_FILE,
     types: SRC_TYPES,
   },
@@ -59,8 +52,6 @@ const SOURCES = [
     name: 'unemail',
     version: '0.7.0',
     notice: '// https://github.com/productdevbook/unemail — MIT, Copyright 2025 Wind',
-    license:
-      /derived from unemail\s+\(https:\/\/github\.com\/productdevbook\/unemail\), version 0\.7\.0[\s\S]*?2025 Wind/,
     file: SRC_FILE,
     types: SRC_TYPES,
   },
@@ -68,8 +59,6 @@ const SOURCES = [
     name: 'sently',
     version: '1.2.2',
     notice: '// https://github.com/omqkhafi/sently — MIT, Copyright 2026 sendx contributors',
-    license:
-      /derived from sently\s+\(https:\/\/github\.com\/omqkhafi\/sently\), version 1\.2\.2[\s\S]*?2026 sendx contributors/,
     file: SRC_FILE,
     types: SRC_TYPES,
   },
@@ -133,6 +122,13 @@ const patternsOf = (source) => {
 
 const PATTERNS = SOURCES.map((source) => ({ source, ...patternsOf(source) }));
 const NOT_PORTED = '// Not ported: ';
+
+// The sections of THIRD_PARTY_NOTICES.md by the URL of their project.
+const noticeSections = () => {
+  const notices = fs.readFileSync(path.join(ROOT, 'THIRD_PARTY_NOTICES.md'), 'utf8');
+  const [, ...sections] = notices.split(/^## /m);
+  return new Map(sections.map((section) => [/^Repository: (\S+)$/m.exec(section)[1], section]));
+};
 
 const shippedFiles = () => {
   const files = ['index.d.ts'];
@@ -293,26 +289,44 @@ describe('Attribution', () => {
     );
   });
 
-  it('should find the notice of every source in LICENSE', () => {
+  it('should hold in LICENSE the license of this package alone', () => {
     const license = fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8');
-    for (const source of SOURCES) assert.match(license, source.license, source.name);
+    assert.deepStrictEqual(license.match(/^Copyright .*$/gm), [
+      'Copyright (c) 2026 Alexis Technologies',
+    ]);
   });
 
-  it('should find every source of LICENSE named by a shipped file', () => {
-    // Before: a source no shipped file named any more stayed in LICENSE and in
-    // SOURCES, against the rule that it leaves them when 2.0 is released.
-    const named = new Set();
+  it('should find the notice of every source in THIRD_PARTY_NOTICES.md, and of no other', () => {
+    const sections = noticeSections();
+    assert.strictEqual(sections.size, SOURCES.length);
+    for (const { name, version, notice } of SOURCES) {
+      const [, url, holder] = /^\/\/ (\S+) — [^,]+, Copyright (.*)$/.exec(notice);
+      const section = sections.get(url);
+      assert.ok(section?.toLowerCase().startsWith(`${name} ${version}\n`), name);
+      // The first of the holders, as a license may name each in a line.
+      assert.ok(section.includes(holder.split(', ')[0]), `${name}: ${holder}`);
+      assert.match(section, /> Permission is hereby granted, free of charge/, name);
+    }
+  });
+
+  it('should find in THIRD_PARTY_NOTICES.md the directories each source is in', () => {
+    // A source no shipped file names any more leaves the notices and SOURCES.
+    const named = new Map(SOURCES.map((source) => [source, new Set()]));
     for (const file of shippedFiles()) {
       const header = headerOf(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+      const place = file.includes('/') ? path.posix.dirname(file) : file;
       for (const { source, ported, types, also } of PATTERNS) {
         if (header.some((line) => ported.test(line) || types.test(line) || also.test(line))) {
-          named.add(source.name);
+          named.get(source).add(place);
         }
       }
     }
-    const unnamed = SOURCES.filter((source) => !named.has(source.name)).map(
-      (source) => source.name,
-    );
-    assert.deepStrictEqual(unnamed, []);
+    const sections = noticeSections();
+    for (const [source, places] of named) {
+      const [, url] = /^\/\/ (\S+) /.exec(source.notice);
+      const [told] = /^In `[^]*?`\.$/m.exec(sections.get(url));
+      const listed = [...told.matchAll(/`([^`]+)`/g)].map(([, place]) => place);
+      assert.deepStrictEqual(listed, [...places].sort(), source.name);
+    }
   });
 });

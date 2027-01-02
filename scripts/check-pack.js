@@ -11,9 +11,16 @@ const path = require('node:path');
 const pkg = require('../package.json');
 
 const ROOT = path.join(__dirname, '..');
-const DOCUMENTS = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'SECURITY.md'];
+const DOCUMENTS = [
+  'package.json',
+  'README.md',
+  'CHANGELOG.md',
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
+  'SECURITY.md',
+];
 const ALLOWED =
-  /^(?:index\.js|index\.d\.ts|src\/.+\.(?:js|d\.ts)|package\.json|README\.md|CHANGELOG\.md|LICENSE|SECURITY\.md)$/;
+  /^(?:index\.js|index\.d\.ts|src\/.+\.(?:js|d\.ts)|package\.json|README\.md|CHANGELOG\.md|LICENSE|THIRD_PARTY_NOTICES\.md|SECURITY\.md)$/;
 
 // What is wrong with the packed paths for a package.json: a required file
 // missing, or a file outside the allowlist.

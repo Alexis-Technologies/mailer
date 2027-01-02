@@ -504,6 +504,9 @@ channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
 
 ### Documentation
 
+- **The notices of the projects ported are in `THIRD_PARTY_NOTICES.md`,** with the directories that
+  carry the code of each, and `LICENSE` holds the license of this package alone. Both are in the
+  tarball.
 - **An errors guide** (`/guide/errors`): the classes and codes of refused input, which the
   union `ErrorCode` and a test hold to the code, and the codes that are not thrown (of a
   receipt, of the queue, of the templates).

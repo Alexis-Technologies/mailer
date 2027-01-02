@@ -130,6 +130,7 @@ describe('Scripts', () => {
       'README.md',
       'CHANGELOG.md',
       'LICENSE',
+      'THIRD_PARTY_NOTICES.md',
       'SECURITY.md',
       'index.js',
       'index.d.ts',
@@ -138,10 +139,12 @@ describe('Scripts', () => {
       'src/smtp/smtp-connection.js',
     ];
     assert.deepStrictEqual(packProblems(complete, manifest), []);
-    const broken = complete.filter((file) => file !== 'src/smtp/index.d.ts' && file !== 'LICENSE');
+    const lost = new Set(['src/smtp/index.d.ts', 'LICENSE', 'THIRD_PARTY_NOTICES.md']);
+    const broken = complete.filter((file) => !lost.has(file));
     broken.push('tests/unit/smtp.test.js', 'docs/index.md', 'scripts/size.js', 'src/smtp/notes.md');
     assert.deepStrictEqual(packProblems(broken, manifest), [
       'LICENSE is missing from the tarball',
+      'THIRD_PARTY_NOTICES.md is missing from the tarball',
       'src/smtp/index.d.ts is missing from the tarball',
       'tests/unit/smtp.test.js should not be in the tarball',
       'docs/index.md should not be in the tarball',

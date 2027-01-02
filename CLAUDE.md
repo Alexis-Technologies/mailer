@@ -103,8 +103,8 @@ runtime suites on Bun and Deno. Treat that as the pre-merge gate. There is no bu
   there is no tsconfig.
 - `package.json` has a closed `exports` map (`types` first, then `default`), `sideEffects: false`,
   `"type": "commonjs"` (Node's default, declared for Deno, which otherwise reads `.js` as ESM)
-  and a `files` allowlist: `index.js`, `index.d.ts`, `src`, README, CHANGELOG, LICENSE and
-  SECURITY.
+  and a `files` allowlist: `index.js`, `index.d.ts`, `src`, README, CHANGELOG, LICENSE,
+  THIRD_PARTY_NOTICES.md and SECURITY.
 - **Subpaths, not a monorepo.** A subpath is a directory `src/<subpath>/` with an `index.js` that
   lists its exports by name, an `index.d.ts`, and an entry
   `"./<subpath>": { "types": "./src/<subpath>/index.d.ts", "default": "./src/<subpath>/index.js" }`
@@ -143,9 +143,9 @@ There is no `dependencies` or `peerDependencies` key in `package.json`, and ther
 ## Code ported from upyo
 
 Most of the transport layer is a port of [upyo](https://github.com/dahlia/upyo) 0.7.0 (MIT,
-Copyright 2025 Hong Minhee; the notice is in `LICENSE`): one subpath per upyo package, with
-`@upyo/core` at the root, `@upyo/opentelemetry` as `./otel`, and `@upyo/logtape` replaced by
-`./logger`, which takes any pino-like logger.
+Copyright 2025 Hong Minhee; the notice is in `THIRD_PARTY_NOTICES.md`): one subpath per upyo
+package, with `@upyo/core` at the root, `@upyo/opentelemetry` as `./otel`, and `@upyo/logtape`
+replaced by `./logger`, which takes any pino-like logger.
 
 - Every ported file, source or test, starts with the attribution header:
   ```js
@@ -196,7 +196,7 @@ From 1.1 the package also takes the features of three libraries of `docs/compari
 they lead it: [nodemailer](https://github.com/nodemailer/nodemailer) 10.0.16 (MIT-0, Copyright
 2011-2023 Andris Reinman), [unemail](https://github.com/productdevbook/unemail) 0.7.0 (MIT,
 Copyright 2025 Wind) and [sently](https://github.com/omqkhafi/sently) 1.2.2 (MIT, Copyright 2026
-sendx contributors). Their notices are in `LICENSE`.
+sendx contributors). Their notices are in `THIRD_PARTY_NOTICES.md`.
 
 - **What is ported is the feature, onto the contracts of this package:** the mapping of a
   provider's fields, an algorithm (a token bucket, a circuit breaker), the formatting of header
@@ -232,8 +232,8 @@ sently".
 From 2.0 the package takes the features of the libraries of the channels where they lead, as 1.1
 took nodemailer's, unemail's and sently's; none is a base to port file by file (§3 of
 `PLAN-channels.md`, which says what each source gives and where it goes). The six MIT sources
-whose code is ported have their notices in `LICENSE` and their entries in `SOURCES` of
-`tests/unit/attribution.test.js`: @thinwrap/notifications 1.2.0, node-telegram-bot-api 2.1.0,
+whose code is ported have their notices in `THIRD_PARTY_NOTICES.md` and their entries in
+`SOURCES` of `tests/unit/attribution.test.js`: @thinwrap/notifications 1.2.0, node-telegram-bot-api 2.1.0,
 http_ece 1.2.1, message-segment-calculator 1.3.0, split-sms 0.1.7 and @parse/node-apn 8.1.1;
 @visulima/notification, twilio-node, @slack/bolt, @slack/web-api and botframework-connector,
 whose bugs were read but whose code no shipped file takes, left them before 2.0, and
@@ -268,7 +268,8 @@ whose bugs were read but whose code no shipped file takes, left them before 2.0,
   `node:assert/strict`,
   `vi.stubGlobal('fetch')` becomes `t.mock.method(globalThis, 'fetch')`, `vi.useFakeTimers`
   becomes `t.mock.timers`, and `vi.mock('node:http2')` a local h2c server.
-- A source that no shipped file names when 2.0 is released leaves `LICENSE` and `SOURCES`.
+- A source that no shipped file names when 2.0 is released leaves `THIRD_PARTY_NOTICES.md` and
+  `SOURCES`.
 
 The bugs of the sources fixed in the port (T, V, NV, TG, TW, VG, SN, AP, FB, DC, SL, VB, BB,
 EC) and those of 2.0 found in review before its release (C) are in [`BUGS.md`](BUGS.md),
@@ -328,6 +329,7 @@ bench/              zero-dependency ops/sec harness; baseline.json is a snapshot
 docs/               VitePress site (mailerat.vercel.app), not published
   comparison.json   the feature matrix of 14 email libraries (the data of the comparison page)
   comparison-channels.json  the matrix of 11 libraries of SMS, chat apps and push
+THIRD_PARTY_NOTICES.md  the notices of the projects ported, and where their code is
 PLAN-channels.md    the plan of 2.0 to 2.2 (the channels), in stages
 BUGS.md             the ledgers of the bugs fixed, of the sources and of the reviews
 .claude/skills      a symlink to the alexiskills of node_modules (made by prepare, git-ignored)
@@ -985,7 +987,8 @@ where the two differ:
    variables kept in `.env.e2e`, which git ignores, and records it in
    `tests/e2e/live-runs.json` (`{ "<route>": { result: 'pass', date, version, commit, tests }
    }`) once `src/` has no change left to commit; a run that fails takes its record back.
-   `node scripts/provider-places.js <subpath>` lists where a provider to take out is. A source in `LICENSE` that no shipped file names leaves it before the
+   `node scripts/provider-places.js <subpath>` lists where a provider to take out is. A source in
+   `THIRD_PARTY_NOTICES.md` that no shipped file names leaves it before the
    release (`attribution.test.js` fails on one).
 4. Commit (`chore(release): X.Y.Z`), merge into `main` (a squash merge, as #2 and #3), then tag
    `vX.Y.Z` on the commit of `main`, never on the feature branch.

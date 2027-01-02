@@ -197,16 +197,18 @@ ported from [nodemailer](https://github.com/nodemailer/nodemailer) 10.0.16 by An
 [sently](https://github.com/omqkhafi/sently) 1.2.2 (MIT), with their known bugs fixed in the port.
 The channels of 2.0 take features from
 [@thinwrap/notifications](https://github.com/thinwrap/notifications-ts),
-[@visulima/notification](https://github.com/visulima/visulima),
-[twilio-node](https://github.com/twilio/twilio-node),
 [node-telegram-bot-api](https://github.com/yagop/node-telegram-bot-api),
 [http_ece](https://github.com/web-push-libs/encrypted-content-encoding),
 [message-segment-calculator](https://github.com/TwilioDevEd/message-segment-calculator),
-[split-sms](https://github.com/Codesleuth/split-sms),
-[@parse/node-apn](https://github.com/parse-community/node-apn), the
+[split-sms](https://github.com/Codesleuth/split-sms) and
+[@parse/node-apn](https://github.com/parse-community/node-apn) (all MIT), fixing their known bugs
+in the port. The notices of them all are in
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+[@visulima/notification](https://github.com/visulima/visulima),
+[twilio-node](https://github.com/twilio/twilio-node), the
 [Slack SDKs](https://github.com/slackapi) and
-[botframework-connector](https://github.com/microsoft/botbuilder-js) (all MIT), fixing their
-known bugs in the port. Their notices are in [LICENSE](./LICENSE).
+[botframework-connector](https://github.com/microsoft/botbuilder-js) were read for what they get
+wrong, and none of their code is here.
 
 ## Changelog
 
