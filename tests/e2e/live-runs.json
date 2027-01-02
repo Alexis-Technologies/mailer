@@ -1,4 +1,11 @@
 {
+  "apns": {
+    "result": "pass",
+    "date": "2027-01-02",
+    "version": "1.2.1",
+    "commit": "f22307a",
+    "tests": 11
+  },
   "aws-sms": {
     "result": "pass",
     "date": "2026-12-31",

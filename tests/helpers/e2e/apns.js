@@ -1,21 +1,19 @@
-// Not ported: the live runs of ./apns, to an app of this Mac
-// (push-receiver.js), which tells what it was given: an answer of APNs says
-// that it took a push, not that it came. A person makes the key and the profile
-// of the app in the developer account of Apple; the run takes them from the
-// folder of the browser.
+// Not ported: the live runs of ./apns, to an app in a simulator of Xcode
+// (push-receiver.js), which tells what it was given: an answer of APNs says that
+// it took a push, not that it came. A person makes the App ID and the key in the
+// developer account of Apple; the run takes the key from the folder of the
+// browser.
 const assert = require('node:assert/strict');
 const { createPrivateKey, generateKeyPairSync, randomUUID } = require('node:crypto');
 const fs = require('node:fs');
-const path = require('node:path');
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { ApnsTransport } = require('../../../src/apns/index.js');
 const { waitFor } = require('./capture.js');
-const { waitForDownload } = require('./downloads.js');
-const receiver = require('./push-receiver.js');
+const { FOLDER, waitForDownload } = require('./downloads.js');
+const { openReceiver, readArrivals, readInbox } = require('./push-receiver.js');
 
 const env = process.env;
 const LABEL = '[E2E] APNs:';
-const TOPIC = 'com.alexify.mailer.e2e';
 // Within the minute a test has.
 const DELIVERY_MILLISECONDS = 30_000;
 const MAX_PAYLOAD_BYTES = 4096;
@@ -64,7 +62,7 @@ const assertRefused = (receipt, category, code) => {
 // The push of a run the app was given, once it came.
 const received = (mark) =>
   waitFor(
-    async () => receiver.readInbox(env.APNS_INBOX).find(({ push }) => push.mark === mark),
+    async () => readInbox(env.APNS_INBOX).find(({ push }) => push.mark === mark),
     'The push did not come to the app.',
     DELIVERY_MILLISECONDS,
   );
@@ -100,13 +98,16 @@ const APNS_CASES = [
     },
   },
   {
-    title: 'should reach the app with data alone, in the background',
+    title: 'should reach the device with data alone, as a background push',
     run: async () => {
-      const mark = randomUUID();
-      assertSent(await send({ data: { mark, sync: 'orders' } }));
-      const { push } = await received(mark);
-      assert.equal(push.aps['content-available'], 1);
-      assert.equal(push.sync, 'orders');
+      const since = Date.now();
+      assertSent(await send({ data: { sync: 'orders' } }));
+      const look = async () => {
+        const lines = await readArrivals(env.APNS_SIMULATOR, env.APNS_TOPIC, since);
+        return lines.find((line) => line.includes('hasContentAvailable: 1'));
+      };
+      const arrival = await waitFor(look, 'The push did not come.', DELIVERY_MILLISECONDS);
+      assert.match(arrival, /hasAlertContent: 0.*pushType: Background/);
     },
   },
   {
@@ -135,6 +136,13 @@ const APNS_CASES = [
     },
   },
   {
+    title: 'should tell a key of the sandbox as a configuration of production',
+    run: async () => {
+      const receipt = await send({ text: `${LABEL} refused.` }, { environment: 'production' });
+      assertRefused(receipt, 'configuration', 'apns.BadEnvironmentKeyInToken');
+    },
+  },
+  {
     title: 'should tell a topic that is not of the team as a configuration',
     run: async () => {
       const receipt = await send({ text: `${LABEL} refused.` }, { topic: 'com.example.none' });
@@ -144,54 +152,30 @@ const APNS_CASES = [
 ];
 
 const isMissing = (name) => !env[name];
-const KEPT = ['APNS_KEY_ID', 'APNS_PRIVATE_KEY', 'APNS_TEAM_ID', 'APNS_TOPIC'];
+const KEY = ['APNS_KEY_ID', 'APNS_PRIVATE_KEY'];
+const SESSION = ['APNS_DEVICE_TOKEN', 'APNS_INBOX', 'APNS_SIMULATOR'];
+const KEY_FILE = /^AuthKey_[A-Z0-9]{10}.*\.p8$/;
+const readKey = (file) =>
+  createPrivateKey(fs.readFileSync(file))
+    .export({ format: 'der', type: 'pkcs8' })
+    .toString('base64');
 
-// What a person makes in the developer account, each downloaded once.
+// The key a person makes in the developer account, downloaded once.
 const discover = async (say) => {
-  if (!KEPT.some(isMissing)) return {};
-  say(`In developer.apple.com/account, Certificates, Identifiers & Profiles:
-  1. Keys, +: Apple Push Notifications service (APNs), for the sandbox. Download it.
-  2. Certificates, +: Apple Development, of the request
-     ${receiver.requestCertificate()}. Download it.
-  3. Identifiers, +: an App ID, explicit, ${TOPIC}, with Push Notifications.
-  4. Devices, +: macOS, ${receiver.deviceId()}.
-  5. Profiles, +: macOS App Development, of the three above. Download it.
-Waiting for the three files in the folder of downloads…`);
-  const [key, certificate, profile] = await Promise.all([
-    waitForDownload(
-      /^AuthKey_[A-Z0-9]{10}.*\.p8$/,
-      (file) => {
-        const der = createPrivateKey(fs.readFileSync(file)).export({
-          format: 'der',
-          type: 'pkcs8',
-        });
-        return der.toString('base64');
-      },
-      'No key came.',
-    ),
-    waitForDownload(/\.cer$/, (file) => file, 'No certificate came.'),
-    waitForDownload(
-      /\.provisionprofile$/,
-      (file) => {
-        receiver.readProfile(file);
-        return file;
-      },
-      'No profile came.',
-    ),
-  ]);
-  const { teamId, topic } = await receiver.buildReceiver(certificate.value, profile.value);
-  say(`Built the app ${topic}. ${key.name} is kept in .env.e2e, and may be deleted.`);
-  return {
-    APNS_KEY_ID: path.basename(key.name).slice('AuthKey_'.length, 'AuthKey_'.length + 10),
-    APNS_PRIVATE_KEY: key.value,
-    APNS_TEAM_ID: teamId,
-    APNS_TOPIC: topic,
-  };
+  if (!KEY.some(isMissing)) return {};
+  say(`In developer.apple.com/account, Keys, +: Apple Push Notifications service (APNs),
+for the sandbox and ${env.APNS_TOPIC} alone. Waiting for it in ${FOLDER}…`);
+  const { name, value } = await waitForDownload(KEY_FILE, readKey, 'No key came.');
+  say(`The key is kept in .env.e2e: ${name} may be deleted.`);
+  const id = name.slice('AuthKey_'.length, 'AuthKey_'.length + 10);
+  return { APNS_KEY_ID: id, APNS_PRIVATE_KEY: value };
 };
 
 const session = async () => {
-  const { token, inbox, close } = await receiver.openReceiver();
-  return { variables: { APNS_DEVICE_TOKEN: token, APNS_INBOX: inbox }, close };
+  const identity = { teamId: env.APNS_TEAM_ID, topic: env.APNS_TOPIC };
+  const { token, inbox, close, simulator } = await openReceiver(identity);
+  const variables = { APNS_DEVICE_TOKEN: token, APNS_INBOX: inbox, APNS_SIMULATOR: simulator };
+  return { variables, close };
 };
 
 const APNS_ROUTES = [
@@ -201,8 +185,12 @@ const APNS_ROUTES = [
     subpath: 'apns',
     channel: 'push',
     Transport: ApnsTransport,
-    needs: [...KEPT, 'APNS_DEVICE_TOKEN', 'APNS_INBOX'],
-    found: [...KEPT, 'APNS_DEVICE_TOKEN', 'APNS_INBOX'],
+    needs: ['APNS_TEAM_ID', 'APNS_TOPIC', ...KEY, ...SESSION],
+    help: {
+      APNS_TEAM_ID: 'the ten characters beside the name of the team in the account',
+      APNS_TOPIC: 'an App ID with Push Notifications, in Identifiers, as com.example.app',
+    },
+    found: [...KEY, ...SESSION],
     discover,
     session,
     config: configOf,
