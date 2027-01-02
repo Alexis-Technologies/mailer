@@ -4,6 +4,7 @@
 // every route of it has passed (CLAUDE.md, Release process).
 const { createChannelMessage } = require('../../../src/channels/index.js');
 const { ALPHASMS_ROUTES } = require('./alphasms.js');
+const { APNS_ROUTES } = require('./apns.js');
 const { AWS_SMS_ROUTES } = require('./aws-sms.js');
 const { DISCORD_ROUTES } = require('./discord.js');
 const { FCM_ROUTES } = require('./fcm.js');
@@ -43,39 +44,7 @@ const ROUTES = [
   ...VONAGE_ROUTES,
   ...INFOBIP_ROUTES,
   ...SINCH_ROUTES,
-  {
-    id: 'apns',
-    name: 'APNs',
-    subpath: 'apns',
-    channel: 'push',
-    Transport: require('../../../src/apns/index.js').ApnsTransport,
-    // The key of the team (its .p8), the bundle id, and the token of a device
-    // of the environment (sandbox for a build of Xcode).
-    needs: ['APNS_TEAM_ID', 'APNS_KEY_ID', 'APNS_PRIVATE_KEY', 'APNS_TOPIC', 'APNS_DEVICE_TOKEN'],
-    config: () => ({
-      teamId: env.APNS_TEAM_ID,
-      keyId: env.APNS_KEY_ID,
-      privateKey: env.APNS_PRIVATE_KEY,
-      topic: env.APNS_TOPIC,
-      environment: env.APNS_ENVIRONMENT ?? 'sandbox',
-    }),
-    // The team and the key with a key Apple never issued.
-    refused: () => ({
-      teamId: env.APNS_TEAM_ID,
-      keyId: env.APNS_KEY_ID,
-      privateKey: require('node:crypto').generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-        .privateKey,
-      topic: env.APNS_TOPIC,
-      environment: env.APNS_ENVIRONMENT ?? 'sandbox',
-    }),
-    message: ({ text }) =>
-      createChannelMessage({
-        channel: 'push',
-        to: { token: env.APNS_DEVICE_TOKEN },
-        title: '@alexify/mailer',
-        text,
-      }),
-  },
+  ...APNS_ROUTES,
   {
     id: 'rbm',
     name: 'RBM',
