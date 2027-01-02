@@ -30,7 +30,8 @@ describe('JmapTransport retry attempts', () => {
     try {
       globalThis.fetch = (input, init) => {
         const url = requestUrl(input);
-        const body = init?.body == null ? undefined : JSON.parse(init.body);
+        const body =
+          init?.body === undefined || init?.body === null ? undefined : JSON.parse(init.body);
 
         if (url.includes('.well-known/jmap')) {
           return Promise.resolve(

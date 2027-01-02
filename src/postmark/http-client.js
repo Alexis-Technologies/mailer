@@ -17,20 +17,12 @@ const ERROR_CODES = new Map([
   [406, { category: 'rejected', retryable: false }],
 ]);
 
-/**
- * The category of a Postmark ErrorCode, a non-retryable `validation` for one
- * it does not name.
- *
- * @internal
- */
+// The category of a Postmark ErrorCode, a non-retryable `validation` for one
+// it does not name.
 const classifyErrorCode = (errorCode) =>
   ERROR_CODES.get(errorCode) ?? { category: 'validation', retryable: false };
 
-/**
- * The client of the Postmark API.
- *
- * @internal
- */
+// The client of the Postmark API.
 const createPostmarkClient = (config) => {
   const client = createApiClient(config, {
     id: 'postmark',

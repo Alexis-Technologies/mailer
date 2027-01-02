@@ -3,7 +3,7 @@
 // place of liquidjs's disk, for `include`, `render` and `layout`; and output
 // is escaped by default, where liquidjs escapes nothing unless told.
 
-const { TemplateNotFoundError } = require('./errors.js');
+const { notFoundError } = require('./errors.js');
 const {
   checkEngineExtensions,
   checkEngineOptions,
@@ -74,7 +74,7 @@ const fileSystemOf = (includes, roots, extname) => {
       const candidate = resolve(root, file, extname);
       if (candidate !== NOWHERE) tried.push(candidate);
     }
-    return new TemplateNotFoundError(file, tried);
+    return notFoundError(file, tried);
   };
   return {
     sep: '/',
@@ -110,17 +110,7 @@ const fileSystemOf = (includes, roots, extname) => {
   };
 };
 
-/**
- * Makes the Liquid engine.
- *
- * @param options `Liquid`, the `Liquid` of `liquidjs`; `options` of
- * liquidjs, such as `strictVariables`, `ownPropertyOnly` (true),
- * `outputEscape` ('escape'), `parseLimit` (1 MiB), `renderLimit` (1000 ms) or
- * `memoryLimit` (1e8); `filters`; `configure(liquid)`; `extensions`
- * (`['.liquid']`); `allowUnescaped`.
- * @returns The engine.
- * @throws {TypeError} If `Liquid` is not a class or an option is reserved.
- */
+// Makes the Liquid engine.
 const createLiquidEngine = (options = {}) => {
   const Liquid = checkModule(
     options.Liquid,
@@ -157,7 +147,7 @@ const createLiquidEngine = (options = {}) => {
     extensions,
     compile(source, context) {
       const liquid = instanceOf(context.includes);
-      let template;
+      let template = null;
       try {
         template = liquid.parse(source, context.name);
       } catch (error) {

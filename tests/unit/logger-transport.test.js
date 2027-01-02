@@ -3,8 +3,10 @@
 // message is the rendered text (no LogTape template), an error is under `err`,
 // and the levels are pino's.
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
+// Changed after the port: the events are `message.*` (were `email.*`), and
+// their texts name a message, as a message of a channel is logged too.
 
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 const { createFailedReceipt } = require('../../src/core/receipt.js');
 const { createMessage } = require('../../src/core/message.js');
@@ -32,7 +34,7 @@ const message = createMessage({
 // recordMessage is not a boolean) are in tests/types/logger.test-d.ts.
 
 describe('LoggerTransport', () => {
-  it('logs standalone sends and returns a synthetic receipt', async () => {
+  it('should log standalone sends and return a synthetic receipt', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({ logger: recorder.logger });
       const typedTransport = transport;
@@ -43,15 +45,15 @@ describe('LoggerTransport', () => {
       assert.match(receipt.messageId, /^logger-[0-9a-f-]+$/);
       assert.equal(receipt.provider, 'logger');
       assert.equal(receipt.attempts, 1);
-      assert.ok(receipt.timestamp != null);
+      assert.ok(receipt.timestamp !== undefined && receipt.timestamp !== null);
       assert.equal(transport.id, 'logger');
       assert.equal(transport.config.recordMessage, false);
       assert.equal(recorder.records.length, 2);
       recorder.assertLogged({
         level: 'debug',
-        message: 'Sending email.',
+        message: 'Sending message.',
         properties: {
-          event: 'email.sending',
+          event: 'message.sending',
           operation: 'send',
           transportId: 'logger',
           recipientCount: 2,
@@ -63,9 +65,9 @@ describe('LoggerTransport', () => {
       });
       recorder.assertLogged({
         level: 'info',
-        message: 'Email sent.',
+        message: 'Message sent.',
         properties: {
-          event: 'email.sent',
+          event: 'message.sent',
           operation: 'send',
           transportId: 'logger',
           messageId: receipt.messageId,
@@ -76,7 +78,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('supports custom categories, levels, and full message recording', async () => {
+  it('should support custom categories, levels, and full message recording', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({
         logger: recorder.logger,
@@ -92,18 +94,18 @@ describe('LoggerTransport', () => {
 
       recorder.assertLogged({
         level: 'trace',
-        message: 'Sending email.',
-        properties: { event: 'email.sending', message },
+        message: 'Sending message.',
+        properties: { event: 'message.sending', message },
       });
       recorder.assertLogged({
         level: 'warn',
-        message: 'Email sent.',
-        properties: { event: 'email.sent', message },
+        message: 'Message sent.',
+        properties: { event: 'message.sent', message },
       });
     });
   });
 
-  it('renders message subjects and text content inline', async () => {
+  it('should render message subjects and text content inline', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({
         logger: recorder.logger,
@@ -113,17 +115,17 @@ describe('LoggerTransport', () => {
       await transport.send(message);
 
       recorder.assertLogged({
-        message: /^Sending email\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
-        properties: { event: 'email.sending', message },
+        message: /^Sending message\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
+        properties: { event: 'message.sending', message },
       });
       recorder.assertLogged({
-        message: /^Email sent\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
-        properties: { event: 'email.sent', message },
+        message: /^Message sent\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
+        properties: { event: 'message.sent', message },
       });
     });
   });
 
-  it('renders failed receipts inline', async () => {
+  it('should render failed receipts inline', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       base.nextReceipt = createFailedReceipt('Provider rejected the message.', {
@@ -141,13 +143,13 @@ describe('LoggerTransport', () => {
       await transport.send(message);
 
       recorder.assertLogged({
-        message: /^Failed to send email\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
-        properties: { event: 'email.failed', message },
+        message: /^Failed to send message\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
+        properties: { event: 'message.failed', message },
       });
     });
   });
 
-  it('uses HTML inline only when plain text is undefined', async () => {
+  it('should use HTML inline only when plain text is undefined', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({
         logger: recorder.logger,
@@ -170,17 +172,17 @@ describe('LoggerTransport', () => {
       await transport.send(alternativeMessage);
 
       recorder.assertLogged({
-        message: /^Email sent\.\n\nSubject: HTML message\n\n<p>Hello from HTML\.<\/p>$/,
-        properties: { event: 'email.sent', message: htmlMessage },
+        message: /^Message sent\.\n\nSubject: HTML message\n\n<p>Hello from HTML\.<\/p>$/,
+        properties: { event: 'message.sent', message: htmlMessage },
       });
       recorder.assertLogged({
-        message: /^Email sent\.\n\nSubject: Alternative message\n\n$/,
-        properties: { event: 'email.sent', message: alternativeMessage },
+        message: /^Message sent\.\n\nSubject: Alternative message\n\n$/,
+        properties: { event: 'message.sent', message: alternativeMessage },
       });
     });
   });
 
-  it('decorates a transport without changing successful receipts', async () => {
+  it('should decorate a transport without changing successful receipts', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       const transport = new LoggerTransport({
@@ -205,7 +207,7 @@ describe('LoggerTransport', () => {
       recorder.assertLogged({
         level: 'info',
         properties: {
-          event: 'email.sent',
+          event: 'message.sent',
           transportId: 'base',
           messageId: 'base-message-1',
           provider: 'base',
@@ -214,7 +216,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('logs and preserves failed receipts', async () => {
+  it('should log and preserve failed receipts', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       base.nextReceipt = createFailedReceipt('Provider rejected the message.', {
@@ -235,9 +237,9 @@ describe('LoggerTransport', () => {
       assert.deepEqual(receipt.errorMessages, ['Provider rejected the message.']);
       recorder.assertLogged({
         level: 'fatal',
-        message: 'Failed to send email.',
+        message: 'Failed to send message.',
         properties: {
-          event: 'email.failed',
+          event: 'message.failed',
           operation: 'send',
           transportId: 'base',
           errorMessages: receipt.errorMessages,
@@ -248,7 +250,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('logs thrown errors and rethrows the original value', async () => {
+  it('should log thrown errors and rethrow the original value', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       const error = new TypeError('Transport failed.');
@@ -268,9 +270,9 @@ describe('LoggerTransport', () => {
       assert.equal(thrown, error);
       recorder.assertLogged({
         level: 'error',
-        message: /Failed to send email/,
+        message: /Failed to send message/,
         properties: {
-          event: 'email.failed',
+          event: 'message.failed',
           operation: 'send',
           transportId: 'base',
           err: error,
@@ -279,7 +281,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('delegates sendMany while logging each message and receipt', async () => {
+  it('should delegate sendMany while logging each message and receipt', async () => {
     await withRecorder(async (recorder) => {
       const base = new RecordingTransport();
       const transport = new LoggerTransport({
@@ -310,33 +312,33 @@ describe('LoggerTransport', () => {
         receipts.map((receipt) => receipt.successful && receipt.messageId),
         ['base-batch-1', 'base-batch-2'],
       );
-      assert.equal(recorder.filter({ properties: { event: 'email.sending' } }).length, 2);
-      assert.equal(recorder.filter({ properties: { event: 'email.sent' } }).length, 2);
+      assert.equal(recorder.filter({ properties: { event: 'message.sending' } }).length, 2);
+      assert.equal(recorder.filter({ properties: { event: 'message.sent' } }).length, 2);
       assert.ok(recorder.records.every((record) => record.properties.operation === 'sendMany'));
       assert.deepEqual(
         recorder.records.map((record) => record.properties.message),
         [message, message, secondMessage, secondMessage],
       );
       recorder.assertLogged({
-        message: /^Sending email\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
-        properties: { event: 'email.sending', message },
+        message: /^Sending message\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
+        properties: { event: 'message.sending', message },
       });
       recorder.assertLogged({
-        message: /^Email sent\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
-        properties: { event: 'email.sent', message },
+        message: /^Message sent\.\n\nSubject: Test message\n\nHello from Upyo\.$/,
+        properties: { event: 'message.sent', message },
       });
       recorder.assertLogged({
-        message: /^Sending email\.\n\nSubject: Second message\n\nAnother message\.$/,
-        properties: { event: 'email.sending', message: secondMessage },
+        message: /^Sending message\.\n\nSubject: Second message\n\nAnother message\.$/,
+        properties: { event: 'message.sending', message: secondMessage },
       });
       recorder.assertLogged({
-        message: /^Email sent\.\n\nSubject: Second message\n\nAnother message\.$/,
-        properties: { event: 'email.sent', message: secondMessage },
+        message: /^Message sent\.\n\nSubject: Second message\n\nAnother message\.$/,
+        properties: { event: 'message.sent', message: secondMessage },
       });
     });
   });
 
-  it('closes buffered receipts when the sendMany consumer stops early', async () => {
+  it('should close buffered receipts when the sendMany consumer stops early', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -357,11 +359,11 @@ describe('LoggerTransport', () => {
 
       assert.deepEqual(base.sentMessages, [message, secondMessage]);
       assert.equal(base.yieldedReceiptCount, 1);
-      assert.equal(recorder.filter({ properties: { event: 'email.sent' } }).length, 1);
+      assert.equal(recorder.filter({ properties: { event: 'message.sent' } }).length, 1);
     });
   });
 
-  it('does not send more messages when a sequential consumer stops early', async () => {
+  it('should not send more messages when a sequential consumer stops early', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -381,11 +383,11 @@ describe('LoggerTransport', () => {
       }
 
       assert.deepEqual(base.sentMessages, [message]);
-      assert.equal(recorder.filter({ properties: { event: 'email.sent' } }).length, 1);
+      assert.equal(recorder.filter({ properties: { event: 'message.sent' } }).length, 1);
     });
   });
 
-  it('does not advance a prefetched batch after its consumer stops', async () => {
+  it('should not advance a prefetched batch after its consumer stops', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -415,7 +417,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('logs every pending message when sendMany throws', async () => {
+  it('should log every pending message when sendMany throws', async () => {
     await withRecorder(async (recorder) => {
       const secondMessage = createMessage({
         from: 'sender@example.com',
@@ -444,7 +446,7 @@ describe('LoggerTransport', () => {
       assert.equal(thrown, error);
       assert.deepEqual(base.sentMessages, [message, secondMessage]);
       const failures = recorder.filter({
-        properties: { event: 'email.failed' },
+        properties: { event: 'message.failed' },
       });
       assert.equal(failures.length, 2);
       assert.deepEqual(
@@ -458,18 +460,18 @@ describe('LoggerTransport', () => {
       assert.ok(failures.every((record) => record.properties.err === error));
       recorder.assertLogged({
         message:
-          /^Failed to send email: TypeError: Batch transport failed\.[\s\S]*\n\nSubject: Test message\n\nHello from Upyo\.$/,
-        properties: { event: 'email.failed', message },
+          /^Failed to send message: TypeError: Batch transport failed\.[\s\S]*\n\nSubject: Test message\n\nHello from Upyo\.$/,
+        properties: { event: 'message.failed', message },
       });
       recorder.assertLogged({
         message:
-          /^Failed to send email: TypeError: Batch transport failed\.[\s\S]*\n\nSubject: Second message\n\nAnother message\.$/,
-        properties: { event: 'email.failed', message: secondMessage },
+          /^Failed to send message: TypeError: Batch transport failed\.[\s\S]*\n\nSubject: Second message\n\nAnother message\.$/,
+        properties: { event: 'message.failed', message: secondMessage },
       });
     });
   });
 
-  it('keeps batch errors without a message on one line', async () => {
+  it('should keep batch errors without a message on one line', async () => {
     await withRecorder(async (recorder) => {
       const error = new TypeError('Batch transport failed before consuming.');
       const base = new RecordingTransport();
@@ -494,14 +496,14 @@ describe('LoggerTransport', () => {
       }, error);
 
       recorder.assertLogged({
-        message: /^Failed to send email: TypeError: Batch transport failed before consuming\./,
+        message: /^Failed to send message: TypeError: Batch transport failed before consuming\./,
         properties: (properties) =>
-          properties.event === 'email.failed' && !('message' in properties),
+          properties.event === 'message.failed' && !('message' in properties),
       });
     });
   });
 
-  it('handles synchronous sendMany input in log-only mode', async () => {
+  it('should handle synchronous sendMany input in log-only mode', async () => {
     await withRecorder(async (recorder) => {
       const transport = new LoggerTransport({ logger: recorder.logger });
       const secondMessage = createMessage({
@@ -526,7 +528,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('rejects an already aborted standalone send without logging', async () => {
+  it('should reject an already aborted standalone send without logging', async () => {
     await withRecorder(async (recorder) => {
       const controller = new AbortController();
       controller.abort();
@@ -539,7 +541,7 @@ describe('LoggerTransport', () => {
     });
   });
 
-  it('disposes an asynchronous wrapped transport', async () => {
+  it('should dispose an asynchronous wrapped transport', async () => {
     const base = new AsyncDisposableTransport();
     const transport = new LoggerTransport({
       logger: createRecorder().logger,
@@ -551,7 +553,7 @@ describe('LoggerTransport', () => {
     assert.ok(base.disposed);
   });
 
-  it('falls back to disposing a synchronous wrapped transport', async () => {
+  it('should fall back to disposing a synchronous wrapped transport', async () => {
     const base = new DisposableTransport();
     const transport = new LoggerTransport({
       logger: createRecorder().logger,
@@ -625,7 +627,9 @@ class RecordingTransport {
     this.sendCalls++;
     this.sentMessages.push(message);
     this.lastOptions = options;
-    if (this.throwError != null) return Promise.reject(this.throwError);
+    if (this.throwError !== undefined && this.throwError !== null) {
+      return Promise.reject(this.throwError);
+    }
     return Promise.resolve(this.nextReceipt);
   }
 
@@ -636,7 +640,7 @@ class RecordingTransport {
     // oxlint-disable-next-line no-shadow -- upstream
     for await (const message of messages) {
       this.sentMessages.push(message);
-      if (this.throwError != null) throw this.throwError;
+      if (this.throwError !== undefined && this.throwError !== null) throw this.throwError;
       yield {
         successful: true,
         messageId: `base-batch-${++index}`,

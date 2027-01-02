@@ -23,8 +23,9 @@ export interface ComposeMessageOptions {
   /**
    * Where a DKIM signature that failed under `onSigningFailure: 'send-unsigned'`
    * is told (`warn`, code `MAILER_DKIM_UNSIGNED`); `console.warn` without one.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /** Stable, replayable MIME bytes with a separate delivery envelope. @since 0.6.0 */
 export interface ComposedMessage extends RawMessage {
@@ -43,9 +44,12 @@ export interface ComposedMessage extends RawMessage {
  * @param options Signing and cancellation options.
  * @returns Replayable bytes accepted by raw-message transports.
  * @throws {RawMessageValidationError} If the derived envelope is invalid.
- * @throws {TypeError} If message metadata or signing configuration is invalid,
- *                     or `generateId` returns no dot-atom-text.
- * @throws {RangeError} If a MIME header exceeds the hard line-length limit.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if message metadata is
+ *                     invalid; `ALX_ERR_INVALID_CONFIG` if the signing
+ *                     configuration is invalid or `generateId` returns no
+ *                     dot-atom-text.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if a MIME header exceeds
+ *                     the hard line-length limit.
  * @throws {Error} If signing, attachment reading, or cancellation fails.
  * Attachment errors can also occur during later content reads, after partial
  * output. Streaming DKIM changes throw {@link MimeAttachmentReplayError}.
@@ -59,8 +63,13 @@ export declare function composeMessage(
  * A replayable attachment changed between DKIM body reads.
  */
 export declare class MimeAttachmentReplayError extends RawMessageValidationError {
-  /** Creates a replay validation failure. */
-  constructor();
+  /**
+   * Creates a replay validation failure.
+   * @param message Description of the failure, `Attachment content changed
+   * between DKIM body reads.` unless given.
+   * @param options The cause.
+   */
+  constructor(message?: string, options?: ErrorOptions);
 }
 
 /**

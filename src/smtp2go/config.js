@@ -2,6 +2,7 @@
 // SMTP2GO driver, the key and the region.
 // https://github.com/productdevbook/unemail — MIT, Copyright 2025 Wind
 
+const { MailerTypeError } = require('../core/errors.js');
 const { checkCredential } = require('../internal/api.js');
 const { checkOptionalFunction } = require('../internal/options.js');
 const {
@@ -23,19 +24,14 @@ const GLOBAL_HOST = 'https://api.smtp2go.com';
 const hostOf = (region) => {
   if (region === undefined) return GLOBAL_HOST;
   if (!Object.hasOwn(HOSTS, region)) {
-    throw new TypeError(`region must be 'us', 'eu' or 'au': ${String(region)}`);
+    throw new MailerTypeError(`region must be 'us', 'eu' or 'au': ${String(region)}`, {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   return HOSTS[region];
 };
 
-/**
- * Resolves the options of the SMTP2GO transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the SMTP2GO transport.
 const createSmtp2goConfig = (config = {}) => {
   const host = hostOf(config.region);
   const resolved = {

@@ -7,7 +7,7 @@ const { describe, it } = require('node:test');
 const { iterateAttachmentContent, readAttachmentContent } = require('../../src/core/attachment.js');
 
 describe('attachment content', () => {
-  it('does not return bytes when cancellation wins before the await resumes', async () => {
+  it('should not return bytes when cancellation wins before the await resumes', async () => {
     const controller = new AbortController();
     let finish;
     const input = new Promise((resolve) => (finish = resolve));
@@ -17,7 +17,7 @@ describe('attachment content', () => {
     queueMicrotask(() => controller.abort(new TypeError('Canceled.')));
     await assert.rejects(pending, (error) => error === controller.signal.reason);
   });
-  it('copies reusable Buffer chunks rather than retaining their slice views', async () => {
+  it('should copy reusable Buffer chunks rather than retaining their slice views', async () => {
     const bytes = Buffer.from([1]);
     const collected = await readAttachmentContent(async function* () {
       yield bytes;
@@ -26,14 +26,14 @@ describe('attachment content', () => {
     });
     assert.deepEqual(collected, new Uint8Array([1, 2]));
   });
-  it('retains byte array identity and reads blobs', async () => {
+  it('should retain byte array identity and read blobs', async () => {
     const bytes = new Uint8Array([1, 2, 3]);
     assert.equal(await readAttachmentContent(bytes), bytes);
     assert.equal(await readAttachmentContent(Promise.resolve(bytes)), bytes);
     assert.deepEqual(await readAttachmentContent(new Blob([bytes])), bytes);
   });
 
-  it('reopens factories and copies chunks before the producer reuses them', async () => {
+  it('should reopen factories and copy chunks before the producer reuses them', async () => {
     let calls = 0;
     const source = async function* () {
       calls++;
@@ -47,7 +47,7 @@ describe('attachment content', () => {
     assert.equal(calls, 2);
   });
 
-  it('requests return immediately when an outstanding next is aborted', async () => {
+  it('should return requests immediately when an outstanding next is aborted', async () => {
     const controller = new AbortController();
     let returns = 0;
     let sourceSignal;
@@ -74,7 +74,7 @@ describe('attachment content', () => {
     assert.equal(returns, 1);
   });
 
-  it('closes a late factory result without pulling it', async () => {
+  it('should close a late factory result without pulling it', async () => {
     const controller = new AbortController();
     let resolve;
     let returns = 0;
@@ -104,7 +104,7 @@ describe('attachment content', () => {
     assert.equal(returns, 1);
   });
 
-  it('aborts the source and closes it on early consumer exit', async () => {
+  it('should abort the source and close it on early consumer exit', async () => {
     let closed = false;
     let sourceSignal;
     for await (const chunk of iterateAttachmentContent(async function* (signal) {
@@ -123,7 +123,7 @@ describe('attachment content', () => {
     assert.ok(sourceSignal?.aborted);
   });
 
-  it('allows timers to cancel an endless stream of empty chunks', async () => {
+  it('should allow timers to cancel an endless stream of empty chunks', async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10);
     try {

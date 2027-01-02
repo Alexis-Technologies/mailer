@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { resolveSmtpEnvelope, SmtpEnvelopeValidationError } = require('../../src/smtp/envelope.js');
 
 const message = {
@@ -20,14 +20,14 @@ const message = {
 };
 
 describe('resolveSmtpEnvelope', () => {
-  test('should derive the envelope when no override is provided', () => {
+  it('should derive the envelope when no override is provided', () => {
     assert.deepEqual(resolveSmtpEnvelope(message), {
       from: 'sender@example.com',
       to: ['recipient@example.com', 'copy@example.com', 'blind@example.com'],
     });
   });
 
-  test('should override the sender and recipients independently', () => {
+  it('should override the sender and recipients independently', () => {
     assert.deepEqual(resolveSmtpEnvelope(message, { from: 'bounce@example.com' }), {
       from: 'bounce@example.com',
       to: ['recipient@example.com', 'copy@example.com', 'blind@example.com'],
@@ -38,21 +38,21 @@ describe('resolveSmtpEnvelope', () => {
     });
   });
 
-  test('should preserve an explicit null reverse-path', () => {
+  it('should preserve an explicit null reverse-path', () => {
     assert.deepEqual(resolveSmtpEnvelope(message, { from: null }), {
       from: null,
       to: ['recipient@example.com', 'copy@example.com', 'blind@example.com'],
     });
   });
 
-  test('should reject an empty recipient list', () => {
+  it('should reject an empty recipient list', () => {
     assert.throws(
       () => resolveSmtpEnvelope(message, { to: [] }),
       new SmtpEnvelopeValidationError('SMTP envelope must contain at least one recipient.'),
     );
   });
 
-  test('should reject invalid sender and recipient addresses', () => {
+  it('should reject invalid sender and recipient addresses', () => {
     assert.throws(
       () =>
         resolveSmtpEnvelope(message, {
@@ -69,7 +69,7 @@ describe('resolveSmtpEnvelope', () => {
     );
   });
 
-  test('should validate addresses derived from Message', () => {
+  it('should validate addresses derived from Message', () => {
     assert.throws(
       () =>
         resolveSmtpEnvelope({

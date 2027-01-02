@@ -5,35 +5,37 @@ const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 const { LettermintTransport } = require('../../src/lettermint/lettermint-transport.js');
 
-it('rejects a singleton batch canceled during attachment acquisition', async () => {
-  const transport = new LettermintTransport({ apiToken: 'test' });
-  const controller = new AbortController();
-  const reason = new TypeError('Canceled.');
-  const message = createMessage({
-    attachments: [
-      {
-        inline: false,
-        filename: 'a',
-        contentType: 'application/octet-stream',
-        contentId: 'a',
-        content: () => {
-          controller.abort(reason);
-          return new Promise(() => {});
+describe('LettermintTransport - cancellation', () => {
+  it('should reject a singleton batch canceled during attachment acquisition', async () => {
+    const transport = new LettermintTransport({ apiToken: 'test' });
+    const controller = new AbortController();
+    const reason = new TypeError('Canceled.');
+    const message = createMessage({
+      attachments: [
+        {
+          inline: false,
+          filename: 'a',
+          contentType: 'application/octet-stream',
+          contentId: 'a',
+          content: () => {
+            controller.abort(reason);
+            return new Promise(() => {});
+          },
         },
+      ],
+    });
+    await assert.rejects(
+      async () => {
+        // oxlint-disable-next-line no-underscore-dangle, no-unused-vars -- upstream
+        for await (const _receipt of transport.sendMany([message], {
+          signal: controller.signal,
+        })) {
+          /* Drain the batch. */
+        }
       },
-    ],
+      (error) => error === reason,
+    );
   });
-  await assert.rejects(
-    async () => {
-      // oxlint-disable-next-line no-underscore-dangle, no-unused-vars -- upstream
-      for await (const _receipt of transport.sendMany([message], {
-        signal: controller.signal,
-      })) {
-        /* Drain the batch. */
-      }
-    },
-    (error) => error === reason,
-  );
 });
 
 const createMessage = (overrides = {}) => {
@@ -74,7 +76,7 @@ const withMockedFetch = async (fetchMock, callback) => {
 };
 
 describe('LettermintTransport - config', { concurrency: false }, () => {
-  it('creates a transport with minimal config', () => {
+  it('should create a transport with minimal config', () => {
     const transport = new LettermintTransport({
       apiToken: 'test-token',
     });
@@ -85,7 +87,7 @@ describe('LettermintTransport - config', { concurrency: false }, () => {
     assert.equal(transport.config.retries, 3);
   });
 
-  it('creates a transport with custom config', () => {
+  it('should create a transport with custom config', () => {
     const transport = new LettermintTransport({
       apiToken: 'test-token',
       baseUrl: 'https://lettermint.example.com',
@@ -104,7 +106,7 @@ describe('LettermintTransport - config', { concurrency: false }, () => {
 });
 
 describe('LettermintTransport - send', { concurrency: false }, () => {
-  it('sends a message successfully', async () => {
+  it('should send a message successfully', async () => {
     let capturedUrl = '';
     let capturedBody;
     let capturedHeaders = new Headers();
@@ -149,7 +151,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('returns failure receipts for API errors', async () => {
+  it('should return failure receipts for API errors', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -177,7 +179,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('returns failure receipts for non-delivery statuses', async () => {
+  it('should return failure receipts for non-delivery statuses', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -209,7 +211,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('propagates AbortError for aborted sends', async () => {
+  it('should propagate AbortError for aborted sends', async () => {
     const controller = new AbortController();
     controller.abort();
 
@@ -220,7 +222,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     });
   });
 
-  it('propagates custom caller abort reasons during sends', async () => {
+  it('should propagate custom caller abort reasons during sends', async () => {
     const controller = new AbortController();
     const reason = new Error('Stop Lettermint send.');
 
@@ -250,7 +252,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('generates an idempotency key when not provided', async () => {
+  it('should generate an idempotency key when not provided', async () => {
     let capturedHeaders = new Headers();
 
     await withMockedFetch(
@@ -274,7 +276,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('generates an idempotency key when the provided key is empty', async () => {
+  it('should generate an idempotency key when the provided key is empty', async () => {
     let capturedHeaders = new Headers();
 
     await withMockedFetch(
@@ -298,7 +300,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('retries request timeouts from the transport config', async () => {
+  it('should retry request timeouts from the transport config', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -339,7 +341,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('retries 429 rate limit responses', async () => {
+  it('should retry 429 rate limit responses', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -376,7 +378,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('retries 408 timeout responses', async () => {
+  it('should retry 408 timeout responses', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -413,7 +415,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('does not retry redirection responses', async () => {
+  it('should not retry redirection responses', async () => {
     let calls = 0;
 
     await withMockedFetch(
@@ -442,7 +444,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
     );
   });
 
-  it('removes abort listeners after retry backoff completes', async () => {
+  it('should remove abort listeners after retry backoff completes', async () => {
     let calls = 0;
     let addedAbortListeners = 0;
     let removedAbortListeners = 0;
@@ -500,7 +502,7 @@ describe('LettermintTransport - send', { concurrency: false }, () => {
 });
 
 describe('LettermintTransport - sendMany', { concurrency: false }, () => {
-  it('uses the batch API for multiple messages', async () => {
+  it('should use the batch API for multiple messages', async () => {
     let capturedUrl = '';
     let capturedBody;
     let capturedHeaders = new Headers();
@@ -566,7 +568,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('uses per-message idempotency keys outside the batch API', async () => {
+  it('should use per-message idempotency keys outside the batch API', async () => {
     const capturedUrls = [];
     const capturedHeaders = [];
     const capturedBodies = [];
@@ -633,7 +635,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('generates a batch idempotency key when the first key is empty', async () => {
+  it('should generate a batch idempotency key when the first key is empty', async () => {
     let capturedHeaders = new Headers();
 
     await withMockedFetch(
@@ -667,7 +669,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('chunks batches over 500 messages', async () => {
+  it('should chunk batches over 500 messages', async () => {
     const bodySizes = [];
 
     await withMockedFetch(
@@ -706,7 +708,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('streams async batches as each chunk fills', async () => {
+  it('should stream async batches as each chunk fills', async () => {
     const bodySizes = [];
     let generated = 0;
 
@@ -751,7 +753,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('returns no receipts for empty input', async () => {
+  it('should return no receipts for empty input', async () => {
     const transport = new LettermintTransport({ apiToken: 'test-token' });
     const receipts = [];
 
@@ -762,7 +764,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     assert.equal(receipts.length, 0);
   });
 
-  it('returns per-message failures for batch conversion errors', async () => {
+  it('should return per-message failures for batch conversion errors', async () => {
     let capturedBody;
 
     await withMockedFetch(
@@ -831,7 +833,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('returns per-message failures for batch non-delivery statuses', async () => {
+  it('should return per-message failures for batch non-delivery statuses', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -874,7 +876,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('preserves local batch failures when the request fails', async () => {
+  it('should preserve local batch failures when the request fails', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(
@@ -913,7 +915,7 @@ describe('LettermintTransport - sendMany', { concurrency: false }, () => {
     );
   });
 
-  it('returns one failed receipt per message when a batch fails', async () => {
+  it('should return one failed receipt per message when a batch fails', async () => {
     await withMockedFetch(
       () =>
         Promise.resolve(

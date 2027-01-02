@@ -79,8 +79,11 @@ export interface SendmailConfig {
   readonly dkim?: DkimConfig;
   /** Makes the left half of a Message-ID, and the id of a raw receipt. */
   readonly generateId?: IdGenerator;
-  /** A pino-like logger for the start and the exit of each process. */
-  readonly logger?: Logger;
+  /**
+   * A pino-like logger for the start and the exit of each process.
+   * `false` writes nothing, not even the warnings it prints without a logger.
+   */
+  readonly logger?: Logger | false;
 }
 
 /**

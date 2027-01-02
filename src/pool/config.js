@@ -1,24 +1,23 @@
 // Ported from upyo v0.7.0 (packages/pool/src/config.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-/**
- * Creates a resolved pool configuration with defaults applied.
- *
- * @param config The pool configuration.
- * @returns The resolved configuration with defaults.
- * @throws {Error} If the configuration is invalid.
- */
+const { MailerTypeError } = require('../core/errors.js');
+
+// Creates a resolved pool configuration with defaults applied.
 const createPoolConfig = (config) => {
   // Upstream accepted it and never read it; honored, it would send a message
   // that went out through one transport again through the others.
   if (config.continueOnSuccess) {
-    throw new TypeError(
+    throw new MailerTypeError(
       '`continueOnSuccess` is not supported: it would deliver a sent message again through ' +
         'the other transports.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (!config.transports || config.transports.length === 0) {
-    throw new Error('Pool must have at least one transport');
+    throw new MailerTypeError('Pool must have at least one transport', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
 
   // One pass resolves the entries and counts what the checks need.
@@ -39,12 +38,14 @@ const createPoolConfig = (config) => {
   }
 
   if (enabledCount === 0) {
-    throw new Error('Pool must have at least one enabled transport');
+    throw new MailerTypeError('Pool must have at least one enabled transport', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
-  // Validate weights for weighted strategy
   if (config.strategy === 'weighted' && !hasValidWeights) {
-    throw new Error(
+    throw new MailerTypeError(
       'Weighted strategy requires at least one enabled transport with positive weight',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
 

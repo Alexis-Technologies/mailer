@@ -6,12 +6,48 @@ const { MetricsCollector } = require('./metrics.js');
 const { TracingCollector } = require('./tracing.js');
 const { estimateMessageSize } = require('./message-size.js');
 const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decorator.js');
+const { warnThrown } = require('../internal/callback.js');
+const { createLog } = require('../internal/log.js');
 
 // How many error messages of a failed batch its span keeps; the count says how
 // many there were in all.
 const MAX_RECORDED_ERROR_MESSAGES = 10;
 
 const HTTP_SCHEMES = new Set(['http:', 'https:']);
+
+// What a receipt the batch has no message for is recorded with.
+const UNANSWERED = { priority: 'unknown', channel: undefined };
+
+// A failure the provider may have taken: the message is to be reconciled
+// from its events, not sent again.
+const DELIVERY_UNKNOWN = { 'mailer.delivery_unknown': true };
+
+// A message without a channel is email, as 1.x made them.
+const channelOf = (message) => message.channel ?? 'email';
+
+// The channel the messages of a batch share: `undefined` until one is read,
+// `null` once two differ.
+const sharedChannel = (shared, channel) =>
+  shared === undefined || shared === channel ? channel : null;
+
+// Counts a message of a batch in its totals, and gives its channel: an email
+// has its recipients and attachments, a message of a channel one recipient
+// and its media.
+const addToTotals = (totals, message, size) => {
+  const channel = channelOf(message);
+  totals.count++;
+  if (channel === 'email') {
+    totals.recipients +=
+      message.recipients.length + message.ccRecipients.length + message.bccRecipients.length;
+    totals.attachments += message.attachments.length;
+  } else {
+    totals.recipients++;
+    totals.attachments += message.media?.length ?? 0;
+  }
+  totals.size += size;
+  totals.channel = sharedChannel(totals.channel, channel);
+  return channel;
+};
 
 // Passes the messages of a batch on one at a time, telling `onMessage` of each.
 const observeMessages = async function* (messages, onMessage) {
@@ -21,70 +57,37 @@ const observeMessages = async function* (messages, onMessage) {
   }
 };
 
-/**
- * OpenTelemetry decorator transport that adds observability to any existing transport.
- *
- * This transport wraps another transport implementation to provide automatic
- * OpenTelemetry metrics and tracing without requiring changes to existing code.
- * It follows the decorator pattern, accepting any transport and adding standardized
- * observability features including email delivery metrics, latency histograms,
- * error classification, and distributed tracing support.
- *
- * The transport also supports automatic resource cleanup by implementing
- * AsyncDisposable and properly disposing wrapped transports that support
- * either Disposable or AsyncDisposable interfaces.
- *
- * @example Basic usage with explicit providers
- * ```typescript
- * import { OpenTelemetryTransport } from "@alexify/mailer/otel";
- * import { createSmtpTransport } from "@alexify/mailer/smtp";
- * import { trace, metrics } from "@opentelemetry/api";
- *
- * const baseTransport = createSmtpTransport({
- *   host: "smtp.example.com",
- *   port: 587,
- * });
- *
- * const transport = new OpenTelemetryTransport(baseTransport, {
- *   tracerProvider: trace.getTracerProvider(),
- *   meterProvider: metrics.getMeterProvider(),
- *   tracing: {
- *     enabled: true,
- *     samplingRate: 1.0,
- *     recordSensitiveData: false,
- *   },
- *   metrics: {
- *     enabled: true,
- *   },
- * });
- *
- * // Use the transport normally - it will automatically create spans and metrics
- * await transport.send(message);
- * ```
- *
- * @example With custom error classification and attribute extraction
- * ```typescript
- * const transport = new OpenTelemetryTransport(baseTransport, {
- *   tracerProvider: trace.getTracerProvider(),
- *   meterProvider: metrics.getMeterProvider(),
- *   errorClassifier: (error) => {
- *     if (error.message.includes("spam")) return "spam";
- *     if (error.message.includes("bounce")) return "bounce";
- *     return "unknown";
- *   },
- *   attributeExtractor: (operation, transportName) => ({
- *     "service.environment": process.env.NODE_ENV,
- *     "transport.type": transportName,
- *   }),
- * });
- * ```
- */
+// Keeps the messages of a failed receipt while fewer than the bound are kept,
+// each redacted of the recipient of the message it answers, as the span of a
+// send is of its own, and counts all of them.
+const keepErrorMessages = (kept, count, receipt, span, answered) => {
+  let total = count;
+  for (const errorMessage of receipt.errorMessages) {
+    if (total++ >= MAX_RECORDED_ERROR_MESSAGES) continue;
+    kept.push(
+      span?.attributeExtractor === undefined
+        ? errorMessage
+        : span.attributeExtractor.describeError(errorMessage, { to: answered.to }),
+    );
+  }
+  return total;
+};
+
+// OpenTelemetry decorator transport that adds observability to any existing transport.
+//
+// This transport wraps another transport implementation to provide automatic
+// OpenTelemetry metrics and tracing without requiring changes to existing code.
+// It follows the decorator pattern, accepting any transport and adding standardized
+// observability features including email delivery metrics, latency histograms,
+// error classification, and distributed tracing support.
+//
+// The transport also supports automatic resource cleanup by implementing
+// AsyncDisposable and properly disposing wrapped transports that support
+// either Disposable or AsyncDisposable interfaces.
 class OpenTelemetryTransport {
   id;
 
-  /**
-   * The resolved OpenTelemetry configuration.
-   */
+  // The resolved OpenTelemetry configuration.
   config;
 
   wrappedTransport;
@@ -92,23 +95,18 @@ class OpenTelemetryTransport {
   tracingCollector;
   transportName;
   transportVersion;
+  #log;
 
-  /**
-   * Creates a new OpenTelemetry transport that wraps an existing transport.
-   *
-   * @param transport The base transport to wrap with observability.
-   * @param config OpenTelemetry configuration options.
-   */
+  // Creates a new OpenTelemetry transport that wraps an existing transport.
   constructor(transport, config = {}) {
     this.wrappedTransport = transport;
     this.id = transport.id;
     this.config = createOpenTelemetryConfig(config);
+    this.#log = createLog(this.config.logger, { transport: transport.id, decorator: 'otel' });
 
-    // Extract transport information
     this.transportName = this.extractTransportName(transport);
     this.transportVersion = this.extractTransportVersion(transport);
 
-    // Initialize collectors based on configuration
     if (this.config.metrics.enabled && this.config.meterProvider) {
       this.metricsCollector = new MetricsCollector(this.config.meterProvider, this.config.metrics);
     }
@@ -124,165 +122,179 @@ class OpenTelemetryTransport {
     }
   }
 
-  /**
-   * Sends a single email message with OpenTelemetry observability.
-   *
-   * @param message The email message to send.
-   * @param options Optional transport options including abort signal.
-   * @returns A promise that resolves to a receipt indicating success or failure.
-   */
+  // Sends a single message, of email or of a channel, with OpenTelemetry
+  // observability.
   async send(message, options) {
     const startTime = performance.now();
+    const channel = channelOf(message);
     // Estimated once, for the span, the metrics and the custom attributes.
     const messageSize = estimateMessageSize(message);
 
     // Create span if tracing is enabled
-    const span = this.tracingCollector?.createSendSpan(
-      message,
-      this.extractNetworkAttributes(),
-      messageSize,
+    const span = this.watch(() =>
+      this.tracingCollector?.createSendSpan(message, this.extractNetworkAttributes(), messageSize),
     );
 
-    // Record metrics start
-    this.metricsCollector?.recordSendStart(this.transportName);
-    this.metricsCollector?.recordMessage(message, this.transportName, messageSize);
+    this.watch(() => {
+      this.metricsCollector?.recordSendStart(this.transportName, channel);
+      this.metricsCollector?.recordMessage(message, this.transportName, messageSize);
+    });
 
     return this.observe(
-      { startTime, span, messageSize, priority: message.priority },
+      { startTime, span, messageSize, priority: message.priority, channel },
       (sendOptions) => this.wrappedTransport.send(message, sendOptions),
       options,
     );
   }
 
-  /**
-   * Sends serialized MIME through the wrapped transport, in a span of its own
-   * (`send_raw`) and in the metrics of a send.  A wrapped transport without
-   * `sendRaw()` gives a failed receipt of the category `configuration`.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional transport options including abort signal.
-   * @returns The receipt of the wrapped transport.
-   */
+  // Sends serialized MIME through the wrapped transport, in a span of its own
+  // (`send_raw`) and in the metrics of a send.  A wrapped transport without
+  // `sendRaw()` gives a failed receipt of the category `configuration`.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
     const startTime = performance.now();
     const messageSize = message?.content instanceof Uint8Array ? message.content.byteLength : 0;
-    const span = this.tracingCollector?.createRawSendSpan(
-      message,
-      this.extractNetworkAttributes(),
-      messageSize,
+    const span = this.watch(() =>
+      this.tracingCollector?.createRawSendSpan(
+        message,
+        this.extractNetworkAttributes(),
+        messageSize,
+      ),
     );
-    this.metricsCollector?.recordSendStart(this.transportName);
+    this.watch(() => this.metricsCollector?.recordSendStart(this.transportName, 'email'));
     return this.observe(
-      { startTime, span, messageSize, priority: 'normal' },
+      { startTime, span, messageSize, priority: 'normal', channel: 'email' },
       (sendOptions) => this.wrappedTransport.sendRaw(message, sendOptions),
       options,
     );
   }
 
-  /**
-   * Verifies the wrapped transport, which has nothing to check when it
-   * cannot verify.
-   */
+  // Verifies the wrapped transport, which has nothing to check when it
+  // cannot verify.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Runs one send in its span and metrics: the custom attributes, the
-   * outcome, the error and the end.
-   */
+  // Runs one send in its span and metrics: the custom attributes, the
+  // outcome, the error and the end.
   async observe(context, deliver, options) {
-    const { startTime, span, messageSize, priority } = context;
+    const { span } = context;
+    if (this.config.attributeExtractor && span) {
+      this.watch(() =>
+        span.setAttributes(
+          this.config.attributeExtractor('send', this.transportName, 1, context.messageSize),
+        ),
+      );
+    }
+    let receipt = undefined;
     try {
-      // Apply custom attributes if configured
-      if (this.config.attributeExtractor && span) {
-        const customAttributes = this.config.attributeExtractor(
-          'send',
-          this.transportName,
-          1,
-          messageSize,
-        );
-        span.setAttributes(customAttributes);
-      }
-
-      // Delegate to wrapped transport
-      const receipt = await deliver(this.withRetryRecording(options, span));
-      const duration = (performance.now() - startTime) / 1000; // Convert to seconds
-      this.metricsCollector?.recordMessageOutcome(this.transportName, priority, receipt);
-
-      // Record success/failure
-      if (receipt.successful) {
-        span?.recordSuccess(receipt.messageId);
-        this.metricsCollector?.recordAttempt(this.transportName, 'send', duration, 'success');
-      } else {
-        const errorCategory = this.classifyReceipt(receipt);
-        span?.recordFailure(receipt.errorMessages);
-        if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
-        this.metricsCollector?.recordAttempt(
-          this.transportName,
-          'send',
-          duration,
-          'failure',
-          errorCategory,
-        );
-      }
-
-      return receipt;
+      receipt = await deliver(this.withRetryRecording(options, span, context.channel));
     } catch (error) {
-      const duration = (performance.now() - startTime) / 1000;
-      const errorCategory = this.classifyError(error);
+      this.watch(() => this.recordThrown(context, error));
+      this.watch(() => this.endSend(context));
+      throw error;
+    }
+    // What the instruments make of the receipt never changes it: a message
+    // that went out is not told to the caller as a throw, to be sent again.
+    this.watch(() => this.recordReceipt(context, receipt));
+    this.watch(() => this.endSend(context));
+    return receipt;
+  }
 
-      span?.recordError(error, errorCategory);
+  // The end of a send, after its outcome is recorded in the span.
+  endSend(context) {
+    this.metricsCollector?.recordSendEnd(this.transportName, context.channel);
+    context.span?.end();
+  }
+
+  // The outcome of a send in its span and metrics, before the span ends.
+  recordReceipt(context, receipt) {
+    const { startTime, span, priority, channel } = context;
+    const duration = (performance.now() - startTime) / 1000; // Convert to seconds
+    this.metricsCollector?.recordMessageOutcome(this.transportName, channel, priority, receipt);
+    if (receipt.successful) {
+      span?.recordSuccess(receipt.messageId);
       this.metricsCollector?.recordAttempt(
         this.transportName,
         'send',
         duration,
-        'failure',
-        errorCategory,
+        'success',
+        undefined,
+        channel,
       );
+      return;
+    }
+    const errorCategory = this.classifyReceipt(receipt);
+    span?.recordFailure(receipt.errorMessages);
+    if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
+    this.metricsCollector?.recordAttempt(
+      this.transportName,
+      'send',
+      duration,
+      'failure',
+      errorCategory,
+      channel,
+    );
+  }
 
-      throw error;
-    } finally {
-      this.metricsCollector?.recordSendEnd(this.transportName);
-      span?.end();
+  // What the wrapped transport threw, in the span and metrics of its send.
+  recordThrown(context, error) {
+    const duration = (performance.now() - context.startTime) / 1000;
+    const errorCategory = this.classifyError(error);
+    context.span?.recordError(error, errorCategory);
+    this.metricsCollector?.recordAttempt(
+      this.transportName,
+      'send',
+      duration,
+      'failure',
+      errorCategory,
+      context.channel,
+    );
+  }
+
+  // Runs a step of the instruments: a tracer, a meter, an extractor or a
+  // classifier of the application that throws is told, and the send goes on
+  // without what it would have recorded.
+  watch(step) {
+    try {
+      return step();
+    } catch (error) {
+      warnThrown(this.#log, 'The OpenTelemetry instruments of a send', error, 'MAILER_OTEL_FAILED');
+      return undefined;
     }
   }
 
-  /**
-   * Sends multiple email messages with OpenTelemetry observability.
-   *
-   * @param messages An iterable or async iterable of messages to send.
-   * @param options Optional transport options including abort signal.
-   * @returns An async iterable that yields receipts for each sent message.
-   */
+  // Sends multiple messages with OpenTelemetry observability.  The batch is
+  // measured by the channel its messages share, and goes without one when
+  // they differ (a router).
   async *sendMany(messages, options) {
     const startTime = performance.now();
     const metrics = this.metricsCollector;
     const transportName = this.transportName;
 
     // Create batch span if tracing is enabled
-    const span = this.tracingCollector?.createBatchSpan(this.extractNetworkAttributes());
+    const span = this.watch(() =>
+      this.tracingCollector?.createBatchSpan(this.extractNetworkAttributes()),
+    );
 
-    // Record batch start
-    metrics?.recordSendStart(transportName);
+    this.watch(() => metrics?.recordSendStart(transportName));
 
     // The messages are observed as the wrapped transport reads them rather
     // than collected first, so a batch of any length takes bounded memory.
-    // The priority of each waits in `pending` for the receipt that answers it.
-    const totals = { count: 0, recipients: 0, attachments: 0, size: 0 };
+    // The priority and the channel of each wait in `pending` for the receipt
+    // that answers it.
+    const totals = { count: 0, recipients: 0, attachments: 0, size: 0, channel: undefined };
     const pending = [];
     let head = 0;
     const observed = observeMessages(messages, (message) => {
       const size = estimateMessageSize(message);
-      totals.count++;
-      totals.recipients +=
-        message.recipients.length + message.ccRecipients.length + message.bccRecipients.length;
-      totals.attachments += message.attachments.length;
-      totals.size += size;
-      pending.push(message.priority);
-      metrics?.recordMessage(message, transportName, size);
+      pending.push({
+        priority: message.priority,
+        channel: addToTotals(totals, message, size),
+        to: message.to,
+      });
+      this.watch(() => metrics?.recordMessage(message, transportName, size));
     });
 
     let successCount = 0;
@@ -295,67 +307,102 @@ class OpenTelemetryTransport {
       const sendOptions = this.withRetryRecording(options, span);
       for await (const receipt of this.wrappedTransport.sendMany(observed, sendOptions)) {
         // A receipt answers the oldest message still waiting for one.
-        const priority = head < pending.length ? pending[head++] : 'unknown';
+        const answered = head < pending.length ? pending[head++] : UNANSWERED;
         if (head === pending.length) {
           pending.length = 0;
           head = 0;
         }
-        metrics?.recordMessageOutcome(transportName, priority, receipt);
-        if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
+        this.watch(() => {
+          metrics?.recordMessageOutcome(
+            transportName,
+            answered.channel,
+            answered.priority,
+            receipt,
+          );
+          if (receipt.deliveryUnknown === true) span?.setAttributes(DELIVERY_UNKNOWN);
+        });
 
         if (receipt.successful) {
           successCount++;
         } else {
           failureCount++;
-          errorMessageCount = keepErrorMessages(errorMessages, errorMessageCount, receipt);
+          errorMessageCount = keepErrorMessages(
+            errorMessages,
+            errorMessageCount,
+            receipt,
+            span,
+            answered,
+          );
         }
 
         yield receipt;
       }
-
-      const duration = (performance.now() - startTime) / 1000;
-
-      // Record batch completion
-      metrics?.recordBatch(transportName, duration, successCount, failureCount);
-
-      // Update span based on results
-      if (failureCount === 0) {
-        span?.recordSuccess();
-      } else if (successCount > 0) {
-        span?.addEvent('partial_success', {
-          success_count: successCount,
-          failure_count: failureCount,
-        });
-      } else {
-        span?.recordFailure(errorMessages, errorMessageCount);
-      }
+      const counts = { successCount, failureCount, errorMessages, errorMessageCount };
+      this.watch(() => this.#recordBatch(span, startTime, counts, totals));
     } catch (error) {
-      const duration = (performance.now() - startTime) / 1000;
-      const errorCategory = this.classifyError(error);
-
-      span?.recordError(error, errorCategory);
-      metrics?.recordAttempt(transportName, 'send_batch', duration, 'failure', errorCategory);
-
+      this.watch(() => {
+        const duration = (performance.now() - startTime) / 1000;
+        const errorCategory = this.classifyError(error);
+        span?.setBatchChannel(totals.channel);
+        span?.recordError(error, errorCategory);
+        metrics?.recordAttempt(
+          transportName,
+          'send_batch',
+          duration,
+          'failure',
+          errorCategory,
+          totals.channel,
+        );
+      });
       throw error;
     } finally {
       // Also when the caller stops reading the receipts early.
-      metrics?.recordSendEnd(transportName);
-      if (span) {
-        span.recordBatchTotals(totals);
-        // Apply custom attributes if configured
-        if (this.config.attributeExtractor) {
-          span.setAttributes(
-            this.config.attributeExtractor('send_batch', transportName, totals.count, totals.size),
-          );
-        }
-        span.end();
-      }
+      this.watch(() => {
+        metrics?.recordSendEnd(transportName);
+        if (span) this.#endBatchSpan(span, totals);
+      });
     }
   }
 
-  /**
-   * Cleanup resources if the wrapped transport supports Disposable or AsyncDisposable.
-   */
+  // The outcome of a batch the wrapped transport read to its end.
+  #recordBatch(span, startTime, counts, totals) {
+    const duration = (performance.now() - startTime) / 1000;
+
+    this.metricsCollector?.recordBatch(
+      this.transportName,
+      duration,
+      counts.successCount,
+      counts.failureCount,
+      totals.channel,
+    );
+
+    span?.setBatchChannel(totals.channel);
+    if (counts.failureCount === 0) {
+      span?.recordSuccess();
+    } else if (counts.successCount > 0) {
+      span?.addEvent('partial_success', {
+        success_count: counts.successCount,
+        failure_count: counts.failureCount,
+      });
+    } else {
+      span?.recordFailure(counts.errorMessages, counts.errorMessageCount);
+    }
+  }
+
+  // Ends the span of a batch with the totals of the messages it read, and the
+  // custom attributes, if configured.
+  #endBatchSpan(span, totals) {
+    span.setBatchChannel(totals.channel);
+    span.recordBatchTotals(totals);
+    if (this.config.attributeExtractor) {
+      span.setAttributes(
+        this.config.attributeExtractor('send_batch', this.transportName, totals.count, totals.size),
+      );
+    }
+    span.end();
+  }
+
+  // Cleanup resources if the wrapped transport supports Disposable or AsyncDisposable.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -419,12 +466,8 @@ class OpenTelemetryTransport {
         config.domain &&
         `https://api.${config.region === 'eu' ? 'eu.' : ''}mailgun.net`);
     if (!url || typeof url !== 'string') return undefined;
-    let parsedUrl;
-    try {
-      parsedUrl = new URL(url);
-    } catch {
-      return undefined;
-    }
+    if (!URL.canParse(url)) return undefined;
+    const parsedUrl = new URL(url);
     if (!HTTP_SCHEMES.has(parsedUrl.protocol)) return undefined;
     // The protocol is HTTP whether or not over TLS; the scheme says which.
     return {
@@ -435,20 +478,21 @@ class OpenTelemetryTransport {
     };
   }
 
-  /**
-   * The options passed on to the wrapped transport: its retries are recorded
-   * on the span and in the metrics, and still reach the caller's `onRetry`.
-   */
-  withRetryRecording(options, span) {
+  // The options passed on to the wrapped transport: its retries are recorded
+  // on the span and in the metrics, with the channel of the message of a
+  // send, and still reach the caller's `onRetry`.
+  withRetryRecording(options, span, channel) {
     const metrics = this.metricsCollector;
-    if (span == null && metrics == null) return options;
+    if (span === undefined && metrics === undefined) return options;
     const onRetry = options?.onRetry;
     return {
       ...options,
       onRetry: (event) => {
-        const errorType = this.classifyError(event.error);
-        span?.recordRetry(event.attempt, errorType);
-        metrics?.recordRetry(this.transportName, errorType);
+        this.watch(() => {
+          const errorType = this.classifyError(event.error);
+          span?.recordRetry(event.attempt, errorType);
+          metrics?.recordRetry(this.transportName, errorType, channel);
+        });
         onRetry?.(event);
       },
     };
@@ -461,7 +505,9 @@ class OpenTelemetryTransport {
 
   classifyReceipt(receipt) {
     const structuredCategory = receipt.errors?.[0]?.category;
-    if (structuredCategory != null) return structuredCategory;
+    if (structuredCategory !== undefined && structuredCategory !== null) {
+      return structuredCategory;
+    }
     return this.classifyErrors(receipt.errorMessages);
   }
 
@@ -474,19 +520,5 @@ class OpenTelemetryTransport {
     return this.classifyError(syntheticError);
   }
 }
-
-// A failure the provider may have taken: the message is to be reconciled
-// from its events, not sent again.
-const DELIVERY_UNKNOWN = { 'mailer.delivery_unknown': true };
-
-// Keeps the messages of a failed receipt while fewer than the bound are kept,
-// and counts all of them.
-const keepErrorMessages = (kept, count, receipt) => {
-  let total = count;
-  for (const errorMessage of receipt.errorMessages) {
-    if (total++ < MAX_RECORDED_ERROR_MESSAGES) kept.push(errorMessage);
-  }
-  return total;
-};
 
 module.exports = { OpenTelemetryTransport };

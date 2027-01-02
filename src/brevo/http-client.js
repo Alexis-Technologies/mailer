@@ -15,11 +15,7 @@ const ERROR_CODES = new Map([
   ['not_enough_credits', { category: 'configuration', retryable: false }],
 ]);
 
-/**
- * The client of the Brevo API.
- *
- * @internal
- */
+// The client of the Brevo API.
 const createBrevoClient = (config) => {
   const client = createApiClient(config, {
     id: 'brevo',

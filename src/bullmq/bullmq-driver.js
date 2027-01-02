@@ -5,8 +5,9 @@
 // 1, as 0 in BullMQ runs before every prioritized job.
 
 const { describeThrown, warnThrown } = require('../internal/callback.js');
+const { channelOfJob } = require('../internal/job-channel.js');
 const { createLog } = require('../internal/log.js');
-const { redactAddresses } = require('../internal/redact-addresses.js');
+const { redactRecipients } = require('../internal/redact-addresses.js');
 const { toUuid } = require('../internal/uuid.js');
 const { checkOptionalFunction, checkPositiveInteger } = require('../internal/options.js');
 const { checkRetainData, retentionOf } = require('../internal/queue-options.js');
@@ -17,6 +18,7 @@ const {
   isSettledError,
 } = require('./backoff.js');
 const { createBullMQProcessor } = require('./processor.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 // What the driver sets on each job itself.
 const RESERVED_JOB_OPTIONS = new Set([
@@ -41,10 +43,14 @@ const DUPLICATE_READS = 32;
 const checkReserved = (options, reserved, what) => {
   if (options === undefined) return {};
   if (typeof options !== 'object' || options === null) {
-    throw new TypeError(`${what} must be an object.`);
+    throw new MailerTypeError(`${what} must be an object.`, { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   for (const name of Object.keys(options)) {
-    if (reserved.has(name)) throw new TypeError(`${what}.${name} is set by the BullMQ driver.`);
+    if (reserved.has(name)) {
+      throw new MailerTypeError(`${what}.${name} is set by the BullMQ driver.`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
+    }
   }
   return options;
 };
@@ -54,7 +60,10 @@ const checkPriorities = (given) => {
   for (const name of Object.keys(DEFAULT_PRIORITIES)) {
     const value = priorities[name];
     if (!Number.isInteger(value) || value < 1 || value > MAX_PRIORITY) {
-      throw new TypeError(`priorities.${name} must be an integer from 1 to ${MAX_PRIORITY}.`);
+      throw new MailerTypeError(
+        `priorities.${name} must be an integer from 1 to ${MAX_PRIORITY}.`,
+        { code: 'ALX_ERR_INVALID_CONFIG' },
+      );
     }
   }
   return priorities;
@@ -65,20 +74,25 @@ const createDriverConfig = (options) => {
   const QueueOrInstance = bullmq?.Queue;
   const owned = typeof QueueOrInstance === 'function';
   if (!owned && typeof QueueOrInstance?.add !== 'function') {
-    throw new TypeError(
+    throw new MailerTypeError(
       'createBullMQDriver needs bullmq: { Queue, Worker } of the bullmq package.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
     );
   }
   if (bullmq.Worker !== undefined && typeof bullmq.Worker !== 'function') {
-    throw new TypeError('bullmq.Worker must be the Worker class.');
+    throw new MailerTypeError('bullmq.Worker must be the Worker class.', {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const detectDuplicates = options.detectDuplicates ?? true;
   if (detectDuplicates !== true && detectDuplicates !== false && detectDuplicates !== 'bulk') {
-    throw new TypeError("detectDuplicates must be true, false or 'bulk'.");
+    throw new MailerTypeError("detectDuplicates must be true, false or 'bulk'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
   }
   const queueName = options.queueName ?? (owned ? 'mail' : QueueOrInstance.name);
   if (typeof queueName !== 'string' || queueName === '') {
-    throw new TypeError('queueName must be a name.');
+    throw new MailerTypeError('queueName must be a name.', { code: 'ALX_ERR_INVALID_CONFIG' });
   }
   return {
     bullmq,
@@ -95,6 +109,7 @@ const createDriverConfig = (options) => {
     // Kept by time, not by count: the window of duplicates does not shrink
     // under load.
     retention: retentionOf(options),
+    logger: options.logger,
   };
 };
 
@@ -122,9 +137,16 @@ const duplicateOf = async (queue, request) => {
   return answer;
 };
 
+// The channel of the event of a job of a channel; one of email names none,
+// as the events of 1.x.
+const channelFieldOf = (job) => {
+  const channel = channelOfJob(job);
+  return channel === undefined || channel === 'email' ? {} : { channel };
+};
+
 // Tells the audit of a job BullMQ gave up itself, which the handler never
 // settled: it may have been sent, by a run that stalled after its send.
-const auditLost = async (audit, job, error) => {
+const auditLost = async (audit, job, error, log) => {
   const attempt = Math.max(1, job?.attemptsMade ?? 1);
   const event = {
     id: toUuid(`${job?.id}\u0000${attempt}\u0000delivery_unknown`),
@@ -132,36 +154,40 @@ const auditLost = async (audit, job, error) => {
     at: new Date().toISOString(),
     source: 'worker',
     correlationId:
-      typeof job?.data?.correlationId === 'string' ? job.data.correlationId : String(job?.id),
-    jobId: String(job?.id),
+      typeof job?.data?.correlationId === 'string' ? job.data.correlationId : `${job?.id}`,
+    jobId: `${job?.id}`,
     attempt,
+    ...channelFieldOf(job),
     error: {
       category: 'unknown',
       code: 'queue.lost',
-      message: redactAddresses(String(error?.message ?? 'lost')).slice(0, 500),
+      message: redactRecipients(String(error?.message ?? 'lost')).slice(0, 500),
       retryable: false,
     },
   };
   try {
     await audit.append(event);
   } catch (thrown) {
-    warnThrown('The audit sink of a BullMQ queue', thrown, 'MAILER_AUDIT_FAILED');
+    warnThrown(log, 'The audit sink of a BullMQ queue', thrown, 'MAILER_AUDIT_FAILED');
   }
 };
 
 const startWorker = (config, queue, handler, consumeOptions, log) => {
   const { Worker } = config.bullmq;
   if (typeof Worker !== 'function') {
-    throw new TypeError('A BullMQ driver consumes with bullmq.Worker, which it was not given.');
+    throw new MailerTypeError(
+      'A BullMQ driver consumes with bullmq.Worker, which it was not given.',
+      { code: 'ALX_ERR_INVALID_CONFIG' },
+    );
   }
   const concurrency = checkPositiveInteger(consumeOptions.concurrency ?? 1, 'concurrency');
   const workerOptions = config.workerOptions;
   // A retry of the whole queue needs BullMQ's limiter, which the manual
   // rate limit takes effect through.
-  const limited = workerOptions.limiter !== undefined;
+  const isLimited = workerOptions.limiter !== undefined;
   // The queue's rateLimit, or the worker's in a BullMQ that has it there.
   const holder = {};
-  const rateLimit = limited
+  const rateLimit = isLimited
     ? (milliseconds) =>
         typeof queue.rateLimit === 'function'
           ? queue.rateLimit(milliseconds)
@@ -172,6 +198,7 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
     signal: consumeOptions.signal,
     retainData: config.retainData,
     now: config.now,
+    logger: config.logger,
   });
   const worker = new Worker(config.queueName, processor, {
     ...workerOptions,
@@ -197,7 +224,7 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
         'queue.job.lost',
       );
       if (typeof consumeOptions.audit?.append === 'function') {
-        auditLost(consumeOptions.audit, job, error);
+        auditLost(consumeOptions.audit, job, error, log);
       }
     }
   });
@@ -210,34 +237,21 @@ const startWorker = (config, queue, handler, consumeOptions, log) => {
     worker,
     async close(closeOptions = {}) {
       consumeOptions.signal?.removeEventListener('abort', onAbort);
-      const timeout = closeOptions.timeoutMilliseconds ?? 30_000;
+      const timeoutMs = closeOptions.timeoutMilliseconds ?? 30_000;
       const closing = worker.close();
-      if ((await settledWithin(closing, timeout)) === 'timeout') {
+      if ((await settledWithin(closing, timeoutMs)) === 'timeout') {
         // The jobs in flight are told to stop: one not yet sent goes back.
         processor.shutdown(new DOMException('The worker closed.', 'AbortError'));
         worker.cancelAllJobs?.('The worker closed.');
-        if ((await settledWithin(closing, timeout)) === 'timeout') {
-          log.write('warn', () => ({ timeoutMilliseconds: timeout }), 'queue.close_abandoned');
+        if ((await settledWithin(closing, timeoutMs)) === 'timeout') {
+          log.write('warn', () => ({ timeoutMilliseconds: timeoutMs }), 'queue.close_abandoned');
         }
       }
     },
   };
 };
 
-/**
- * Makes a queue driver over BullMQ.
- *
- * @param options `bullmq`: `{ Queue, Worker }` of the bullmq package, or
- * `{ Queue: queue }`, a queue of your own, which the driver does not close;
- * `connection`, `prefix`, `queueName` ('mail'); `jobOptions`, such as
- * `removeOnComplete`; `workerOptions`, such as `limiter` or
- * `lockDuration`; `priorities` (`{ high: 1, normal: 2, low: 3 }`);
- * `detectDuplicates` (true); `retainData` ('failed'), the finished jobs whose
- * data is kept; `dedupeWindowSeconds` (a day) and `retainFailedSeconds` (a
- * week), BullMQ's `removeOnComplete` and `removeOnFail`; `now`; `logger`.
- * @returns The driver, with `queue` and `createProcessor(handler)`.
- * @throws {TypeError} If an option is invalid.
- */
+// Makes a queue driver over BullMQ.
 const createBullMQDriver = (options = {}) => {
   const config = createDriverConfig(options);
   const queue = config.owned
@@ -246,7 +260,7 @@ const createBullMQDriver = (options = {}) => {
         prefix: config.prefix,
       })
     : config.bullmq.Queue;
-  const log = createLog(options.logger, { component: 'queue', queue: config.queueName });
+  const log = createLog(config.logger, { component: 'queue', queue: config.queueName });
   return {
     id: 'bullmq',
     queue,
@@ -293,6 +307,7 @@ const createBullMQDriver = (options = {}) => {
       createBullMQProcessor(handler, {
         retainData: config.retainData,
         now: config.now,
+        logger: config.logger,
         ...processorOptions,
       }),
     async close() {

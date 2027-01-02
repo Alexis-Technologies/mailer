@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { PoolTransport } = require('../../src/pool/pool-transport.js');
 const { MockTransport } = require('../../src/mock/index.js');
 const { createFailedReceipt, createReceiptError } = require('../../src/core/receipt.js');
@@ -55,7 +55,7 @@ describe('PoolTransport', () => {
   }
 
   describe('round-robin strategy', () => {
-    test('should distribute messages across transports', async () => {
+    it('should distribute messages across transports', async () => {
       const transport1 = new MockTransport();
       const transport2 = new MockTransport();
       const transport3 = new MockTransport();
@@ -85,7 +85,7 @@ describe('PoolTransport', () => {
       assert.equal(transport3.getSentMessages()[0].subject, 'Message 3');
     });
 
-    test('should skip disabled transports', async () => {
+    it('should skip disabled transports', async () => {
       const transport1 = new MockTransport();
       const transport2 = new MockTransport();
       const transport3 = new MockTransport();
@@ -109,7 +109,7 @@ describe('PoolTransport', () => {
   });
 
   describe('weighted strategy', () => {
-    test('should distribute based on weights', async () => {
+    it('should distribute based on weights', async () => {
       const transport1 = new MockTransport();
       const transport2 = new MockTransport();
 
@@ -142,7 +142,7 @@ describe('PoolTransport', () => {
   });
 
   describe('priority strategy', () => {
-    test('should use highest priority transport first', async () => {
+    it('should use highest priority transport first', async () => {
       const highPriority = createSuccessTransport('high-id');
       const mediumPriority = createSuccessTransport('medium-id');
       const lowPriority = createSuccessTransport('low-id');
@@ -166,7 +166,7 @@ describe('PoolTransport', () => {
       assert.equal(lowPriority.getSentMessagesCount(), 0);
     });
 
-    test('should failover to lower priority on failure', async () => {
+    it('should failover to lower priority on failure', async () => {
       const highPriority = createFailureTransport('High priority failed');
       const mediumPriority = createSuccessTransport('medium-id');
       const lowPriority = createSuccessTransport('low-id');
@@ -194,7 +194,7 @@ describe('PoolTransport', () => {
   });
 
   describe('selector-based strategy', () => {
-    test('should route messages based on selectors', async () => {
+    it('should route messages based on selectors', async () => {
       const newsletterTransport = new MockTransport();
       const transactionalTransport = new MockTransport();
       const defaultTransport = new MockTransport();
@@ -253,7 +253,7 @@ describe('PoolTransport', () => {
   });
 
   describe('retry and failover', () => {
-    test('should retry with different transports on failure', async () => {
+    it('should retry with different transports on failure', async () => {
       const transport1 = createFailureTransport('Failed 1');
       const transport2 = createFailureTransport('Failed 2');
       const transport3 = createSuccessTransport('success-id');
@@ -278,7 +278,7 @@ describe('PoolTransport', () => {
       assert.equal(transport3.getSentMessagesCount(), 1);
     });
 
-    test('should return failure when all transports fail', async () => {
+    it('should return failure when all transports fail', async () => {
       const transport1 = createFailureTransport('Failed 1');
       const transport2 = createFailureTransport('Failed 2');
 
@@ -293,7 +293,7 @@ describe('PoolTransport', () => {
       assert.ok(receipt.errorMessages.includes('Failed 2'));
     });
 
-    test('should preserve transport ids in structured failures', async () => {
+    it('should preserve transport ids in structured failures', async () => {
       const primary = new FixedFailureTransport(
         'mailgun',
         createFailedReceipt('Too many requests', {
@@ -326,7 +326,7 @@ describe('PoolTransport', () => {
       }
     });
 
-    test('should preserve retryable legacy child failures', async () => {
+    it('should preserve retryable legacy child failures', async () => {
       const pool = new PoolTransport({
         strategy: 'round-robin',
         transports: [
@@ -351,7 +351,7 @@ describe('PoolTransport', () => {
       }
     });
 
-    test('should preserve structured errors thrown by transports', async () => {
+    it('should preserve structured errors thrown by transports', async () => {
       const thrownError = createReceiptError('Too many requests', {
         provider: 'mailgun',
         statusCode: 429,
@@ -385,7 +385,7 @@ describe('PoolTransport', () => {
       }
     });
 
-    test('should preserve thrown Error receipt messages', async () => {
+    it('should preserve thrown Error receipt messages', async () => {
       class ThrownReceiptError extends Error {
         code = 'http.429';
         category = 'rate-limit';
@@ -414,7 +414,7 @@ describe('PoolTransport', () => {
       }
     });
 
-    test('should respect maxRetries limit', async () => {
+    it('should respect maxRetries limit', async () => {
       const transport1 = createFailureTransport('Failed');
       const transport2 = createFailureTransport('Failed');
       const transport3 = createSuccessTransport('success');
@@ -438,7 +438,7 @@ describe('PoolTransport', () => {
       assert.equal(transport3.getSentMessagesCount(), 0);
     });
 
-    test('should make an initial attempt when retries are disabled', async () => {
+    it('should make an initial attempt when retries are disabled', async () => {
       const transport1 = createFailureTransport('Failed');
       const transport2 = createSuccessTransport('success');
 
@@ -457,7 +457,7 @@ describe('PoolTransport', () => {
   });
 
   describe('sendMany', () => {
-    test('should send multiple messages', async () => {
+    it('should send multiple messages', async () => {
       const transport = new MockTransport();
       const pool = new PoolTransport({
         strategy: 'round-robin',
@@ -480,7 +480,7 @@ describe('PoolTransport', () => {
       assert.equal(transport.getSentMessagesCount(), 3);
     });
 
-    test('should handle async iterable', async () => {
+    it('should handle async iterable', async () => {
       const transport = new MockTransport();
       const pool = new PoolTransport({
         strategy: 'round-robin',
@@ -503,7 +503,7 @@ describe('PoolTransport', () => {
   });
 
   describe('abort signal', () => {
-    test('should respect abort signal', async () => {
+    it('should respect abort signal', async () => {
       const transport = new MockTransport({ delay: 100 });
       const pool = new PoolTransport({
         strategy: 'round-robin',
@@ -518,7 +518,7 @@ describe('PoolTransport', () => {
       });
     });
 
-    test('should abort sendMany on signal', async () => {
+    it('should abort sendMany on signal', async () => {
       const transport = new MockTransport({ delay: 100 });
       const pool = new PoolTransport({
         strategy: 'round-robin',
@@ -548,7 +548,7 @@ describe('PoolTransport', () => {
       );
     });
 
-    test('should pass through aborts that happen during selection', async () => {
+    it('should pass through aborts that happen during selection', async () => {
       const controller = new AbortController();
       const transport = {
         id: 'delayed',
@@ -579,7 +579,7 @@ describe('PoolTransport', () => {
       });
     });
 
-    test('should preserve caller abort reasons with timeout', async () => {
+    it('should preserve caller abort reasons with timeout', async () => {
       const abortReason = new Error('Stop pooled send.');
       const controller = new AbortController();
       const transport = {
@@ -614,7 +614,7 @@ describe('PoolTransport', () => {
       );
     });
 
-    test('should keep timeout receipts when callers abort later', async () => {
+    it('should keep timeout receipts when callers abort later', async () => {
       const controller = new AbortController();
       const transport = {
         id: 'slow',
@@ -660,7 +660,7 @@ describe('PoolTransport', () => {
       }
     });
 
-    test('should rethrow caller aborts before returning final failures', async () => {
+    it('should rethrow caller aborts before returning final failures', async () => {
       const abortReason = new Error('Stop final failure.');
       const controller = new AbortController();
       const transport = {
@@ -688,7 +688,7 @@ describe('PoolTransport', () => {
   });
 
   describe('AsyncDisposable', () => {
-    test('should dispose underlying transports', async () => {
+    it('should dispose underlying transports', async () => {
       let disposed1 = false;
       let disposed2 = false;
 
@@ -717,7 +717,7 @@ describe('PoolTransport', () => {
   });
 
   describe('custom strategy', () => {
-    test('should accept custom strategy instance', async () => {
+    it('should accept custom strategy instance', async () => {
       const transport1 = new MockTransport();
       const transport2 = new MockTransport();
 
@@ -750,7 +750,7 @@ describe('PoolTransport', () => {
   });
 
   describe('configuration validation', () => {
-    test('should throw on empty transports', () => {
+    it('should throw on empty transports', () => {
       assert.throws(
         () => {
           // oxlint-disable-next-line no-new -- upstream
@@ -765,7 +765,7 @@ describe('PoolTransport', () => {
       );
     });
 
-    test('should throw on all disabled transports', () => {
+    it('should throw on all disabled transports', () => {
       assert.throws(
         () => {
           // oxlint-disable-next-line no-new -- upstream
@@ -783,7 +783,7 @@ describe('PoolTransport', () => {
       );
     });
 
-    test('should throw on invalid strategy', () => {
+    it('should throw on invalid strategy', () => {
       assert.throws(
         () => {
           // oxlint-disable-next-line no-new -- upstream

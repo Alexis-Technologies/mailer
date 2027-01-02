@@ -2,8 +2,12 @@
 
 A provider tells what became of a message after it took it — delivered,
 bounced, complained of — through a webhook: an HTTP request to the
-application. `@alexify/mailer/webhooks` verifies those requests and reads them
-into one model of events, the same for every provider.
+application. The verifier of each provider, an entry of its own named as its
+transport (`@alexify/mailer/webhooks/ses`, `@alexify/mailer/webhooks/resend`),
+verifies those requests and reads them into one model of events, the same for
+every provider; `@alexify/mailer/webhooks` holds what they share, the store of
+the ids taken and the error of a refusal. A function that verifies one
+provider loads that one.
 
 ## Verify, then read
 
@@ -14,11 +18,8 @@ keeps the body as a buffer.
 
 ```js
 const express = require('express');
-const {
-  createMemoryReplayStore,
-  createSesWebhookVerifier,
-  WebhookVerificationError,
-} = require('@alexify/mailer/webhooks');
+const { createMemoryReplayStore, WebhookVerificationError } = require('@alexify/mailer/webhooks');
+const { createSesWebhookVerifier } = require('@alexify/mailer/webhooks/ses');
 
 // One process; several share a store of their own (see Time and replays).
 const replayStore = createMemoryReplayStore();
@@ -33,7 +34,7 @@ app.post('/webhooks/ses', express.raw({ type: '*/*' }), async (req, res) => {
     delivery = await ses.verify({ body: req.body, headers: req.headers });
   } catch (error) {
     if (!(error instanceof WebhookVerificationError)) throw error;
-    return res.sendStatus(error.status);
+    return res.sendStatus(error.statusCode);
   }
   try {
     if (delivery.confirmation) await subscriptions.review(delivery.confirmation);
@@ -49,9 +50,9 @@ app.post('/webhooks/ses', express.raw({ type: '*/*' }), async (req, res) => {
 ```
 
 A refused request throws a `WebhookVerificationError` whose `reason` says why,
-and whose `status` is what to answer the provider with:
+and whose `statusCode` is what to answer the provider with:
 
-| `reason` | `status` | |
+| `reason` | `statusCode` | |
 | --- | --- | --- |
 | `replay` | 200 | Taken before: the provider may stop. |
 | `pending` | 503 | Being handled by another delivery of it: the provider tries again. |
@@ -67,6 +68,7 @@ as many events.
 | Field | |
 | --- | --- |
 | `provider` | The provider, such as `ses`. |
+| `channel` | The channel of the message: `email` for every provider of this page. |
 | `type` | `accepted`, `delivered`, `deferred`, `bounced`, `rejected`, `complained`, `unsubscribed`, `opened`, `clicked` or `unknown`. |
 | `id` | The id of the event, the same each time the provider sends it again. |
 | `messageId` | The provider's id of the message, the `messageId` of its receipt. |
@@ -110,6 +112,21 @@ for (const event of delivery.events) {
   await deliveries.record(event.correlationId ?? event.messageId, event);
 }
 ```
+
+Such a receipt says why the delivery is unknown in `deliveryUnknownReason`, when the transport
+can tell:
+
+| Reason              | What happened                                                                 |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `timeout`           | the request went, and no answer came before its deadline                      |
+| `lost-answer`       | the connection was lost after the request went (or after the end of `DATA`)   |
+| `server-error`      | the provider answered with a status after which it may have taken the message |
+| `unreadable-answer` | a 2xx whose body could not be read, or that lacked what it must hold          |
+| `no-id`             | the provider took the message and named no id for it                          |
+| `duplicate`         | the provider says it took the same message, or its key, before                |
+| `in-flight`         | another send of the same idempotency key is under way (`./idempotency`)       |
+
+A `no-id` or a `duplicate` most likely went; a `timeout` or a `lost-answer` may not have.
 
 ## Time and replays
 
@@ -179,6 +196,7 @@ const replayStore = {
 | `maxBodyBytes` | 5 MiB | The longest body taken. |
 | `now` | `Date.now` | The clock of `toleranceMs`. |
 | `onVerify` | | Hears each request: `{ provider, status, reason, events, durationMs }`, `status` being `taken`, `refused` or `error`, for a metric of refusals by `reason`. |
+| `logger` | | Hears, at `warn`, an `onVerify` that throws (`MAILER_WEBHOOK_LISTENER_FAILED`), which is a process warning without one; `false` silences it. `createMemoryReplayStore()` takes one too, for the ids it drops before their time (`MAILER_REPLAY_EVICTED`). |
 
 ## Amazon SES
 
@@ -203,6 +221,7 @@ of the message are its `tags`, as `./ses` sends them, and its other tags its
 ## Resend
 
 ```js
+const { createResendWebhookVerifier } = require('@alexify/mailer/webhooks/resend');
 const resend = createResendWebhookVerifier({
   secret: process.env.RESEND_WEBHOOK_SECRET,
   replayStore,
@@ -220,6 +239,7 @@ its metadata, as `./resend` sends them.
 ## SendGrid
 
 ```js
+const { createSendGridWebhookVerifier } = require('@alexify/mailer/webhooks/sendgrid');
 const sendgrid = createSendGridWebhookVerifier({
   publicKey: process.env.SENDGRID_WEBHOOK_PUBLIC_KEY,
   replayStore,
@@ -240,6 +260,7 @@ adds after it.
 ## Mailgun
 
 ```js
+const { createMailgunWebhookVerifier } = require('@alexify/mailer/webhooks/mailgun');
 const mailgun = createMailgunWebhookVerifier({
   signingKey: process.env.MAILGUN_WEBHOOK_SIGNING_KEY,
   replayStore,
@@ -260,6 +281,7 @@ metadata, and `messageId` the id of the receipt, in angle brackets.
 ## Postmark
 
 ```js
+const { createPostmarkWebhookVerifier } = require('@alexify/mailer/webhooks/postmark');
 // The webhook URL in Postmark: https://hook:s3cret@example.com/webhooks/postmark
 const postmark = createPostmarkWebhookVerifier({ username: 'hook', password: 's3cret' });
 ```
@@ -279,6 +301,8 @@ that event having come on its own.
 ## MailerSend and Mailtrap
 
 ```js
+const { createMailerSendWebhookVerifier } = require('@alexify/mailer/webhooks/mailersend');
+const { createMailtrapWebhookVerifier } = require('@alexify/mailer/webhooks/mailtrap');
 const mailersend = createMailerSendWebhookVerifier({
   secret: process.env.MAILERSEND_WEBHOOK_SECRET,
   replayStore,
@@ -300,6 +324,7 @@ tags and its other custom variables the metadata, as `./mailtrap` sends them.
 ## Brevo
 
 ```js
+const { createBrevoWebhookVerifier } = require('@alexify/mailer/webhooks/brevo');
 const brevo = createBrevoWebhookVerifier({ token: process.env.BREVO_WEBHOOK_TOKEN });
 ```
 
@@ -312,6 +337,8 @@ address is `rejected`, a soft bounce soft, and the metadata comes back from
 ## Mailjet and SparkPost
 
 ```js
+const { createMailjetWebhookVerifier } = require('@alexify/mailer/webhooks/mailjet');
+const { createSparkPostWebhookVerifier } = require('@alexify/mailer/webhooks/sparkpost');
 // The callback URL in Mailjet: https://hook:s3cret@example.com/webhooks/mailjet
 const mailjet = createMailjetWebhookVerifier({ username: 'hook', password: 's3cret' });
 const sparkpost = createSparkPostWebhookVerifier({ username: 'hook', password: 's3cret' });
@@ -329,6 +356,8 @@ request to a window or takes it once.
 ## Lettermint and Maileroo
 
 ```js
+const { createLettermintWebhookVerifier } = require('@alexify/mailer/webhooks/lettermint');
+const { createMailerooWebhookVerifier } = require('@alexify/mailer/webhooks/maileroo');
 const lettermint = createLettermintWebhookVerifier({
   secret: process.env.LETTERMINT_WEBHOOK_SECRET,
   replayStore,
@@ -350,6 +379,7 @@ one event each.
 ## SMTP2GO
 
 ```js
+const { createSmtp2goWebhookVerifier } = require('@alexify/mailer/webhooks/smtp2go');
 // The webhook URL in SMTP2GO: https://hook:s3cret@example.com/webhooks/smtp2go
 const smtp2go = createSmtp2goWebhookVerifier({ username: 'hook', password: 's3cret' });
 ```
@@ -363,6 +393,7 @@ payload.
 ## Azure Communication Services
 
 ```js
+const { createAzureWebhookVerifier } = require('@alexify/mailer/webhooks/azure');
 const azure = createAzureWebhookVerifier({ token: process.env.EVENT_GRID_TOKEN, replayStore });
 
 app.post('/webhooks/azure', express.raw({ type: '*/*' }), async (req, res) => {
@@ -398,6 +429,7 @@ receipt's.
 ## Scaleway
 
 ```js
+const { createScalewayWebhookVerifier } = require('@alexify/mailer/webhooks/scaleway');
 const trustChain = fs.readFileSync('scaleway-sns-trust-chain.pem', 'utf8');
 const scaleway = createScalewayWebhookVerifier({
   topicArns: ['arn:scw:sns:fr-par:project-…:tem-events'],

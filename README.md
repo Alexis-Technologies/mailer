@@ -7,23 +7,26 @@
 [![docs](https://img.shields.io/badge/docs-online-blue)](https://mailerat.vercel.app/)
 [![license](https://img.shields.io/npm/l/%40alexify%2Fmailer)](./LICENSE)
 
-**Email for Node.js, with a reliability layer.** Its own SMTP client, MIME builder, DKIM signing
-and eighteen HTTP providers, and on top of them what the other libraries leave to the
-application: a persistent queue, on BullMQ or a transactional outbox in MongoDB, whose workers
-render templates of the engine you use and know a permanent failure from a temporary one, an
-audit of every state of a message, one model of delivery events and idempotency; next
-suppression. Zero runtime dependencies.
+**Email, SMS, chat and push for Node.js, with a reliability layer.** Its own SMTP client, MIME
+builder, DKIM signing and eighteen HTTP email providers, nineteen providers of the other channels,
+and on top of them what the other libraries leave to the application: a persistent queue, on BullMQ
+or a transactional outbox in MongoDB, whose workers render templates of the engine you use and know
+a permanent failure from a temporary one, an audit of every state of a message, one model of
+delivery events and idempotency; next suppression. Zero runtime dependencies.
 
-> **Status: 1.2 is the transport layer and the reliability layer on it.** 1.0 ported
+> **Status: 2.0 is email, SMS, RCS, chat apps and push on one reliability layer.** 1.0 ported
 > the transport from [upyo](https://github.com/dahlia/upyo) 0.7.0; 1.1 adds what
 > [nodemailer](https://github.com/nodemailer/nodemailer),
 > [unemail](https://github.com/productdevbook/unemail) and
 > [sently](https://github.com/omqkhafi/sently) did better: sendmail, ten more HTTP providers,
 > attachments from paths and URLs, one-click List-Unsubscribe, verified webhooks into one model of
 > delivery events, and decorators for circuit breaking, rate limits, idempotency, hooks and
-> mirroring. 1.2 adds the queue (`./queue`, with a BullMQ driver in `./bullmq` and a
+> mirroring; 1.2 adds the queue (`./queue`, with a BullMQ driver in `./bullmq` and a
 > transactional outbox in `./mongodb`), templates by name over nine engines (`./templates`) and
-> the audit of the states of a message (`./audit`). Suppression is next.
+> the audit of the states of a message (`./audit`); 2.0 adds the [other channels](#channels).
+> Upgrading from 1.x changes some names and import paths, which the
+> [changelog](https://github.com/Alexis-Technologies/mailer/blob/main/CHANGELOG.md) lists.
+> Suppression is next.
 
 ### 📖 [Read the documentation →](https://mailerat.vercel.app/)
 
@@ -49,14 +52,34 @@ suppression. Zero runtime dependencies.
   `./retry` and `./pool` never send it again. `./idempotency` reserves a key before the send,
   `./breaker` lets one probe through a failing provider, and `./ratelimit` keeps to its quota.
 - **Correct before broad.** The tests read the composed messages back with an independent parser
-  and check DKIM with an independent verifier, and the suites run on Node 22 and 24, Bun and Deno;
-  golden `.eml` messages and fuzzing of headers, `multipart/related`, dot-stuffing and
+  and check DKIM with an independent verifier, and the suites run on Node 22, 24 and 26, Bun and
+  Deno; golden `.eml` messages and fuzzing of headers, `multipart/related`, dot-stuffing and
   internationalized addresses are planned.
 - **Zero dependencies.** Built on `node:*` modules and `fetch`. What a part needs from your
   application is passed in: the OpenTelemetry providers, a pino-like logger, BullMQ's classes,
   your template engine (EJS, Handlebars, Pug, MJML, Liquid, Nunjucks, Eta, Mustache, React Email)
   and the collections of MongoDB. CommonJS with ESM named imports and hand-written TypeScript
-  typings, no build step.
+  typings, no build step. The requests of the providers, the runs of the queue and the webhooks
+  are published on `node:diagnostics_channel` (`DIAGNOSTICS_CHANNELS`) for your instrumentation.
+
+## Channels
+
+2.0 adds the channels that are not email, each provider through its own HTTP API rather than its
+SDK, on the reliability layer above: SMS (Twilio, Vonage, Infobip, Sinch, AWS End User Messaging,
+and TurboSMS, AlphaSMS and SMSClub for Ukraine), RCS (Google RBM), WhatsApp, Messenger and
+Instagram (Meta's APIs), Telegram, Viber, Slack, Discord, Microsoft Teams, Google Chat, and push
+(FCM, APNs, Web Push). A channel message is checked before it is sent (an E.164 number, the
+segments of an SMS, the WhatsApp template outside the 24-hour window, text escaped for the
+channel's markup, mentions of everyone off unless allowed), goes through the same queue, audit,
+idempotency and decorators as an email, and fails in classes of its own (an opt-out, a blocked
+bot, an unregistered push token: never retried). 2.1 will close the loop: the verified webhooks of
+the channels, one suppression list for email and the channels, and a fallback from WhatsApp to
+SMS to email on the outcome of a message. The messages of the channels and their checks are in
+`@alexify/mailer/channels`
+([messages of the channels](https://mailerat.vercel.app/channels/messages)), and the nineteen
+providers are a subpath each (`@alexify/mailer/twilio`, `@alexify/mailer/telegram`…). Each was run
+on a real account before its release, but Sinch, AlphaSMS, SMS Club, Google RBM, the bots of Viber
+and RCS through Twilio, which are untested live.
 
 ## Installation
 
@@ -101,10 +124,10 @@ if (!receipt.successful) console.error(receipt.errorMessages);
 | `/mime` | MIME composition and DKIM signing |
 | `/attachments`, `/render` | attachments from a path, a URL, a data URI or a stream; the content of a renderer, React Email |
 | `/templates` | templates by name over EJS, Handlebars, Pug, MJML, Liquid, Nunjucks, Eta, Mustache or React Email: locales, layouts, subjects, CSS inlined |
-| `/queue`, `/bullmq`, `/mongodb`, `/audit` | the mail queue and its worker, the BullMQ driver, the MongoDB outbox (and its audit and idempotency stores), the states of a message and their sinks |
+| `/queue`, `/bullmq`, `/mongodb`, `/audit` | the queue and its worker, the BullMQ driver, the MongoDB outbox (and its audit and idempotency stores), the states of a message and their sinks |
 | `/smtp`, `/sendmail`, `/jmap` | SMTP, sendmail and JMAP transports |
 | `/ses`, `/resend`, `/sendgrid`, `/mailgun`, `/postmark`, `/brevo`, `/mailjet`, `/mailersend`, `/sparkpost`, `/mailtrap`, `/maileroo`, `/lettermint`, `/zeptomail`, `/smtp2go`, `/azure`, `/scaleway`, `/cloudflare`, `/plunk` | HTTP providers |
-| `/webhooks` | verified webhooks of fifteen providers, read into delivery events |
+| `/webhooks`, `/webhooks/<provider>` | verified webhooks of fifteen providers, an entry each, read into delivery events |
 | `/pool`, `/retry`, `/breaker`, `/ratelimit`, `/idempotency`, `/hooks`, `/tee`, `/otel`, `/logger` | decorators: failover, retries, circuit breaking, rate limits, idempotency, hooks, mirroring, OpenTelemetry, logging |
 | `/mock` | an in-memory transport for tests |
 
@@ -119,11 +142,11 @@ what may pass:
 ```js
 const { Queue, Worker } = require('bullmq');
 const ejs = require('ejs');
-const { createMailQueue } = require('@alexify/mailer/queue');
+const { createQueue } = require('@alexify/mailer/queue');
 const { createBullMQDriver } = require('@alexify/mailer/bullmq');
 const { createEjsEngine, createFileLoader, createTemplateRenderer } = require('@alexify/mailer/templates');
 
-const queue = createMailQueue({
+const queue = createQueue({
   driver: createBullMQDriver({ bullmq: { Queue, Worker }, connection: { host: 'localhost' } }),
   // Whoever can write to Redis cannot make the worker send a message of theirs.
   signingKeys: [{ id: '2026-10', secret: process.env.MAIL_JOB_KEY }],
@@ -159,7 +182,11 @@ The same names import from ESM (`import { SmtpTransport } from '@alexify/mailer/
 
 The [comparison](https://mailerat.vercel.app/guide/comparison) puts Nodemailer, emailjs, Upyo,
 unemail, sently, worker-mailer, edge-mailer, MIMEText and the SDKs of Resend, SendGrid, Mailgun,
-Postmark, Mailtrap and Amazon SES side by side, feature by feature, from their source code.
+Postmark, Mailtrap and Amazon SES side by side, feature by feature, from their source code. The
+[comparison for the channels](https://mailerat.vercel.app/guide/comparison-channels) does the
+same for eleven libraries of SMS, chat apps and push (@visulima/notification,
+@thinwrap/notifications, Novu, notifme-sdk, the SDKs of Twilio, Telnyx, Vonage, Plivo and Sinch,
+grammY and node-telegram-bot-api), from their published packages.
 
 ## Credits
 
@@ -168,7 +195,20 @@ The transport layer is a port of [upyo](https://github.com/dahlia/upyo) 0.7.0 by
 ported from [nodemailer](https://github.com/nodemailer/nodemailer) 10.0.16 by Andris Reinman
 (MIT-0), [unemail](https://github.com/productdevbook/unemail) 0.7.0 (MIT) and
 [sently](https://github.com/omqkhafi/sently) 1.2.2 (MIT), with their known bugs fixed in the port.
-Their notices are in [LICENSE](./LICENSE).
+The channels of 2.0 take features from
+[@thinwrap/notifications](https://github.com/thinwrap/notifications-ts),
+[node-telegram-bot-api](https://github.com/yagop/node-telegram-bot-api),
+[http_ece](https://github.com/web-push-libs/encrypted-content-encoding),
+[message-segment-calculator](https://github.com/TwilioDevEd/message-segment-calculator),
+[split-sms](https://github.com/Codesleuth/split-sms) and
+[@parse/node-apn](https://github.com/parse-community/node-apn) (all MIT), fixing their known bugs
+in the port. The notices of them all are in
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+[@visulima/notification](https://github.com/visulima/visulima),
+[twilio-node](https://github.com/twilio/twilio-node), the
+[Slack SDKs](https://github.com/slackapi) and
+[botframework-connector](https://github.com/microsoft/botbuilder-js) were read for what they get
+wrong, and none of their code is here.
 
 ## Changelog
 

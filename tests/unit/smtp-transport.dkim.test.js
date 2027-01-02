@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 // Changed after the port: convertMessage, which src/ no longer uses (it streams
 // a message), is a test helper now.
 const { convertMessage } = require('../helpers/smtp/convert-message.js');
@@ -39,7 +39,7 @@ describe('DKIM Integration Tests', () => {
   };
 
   describe('Message Conversion with DKIM', () => {
-    test('should sign the resolved Message-ID', async () => {
+    it('should sign the resolved Message-ID', async () => {
       const message = createTestMessage({ messageId: 'typed@example.com' });
       const result = await convertMessage(message, {
         signatures: [
@@ -65,7 +65,7 @@ describe('DKIM Integration Tests', () => {
       assert.deepStrictEqual(messageIds, ['Message-ID: <typed@example.com>']);
     });
 
-    test('should add DKIM-Signature header when DKIM is configured', async () => {
+    it('should add DKIM-Signature header when DKIM is configured', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message, testDkimConfig);
 
@@ -84,7 +84,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('b='), 'Should include signature tag');
     });
 
-    test('should include standard headers in signed header list', async () => {
+    it('should include standard headers in signed header list', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message, testDkimConfig);
 
@@ -99,7 +99,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(signedHeaders.includes('date'), 'Should sign Date header');
     });
 
-    test('should sign message with custom canonicalization', async () => {
+    it('should sign message with custom canonicalization', async () => {
       const message = createTestMessage();
       const config = {
         signatures: [
@@ -117,7 +117,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('c=simple/simple'), 'Should use specified canonicalization');
     });
 
-    test('should sign message with custom header fields', async () => {
+    it('should sign message with custom header fields', async () => {
       const message = createTestMessage();
       const config = {
         signatures: [
@@ -141,7 +141,7 @@ describe('DKIM Integration Tests', () => {
       );
     });
 
-    test('should preserve original message content after signing', async () => {
+    it('should preserve original message content after signing', async () => {
       const message = createTestMessage({
         subject: 'Original Subject',
         content: { text: 'Original content here' },
@@ -154,7 +154,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('Original content here'), 'Content should be preserved');
     });
 
-    test('should handle multiple DKIM signatures', async () => {
+    it('should handle multiple DKIM signatures', async () => {
       const message = createTestMessage();
       const config = {
         signatures: [
@@ -185,7 +185,7 @@ describe('DKIM Integration Tests', () => {
   });
 
   describe('DKIM Signing Failure Handling', () => {
-    test('should throw error by default on signing failure', async () => {
+    it('should throw error by default on signing failure', async () => {
       const message = createTestMessage();
       const config = {
         signatures: [
@@ -204,7 +204,7 @@ describe('DKIM Integration Tests', () => {
       );
     });
 
-    test("should throw error when onSigningFailure is 'throw'", async () => {
+    it("should throw error when onSigningFailure is 'throw'", async () => {
       const message = createTestMessage();
       const config = {
         signatures: [
@@ -224,7 +224,7 @@ describe('DKIM Integration Tests', () => {
       );
     });
 
-    test("should send unsigned when onSigningFailure is 'send-unsigned'", async () => {
+    it("should send unsigned when onSigningFailure is 'send-unsigned'", async () => {
       const message = createTestMessage();
       const config = {
         signatures: [
@@ -256,7 +256,7 @@ describe('DKIM Integration Tests', () => {
   });
 
   describe('DKIM with Various Message Types', () => {
-    test('should sign HTML email', async () => {
+    it('should sign HTML email', async () => {
       const message = createTestMessage({
         content: { html: '<h1>Hello</h1><p>World!</p>' },
       });
@@ -268,7 +268,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('<h1>Hello</h1><p>World!</p>'));
     });
 
-    test('should sign multipart email with HTML and text', async () => {
+    it('should sign multipart email with HTML and text', async () => {
       const message = createTestMessage({
         content: {
           text: 'Plain text version',
@@ -284,7 +284,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('<p>HTML version</p>'));
     });
 
-    test('should sign email with attachments', async () => {
+    it('should sign email with attachments', async () => {
       const attachmentContent = new TextEncoder().encode('Attachment content');
       const message = createTestMessage({
         attachments: [
@@ -305,7 +305,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('name="test.txt"'));
     });
 
-    test('should sign email with non-ASCII content', async () => {
+    it('should sign email with non-ASCII content', async () => {
       const message = createTestMessage({
         sender: { name: '김철수', address: 'kim@example.com' },
         subject: '한글 제목입니다',
@@ -318,7 +318,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('=?UTF-8?B?')); // Encoded subject
     });
 
-    test('should sign high priority email', async () => {
+    it('should sign high priority email', async () => {
       const message = createTestMessage({
         priority: 'high',
       });
@@ -330,7 +330,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('X-MSMail-Priority: High'));
     });
 
-    test('should sign email with custom headers', async () => {
+    it('should sign email with custom headers', async () => {
       const headers = new Headers();
       headers.set('X-Custom-Header', 'Custom Value');
       headers.set('X-Mailer', 'Upyo Test');
@@ -344,7 +344,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(result.raw.includes('X-Mailer: Upyo Test'));
     });
 
-    test('should sign email with multiple recipients', async () => {
+    it('should sign email with multiple recipients', async () => {
       const message = createTestMessage({
         recipients: [{ address: 'recipient1@example.com' }, { address: 'recipient2@example.com' }],
         ccRecipients: [{ address: 'cc@example.com' }],
@@ -364,7 +364,7 @@ describe('DKIM Integration Tests', () => {
   });
 
   describe('DKIM Signature Verification Structure', () => {
-    test('should produce valid DKIM-Signature header format', async () => {
+    it('should produce valid DKIM-Signature header format', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message, testDkimConfig);
 
@@ -381,7 +381,7 @@ describe('DKIM Integration Tests', () => {
       }
     });
 
-    test('should generate valid Base64 body hash', async () => {
+    it('should generate valid Base64 body hash', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message, testDkimConfig);
 
@@ -394,7 +394,7 @@ describe('DKIM Integration Tests', () => {
       assert.ok(/^[A-Za-z0-9+/]+=*$/.test(bhValue), 'Body hash should be valid Base64');
     });
 
-    test('should generate valid Base64 signature', async () => {
+    it('should generate valid Base64 signature', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message, testDkimConfig);
 
@@ -409,7 +409,7 @@ describe('DKIM Integration Tests', () => {
   });
 
   describe('Message without DKIM', () => {
-    test('should not add DKIM-Signature when no config is provided', async () => {
+    it('should not add DKIM-Signature when no config is provided', async () => {
       const message = createTestMessage();
       const result = await convertMessage(message);
 
@@ -419,7 +419,7 @@ describe('DKIM Integration Tests', () => {
       );
     });
 
-    test('should not add DKIM-Signature when config has empty signatures', async () => {
+    it('should not add DKIM-Signature when config has empty signatures', async () => {
       const message = createTestMessage();
       const config = {
         signatures: [],

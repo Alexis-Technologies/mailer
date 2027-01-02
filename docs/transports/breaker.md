@@ -35,6 +35,10 @@ const transport = new CircuitBreakerTransport(new SesTransport(sesConfig), {
   answered within `probeTimeoutMs`. A probe the caller aborts, or that a batch
   is left with when its caller stops reading, decides nothing.
 
+None of the categories of the channels counts: a recipient that opted out,
+blocked the bot or is unreachable says nothing of the provider. A transport of a
+channel is wrapped as one of email is, and keeps the type of its messages.
+
 A result counts only in the period of the circuit it was sent in: a late one of
 a send made before the circuit opened, or before it closed again, changes
 nothing. A batch whose `sendMany()` throws is one failure, not one per message. The state is that of the instance;
@@ -66,9 +70,9 @@ const pool = new PoolTransport({
 | `resetTimeoutMs` | `30000` | How long it stays open before a probe. |
 | `probeTimeoutMs` | `resetTimeoutMs` | How long a probe may take before it counts as a failure. |
 | `isFailure` | the categories above | Whether a receipt counts as a failure. |
-| `onStateChange` | | Hears each change of state; one that throws becomes a process warning (`MAILER_BREAKER_LISTENER_FAILED`). |
+| `onStateChange` | | Hears each change of state; one that throws, like an `isFailure` or a `now` that throws, is a warning (`MAILER_BREAKER_LISTENER_FAILED`): to `logger`, or a process warning without one. |
 | `now` | `Date.now` | The clock. |
-| `logger` | | A pino-like logger: a change of state (`breaker.open` at `warn`, `breaker.half-open` and `breaker.closed` at `info`), a refused send (`breaker.refused`) at `debug`. |
+| `logger` | | A pino-like logger: a change of state (`breaker.open` at `warn`, `breaker.half-open` and `breaker.closed` at `info`), a refused send (`breaker.refused`) at `debug`; `false` writes nothing, not even the warnings. |
 
 `sendMany()` goes through the `sendMany()` of the wrapped transport while the
 circuit is closed, so its batching is kept; a message read while it is open is

@@ -26,7 +26,7 @@ const INVALID = { category: 'validation', retryable: false };
 // `{ error: { code, message, details: [{ code, message, target }] } }`.
 const messageOf = (json) => {
   const error = json?.error;
-  if (error == null || typeof error !== 'object') return undefined;
+  if (error === undefined || error === null || typeof error !== 'object') return undefined;
   const detail = Array.isArray(error.details) ? error.details[0] : undefined;
   let message = '';
   for (const part of [error.message, detail?.message, detail?.target]) {
@@ -37,7 +37,7 @@ const messageOf = (json) => {
 
 const classify = (_status, json) => {
   const error = json?.error;
-  if (error == null || typeof error !== 'object') return undefined;
+  if (error === undefined || error === null || typeof error !== 'object') return undefined;
   const detail = Array.isArray(error.details) ? error.details[0]?.code : undefined;
   const classified =
     DETAIL_CODES.get(detail) ?? (INVALID_CODES.has(error.code) ? INVALID : undefined) ?? {};
@@ -45,11 +45,7 @@ const classify = (_status, json) => {
   return typeof code === 'string' ? { ...classified, code: `zeptomail.${code}` } : classified;
 };
 
-/**
- * The client of the ZeptoMail API.
- *
- * @internal
- */
+// The client of the ZeptoMail API.
 const createZeptoMailClient = (config) => {
   const client = createApiClient(config, {
     id: 'zeptomail',

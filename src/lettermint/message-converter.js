@@ -7,6 +7,7 @@ const { readAttachmentContent } = require('../core/attachment.js');
 const { toBase64 } = require('../internal/base64.js');
 const { refuseScheduledAt } = require('../internal/schedule.js');
 const { RefusalError } = require('../internal/refusal.js');
+const { checkEmailMessage } = require('../internal/email-only.js');
 const {
   convertAttachments,
   formatAddresses,
@@ -31,16 +32,9 @@ const STANDARD_HEADERS = new Set([
 
 const PRIORITIES = { high: '1', normal: '3', low: '5' };
 
-/**
- * Converts an Upyo message to Lettermint API JSON format.
- *
- * @param message The Upyo message to convert.
- * @param config The resolved Lettermint configuration.
- * @returns JSON object ready for Lettermint API submission.
- * @throws {TypeError} If the message carries an invalid message identifier.
- * @throws {RefusalError} If the message has more than one tag, or `scheduledAt`.
- */
+// Converts an Upyo message to Lettermint API JSON format.
 const convertMessage = async (message, config, signal) => {
+  checkEmailMessage(message, 'Lettermint');
   refuseScheduledAt(message, 'lettermint');
   if (message.tags.length > 1) {
     throw new RefusalError('Lettermint supports at most one tag per message.');
@@ -88,17 +82,17 @@ const convertMessage = async (message, config, signal) => {
   }
 
   const settings = convertSettings(config, message.tracking);
-  if (settings != null) {
+  if (settings !== undefined) {
     emailData.settings = settings;
   }
 
-  let headers;
+  let headers = null;
   if (message.priority !== 'normal') headers = { 'X-Priority': PRIORITIES[message.priority] };
   visitCustomHeaders(message, isStandardHeader, (name, value) => {
     headers ??= {};
     headers[name] = value;
   });
-  if (headers !== undefined) emailData.headers = headers;
+  if (headers !== null) emailData.headers = headers;
 
   if (attachments.length > 0) {
     emailData.attachments = await convertAttachments(attachments, convertAttachment, signal);
@@ -151,12 +145,7 @@ const isStandardHeader = (headerName) => {
   return STANDARD_HEADERS.has(headerName.toLowerCase());
 };
 
-/**
- * Generates a random idempotency key for request deduplication.
- *
- * @param generator Optional generator of the application.
- * @returns A unique string suitable for use as an idempotency key.
- */
+// Generates a random idempotency key for request deduplication.
 const generateIdempotencyKey = (generator) => generateId('idempotency-key', generator);
 
 module.exports = { convertMessage, generateIdempotencyKey };

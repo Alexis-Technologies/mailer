@@ -30,7 +30,7 @@ const createBaseMessage = (overrides = {}) => {
 };
 
 describe('convertMessage', () => {
-  it('converts a basic text message', async () => {
+  it('should convert a basic text message', async () => {
     const result = await convertMessage(createBaseMessage(), baseConfig);
 
     assert.equal(result.from, 'sender@example.com');
@@ -40,7 +40,7 @@ describe('convertMessage', () => {
     assert.equal(result.html, undefined);
   });
 
-  it('formats addresses with names', async () => {
+  it('should format addresses with names', async () => {
     const result = await convertMessage(
       createBaseMessage({
         sender: { address: 'sender@example.com', name: 'Sender Name' },
@@ -58,7 +58,7 @@ describe('convertMessage', () => {
     assert.deepEqual(result.to, ['"Recipient \\"Name\\"" <recipient@example.com>']);
   });
 
-  it('escapes backslashes in address display names', async () => {
+  it('should escape backslashes in address display names', async () => {
     const result = await convertMessage(
       createBaseMessage({
         sender: {
@@ -72,7 +72,7 @@ describe('convertMessage', () => {
     assert.equal(result.from, String.raw`"Sender \\ \"Name\"" <sender@example.com>`);
   });
 
-  it('converts HTML content with text alternative', async () => {
+  it('should convert HTML content with text alternative', async () => {
     const result = await convertMessage(
       createBaseMessage({
         content: { html: '<h1>Hello</h1>', text: 'Hello' },
@@ -84,7 +84,7 @@ describe('convertMessage', () => {
     assert.equal(result.text, 'Hello');
   });
 
-  it('handles CC, BCC, and reply-to recipients', async () => {
+  it('should handle CC, BCC, and reply-to recipients', async () => {
     const result = await convertMessage(
       createBaseMessage({
         ccRecipients: [{ address: 'cc@example.com' }],
@@ -99,7 +99,7 @@ describe('convertMessage', () => {
     assert.deepEqual(result.reply_to, ['reply@example.com']);
   });
 
-  it('applies Lettermint defaults from config', async () => {
+  it('should apply Lettermint defaults from config', async () => {
     const config = createLettermintConfig({
       apiToken: 'test-token',
       route: 'transactional',
@@ -128,7 +128,7 @@ describe('convertMessage', () => {
     });
   });
 
-  it('lets a single message tag override config tag', async () => {
+  it('should let a single message tag override config tag', async () => {
     const config = createLettermintConfig({
       apiToken: 'test-token',
       tag: 'default-tag',
@@ -139,17 +139,19 @@ describe('convertMessage', () => {
     assert.equal(result.tag, 'message-tag');
   });
 
-  it('rejects messages with multiple tags', async () => {
+  it('should reject messages with multiple tags', async () => {
     await assert.rejects(
       () => convertMessage(createBaseMessage({ tags: ['one', 'two'] }), baseConfig),
       {
-        name: 'RangeError',
+        // Changed after the port: a MailerRangeError with its code.
+        name: 'MailerRangeError',
+        code: 'ALX_ERR_UNSUPPORTED',
         message: 'Lettermint supports at most one tag per message.',
       },
     );
   });
 
-  it('converts priority and custom headers', async () => {
+  it('should convert priority and custom headers', async () => {
     const headers = new Headers();
     headers.set('X-Custom-Header', 'custom-value');
     headers.set('Subject', 'ignored');
@@ -168,7 +170,7 @@ describe('convertMessage', () => {
     });
   });
 
-  it('converts attachments to base64 with inline content IDs', async () => {
+  it('should convert attachments to base64 with inline content IDs', async () => {
     const result = await convertMessage(
       createBaseMessage({
         attachments: [
@@ -206,7 +208,7 @@ describe('convertMessage', () => {
     ]);
   });
 
-  it('preserves attachment content types with parameters', async () => {
+  it('should preserve attachment content types with parameters', async () => {
     const result = await convertMessage(
       createBaseMessage({
         attachments: [
@@ -233,7 +235,7 @@ describe('convertMessage', () => {
 });
 
 describe('generateIdempotencyKey', () => {
-  it('generates non-empty keys', () => {
+  it('should generate non-empty keys', () => {
     const key = generateIdempotencyKey();
     assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
   });
@@ -254,7 +256,7 @@ describe('convertMessage() reply threading', () => {
     content: { text: 'Thanks for getting in touch.' },
   };
 
-  it('writes the typed threading fields', async () => {
+  it('should write the typed threading fields', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: '122@example.com',
@@ -266,7 +268,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), ['<120@example.com> <121@example.com>']);
   });
 
-  it('prefers a typed field over a custom header', async () => {
+  it('should prefer a typed field over a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: ['typed@example.com'],
@@ -277,7 +279,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'In-Reply-To'), ['<typed@example.com>']);
   });
 
-  it('lets an empty list suppress a custom header', async () => {
+  it('should let an empty list suppress a custom header', async () => {
     const message = createMessage({
       ...base,
       inReplyTo: [],
@@ -293,7 +295,7 @@ describe('convertMessage() reply threading', () => {
     assert.deepEqual(headerOf(result, 'References'), []);
   });
 
-  it('lets a custom header through when the field is unset', async () => {
+  it('should let a custom header through when the field is unset', async () => {
     const message = createMessage({
       ...base,
       headers: { 'In-Reply-To': '<custom@example.com>' },
@@ -369,7 +371,7 @@ describe('convertMessage() calendar', () => {
           }),
           baseConfig,
         ),
-      { name: 'TypeError' },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE' },
     );
   });
 });

@@ -10,14 +10,8 @@ const LOOPBACK = new net.BlockList();
 LOOPBACK.addSubnet('127.0.0.0', 8, 'ipv4');
 LOOPBACK.addAddress('::1', 'ipv6');
 
-/**
- * Whether an IP address is a loopback address: one of 127.0.0.0/8 or `::1`,
- * also IPv4-mapped (`::ffff:127.0.0.1`), bracketed or with a zone.
- *
- * @param address An IPv4 or IPv6 address, such as `socket.remoteAddress`.
- * @returns `true` for a loopback address, `false` for any other text.
- * @internal
- */
+// Whether an IP address is a loopback address: one of 127.0.0.0/8 or `::1`,
+// also IPv4-mapped (`::ffff:127.0.0.1`), bracketed or with a zone.
 const isLoopbackAddress = (address) => {
   let name = address;
   if (name.startsWith('[') && name.endsWith(']')) name = name.slice(1, -1);
@@ -28,15 +22,9 @@ const isLoopbackAddress = (address) => {
   return LOOPBACK.check(name, family === 4 ? 'ipv4' : 'ipv6');
 };
 
-/**
- * Whether a host is a loopback host: `localhost`, a name under `.localhost`,
- * or a loopback address.  It takes a configured host as well as the
- * `hostname` of a `URL`, whose IPv6 address is bracketed.
- *
- * @param host The host name or address.
- * @returns `true` for a loopback host.
- * @internal
- */
+// Whether a host is a loopback host: `localhost`, a name under `.localhost`,
+// or a loopback address.  It takes a configured host as well as the
+// `hostname` of a `URL`, whose IPv6 address is bracketed.
 const isLoopbackHost = (host) => {
   const name = host.toLowerCase().replace(/\.$/, '');
   return name === 'localhost' || name.endsWith('.localhost') || isLoopbackAddress(name);

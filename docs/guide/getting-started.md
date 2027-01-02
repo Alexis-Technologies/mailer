@@ -5,7 +5,8 @@ Version 1.0 is the transport layer, ported from [upyo](https://github.com/dahlia
 0.7.0; 1.1 adds sendmail, ten more HTTP providers, verified webhooks into delivery
 events, and decorators for circuit breaking, rate limits, idempotency, hooks and
 mirroring; 1.2 adds [the queue](/guide/queue) on BullMQ or a MongoDB outbox,
-[templates by name](/messages/templates) and [the audit](/guide/audit).
+[templates by name](/messages/templates) and [the audit](/guide/audit); 2.0 adds
+[SMS, RCS, chat apps and push](/channels/messages) on the same layer.
 :::
 
 ## Installation
@@ -119,7 +120,8 @@ And the decorators, which wrap any transport:
   logged through your pino-like logger.
 
 What happens after a send comes back through the provider's webhooks:
-[`@alexify/mailer/webhooks`](/guide/webhooks) verifies them and reads their events
+the verifier of the provider, [`@alexify/mailer/webhooks/<provider>`](/guide/webhooks),
+verifies them and reads their events
 into one model of delivery events.
 
 If none of these fit your needs, you can also
@@ -192,7 +194,11 @@ its receipts do not tell: the retries of an HTTP request at `debug` (with the
 attempt, the wait and the status, never an address), and for SMTP its
 connections and protocol (see [diagnostics](/transports/smtp#diagnostics)).
 Without one a transport writes nothing, except a `console.warn` for mail sent
-without TLS or without the DKIM signature it was asked for.
+without TLS or without the DKIM signature it was asked for, and a process
+warning for a token it holds that could not be made anew (APNs, FCM, RBM,
+Google Chat, Teams). `logger: false` silences those too, on every entry that
+takes a `logger`: a decorator, the queue, its drivers, a webhook verifier, the
+MJML engine.
 
 Every transport also takes `generateId`, which makes the identifiers otherwise
 drawn from `crypto.randomUUID()`: a generated Message-ID, an idempotency key,

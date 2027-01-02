@@ -28,6 +28,8 @@ expectNotAssignable<MailgunConfig>({
   tracking: true,
   concurrency: '4',
 });
-expectAssignable<Error>(new MailgunApiError('Forbidden', 403));
+expectAssignable<Error>(new MailgunApiError('Forbidden', { statusCode: 403 }));
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new MailgunApiError('Bad request', 400));
 expectError(new MailgunTransport({ apiKey: 'key' }));
 expectError(new MailgunTransport({ apiKey: 'key', domain: 'mg.example.com', region: 'ap' }));

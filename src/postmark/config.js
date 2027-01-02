@@ -10,14 +10,7 @@ const {
   checkSecureUrl,
 } = require('../internal/config.js');
 
-/**
- * Resolves the options of the Postmark transport.
- *
- * @param config The options.
- * @returns The options with their defaults.
- * @throws {TypeError} If an option is invalid.
- * @internal
- */
+// Resolves the options of the Postmark transport.
 const createPostmarkConfig = (config = {}) => {
   const resolved = {
     serverToken: checkCredential(config.serverToken, 'serverToken', 'PostmarkTransport'),

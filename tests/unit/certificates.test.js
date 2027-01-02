@@ -1,7 +1,7 @@
 // Not ported: a TLS certificate refused in the handshake, as the fetch of
 // Node, Bun and Deno report it, on every HTTP transport.
-const { test } = require('node:test');
-const assert = require('node:assert');
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
 const { createMessage, classifyReceiptError } = require('../../index.js');
 const { isUnsentRequestError } = require('../../src/internal/unsent.js');
 const { AzureTransport } = require('../../src/azure/index.js');
@@ -108,58 +108,60 @@ const transports = {
     }),
 };
 
-test('Certificates: a refused certificate is a configuration failure, sent nothing', () => {
-  for (const [runtime, refusal] of Object.entries(refusals)) {
-    assert.deepStrictEqual(
-      classifyReceiptError(refusal()),
-      { category: 'configuration', retryable: false, code: 'configuration' },
-      runtime,
-    );
-    assert.strictEqual(isUnsentRequestError(refusal()), true, runtime);
-  }
-  const reset = new TypeError('fetch failed', { cause: new Error('connection reset by peer') });
-  assert.strictEqual(classifyReceiptError(reset).category, 'network');
-  assert.strictEqual(isUnsentRequestError(reset), false);
-});
+describe('Certificates', () => {
+  it('should make a refused certificate a configuration failure, sent nothing', () => {
+    for (const [runtime, refusal] of Object.entries(refusals)) {
+      assert.deepStrictEqual(
+        classifyReceiptError(refusal()),
+        { category: 'configuration', retryable: false, code: 'configuration' },
+        runtime,
+      );
+      assert.strictEqual(isUnsentRequestError(refusal()), true, runtime);
+    }
+    const reset = new TypeError('fetch failed', { cause: new Error('connection reset by peer') });
+    assert.strictEqual(classifyReceiptError(reset).category, 'network');
+    assert.strictEqual(isUnsentRequestError(reset), false);
+  });
 
-test('Certificates: every HTTP transport fails at once, as configuration, not retried', async () => {
-  for (const [runtime, refusal] of Object.entries(refusals)) {
-    for (const [name, create] of Object.entries(transports)) {
+  it('should fail every HTTP transport at once, as configuration, not retried', async () => {
+    for (const [runtime, refusal] of Object.entries(refusals)) {
+      for (const [name, create] of Object.entries(transports)) {
+        let requests = 0;
+        const fetch = async () => {
+          requests++;
+          throw refusal();
+        };
+        const receipt = await create(fetch).send(message());
+        const label = `${name} on ${runtime}`;
+        // Changed in this fix: Node's and Bun's were retried as network
+        // failures and Deno's taken for an unknown delivery.
+        assert.strictEqual(requests, 1, label);
+        assert.strictEqual(receipt.successful, false, label);
+        assert.strictEqual(receipt.errors[0].category, 'configuration', label);
+        assert.strictEqual(receipt.retryable, false, label);
+        assert.strictEqual(receipt.deliveryUnknown, undefined, label);
+      }
+    }
+  });
+
+  it('should fail the raw messages of JMAP and the providers that send them in the same way', async () => {
+    const raw = {
+      envelope: { from: 'alex@example.com', to: ['bob@example.com'] },
+      content: new TextEncoder().encode(
+        'From: alex@example.com\r\nTo: bob@example.com\r\nSubject: Hi\r\n\r\nHi\r\n',
+      ),
+    };
+    for (const name of ['SES', 'Mailgun', 'SparkPost', 'Cloudflare', 'JMAP']) {
       let requests = 0;
       const fetch = async () => {
         requests++;
-        throw refusal();
+        throw refusals.deno();
       };
-      const receipt = await create(fetch).send(message());
-      const label = `${name} on ${runtime}`;
-      // Changed in this fix: Node's and Bun's were retried as network
-      // failures and Deno's taken for an unknown delivery.
-      assert.strictEqual(requests, 1, label);
-      assert.strictEqual(receipt.successful, false, label);
-      assert.strictEqual(receipt.errors[0].category, 'configuration', label);
-      assert.strictEqual(receipt.retryable, false, label);
-      assert.strictEqual(receipt.deliveryUnknown, undefined, label);
+      const receipt = await transports[name](fetch).sendRaw(raw);
+      assert.strictEqual(requests, 1, name);
+      assert.strictEqual(receipt.errors[0].category, 'configuration', name);
+      assert.strictEqual(receipt.retryable, false, name);
+      assert.strictEqual(receipt.deliveryUnknown, undefined, name);
     }
-  }
-});
-
-test('Certificates: so are the raw messages of JMAP and the providers that send them', async () => {
-  const raw = {
-    envelope: { from: 'alex@example.com', to: ['bob@example.com'] },
-    content: new TextEncoder().encode(
-      'From: alex@example.com\r\nTo: bob@example.com\r\nSubject: Hi\r\n\r\nHi\r\n',
-    ),
-  };
-  for (const name of ['SES', 'Mailgun', 'SparkPost', 'Cloudflare', 'JMAP']) {
-    let requests = 0;
-    const fetch = async () => {
-      requests++;
-      throw refusals.deno();
-    };
-    const receipt = await transports[name](fetch).sendRaw(raw);
-    assert.strictEqual(requests, 1, name);
-    assert.strictEqual(receipt.errors[0].category, 'configuration', name);
-    assert.strictEqual(receipt.retryable, false, name);
-    assert.strictEqual(receipt.deliveryUnknown, undefined, name);
-  }
+  });
 });

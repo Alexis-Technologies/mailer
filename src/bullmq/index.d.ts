@@ -62,11 +62,11 @@ export type BullMQBackoffStrategy = (
   job?: any,
 ) => number | Promise<number>;
 
-/** The backoff type of mail jobs, which the strategy of the driver reads. */
+/** The backoff type of the jobs of the queue, which the strategy of the driver reads. */
 export declare const MAILER_BACKOFF_TYPE: 'alexify-mailer';
 
 /** The options of the jobs the driver adds; it sets the others itself. */
-export interface BullMQMailJobOptions {
+export interface BullMQJobOptions {
   /** @default { age: 86400 }: by time, so that the window of duplicates does not shrink under load. */
   removeOnComplete?: boolean | number | { age?: number; count?: number };
   /** @default { age: 604800 } */
@@ -88,7 +88,7 @@ export interface BullMQMailJobOptions {
 }
 
 /** The options of the workers the driver makes. */
-export interface BullMQMailWorkerOptions {
+export interface BullMQWorkerOptions {
   lockDuration?: number;
   maxStalledCount?: number;
   stalledInterval?: number;
@@ -116,8 +116,8 @@ export interface BullMQDriverOptions<Q extends BullMQQueueLike, W extends BullMQ
   /** @default 'mail', or the name of the queue given */
   readonly queueName?: string;
   readonly prefix?: string;
-  readonly jobOptions?: BullMQMailJobOptions;
-  readonly workerOptions?: BullMQMailWorkerOptions;
+  readonly jobOptions?: BullMQJobOptions;
+  readonly workerOptions?: BullMQWorkerOptions;
   /** BullMQ's priorities, from 1, as 0 runs before them all. @default { high: 1, normal: 2, low: 3 } */
   readonly priorities?: { readonly high?: number; readonly normal?: number; readonly low?: number };
   /**
@@ -133,8 +133,12 @@ export interface BullMQDriverOptions<Q extends BullMQQueueLike, W extends BullMQ
   readonly retainFailedSeconds?: number;
   /** The clock a delay is counted from: that of the queue, for `scheduledAt`. */
   readonly now?: () => number;
-  /** Hears the events of the workers: errors, jobs BullMQ failed itself, stalls. */
-  readonly logger?: Logger;
+  /**
+   * Hears the events of the workers: errors, jobs BullMQ failed itself, stalls.
+   * Without one, an audit sink, a handler or a store that throws is a process
+   * warning; `false` silences those warnings too.
+   */
+  readonly logger?: Logger | false;
 }
 
 /** A processor of BullMQ. */
@@ -153,6 +157,11 @@ export interface BullMQProcessorOptions {
   readonly retainData?: 'all' | 'failed' | 'none';
   /** The clock a release with a delay counts from. */
   readonly now?: () => number;
+  /**
+   * A pino-like logger. Without one, a handler or a store that throws is a
+   * process warning; `false` silences those warnings too.
+   */
+  readonly logger?: Logger | false;
 }
 
 /** A consumer of a BullMQ driver: its worker. */
@@ -186,9 +195,9 @@ export interface BullMQDriver<
  * ```js
  * const { Queue, Worker } = require('bullmq');
  * const driver = createBullMQDriver({ bullmq: { Queue, Worker }, connection: { host: 'localhost' } });
- * const queue = createMailQueue({ driver });
+ * const queue = createQueue({ driver });
  * ```
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createBullMQDriver<
   Q extends BullMQQueueLike = BullMQQueueLike,
@@ -199,7 +208,8 @@ export declare function createBullMQDriver<
  * Makes a BullMQ processor of a queue handler, for a `Worker` of your own,
  * which needs `settings: { backoffStrategy: createBullMQBackoffStrategy() }`.
  *
- * @throws {TypeError} If the handler is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the handler is not a function, and
+ * `ALX_ERR_INVALID_CONFIG` if an option is invalid.
  */
 export declare function createBullMQProcessor(
   handler: QueueHandler,
@@ -207,10 +217,10 @@ export declare function createBullMQProcessor(
 ): BullMQProcessor;
 
 /**
- * Makes the backoff strategy of a worker of mail jobs: the delay the queue
+ * Makes the backoff strategy of a worker of the jobs of the queue: the delay the queue
  * chose, and `fallback` for jobs of other custom types.
  *
- * @throws {TypeError} If `fallback` is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `fallback` is not a function.
  */
 export declare function createBullMQBackoffStrategy(
   fallback?: BullMQBackoffStrategy,

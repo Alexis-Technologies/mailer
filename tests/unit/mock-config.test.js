@@ -2,11 +2,11 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { createMockConfig } = require('../../src/mock/config.js');
 
 describe('createMockConfig', () => {
-  test('should apply default values for empty config', () => {
+  it('should apply default values for empty config', () => {
     const config = createMockConfig();
 
     assert.deepEqual(config.defaultResponse, {
@@ -20,7 +20,7 @@ describe('createMockConfig', () => {
     assert.equal(config.generateUniqueMessageIds, true);
   });
 
-  test('should preserve provided values', () => {
+  it('should preserve provided values', () => {
     const inputConfig = {
       defaultResponse: {
         successful: false,
@@ -44,7 +44,7 @@ describe('createMockConfig', () => {
     assert.equal(config.generateUniqueMessageIds, false);
   });
 
-  test('should apply defaults only to undefined fields', () => {
+  it('should apply defaults only to undefined fields', () => {
     const inputConfig = {
       delay: 50,
       failureRate: 0.05,
@@ -63,7 +63,7 @@ describe('createMockConfig', () => {
     assert.equal(config.generateUniqueMessageIds, true);
   });
 
-  test('should handle successful response configuration', () => {
+  it('should handle successful response configuration', () => {
     const inputConfig = {
       defaultResponse: {
         successful: true,
@@ -79,7 +79,7 @@ describe('createMockConfig', () => {
     });
   });
 
-  test('should handle failed response configuration', () => {
+  it('should handle failed response configuration', () => {
     const inputConfig = {
       defaultResponse: {
         successful: false,

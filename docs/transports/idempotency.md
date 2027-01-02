@@ -41,8 +41,15 @@ A send that failed frees its key for another attempt; one of unknown delivery
 `idempotency.aborted`) keeps it, as the message may have gone. A message is
 told from another by a fingerprint of its addresses, subject, body, header
 fields, the names and types of its attachments (not their bytes), its
-threading, schedule, tracking and metadata. A message without a key goes as it
-is.
+threading, schedule, tracking and metadata; a message of a channel by its
+channel, recipient, sender, text, media (their URLs or ids, not their bytes),
+buttons, payload, template, schedule, tags and metadata, so that two SMS of
+another text under one key are one sent and one refused. The key of a message
+of a channel is its tenant's (`tenantId`): two tenants that send the same code
+to the same number under one key both send it. That of an email reads no
+tenant, as in 1.2, whose keys the stores hold: a key per tenant is then the
+application's (`key`, or a `namespace` per tenant), as is any key that `key`
+gives. A message without a key goes as it is.
 
 A key is reserved for `leaseMs` (ten minutes), and the receipt of its send is
 kept for `ttlMs` (a day). The lease bounds how long a process that crashed, or
@@ -55,8 +62,9 @@ deduplication, not exactly once.
 
 When the store fails to reserve a key, that message alone fails, retryable
 (`idempotency.store_failed`); when it fails to keep the receipt of a send that
-went, the receipt still comes back and the failure becomes a process warning
-(`MAILER_IDEMPOTENCY_STORE_FAILED`). The receipts the decorator makes, except
+went, the receipt still comes back and the failure is told to `logger`, or is a
+process warning without one (`MAILER_IDEMPOTENCY_STORE_FAILED`; none with
+`logger: false`). The receipts the decorator makes, except
 `key_reused`, are of the category `unknown`, so [`./breaker`](/transports/breaker)
 does not count them against the provider, whatever the key says.
 

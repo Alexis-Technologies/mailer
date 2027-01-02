@@ -149,7 +149,7 @@ class MockSmtpServer extends EventEmitter {
 
         for (const line of lines) {
           // Consume the two-step SASL initial response sent on its own line.
-          if (awaitingSaslInitialResponse != null) {
+          if (awaitingSaslInitialResponse !== undefined && awaitingSaslInitialResponse !== null) {
             const mechanism = awaitingSaslInitialResponse;
             awaitingSaslInitialResponse = null;
             respondToOAuth(mechanism);
@@ -159,7 +159,7 @@ class MockSmtpServer extends EventEmitter {
           // Validate and drain the OAuth SASL failure continuation (an empty
           // line for XOAUTH2, "AQ==" for OAUTHBEARER) before the empty-line skip
           // below, so a wrong continuation is rejected instead of masked.
-          if (awaitingOAuthFailure != null) {
+          if (awaitingOAuthFailure !== undefined && awaitingOAuthFailure !== null) {
             const expected = awaitingOAuthFailure === 'xoauth2' ? '' : 'AQ==';
             if (line === expected) {
               const authResponse = this.responses.get('AUTH');
@@ -417,7 +417,7 @@ class MockSmtpServer extends EventEmitter {
   flushNextEnvelopeResponse() {
     while (this.deferredEnvelopeResponses.length > 0) {
       const pending = this.deferredEnvelopeResponses.shift();
-      if (pending == null || pending.socket.destroyed) continue;
+      if (pending === undefined || pending === null || pending.socket.destroyed) continue;
       const formatted = this.formatResponse(pending.response);
       if (pending.response.closeConnection === true) {
         pending.socket.end(formatted);

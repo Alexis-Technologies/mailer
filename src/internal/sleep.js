@@ -4,20 +4,14 @@
 
 const { abortReason, isAbortError, isCallerAbort } = require('./abort.js');
 
-/**
- * Waits, and stops waiting when the signal aborts, rejecting with its reason.
- *
- * @param milliseconds How long to wait.
- * @param signal The caller's signal.
- * @returns A promise settled when the wait ends.
- * @internal
- */
+// The longest delay a timer keeps on Node, Bun and Deno: a longer one fires at
+// once (Node and Bun) or throws (AbortSignal.timeout past 2^32 - 1).
+const MAX_TIMER_MS = 2_147_483_647;
+
+// Waits, and stops waiting when the signal aborts, rejecting with its reason.
 const sleep = (milliseconds, signal) =>
   new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(abortReason(signal));
-      return;
-    }
+    if (signal?.aborted) return void reject(abortReason(signal));
     const onAbort = () => {
       clearTimeout(timer);
       reject(abortReason(signal));
@@ -29,19 +23,9 @@ const sleep = (milliseconds, signal) =>
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 
-// The longest delay a timer keeps on Node, Bun and Deno: a longer one fires at
-// once (Node and Bun) or throws (AbortSignal.timeout past 2^32 - 1).
-const MAX_TIMER_MS = 2_147_483_647;
-
-/**
- * A delay a timer can take: one longer than the longest a timer keeps, some
- * 24.8 days, is cut to it, where a timer would fire at once.  A timeout that
- * long is in effect none.
- *
- * @param milliseconds The delay asked for.
- * @returns The delay to give the timer.
- * @internal
- */
+// A delay a timer can take: one longer than the longest a timer keeps, some
+// 24.8 days, is cut to it, where a timer would fire at once.  A timeout that
+// long is in effect none.
 const timerMs = (milliseconds) => (milliseconds > MAX_TIMER_MS ? MAX_TIMER_MS : milliseconds);
 
 module.exports = { abortReason, isAbortError, isCallerAbort, sleep, timerMs };

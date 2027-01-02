@@ -8,9 +8,14 @@
 const { randomUUID } = require('node:crypto');
 const { Heap } = require('../internal/heap.js');
 const { createPollingDriver } = require('../internal/polling-driver.js');
-const { checkOptionalFunction, checkPositiveInteger } = require('../internal/options.js');
+const {
+  checkOptionalFunction,
+  checkPositiveInteger,
+  checkString,
+} = require('../internal/options.js');
 const { checkRetainData, retentionOf } = require('../internal/queue-options.js');
 const { isJobRequest, rankOf } = require('../internal/priority.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
 
 // The data of a job as a store gives it back: a copy, never the object
 // enqueued.
@@ -55,6 +60,100 @@ const dropHead = (list) => {
     list.ids = list.ids.slice(list.head);
     list.head = 0;
   }
+};
+
+const viewOf = (entry, now) => {
+  const view = {
+    id: entry.id,
+    name: entry.name,
+    state: entry.state === 'waiting' && entry.availableAt > now ? 'delayed' : entry.state,
+    priority: entry.priority,
+    attempt: entry.attempt,
+    maxAttempts: entry.maxAttempts,
+    availableAt: entry.availableAt,
+  };
+  // Dropped once the job is done with, by `retainData`.
+  if (entry.data !== undefined) view.data = stored(entry.data);
+  if (entry.failure !== undefined) view.failure = entry.failure;
+  if (entry.result !== undefined) view.result = entry.result;
+  return view;
+};
+
+// Makes a queue in memory: a driver, and what it holds.
+const createMemoryQueue = (options = {}) => {
+  const config = {
+    now: checkOptionalFunction(options.now, 'now') ?? Date.now,
+    maxJobs: checkPositiveInteger(options.maxJobs ?? 100_000, 'maxJobs'),
+    retainFinished: checkPositiveInteger(options.retainFinished ?? 10_000, 'retainFinished'),
+    retainData: checkRetainData(options.retainData),
+    fairness: options.fairness ?? 'none',
+    ...retentionOf(options),
+  };
+  if (config.fairness !== 'none' && config.fairness !== 'tenant') {
+    throw new MailerTypeError("fairness must be 'none' or 'tenant'.", {
+      code: 'ALX_ERR_INVALID_CONFIG',
+    });
+  }
+  const source = new MemorySource(config);
+  const driver = createPollingDriver(source, { ...options, now: config.now });
+  return {
+    ...driver,
+    source,
+    list() {
+      source.prune();
+      const views = [];
+      const now = config.now();
+      for (const entry of source.jobs.values()) views.push(viewOf(entry, now));
+      return views;
+    },
+    get(id) {
+      checkString(id, 'id');
+      source.prune();
+      const entry = source.jobs.get(id);
+      return entry === undefined ? undefined : viewOf(entry, config.now());
+    },
+    drain: () => source.drain(),
+    resume: (scope) => source.resume(scope),
+    stats() {
+      source.prune();
+      const now = config.now();
+      const stats = { ready: 0, delayed: 0, active: 0, completed: 0, failed: 0 };
+      let oldest = undefined;
+      for (const entry of source.jobs.values()) {
+        if (entry.state !== 'waiting') {
+          stats[entry.state] += 1;
+        } else if (entry.availableAt > now) {
+          stats.delayed += 1;
+        } else {
+          stats.ready += 1;
+          if (oldest === undefined || entry.availableAt < oldest) oldest = entry.availableAt;
+        }
+      }
+      if (oldest !== undefined) stats.oldestReadyMilliseconds = now - oldest;
+      const pauses = source.pausesAt(now);
+      if (pauses.until > now) stats.pausedUntil = pauses.until;
+      if (pauses.tenants.length > 0) stats.pausedTenants = pauses.tenants;
+      return stats;
+    },
+    failed(failedOptions = {}) {
+      const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
+      if (failedOptions.after !== undefined) checkString(failedOptions.after, 'after');
+      source.prune();
+      const ids = [];
+      for (const entry of source.jobs.values()) {
+        if (entry.state !== 'failed') continue;
+        if (failedOptions.after === undefined || entry.id > failedOptions.after) ids.push(entry.id);
+      }
+      const jobs = [];
+      for (const id of ids.toSorted()) {
+        if (jobs.length === limit) break;
+        jobs.push(viewOf(source.jobs.get(id), config.now()));
+      }
+      return jobs;
+    },
+    retryFailed: (id) => source.retryFailed(checkString(id, 'id')),
+    wake: () => source.wake(),
+  };
 };
 
 class MemorySource {
@@ -109,10 +208,12 @@ class MemorySource {
     this.#active -= 1;
     this.#open -= 1;
     entry.finishedSeq = this.#finishedSeq++;
-    const completed = state === 'completed';
-    const seconds = completed ? this.#config.dedupeWindowSeconds : this.#config.retainFailedSeconds;
+    const isCompleted = state === 'completed';
+    const seconds = isCompleted
+      ? this.#config.dedupeWindowSeconds
+      : this.#config.retainFailedSeconds;
     entry.expireAt = now + seconds * 1000;
-    (completed ? this.#completed : this.#failed).ids.push(entry.id);
+    (isCompleted ? this.#completed : this.#failed).ids.push(entry.id);
     this.#sweep(now);
     this.#notify();
   }
@@ -175,7 +276,10 @@ class MemorySource {
     const entry = this.jobs.get(id);
     if (entry === undefined || entry.state !== 'failed') return false;
     if (entry.data === undefined) {
-      throw new TypeError(`The job ${id} keeps no data to send again: retainData dropped it.`);
+      throw new MailerTypeError(
+        `The job ${id} keeps no data to send again: retainData dropped it.`,
+        { code: 'ALX_ERR_INVALID_ARGUMENT' },
+      );
     }
     entry.attempt = 0;
     entry.redeliveries = 0;
@@ -191,16 +295,16 @@ class MemorySource {
   // The pauses in force: the queue's, and the tenants'.
   pausesAt(now) {
     const tenants = [];
-    for (const [tenantId, until] of this.#tenantPauses) {
-      if (until > now) tenants.push({ tenantId, until });
+    for (const pause of this.#tenantPauses) {
+      if (pause[1] > now) tenants.push({ tenantId: pause[0], until: pause[1] });
     }
     return { until: this.#pausedUntil, tenants };
   }
 
   #holds(lease) {
     const entry = this.jobs.get(lease?.job?.id);
-    const held = entry !== undefined && entry.state === 'active' && entry.token === lease.token;
-    return held ? entry : undefined;
+    const isHeld = entry !== undefined && entry.state === 'active' && entry.token === lease.token;
+    return isHeld ? entry : undefined;
   }
 
   // A job whose lease ran out comes back, its attempt run again.
@@ -233,10 +337,7 @@ class MemorySource {
 
   // A job due, onto the heap it is taken from.
   #ready(node) {
-    if (node.rank === 0) {
-      this.#high.push(node);
-      return;
-    }
+    if (node.rank === 0) return void this.#high.push(node);
     const key = this.#config.fairness === 'tenant' ? (node.entry.tenantId ?? '') : '';
     let heap = this.#buckets.get(key);
     if (heap === undefined) {
@@ -271,10 +372,10 @@ class MemorySource {
 
   // The tenants whose pause ended give their jobs back.
   #unpark(now) {
-    for (const [tenant, until] of this.#tenantPauses) {
-      if (until > now) continue;
-      this.#tenantPauses.delete(tenant);
-      this.#releaseParked(tenant);
+    for (const pause of this.#tenantPauses) {
+      if (pause[1] > now) continue;
+      this.#tenantPauses.delete(pause[0]);
+      this.#releaseParked(pause[0]);
     }
   }
 
@@ -292,7 +393,9 @@ class MemorySource {
   #nextReady(now, take) {
     const high = this.#firstOf(this.#high, now);
     if (high !== undefined) return { node: high, heap: this.#high };
-    for (const [key, heap] of this.#buckets) {
+    for (const bucket of this.#buckets) {
+      const key = bucket[0];
+      const heap = bucket[1];
       const node = this.#firstOf(heap, now);
       if (node === undefined) {
         this.#buckets.delete(key);
@@ -309,7 +412,7 @@ class MemorySource {
 
   // When the first paused tenant resumes, if its jobs wait.
   #nextResume() {
-    let next;
+    let next = undefined;
     for (const tenant of this.#parked.keys()) {
       const until = this.#tenantPauses.get(tenant);
       if (until !== undefined && (next === undefined || until < next)) next = until;
@@ -327,12 +430,18 @@ class MemorySource {
   }
 
   async enqueue(request) {
-    if (!isJobRequest(request)) throw new TypeError('The memory queue takes a job request.');
+    if (!isJobRequest(request)) {
+      throw new MailerTypeError('The memory queue takes a job request.', {
+        code: 'ALX_ERR_INVALID_ARGUMENT',
+      });
+    }
     this.#sweep(this.#config.now());
     const held = this.jobs.get(request.id);
     if (held !== undefined) return { id: request.id, duplicate: true, existingHash: held.hash };
     if (this.#open >= this.#config.maxJobs) {
-      throw new RangeError(`The memory queue holds ${this.#config.maxJobs} jobs.`);
+      throw new MailerRangeError(`The memory queue holds ${this.#config.maxJobs} jobs.`, {
+        code: 'ALX_ERR_LIMIT_EXCEEDED',
+      });
     }
     const entry = {
       id: request.id,
@@ -499,106 +608,5 @@ class MemorySource {
     this.#notify();
   }
 }
-
-const viewOf = (entry, now) => {
-  const view = {
-    id: entry.id,
-    name: entry.name,
-    state: entry.state === 'waiting' && entry.availableAt > now ? 'delayed' : entry.state,
-    priority: entry.priority,
-    attempt: entry.attempt,
-    maxAttempts: entry.maxAttempts,
-    availableAt: entry.availableAt,
-  };
-  // Dropped once the job is done with, by `retainData`.
-  if (entry.data !== undefined) view.data = stored(entry.data);
-  if (entry.failure !== undefined) view.failure = entry.failure;
-  if (entry.result !== undefined) view.result = entry.result;
-  return view;
-};
-
-/**
- * Makes a queue in memory: a driver, and what it holds.
- *
- * @param options `now`, `sleep`, `leaseMilliseconds` (60000),
- * `pollIntervalMilliseconds` (1000), `maxJobs` (100000), `retainFinished`
- * (10000), `dedupeWindowSeconds` (a day), `retainFailedSeconds` (a week),
- * `retainData` ('failed'), `fairness` ('none', or 'tenant' for the tenants'
- * jobs in turn), `logger`.
- * @returns The driver, with `source`, `list()`, `get(id)`, `drain()`,
- * `wake()`, `resume()`, `stats()`, `failed()` and `retryFailed(id)`.
- * @throws {TypeError} If an option is invalid.
- */
-const createMemoryQueue = (options = {}) => {
-  const config = {
-    now: checkOptionalFunction(options.now, 'now') ?? Date.now,
-    maxJobs: checkPositiveInteger(options.maxJobs ?? 100_000, 'maxJobs'),
-    retainFinished: checkPositiveInteger(options.retainFinished ?? 10_000, 'retainFinished'),
-    retainData: checkRetainData(options.retainData),
-    fairness: options.fairness ?? 'none',
-    ...retentionOf(options),
-  };
-  if (config.fairness !== 'none' && config.fairness !== 'tenant') {
-    throw new TypeError("fairness must be 'none' or 'tenant'.");
-  }
-  const source = new MemorySource(config);
-  const driver = createPollingDriver(source, { ...options, now: config.now });
-  return {
-    ...driver,
-    source,
-    list() {
-      source.prune();
-      const views = [];
-      const now = config.now();
-      for (const entry of source.jobs.values()) views.push(viewOf(entry, now));
-      return views;
-    },
-    get(id) {
-      source.prune();
-      const entry = source.jobs.get(id);
-      return entry === undefined ? undefined : viewOf(entry, config.now());
-    },
-    drain: () => source.drain(),
-    resume: (scope) => source.resume(scope),
-    stats() {
-      source.prune();
-      const now = config.now();
-      const stats = { ready: 0, delayed: 0, active: 0, completed: 0, failed: 0 };
-      let oldest;
-      for (const entry of source.jobs.values()) {
-        if (entry.state !== 'waiting') {
-          stats[entry.state] += 1;
-        } else if (entry.availableAt > now) {
-          stats.delayed += 1;
-        } else {
-          stats.ready += 1;
-          if (oldest === undefined || entry.availableAt < oldest) oldest = entry.availableAt;
-        }
-      }
-      if (oldest !== undefined) stats.oldestReadyMilliseconds = now - oldest;
-      const pauses = source.pausesAt(now);
-      if (pauses.until > now) stats.pausedUntil = pauses.until;
-      if (pauses.tenants.length > 0) stats.pausedTenants = pauses.tenants;
-      return stats;
-    },
-    failed(failedOptions = {}) {
-      const limit = checkPositiveInteger(failedOptions.limit ?? 100, 'limit');
-      source.prune();
-      const ids = [];
-      for (const entry of source.jobs.values()) {
-        if (entry.state !== 'failed') continue;
-        if (failedOptions.after === undefined || entry.id > failedOptions.after) ids.push(entry.id);
-      }
-      const jobs = [];
-      for (const id of ids.toSorted()) {
-        if (jobs.length === limit) break;
-        jobs.push(viewOf(source.jobs.get(id), config.now()));
-      }
-      return jobs;
-    },
-    retryFailed: (id) => source.retryFailed(id),
-    wake: () => source.wake(),
-  };
-};
 
 module.exports = { createMemoryQueue };

@@ -1,28 +1,36 @@
 import { expectAssignable, expectError, expectType } from 'tsd';
 import type {
+  AnyMessage,
   QueueDriver,
   QueueHandler,
   QueueJob,
   QueueOutcome,
   QueueSource,
+  SmsMessage,
   Transport,
 } from '../../index.js';
 import { createMemoryAuditSink } from '../../src/audit/index.js';
 import {
-  MAIL_JOB_NAME,
-  MAIL_JOB_VERSION,
-  MailQueueError,
+  CHANNEL_JOB_VERSION,
+  EMAIL_JOB_NAME,
+  EMAIL_JOB_VERSION,
+  QueueError,
   QueueLeaseLostError,
-  createMailJobHandler,
-  createMailQueue,
+  createJobHandler,
+  createQueue,
   createMemoryQueue,
   createPollingDriver,
-  parseMailJob,
-  prepareMailJob,
-  type MailEnqueueResult,
-  type MailJobData,
-  type MailQueue,
-  type MailWorker,
+  parseJob,
+  prepareJob,
+  type ChannelEnqueueResult,
+  type ChannelJobData,
+  type ChannelJobInput,
+  type EmailEnqueueResult,
+  type EmailJobData,
+  type EnqueueResult,
+  type JobData,
+  type MessageQueue,
+  type QueueWorker,
   type MemoryQueue,
   type MemoryQueueJob,
 } from '../../src/queue/index.js';
@@ -41,13 +49,13 @@ expectType<readonly MemoryQueueJob[]>(driver.failed({ limit: 10 }));
 expectError(createMemoryQueue({ fairness: 'fifo' }));
 expectError(createMemoryQueue({ retainData: 'some' }));
 expectAssignable<QueueDriver>(driver);
-const queue = createMailQueue({
+const queue = createQueue({
   driver,
   audit: createMemoryAuditSink(),
   namespace: 'mail',
   maxAttempts: 3,
 });
-expectType<MailQueue<MemoryQueue>>(queue);
+expectType<MessageQueue<MemoryQueue>>(queue);
 const result = await queue.enqueue({
   kind: 'template',
   template: 'reset',
@@ -62,7 +70,8 @@ const result = await queue.enqueue({
   scheduledAt: new Date(),
   priority: 'high',
 });
-expectType<MailEnqueueResult>(result);
+expectType<EmailEnqueueResult>(result);
+expectType<string>(result.messageId);
 expectType<boolean | undefined>(result.duplicate);
 await queue.enqueue({
   kind: 'content',
@@ -102,41 +111,44 @@ const worker = queue.createWorker({
   transport,
   renderer,
   concurrency: 4,
-  resolveAttachment: async (ref, { job, attachment, signal }) => {
-    expectType<MailJobData>(job);
-    expectType<string>(attachment.filename);
+  resolveAttachment: async (ref, { job, attachment, medium, signal }) => {
+    expectType<JobData>(job);
     expectType<AbortSignal>(signal);
+    // An email job is told its attachment, a job of a channel its medium.
+    if (attachment !== undefined) expectType<string>(attachment.filename);
+    if (medium !== undefined) expectType<string>(medium.contentType);
+    if (job.v === 2) return { url: `https://cdn.example.com/${ref}` };
     return new Uint8Array();
   },
   classify: ({ receipt, job }) => (receipt.successful || job.attempt > 1 ? 'fail' : undefined),
   backoff: { baseDelayMilliseconds: 1000 },
   rateLimitScope: 'queue',
 });
-expectType<MailWorker>(worker);
+expectType<QueueWorker>(worker);
 await worker.close({ timeoutMilliseconds: 1000 });
 await worker[Symbol.asyncDispose]();
 expectError(queue.createWorker({ renderer }));
 
-const handler: QueueHandler = createMailJobHandler({ transport });
+const handler: QueueHandler = createJobHandler({ transport });
 declare const job: QueueJob;
 expectType<Promise<QueueOutcome>>(handler(job, new AbortController().signal));
-const prepared = prepareMailJob({
+const prepared = prepareJob({
   kind: 'content',
   from: 'a@example.com',
   to: 'b@example.com',
   subject: 's',
   content: { html: '<p/>' },
 });
-expectType<MailJobData>(prepared.data);
+expectType<EmailJobData>(prepared.data);
 expectType<string>(prepared.request.id);
-expectType<MailJobData>(parseMailJob({}));
+expectType<JobData>(parseJob({}));
 const keys = [
   { id: 'k1', secret: 'a'.repeat(32) },
   { id: 'k0', secret: new Uint8Array(32) },
 ];
-expectType<MailJobData>(parseMailJob({}, { signingKeys: keys }));
+expectType<JobData>(parseJob({}, { signingKeys: keys }));
 expectType<string | undefined>(
-  prepareMailJob(
+  prepareJob(
     {
       kind: 'content',
       from: 'a@example.com',
@@ -147,8 +159,8 @@ expectType<string | undefined>(
     { signingKeys: keys },
   ).data.mac,
 );
-createMailQueue({ driver, signingKeys: keys, idSecret: 's'.repeat(32) });
-prepareMailJob(
+createQueue({ driver, signingKeys: keys, idSecret: 's'.repeat(32) });
+prepareJob(
   {
     kind: 'content',
     from: 'a@example.com',
@@ -158,24 +170,25 @@ prepareMailJob(
   },
   { idSecret: new Uint8Array(32) },
 );
-expectError(createMailQueue({ driver, idSecret: 42 }));
-createMailQueue({
+expectError(createQueue({ driver, idSecret: 42 }));
+createQueue({
   driver,
   deriveId: (kind, seed) => (kind === 'job-id' ? `job_${seed.slice(0, 26)}` : seed.slice(0, 32)),
 });
-expectError(createMailQueue({ driver, deriveId: (kind: number) => String(kind) }));
+expectError(createQueue({ driver, deriveId: (kind: number) => String(kind) }));
 const codec = { encode: (text: string) => text, decode: async (text: string) => text };
-createMailQueue({ driver, codec });
-createMailJobHandler({ transport, codec, maxRedeliveries: 0, redelivered: 'delivery_unknown' });
-expectError(createMailJobHandler({ transport, redelivered: 'never' }));
-expectError(createMailQueue({ driver, codec: { encode: (text: string) => text } }));
-createMailJobHandler({ transport, signingKeys: keys });
-expectError(createMailJobHandler({ transport, signingKeys: [{ id: 'k', secret: 1 }] }));
-expectType<1>(MAIL_JOB_VERSION);
-expectType<'mail'>(MAIL_JOB_NAME);
-const error = new MailQueueError('queue.key_reused', 'x');
+createQueue({ driver, codec });
+createJobHandler({ transport, codec, maxRedeliveries: 0, redelivered: 'delivery_unknown' });
+expectError(createJobHandler({ transport, redelivered: 'never' }));
+expectError(createQueue({ driver, codec: { encode: (text: string) => text } }));
+createJobHandler({ transport, signingKeys: keys });
+expectError(createJobHandler({ transport, signingKeys: [{ id: 'k', secret: 1 }] }));
+expectType<1>(EMAIL_JOB_VERSION);
+expectType<2>(CHANNEL_JOB_VERSION);
+expectType<'mail'>(EMAIL_JOB_NAME);
+const error = new QueueError('x', { code: 'ALX_ERR_QUEUE_KEY_REUSED' });
 expectType<
-  | 'queue.key_reused'
+  | 'ALX_ERR_QUEUE_KEY_REUSED'
   | 'queue.invalid_job'
   | 'queue.unsupported_version'
   | 'queue.hash_mismatch'
@@ -183,7 +196,101 @@ expectType<
   | 'queue.codec_missing'
   | 'queue.codec_failed'
 >(error.code);
-expectError(new MailQueueError('nope', 'x'));
-new QueueLeaseLostError('j');
+expectError(new QueueError('x', { code: 'nope' }));
+expectError(new QueueError('ALX_ERR_QUEUE_KEY_REUSED', 'x'));
+expectType<string>(new QueueLeaseLostError('The lease of job j was lost.', { jobId: 'j' }).jobId);
+expectError(new QueueLeaseLostError('j'));
 declare const source: QueueSource;
 expectAssignable<QueueDriver>(createPollingDriver(source, { leaseMilliseconds: 1000 }));
+
+// A job of a channel: the fields of its message, its media kept or resolved,
+// its text rendered from a template; a mixed queue's results by kind.
+const sms = await queue.enqueue({
+  channel: 'sms',
+  kind: 'content',
+  to: '067 123 45 67',
+  text: 'Your code is 1234',
+  priority: 'high',
+  idempotencyKey: 'otp:1',
+  expiresAt: new Date(),
+});
+expectType<ChannelEnqueueResult<'sms'>>(sms);
+expectType<'sms'>(sms.channel);
+expectError(sms.messageId);
+await queue.enqueue({
+  channel: 'push',
+  kind: 'template',
+  template: 'shipped',
+  context: { order: 'A-1' },
+  to: { token: 'device' },
+  media: [
+    { url: 'https://example.com/a.png' },
+    { content: new Uint8Array(), contentType: 'image/png' },
+    { ref: 's3://b', contentType: 'image/jpeg', filename: 'b.jpg' },
+  ],
+  data: { order: 'A-1' },
+});
+await queue.enqueue({
+  channel: 'whatsapp',
+  kind: 'content',
+  to: '+380671234567',
+  providerTemplate: { name: 'otp', language: 'uk' },
+});
+// The template of a job is the renderer's; that of WhatsApp is providerTemplate.
+expectError(
+  queue.enqueue({
+    channel: 'whatsapp',
+    kind: 'content',
+    to: '+380671234567',
+    template: { name: 'otp', language: 'uk' },
+  }),
+);
+expectError(
+  queue.enqueue({
+    channel: 'sms',
+    kind: 'content',
+    to: '+1',
+    providerTemplate: { name: 'x', language: 'en' },
+  }),
+);
+// A template job renders its text; a medium of a job holds bytes or a ref.
+expectError(
+  queue.enqueue({ channel: 'sms', kind: 'template', template: 't', to: '+1', text: 'x' }),
+);
+expectError(
+  queue.enqueue({
+    channel: 'sms',
+    kind: 'content',
+    to: '+1',
+    media: [{ content: new Blob(), contentType: 'image/png' }],
+  }),
+);
+expectError(queue.enqueue({ channel: 'sms', kind: 'content', to: '+1', subject: 's' }));
+const mixed = await queue.enqueueMany([
+  {
+    kind: 'content',
+    from: 'a@example.com',
+    to: 'b@example.com',
+    subject: 's',
+    content: { text: 't' },
+  },
+  { channel: 'telegram', kind: 'content', to: 42, text: 'hi' },
+]);
+expectType<readonly EnqueueResult[]>(mixed);
+expectAssignable<ChannelJobInput<'telegram'>>({
+  channel: 'telegram',
+  kind: 'content',
+  to: 42,
+  text: 'x',
+});
+const channelJob = prepareJob(
+  { channel: 'telegram', kind: 'content', to: '@news', text: 'hi' },
+  { defaultCountry: 'UA' },
+);
+expectType<ChannelJobData>(channelJob.data);
+expectType<2>(channelJob.data.v);
+declare const router: Transport<'router', AnyMessage>;
+declare const sender: Transport<'twilio', SmsMessage>;
+createJobHandler({ transport: router });
+createJobHandler({ transport: sender });
+createQueue({ driver, defaultCountry: 'UA' });

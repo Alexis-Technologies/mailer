@@ -1,0 +1,100 @@
+// Not ported: the routes of the live runs, a way each of sending a channel
+// through a provider: its transport and the way it signs in. A route is run on
+// a real account by `pnpm test:live <id>`, and a provider is released once
+// every route of it has passed (CLAUDE.md, Release process).
+const { createChannelMessage } = require('../../../src/channels/index.js');
+const { ALPHASMS_ROUTES } = require('./alphasms.js');
+const { APNS_ROUTES } = require('./apns.js');
+const { AWS_SMS_ROUTES } = require('./aws-sms.js');
+const { DISCORD_ROUTES } = require('./discord.js');
+const { FCM_ROUTES } = require('./fcm.js');
+const { GOOGLE_CHAT_ROUTES } = require('./google-chat.js');
+const { INFOBIP_ROUTES } = require('./infobip.js');
+const { META_ROUTES } = require('./meta.js');
+const { SINCH_ROUTES } = require('./sinch.js');
+const { SLACK_ROUTES } = require('./slack.js');
+const { SMSCLUB_ROUTES } = require('./smsclub.js');
+const { TEAMS_ROUTES } = require('./teams.js');
+const { TELEGRAM_ROUTES } = require('./telegram.js');
+const { TURBOSMS_ROUTES } = require('./turbosms.js');
+const { TWILIO_ROUTES } = require('./twilio.js');
+const { VONAGE_ROUTES } = require('./vonage.js');
+const { WEBPUSH_ROUTES } = require('./webpush.js');
+
+const env = process.env;
+
+// Each route: its id, the subpath and the channel it runs, the variables it
+// needs, its configuration from them, one whose credentials the provider
+// refuses, and the messages of its channel, which drop the fields the route
+// does not send. What a route of a file of its own may add: `invalid`, a
+// message to a recipient that is none; `help`, where a person finds a
+// variable, and `intro`, what to do before; `found` and `discover`, the
+// variables the run finds itself, and `stale`, those that serve no more;
+// `session`, what is started for the run and gives its variables; `cases`,
+// tests of what this provider alone does; and `exempt`, why the maintainer
+// releases it without a run (scripts/check-live-runs.js).
+const ROUTES = [
+  ...TELEGRAM_ROUTES,
+  ...SLACK_ROUTES,
+  ...DISCORD_ROUTES,
+  ...FCM_ROUTES,
+  ...META_ROUTES,
+  ...TWILIO_ROUTES,
+  ...AWS_SMS_ROUTES,
+  ...VONAGE_ROUTES,
+  ...INFOBIP_ROUTES,
+  ...SINCH_ROUTES,
+  ...APNS_ROUTES,
+  {
+    id: 'rbm',
+    name: 'RBM',
+    exempt: 'as Google registers a company alone as a partner of RBM, which its maintainer has not',
+    subpath: 'rbm',
+    channel: 'rcs',
+    Transport: require('../../../src/rbm/index.js').RbmTransport,
+    // The service account of an agent, and a device of a tester it invited.
+    needs: ['RBM_SERVICE_ACCOUNT', 'RBM_AGENT_ID', 'RBM_TO'],
+    config: () => ({
+      serviceAccount: JSON.parse(env.RBM_SERVICE_ACCOUNT),
+      agentId: env.RBM_AGENT_ID,
+      ...(env.RBM_REGION && { region: env.RBM_REGION }),
+    }),
+    // The account with a key Google never issued.
+    refused: () => ({
+      serviceAccount: {
+        ...JSON.parse(env.RBM_SERVICE_ACCOUNT),
+        private_key: require('node:crypto')
+          .generateKeyPairSync('rsa', { modulusLength: 2048 })
+          .privateKey.export({ type: 'pkcs8', format: 'pem' }),
+      },
+      agentId: env.RBM_AGENT_ID,
+    }),
+    message: ({ text, buttons, media }) =>
+      createChannelMessage({ channel: 'rcs', to: env.RBM_TO, text, buttons, media }),
+  },
+  {
+    id: 'viber',
+    name: 'Viber',
+    exempt: 'as Viber makes a bot on commercial terms alone, at 100 euros a month',
+    subpath: 'viber',
+    channel: 'viber',
+    Transport: require('../../../src/viber/index.js').ViberTransport,
+    // The token of a bot, and the id of a user subscribed to it.
+    needs: ['VIBER_AUTH_TOKEN', 'VIBER_TO'],
+    config: () => ({ authToken: env.VIBER_AUTH_TOKEN, sender: { name: 'mailer e2e' } }),
+    refused: () => ({
+      authToken: '445da6az1s345z78-dazcczb2542zv51a-e0vc5fva17480im9',
+      sender: { name: 'mailer e2e' },
+    }),
+    message: ({ text, buttons, media }) =>
+      createChannelMessage({ channel: 'viber', to: env.VIBER_TO, text, buttons, media }),
+  },
+  ...TEAMS_ROUTES,
+  ...GOOGLE_CHAT_ROUTES,
+  ...TURBOSMS_ROUTES,
+  ...ALPHASMS_ROUTES,
+  ...SMSCLUB_ROUTES,
+  ...WEBPUSH_ROUTES,
+];
+
+module.exports = { ROUTES };

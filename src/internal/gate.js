@@ -5,68 +5,25 @@
 
 const { iteratorOf } = require('./iterate.js');
 
-/**
- * A first-in first-out queue whose `shift` takes constant time.
- *
- * @internal
- */
-class Fifo {
-  #items = [];
-  #head = 0;
-
-  get size() {
-    return this.#items.length - this.#head;
-  }
-
-  push(item) {
-    this.#items.push(item);
-  }
-
-  peek() {
-    return this.#items[this.#head];
-  }
-
-  shift() {
-    const item = this.#items[this.#head];
-    this.#items[this.#head] = undefined;
-    this.#head++;
-    // The consumed half is dropped once it is the larger part.
-    if (this.#head > 1024 && this.#head * 2 > this.#items.length) {
-      this.#items = this.#items.slice(this.#head);
-      this.#head = 0;
-    }
-    return item;
-  }
-}
-
 // The most answers in place a run holds while the messages handed to the
 // wrapped transport before them wait for their receipts: past it, the run
 // ends, so that a circuit open over an endless input is not read ahead
 // without bound, and the answers held stay few.
 const MAX_IN_PLACE = 64;
 
-/**
- * Sends messages through a gate.  `gate.admit(message)` decides each one: `{
- * receipt }` answers it in place; `{ message, …state }` hands `message` to the
- * wrapped transport.  The admitted ones go through one `transport.sendMany()`,
- * the answers in place taking their turn among its receipts, so that a
- * transport that batches keeps its batches; a run ends only at the end of the
- * input or when `MAX_IN_PLACE` answers in place wait for earlier receipts.
- * Each receipt goes through `gate.settle(receipt, admitted)` before it is
- * yielded.  When the wrapped `sendMany()` throws, `gate.fail(error, admitted)`
- * hears of each message still waiting for its receipt; when the caller stops
- * reading, or the wrapped `sendMany()` ends short, `gate.abandon(admitted)`
- * does, as a transport that reads ahead may have sent them or not.  A message
- * admitted that the wrapped `sendMany()` never took goes to
- * `gate.unsent(admitted)` instead, when the gate has one: it was not sent.
- *
- * @param transport The wrapped transport.
- * @param messages The messages, sync or async.
- * @param options The caller's options, passed on.
- * @param gate `admit`, and optional `settle`, `fail`, `abandon` and `unsent`.
- * @returns The receipts, one per message, in order.
- * @internal
- */
+// Sends messages through a gate.  `gate.admit(message)` decides each one: `{
+// receipt }` answers it in place; `{ message, …state }` hands `message` to the
+// wrapped transport.  The admitted ones go through one `transport.sendMany()`,
+// the answers in place taking their turn among its receipts, so that a
+// transport that batches keeps its batches; a run ends only at the end of the
+// input or when `MAX_IN_PLACE` answers in place wait for earlier receipts.
+// Each receipt goes through `gate.settle(receipt, admitted)` before it is
+// yielded.  When the wrapped `sendMany()` throws, `gate.fail(error, admitted)`
+// hears of each message still waiting for its receipt; when the caller stops
+// reading, or the wrapped `sendMany()` ends short, `gate.abandon(admitted)`
+// does, as a transport that reads ahead may have sent them or not.  A message
+// admitted that the wrapped `sendMany()` never took goes to
+// `gate.unsent(admitted)` instead, when the gate has one: it was not sent.
 const gatedSendMany = async function* (transport, messages, options, gate) {
   options?.signal?.throwIfAborted();
   const iterator = iteratorOf(messages);
@@ -134,7 +91,7 @@ const drainAdmitted = async (run, each, unsent) => {
 };
 
 const sendRun = async function* (transport, run, options, gate) {
-  let failed = false;
+  let hasFailed = false;
   try {
     for await (const receipt of transport.sendMany(feedRun(run, gate), options)) {
       // The answers in place before the message this receipt is for go first.
@@ -146,15 +103,45 @@ const sendRun = async function* (transport, run, options, gate) {
       yield gate.settle === undefined ? receipt : await gate.settle(receipt, slot?.admitted);
     }
   } catch (error) {
-    failed = true;
+    hasFailed = true;
     const fail = gate.fail === undefined ? undefined : (admitted) => gate.fail(error, admitted);
     await drainAdmitted(run, fail, gate.unsent);
     throw error;
   } finally {
     // The caller stopped reading, or the transport answered fewer messages
     // than it was handed: those it was handed are neither settled nor failed.
-    if (!failed) await drainAdmitted(run, gate.abandon, gate.unsent);
+    if (!hasFailed) await drainAdmitted(run, gate.abandon, gate.unsent);
   }
 };
 
-module.exports = { Fifo, gatedSendMany };
+// A first-in first-out queue whose `shift` takes constant time.
+class Fifo {
+  #items = [];
+  #head = 0;
+
+  get size() {
+    return this.#items.length - this.#head;
+  }
+
+  push(item) {
+    this.#items.push(item);
+  }
+
+  peek() {
+    return this.#items[this.#head];
+  }
+
+  shift() {
+    const item = this.#items[this.#head];
+    this.#items[this.#head] = undefined;
+    this.#head++;
+    // The consumed half is dropped once it is the larger part.
+    if (this.#head > 1024 && this.#head * 2 > this.#items.length) {
+      this.#items = this.#items.slice(this.#head);
+      this.#head = 0;
+    }
+    return item;
+  }
+}
+
+module.exports = { gatedSendMany, Fifo };

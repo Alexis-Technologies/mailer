@@ -23,6 +23,11 @@ expectType<Promise<Receipt<'mailtrap'>>>(transport.send(message));
 expectType<AsyncIterable<Receipt<'mailtrap'>>>(transport.sendMany([message]));
 
 expectAssignable<MailtrapConfig>({ apiToken: 'token', defaultCategory: 'welcome', retries: 1 });
-expectAssignable<Error>(new MailtrapApiError('Unauthorized', 401));
-expectAssignable<Error>(new MailtrapTimeoutError(1000));
+expectAssignable<Error>(new MailtrapApiError('Unauthorized', { statusCode: 401 }));
+expectAssignable<Error>(
+  new MailtrapTimeoutError('Mailtrap API request timed out after 1000 ms.', { timeout: 1000 }),
+);
+// The errors take (message, options), not the positional arguments of 1.x.
+expectError(new MailtrapApiError('Unauthorized', 401));
+expectError(new MailtrapTimeoutError(1000));
 expectError(new MailtrapTransport({ sandbox: true }));

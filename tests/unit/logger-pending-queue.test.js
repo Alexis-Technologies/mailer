@@ -1,12 +1,12 @@
 // Ported from upyo v0.7.0 (packages/logtape/src/pending-queue.test.ts)
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 const { PendingQueue } = require('../../src/logger/pending-queue.js');
 
 describe('PendingQueue', () => {
-  it('dequeues values in constant-time FIFO order', () => {
+  it('should dequeue values in constant-time FIFO order', () => {
     const queue = new PendingQueue();
 
     for (let value = 0; value < 10_000; value++) {
@@ -20,7 +20,7 @@ describe('PendingQueue', () => {
     assert.equal(queue.dequeue(), undefined);
   });
 
-  it('iterates only values that have not been dequeued', () => {
+  it('should iterate only values that have not been dequeued', () => {
     const queue = new PendingQueue();
     queue.enqueue('first');
     queue.enqueue('second');

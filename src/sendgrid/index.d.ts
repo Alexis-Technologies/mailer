@@ -259,6 +259,21 @@ export declare class SendGridTransport
   ): AsyncIterable<Receipt<'sendgrid'>>;
 }
 
+/** The options of `SendGridApiError`. */
+export interface SendGridApiErrorOptions extends ErrorOptions {
+  /** HTTP status code returned by SendGrid. */
+  readonly statusCode?: number;
+  /** Provider-supplied SendGrid error details. */
+  readonly errors?: readonly {
+    readonly message: string;
+    readonly field?: string;
+    readonly help?: string;
+  }[];
+  /** Retry delay from the response. */
+  readonly retryAfterMilliseconds?: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
+}
 /**
  * Error thrown when a SendGrid API request fails.
  */
@@ -287,21 +302,8 @@ export declare class SendGridApiError extends Error {
    * Creates a SendGrid API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code returned by SendGrid.
-   * @param errors Provider-supplied SendGrid error details.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
+   * @param options The status, the details of SendGrid, the retry delay, the
+   * attempts and the cause.
    */
-  constructor(
-    message: string,
-    statusCode?: number,
-    errors?: Array<{
-      message: string;
-      field?: string;
-      help?: string;
-    }>,
-    retryAfterMilliseconds?: number,
-    attempts?: number,
-    options?: { readonly cause?: unknown },
-  );
+  constructor(message: string, options?: SendGridApiErrorOptions);
 }

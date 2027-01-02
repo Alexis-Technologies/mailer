@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { isSmtpResponseProviderDetails } = require('../../src/smtp/smtp-receipt.js');
 const { SmtpTransport } = require('../../src/smtp/smtp-transport.js');
 const { MockSmtpServer } = require('../helpers/smtp/mock-smtp-server.js');
@@ -24,7 +24,7 @@ describe('SmtpTransport OAuth 2.0 integration', () => {
     return { server, transport };
   };
 
-  test('sends a message authenticated with a static XOAUTH2 token', async () => {
+  it('should send a message authenticated with a static XOAUTH2 token', async () => {
     const { server, transport } = await setup({
       user: 'user@example.com',
       accessToken: 'the-access-token',
@@ -40,7 +40,7 @@ describe('SmtpTransport OAuth 2.0 integration', () => {
     }
   });
 
-  test('sends a message authenticated with OAUTHBEARER', async () => {
+  it('should send a message authenticated with OAUTHBEARER', async () => {
     const { server, transport } = await setup({
       user: 'user@example.com',
       accessToken: 'the-access-token',
@@ -56,7 +56,7 @@ describe('SmtpTransport OAuth 2.0 integration', () => {
     }
   });
 
-  test('shares one refreshed access token across connections', async () => {
+  it('should share one refreshed access token across connections', async () => {
     const originalFetch = globalThis.fetch;
     let fetchCalls = 0;
     globalThis.fetch = (_input, _init) => {
@@ -102,7 +102,7 @@ describe('SmtpTransport OAuth 2.0 integration', () => {
     }
   });
 
-  test('reports a failed receipt when OAuth authentication is rejected', async () => {
+  it('should report a failed receipt when OAuth authentication is rejected', async () => {
     // Authentication happens while establishing the connection; like other SMTP
     // setup failures, a rejected token yields a failed receipt rather than
     // throwing.

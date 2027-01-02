@@ -4,10 +4,11 @@
 /// <reference lib="esnext.disposable" />
 
 import type {
+  AnyMessage,
+  Logger,
   Message,
   QueueHandler,
   RawMessage,
-  RawTransport,
   Receipt,
   Transport,
   TransportOptions,
@@ -138,8 +139,10 @@ export interface TracingConfig extends ObservabilityConfig {
    */
   readonly recordSensitiveData?: boolean;
   /**
-   * Custom span name prefix.
-   * @default "email"
+   * Custom span name prefix, in place of the channel of the message.
+   * @default the channel of the message: `email send`, `sms send`; a batch
+   * `email send_batch` until its messages are read, then named by the channel
+   * they share (`message send_batch` for several)
    */
   readonly spanPrefix?: string;
 }
@@ -195,6 +198,13 @@ export interface OpenTelemetryConfig {
    * @default Math.random, read at each span
    */
   readonly random?: () => number;
+  /**
+   * A pino-like logger: it hears, at `warn`, a tracer, a meter, an
+   * `attributeExtractor` or an `errorClassifier` that throws
+   * (`MAILER_OTEL_FAILED`), which is a process warning without one. The send
+   * goes on and its receipt is the wrapped transport's. `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved configuration with all defaults applied.
@@ -212,8 +222,8 @@ interface ResolvedOpenTelemetryConfig {
  *
  * @param config The input configuration options.
  * @returns A resolved configuration with all defaults applied.
- * @throws {Error} When tracing is enabled but no TracerProvider is provided.
- * @throws {Error} When metrics are enabled but no MeterProvider is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When tracing is enabled but no TracerProvider is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When metrics are enabled but no MeterProvider is provided.
  */
 
 /**
@@ -300,8 +310,11 @@ export declare function defaultErrorClassifier(error: unknown): string;
  * });
  * ```
  */
-export declare class OpenTelemetryTransport<TProviderId extends string = string>
-  implements RawTransport<TProviderId>, VerifiableTransport<TProviderId>, AsyncDisposable
+export declare class OpenTelemetryTransport<
+  TProviderId extends string = string,
+  TMessage extends AnyMessage = Message,
+>
+  implements VerifiableTransport<TProviderId, TMessage>, AsyncDisposable
 {
   readonly id: TProviderId;
   /**
@@ -313,19 +326,21 @@ export declare class OpenTelemetryTransport<TProviderId extends string = string>
    *
    * @param transport The base transport to wrap with observability.
    * @param config OpenTelemetry configuration options.
-   * @throws {Error} When an enabled feature has no provider.
-   * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` When an enabled feature has no provider.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+   *                     `serviceName`, `serviceVersion` or
    *                     `metrics.samplingRate` is set.
    */
-  constructor(transport: Transport<TProviderId>, config?: OpenTelemetryConfig);
+  constructor(transport: Transport<TProviderId, TMessage>, config?: OpenTelemetryConfig);
   /**
-   * Sends a single email message with OpenTelemetry observability.
+   * Sends a single message, of email or of a channel, with OpenTelemetry
+   * observability.
    *
-   * @param message The email message to send.
+   * @param message The message to send.
    * @param options Optional transport options including abort signal.
    * @returns A promise that resolves to a receipt indicating success or failure.
    */
-  send(message: Message, options?: TransportOptions): Promise<Receipt<TProviderId>>;
+  send(message: TMessage, options?: TransportOptions): Promise<Receipt<TProviderId>>;
   /**
    * Sends serialized MIME through the wrapped transport, in a span of its own (`send_raw`) and the metrics of a send.  A wrapped
    * transport without `sendRaw()` gives a failed receipt of the category
@@ -337,14 +352,15 @@ export declare class OpenTelemetryTransport<TProviderId extends string = string>
    */
   verify(options?: TransportOptions): Promise<void>;
   /**
-   * Sends multiple email messages with OpenTelemetry observability.
+   * Sends multiple messages with OpenTelemetry observability, measured by
+   * the channel they share.
    *
    * @param messages An iterable or async iterable of messages to send.
    * @param options Optional transport options including abort signal.
    * @returns An async iterable that yields receipts for each sent message.
    */
   sendMany(
-    messages: Iterable<Message> | AsyncIterable<Message>,
+    messages: Iterable<TMessage> | AsyncIterable<TMessage>,
     options?: TransportOptions,
   ): AsyncIterable<Receipt<TProviderId>>;
   /**
@@ -386,7 +402,8 @@ export declare class OpenTelemetryTransport<TProviderId extends string = string>
  *                               types.
  * @returns An OpenTelemetry-enabled transport that instruments all email
  *          operations with traces and metrics.
- * @throws {TypeError} When `auto`, `serviceName`, `serviceVersion` or
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` when `auto`,
+ *                     `serviceName`, `serviceVersion` or
  *                     `metrics.samplingRate` is set.
  *
  * @example
@@ -409,10 +426,13 @@ export declare class OpenTelemetryTransport<TProviderId extends string = string>
  * });
  * ```
  */
-export declare function createOpenTelemetryTransport<TProviderId extends string = string>(
-  baseTransport: Transport<TProviderId>,
+export declare function createOpenTelemetryTransport<
+  TProviderId extends string = string,
+  TMessage extends AnyMessage = Message,
+>(
+  baseTransport: Transport<TProviderId, TMessage>,
   config?: OpenTelemetryConfig,
-): OpenTelemetryTransport<TProviderId>;
+): OpenTelemetryTransport<TProviderId, TMessage>;
 /**
  * Creates a custom email attribute extractor function for OpenTelemetry
  * spans and metrics.
@@ -458,7 +478,7 @@ export declare function createOpenTelemetryTransport<TProviderId extends string 
  *   transportVersion: "2.1.0",
  *   customAttributes: (operation, transportName, messageCount, totalSize) => ({
  *     "service.environment": process.env.NODE_ENV || "development",
- *     "email.batch.size": messageCount || 1,
+ *     "mailer.email.batch.size": messageCount || 1,
  *     "email.total.bytes": totalSize || 0,
  *     "transport.type": transportName,
  *   }),
@@ -564,17 +584,26 @@ export interface InstrumentHandlerOptions {
    */
   readonly withSpan?: <T>(span: Span, run: () => Promise<T>) => Promise<T>;
   readonly now?: () => number;
+  /**
+   * A pino-like logger: it hears, at `warn`, a tracer or a meter that throws
+   * (`MAILER_OTEL_FAILED`), which is a process warning without one. The
+   * outcome of the run is the handler's. `false` silences it.
+   */
+  readonly logger?: Logger | false;
 }
 
 /**
- * Wraps a queue handler, such as `createMailJobHandler()` of `./queue`, with
+ * Wraps a queue handler, such as `createJobHandler()` of `./queue`, with
  * OpenTelemetry: a span `mailer.queue.process` per run, linked to the trace
- * of the producer (the job's `trace`, from `traceContext` of the mail queue),
+ * of the producer (the job's `trace`, from `traceContext` of the queue),
  * and the metrics `mailer.queue.jobs` (by `outcome` and `code`),
  * `mailer.queue.lag` (ms from the enqueue to the run), `mailer.queue.job.duration`
- * and `mailer.queue.redeliveries`.
+ * and `mailer.queue.redeliveries`, the span and each metric with the
+ * `mailer.channel` of the job (`email` for an email job).
  *
- * @throws {TypeError} If a provider is missing or an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the handler is not a
+ * function, `ALX_ERR_INVALID_CONFIG` if a provider is missing or an option is
+ * invalid.
  */
 export declare function instrumentHandler(
   handler: QueueHandler,

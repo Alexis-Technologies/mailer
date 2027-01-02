@@ -5,17 +5,11 @@ const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../in
 const { checkOptionalFunction } = require('../internal/options.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
-/**
- * Creates a resolved SendGrid configuration by applying default values to optional fields.
- *
- * This function takes a partial SendGrid configuration and returns a complete
- * configuration with all optional fields filled with sensible defaults.
- * It is used internally by the SendGrid transport.
- *
- * @param config - The SendGrid configuration with optional fields
- * @returns A resolved configuration with all defaults applied
- * @internal
- */
+// Creates a resolved SendGrid configuration by applying default values to optional fields.
+//
+// This function takes a partial SendGrid configuration and returns a complete
+// configuration with all optional fields filled with sensible defaults.
+// It is used internally by the SendGrid transport.
 const createSendGridConfig = (config) => {
   checkValidateSsl(config.validateSsl);
   const resolved = {

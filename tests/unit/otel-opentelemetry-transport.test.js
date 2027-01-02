@@ -4,7 +4,7 @@
 // Changed after the port: metric attributes follow the semantic conventions.
 
 const { describe, it } = require('node:test');
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { createFailedReceipt } = require('../../src/core/receipt.js');
 const { OpenTelemetryTransport } = require('../../src/otel/opentelemetry-transport.js');
 const {
@@ -86,8 +86,8 @@ describe('OpenTelemetryTransport', () => {
       const spans = extractSpans(setup.tracerProvider);
       assert.equal(spans.length, 1);
       assertions.hasSpan(spans, 'email send', {
-        'operation.name': 'email.send',
-        'operation.type': 'email',
+        'mailer.operation.name': 'email.send',
+        'mailer.operation.type': 'email',
         'mailer.transport.name': 'mock',
       });
 
@@ -268,15 +268,18 @@ describe('OpenTelemetryTransport', () => {
 
       const spans = extractSpans(setup.tracerProvider);
       const span = assertions.hasSpan(spans, 'email send', {
-        'email.to.count': 3,
-        'email.attachments.count': 0,
-        'email.priority': 'high',
-        'email.content.type': 'html',
-        'email.subject.length': 15, // "Important Email".length
+        'mailer.email.to.count': 3,
+        'mailer.email.attachments.count': 0,
+        'mailer.email.priority': 'high',
+        'mailer.email.content.type': 'html',
+        'mailer.email.subject.length': 15, // "Important Email".length
       });
 
       // Tags should be JSON stringified
-      assert.equal(span.attributes['email.tags'], JSON.stringify(['urgent', 'notification']));
+      assert.equal(
+        span.attributes['mailer.email.tags'],
+        JSON.stringify(['urgent', 'notification']),
+      );
     });
   });
 
@@ -301,8 +304,8 @@ describe('OpenTelemetryTransport', () => {
       // Verify batch span
       const spans = extractSpans(setup.tracerProvider);
       assertions.hasSpan(spans, 'email send_batch', {
-        'operation.name': 'email.send_batch',
-        'email.batch.size': 3,
+        'mailer.operation.name': 'email.send_batch',
+        'mailer.email.batch.size': 3,
         'mailer.batch.size': 3,
       });
 
@@ -497,7 +500,7 @@ describe('OpenTelemetryTransport', () => {
       const span = assertions.hasSpan(spans, 'email send');
 
       // Should include sensitive data
-      assert.equal(span.attributes['email.from.address'], 'sender@example.com');
+      assert.equal(span.attributes['mailer.email.from.address'], 'sender@example.com');
     });
   });
 });

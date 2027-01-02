@@ -5,35 +5,50 @@
 const { joinChunks } = require('../internal/body.js');
 const { checkMaxBytes, createAttachment } = require('./attachment.js');
 const { DEFAULT_TYPE, extensionOfType, typeOfFilename } = require('./mime-types.js');
+const { MailerTypeError, MailerRangeError } = require('../core/errors.js');
+const { untilAborted } = require('../internal/until-aborted.js');
 
-/**
- * Makes an attachment of what a stream gives, read now.
- *
- * @param source A Node.js `Readable`, a web `ReadableStream` or another async
- * iterable of bytes.
- * @param options `maxBytes` (25 MiB) and `signal`, and the fields of the
- * attachment: by default `attachment.bin` and the type of its extension.
- * @returns The attachment, its content in memory.
- * @throws {TypeError} If the source is not an async iterable of bytes, or a
- * field is invalid.
- * @throws {RangeError} If it gives more than `maxBytes`.
- */
+// Makes an attachment of what a stream gives, read now.
 const fromStream = async (source, options = {}) => {
   const maxBytes = checkMaxBytes(options.maxBytes);
-  if (source == null || typeof source[Symbol.asyncIterator] !== 'function') {
-    throw new TypeError('fromStream() needs an async iterable of bytes.');
+  if (
+    source === undefined ||
+    source === null ||
+    typeof source[Symbol.asyncIterator] !== 'function'
+  ) {
+    throw new MailerTypeError('fromStream() needs an async iterable of bytes.', {
+      code: 'ALX_ERR_INVALID_ARGUMENT',
+    });
   }
   options.signal?.throwIfAborted();
   const chunks = [];
   let sizeBytes = 0;
-  for await (const chunk of source) {
-    options.signal?.throwIfAborted();
-    if (!(chunk instanceof Uint8Array)) {
-      throw new TypeError('fromStream() reads bytes; a stream of text needs no encoding set.');
+  const iterator = source[Symbol.asyncIterator]();
+  try {
+    for (;;) {
+      // A source that gives nothing for a while still hears the abort.
+      const step = await untilAborted(iterator.next(), options.signal);
+      if (step.done) break;
+      const chunk = step.value;
+      if (!(chunk instanceof Uint8Array)) {
+        throw new MailerTypeError(
+          'fromStream() reads bytes; a stream of text needs no encoding set.',
+          { code: 'ALX_ERR_INVALID_ARGUMENT' },
+        );
+      }
+      sizeBytes += chunk.byteLength;
+      if (sizeBytes > maxBytes) {
+        throw new MailerRangeError(`The stream gives more than ${maxBytes} bytes.`, {
+          code: 'ALX_ERR_LIMIT_EXCEEDED',
+        });
+      }
+      chunks.push(chunk);
     }
-    sizeBytes += chunk.byteLength;
-    if (sizeBytes > maxBytes) throw new RangeError(`The stream gives more than ${maxBytes} bytes.`);
-    chunks.push(chunk);
+  } catch (error) {
+    // The source is told to stop, as a for await would tell it; what its
+    // return() throws is not the failure of the read.
+    Promise.resolve(iterator.return?.()).catch(() => {});
+    throw error;
   }
   const filename = `attachment.${extensionOfType(DEFAULT_TYPE)}`;
   return createAttachment(options, joinChunks(chunks, sizeBytes), {

@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 const { createLettermintConfig } = require('../../src/lettermint/config.js');
 
 describe('createLettermintConfig', () => {
-  it('applies default values to optional fields', () => {
+  it('should apply default values to optional fields', () => {
     const config = {
       apiToken: 'test-token',
     };
@@ -24,7 +24,7 @@ describe('createLettermintConfig', () => {
     assert.equal(resolved.settings, undefined);
   });
 
-  it('preserves provided optional values', () => {
+  it('should preserve provided optional values', () => {
     const config = {
       apiToken: 'test-token',
       baseUrl: 'https://lettermint.example.com',
@@ -56,7 +56,7 @@ describe('createLettermintConfig', () => {
     });
   });
 
-  it('preserves zero timeout and retry values', () => {
+  it('should preserve zero timeout and retry values', () => {
     const resolved = createLettermintConfig({
       apiToken: 'test-token',
       timeout: 0,
@@ -67,7 +67,7 @@ describe('createLettermintConfig', () => {
     assert.equal(resolved.retries, 0);
   });
 
-  it('normalizes trailing slashes from the base URL', () => {
+  it('should normalize trailing slashes from the base URL', () => {
     const resolved = createLettermintConfig({
       apiToken: 'test-token',
       baseUrl: 'https://lettermint.example.com///',

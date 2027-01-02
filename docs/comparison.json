@@ -1,5 +1,5 @@
 {
-  "legend": "✅ in the code · ⚠️ partial, or only on the provider side · ❌ none · 🔜 planned by the author, no code yet · — does not apply. Every cell was decided by reading the source of the project as of 2026-10-07, not its README; the column of @alexify/mailer is this repository as of 2026-10-18.",
+  "legend": "✅ in the code · ⚠️ partial, or only on the provider side · ❌ none · 🔜 planned by the author, no code yet · — does not apply. Every cell was decided by reading the source of the project as of 2026-10-07, not its README; the column of @alexify/mailer is this repository as of 2027-01-02.",
   "groups": [
     {
       "title": "Runtimes (from imports and CI, not run)",
@@ -278,7 +278,7 @@
       "cells": {
         "nodeMin": {
           "mark": "✅",
-          "text": "≥22, CI on 22 and 24"
+          "text": "≥22, CI on 22, 24 and 26"
         },
         "deno": {
           "mark": "✅",
@@ -461,8 +461,9 @@
           "mark": "—"
         },
         "multiChannel": {
-          "mark": "❌",
-          "text": "out of scope"
+          "mark": "✅",
+          "text": "SMS, RCS, chat apps and push, 19 providers",
+          "note": "Compared with the libraries of those channels on [their own page](/guide/comparison-channels)."
         },
         "otel": {
           "mark": "✅",
@@ -495,13 +496,13 @@
           "text": "MIT"
         },
         "version": {
-          "text": "1.2.0"
+          "text": "2.0.0"
         },
         "lastCommit": {
-          "text": "2026-10 (this release)"
+          "text": "2027-01 (2.0.0)"
         },
         "tests": {
-          "text": "183 / ~2690"
+          "text": "211 / ~3330"
         },
         "maintainer": {
           "text": "1 author, Alexis Technologies"

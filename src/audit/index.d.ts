@@ -27,7 +27,7 @@ export interface MemoryAuditSinkOptions {
  * Makes an audit sink that holds its events in memory, for tests and a
  * single process. An event told again under its id is written once.
  *
- * @throws {TypeError} If `maxEvents` is not a positive integer.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `maxEvents` is not a positive integer.
  */
 export declare function createMemoryAuditSink(options?: MemoryAuditSinkOptions): MemoryAuditSink;
 
@@ -38,17 +38,18 @@ export type AuditLogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fat
 export interface LoggerAuditSinkOptions {
   /**
    * The level of each state, over the defaults: `failed` at error;
-   * `delivery_unknown`, `bounced` and `complained` at warn; `rendered` and
-   * `submitted` at debug; the rest at info.
+   * `delivery_unknown`, `bounced`, `complained` and `expired` at warn;
+   * `rendered` and `submitted` at debug; the rest at info.
    */
   readonly levels?: Partial<Readonly<Record<MessageState, AuditLogLevel>>>;
 }
 
 /**
  * Makes an audit sink that writes each event as a record of a pino-like
- * logger, its message `mail.<state>`.
+ * logger, its message `message.<state>` (`mail.<state>` in 1.x), with the
+ * `channel` of its message, `email` for an event that names none.
  *
- * @throws {TypeError} If the logger is none or a level is unknown.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the logger is none or a level is unknown.
  */
 export declare function createLoggerAuditSink(
   logger: Logger,
@@ -59,15 +60,16 @@ export declare function createLoggerAuditSink(
  * Makes one sink of several, each told every event in turn whatever another
  * threw; it rejects with what one threw, or an `AggregateError`.
  *
- * @throws {TypeError} If one is not a sink.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If one is not a sink.
  */
 export declare function combineAuditSinks(...sinks: readonly AuditSink[]): AuditSink;
 
 /**
  * The state of a message a delivery event tells: `accepted` (and `deferred`,
  * which keeps it accepted), `delivered`, `bounced`, `complained`, `failed` for
- * `rejected`; `undefined` for an open, a click, an unsubscribe and the
- * unknown.
+ * `rejected`, and those of the channels, `sent`, `read`, `failed` and
+ * `expired`; `undefined` for an open, a click, a subscription, an
+ * unsubscribe and the unknown.
  */
 export declare function stateOfDeliveryEvent(event: DeliveryEvent): MessageState | undefined;
 
@@ -80,7 +82,8 @@ export interface AuditEventOfDeliveryEventOptions {
 /**
  * The audit event of a delivery event: found by the `correlationId` the
  * message's metadata gave back (which `./queue` always writes), or by the
- * provider's id of the message.
+ * provider's id of the message; with the `channel` of the event unless it is
+ * email, which an event without one reads as.
  *
  * @returns The audit event, or `undefined` when the event tells no state or
  * names no message.
@@ -90,12 +93,16 @@ export declare function auditEventOfDeliveryEvent(
   options?: AuditEventOfDeliveryEventOptions,
 ): AuditEvent | undefined;
 
-/** Whether no later state but a complaint follows: `delivered`, `bounced`, `complained` and `failed`. */
+/**
+ * Whether no later state follows but a read or a complaint: `delivered`,
+ * `read`, `bounced`, `complained`, `failed` and `expired`.
+ */
 export declare function isFinalState(state: MessageState): boolean;
 
 /**
  * The state of a message from its events, whatever the order they came in:
  * the furthest along `queued`, `rendered`, `submitted`, `accepted` or
- * `delivery_unknown`, `delivered` or `failed`, `bounced`, `complained`.
+ * `delivery_unknown`, `sent`, `delivered`, `failed` or `expired`, `read`,
+ * `bounced`, `complained`; the later of two as far.
  */
 export declare function stateOf(events: Iterable<AuditEvent>): MessageState | undefined;

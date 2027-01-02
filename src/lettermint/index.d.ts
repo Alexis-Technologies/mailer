@@ -204,6 +204,15 @@ export interface LettermintError {
   /** Validation errors from Lettermint. */
   readonly errors?: readonly unknown[];
 }
+/** The options of `LettermintApiError`. */
+export interface LettermintApiErrorOptions extends ErrorOptions {
+  /** HTTP status code. */
+  readonly statusCode: number;
+  /** Retry delay from the response. */
+  readonly retryAfterMilliseconds?: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
+}
 /**
  * Lettermint API error class for API-specific failures.
  */
@@ -215,16 +224,16 @@ export declare class LettermintApiError extends Error {
    * Creates a Lettermint API error.
    *
    * @param message Error message.
-   * @param statusCode HTTP status code.
-   * @param retryAfterMilliseconds Retry delay from the response.
-   * @param attempts Number of attempts made before this error.
+   * @param options The status, the retry delay and the attempts.
    */
-  constructor(
-    message: string,
-    statusCode: number,
-    retryAfterMilliseconds?: number,
-    attempts?: number,
-  );
+  constructor(message: string, options: LettermintApiErrorOptions);
+}
+/** The options of `LettermintTimeoutError`. */
+export interface LettermintTimeoutErrorOptions extends ErrorOptions {
+  /** Request timeout in milliseconds. */
+  readonly timeout: number;
+  /** Number of attempts made before this error. */
+  readonly attempts?: number;
 }
 /**
  * Lettermint request timeout error.
@@ -241,10 +250,10 @@ export declare class LettermintTimeoutError extends Error {
   /**
    * Creates a Lettermint request timeout error.
    *
-   * @param timeout Request timeout in milliseconds.
-   * @param attempts Number of attempts made before this error.
+   * @param message Error message.
+   * @param options The timeout and the attempts.
    */
-  constructor(timeout: number, attempts?: number);
+  constructor(message: string, options: LettermintTimeoutErrorOptions);
 }
 /**
  * HTTP client wrapper for Lettermint API requests.

@@ -5,7 +5,7 @@ const { iterateAttachmentContent } = require('../core/attachment.js');
 const { Buffer } = require('node:buffer');
 const { base64 } = require('./bytes.js');
 
-/** Encodes base64 without retaining producer-owned carry bytes. */
+// Encodes base64 without retaining producer-owned carry bytes.
 const encodeAttachment = async function* (content, signal, progress) {
   const carry = new Uint8Array(3);
   let carried = 0;
@@ -64,7 +64,7 @@ const encodeAttachment = async function* (content, signal, progress) {
   }
 };
 
-/** Encoded payload length, excluding MIME framing and a trailing CRLF. */
+// Encoded payload length, excluding MIME framing and a trailing CRLF.
 const attachmentEncodedSize = (length) => {
   const encoded = 4 * Math.ceil(length / 3);
   return encoded + (encoded === 0 ? 0 : 2 * Math.floor((encoded - 1) / 76));

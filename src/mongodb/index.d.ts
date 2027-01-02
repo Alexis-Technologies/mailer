@@ -13,7 +13,7 @@ import type {
   QueueSource,
 } from '../../index.js';
 import type { IdempotencyStore } from '../idempotency/index.js';
-import type { MailQueueStats, PollingDriverOptions } from '../queue/index.js';
+import type { QueueStats, PollingDriverOptions } from '../queue/index.js';
 
 /** What a write of a collection gives. */
 export interface MongoUpdateResultLike {
@@ -76,7 +76,8 @@ export interface MongoOutboxOptions extends PollingDriverOptions {
    * @default 'none'
    */
   readonly fairness?: 'none' | 'tenant';
-  readonly logger?: Logger;
+  /** `false` writes nothing, not even the warnings it prints without a logger. */
+  readonly logger?: Logger | false;
 }
 
 /** A job of the outbox, as it holds it. */
@@ -94,32 +95,37 @@ export interface MongoOutboxJob {
   readonly result?: any;
 }
 
-/** The mail queue in a collection: a driver, its source, and what it holds. */
+/** The queue in a collection: a driver, its source, and what it holds. */
 export interface MongoOutbox extends QueueDriver {
   readonly transactional: true;
   readonly source: QueueSource;
-  /** Makes the indexes of the outbox: the ready jobs, the leases, the next one due, and the expiry of finished ones (`expireAt`). */
+  /** Makes the indexes of the outbox: the ready jobs, the leases, the next one due, the jobs of a name, and the expiry of finished ones (`expireAt`). */
   ensureIndexes(): Promise<void>;
   get(id: string): Promise<MongoOutboxJob | undefined>;
   /** Ends a pause of the queue, or of one tenant's jobs, before its time. */
   resume(scope?: { readonly tenantId?: string }): Promise<void>;
-  /** Its jobs by state, the lag of its workers and its pauses: for a dashboard or an alert. */
-  stats(): Promise<MailQueueStats>;
-  /** The failed jobs, by id, a page of `limit` (100) after `after`. */
+  /**
+   * Its jobs by state, the lag of its workers and its pauses: for a dashboard
+   * or an alert; with `name`, those of one name, the channel of a job of a
+   * channel (`mail` for an email job), on an outbox the channels share.
+   */
+  stats(options?: { readonly name?: string }): Promise<QueueStats>;
+  /** The failed jobs, by id, a page of `limit` (100) after `after`, of one `name` if given. */
   failed(options?: {
     readonly limit?: number;
     readonly after?: string;
+    readonly name?: string;
   }): Promise<readonly MongoOutboxJob[]>;
   /**
    * A failed job back to ready, its attempts anew: false when it is not a
    * failed job.
-   * @throws {TypeError} If its data was dropped (`retainData`).
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If its data was dropped (`retainData`).
    */
   retryFailed(id: string): Promise<boolean>;
 }
 
 /**
- * Makes a mail queue in a collection of MongoDB, the transactional outbox:
+ * Makes a queue in a collection of MongoDB, the transactional outbox:
  * a job enqueued with `{ transaction: session }` is written in that
  * transaction, its `queued` audit event too.
  *
@@ -127,13 +133,13 @@ export interface MongoOutbox extends QueueDriver {
  * ```js
  * const outbox = createMongoOutbox({ collection: db.collection('mail_outbox') });
  * await outbox.ensureIndexes();
- * const queue = createMailQueue({ driver: outbox, audit });
+ * const queue = createQueue({ driver: outbox, audit });
  * await session.withTransaction(async () => {
  *   await users.updateOne({ _id }, { $set: { resetToken } }, { session });
  *   await queue.enqueue(job, { transaction: session });
  * });
  * ```
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMongoOutbox(options: MongoOutboxOptions): MongoOutbox;
 
@@ -168,7 +174,7 @@ export interface MongoAuditSink extends AuditSink {
  * Makes an audit sink in a collection: append-only, each event written once
  * by its id, in the transaction it is given.
  *
- * @throws {TypeError} If it is given no collection.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If it is given no collection.
  */
 export declare function createMongoAuditSink(options: MongoAuditSinkOptions): MongoAuditSink;
 
@@ -189,7 +195,7 @@ export interface MongoIdempotencyStore extends IdempotencyStore {
  * Makes a store of idempotency keys in a collection, which the workers of
  * several processes share, for `IdempotencyTransport`.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createMongoIdempotencyStore(
   options: MongoIdempotencyStoreOptions,

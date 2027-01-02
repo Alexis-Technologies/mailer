@@ -3,23 +3,16 @@
 // and its next lease to run out in O(log n) rather than by looking through
 // every job.
 
-/**
- * A binary min-heap.
- *
- * @internal
- */
+// A binary min-heap.
 class Heap {
   #items = [];
   #before;
 
-  /**
-   * @param before `(a, b) => boolean`: whether `a` comes before `b`.
-   */
   constructor(before) {
     this.#before = before;
   }
 
-  /** The least item, left on the heap. */
+  // The least item, left on the heap.
   peek() {
     return this.#items[0];
   }
@@ -36,7 +29,7 @@ class Heap {
     }
   }
 
-  /** Takes the least item off the heap. */
+  // Takes the least item off the heap.
   pop() {
     const items = this.#items;
     const top = items[0];

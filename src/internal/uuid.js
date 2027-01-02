@@ -7,14 +7,8 @@ const { createHash, createHmac } = require('node:crypto');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * A key as a UUID: a UUID as it is, anything else hashed into a well-formed
- * version 4 UUID, the same for the same key and another for any other.
- *
- * @param key An idempotency key.
- * @returns The UUID.
- * @internal
- */
+// A key as a UUID: a UUID as it is, anything else hashed into a well-formed
+// version 4 UUID, the same for the same key and another for any other.
 const uuidOf = (bytes) => {
   // The version and variant nibbles, as a provider that checks the shape wants.
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -31,15 +25,8 @@ const toUuid = (key) => {
 // Changed in the port: a key under a secret, an HMAC-SHA256 rather than a
 // hash anyone can recompute, so that a key that names a person (an address)
 // cannot be found again from its UUID by trying the addresses one knows.
-/**
- * A key as a UUID under a secret.
- *
- * @param key The key.
- * @param secret The secret.
- * @returns The UUID, the same for the same key and secret.
- * @internal
- */
+// A key as a UUID under a secret.
 const toKeyedUuid = (key, secret) =>
   uuidOf(createHmac('sha256', secret).update(key, 'utf8').digest());
 
-module.exports = { toKeyedUuid, toUuid };
+module.exports = { toUuid, toKeyedUuid };

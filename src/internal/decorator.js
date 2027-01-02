@@ -6,45 +6,30 @@ const { isRawTransport, isVerifiableTransport } = require('../core/transport.js'
 const { refuseRaw } = require('./capabilities.js');
 const { isCallerAbort } = require('./abort.js');
 
-/**
- * Disposes of a transport that supports disposal, asynchronous or not.
- *
- * @internal
- */
+// Disposes of a transport that supports disposal, asynchronous or not.
 const disposeOf = async (transport) => {
   const target = Object(transport);
   if (typeof target[Symbol.asyncDispose] === 'function') await target[Symbol.asyncDispose]();
   else if (typeof target[Symbol.dispose] === 'function') target[Symbol.dispose]();
 };
 
-/**
- * Verifies a transport that can verify; one that cannot, or none, has nothing
- * to check.
- *
- * @internal
- */
+// Verifies a transport that can verify; one that cannot, or none, has nothing
+// to check.
 const verifyWrapped = async (transport, options) => {
   options?.signal?.throwIfAborted();
-  if (transport != null && isVerifiableTransport(transport)) await transport.verify(options);
+  if (transport === undefined || transport === null) return;
+  if (isVerifiableTransport(transport)) await transport.verify(options);
 };
 
-/**
- * The text of what was thrown.
- *
- * @internal
- */
+// The text of what was thrown.
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 
-/**
- * The start of `sendRaw()` of a decorator: the caller's abort heard, then the
- * refusal of a raw message when the wrapped transport sends none, or
- * `undefined` when it does.
- *
- * @internal
- */
+// The start of `sendRaw()` of a decorator: the caller's abort heard, then the
+// refusal of a raw message when the wrapped transport sends none, or
+// `undefined` when it does.
 const refuseUnlessRaw = (transport, options) => {
   options?.signal?.throwIfAborted();
   return isRawTransport(transport) ? undefined : refuseRaw(transport);
 };
 
-module.exports = { disposeOf, isCallerAbort, messageOf, refuseUnlessRaw, verifyWrapped };
+module.exports = { isCallerAbort, disposeOf, verifyWrapped, messageOf, refuseUnlessRaw };

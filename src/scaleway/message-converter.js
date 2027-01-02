@@ -17,6 +17,7 @@ const {
 const { formatAddresses } = require('../internal/provider.js');
 const { refuseScheduledAt } = require('../internal/schedule.js');
 const { RefusalError } = require('../internal/refusal.js');
+const { checkEmailMessage } = require('../internal/email-only.js');
 
 // "Maximum email size (API): 2 MB, including the email and all attachments".
 const MAX_EMAIL_BYTES = 2 * 1024 * 1024;
@@ -40,18 +41,9 @@ const headersOf = (message) => {
   return headers;
 };
 
-/**
- * Converts a message to a request of `/emails`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message has an inline attachment, or is over
- * 2 MB.
- * @throws {TypeError} If it is scheduled.
- */
+// Converts a message to a request of `/emails`.
 const convertMessage = async (message, config, signal) => {
+  checkEmailMessage(message, 'Scaleway');
   refuseScheduledAt(message, 'scaleway');
   for (const attachment of message.attachments) {
     if (attachment.inline) {

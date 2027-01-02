@@ -431,7 +431,7 @@ const testTransport = new SesTransport({
 });
 ```
 
-`validateSsl: false` throws a `TypeError`, as `fetch` checks every
+`validateSsl: false` throws a `MailerTypeError` (`ALX_ERR_INVALID_CONFIG`), as `fetch` checks every
 certificate.  To reach a local endpoint with a self-signed certificate, pass a
 `fetch` of your own whose undici dispatcher skips the check:
 

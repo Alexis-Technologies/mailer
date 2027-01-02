@@ -76,7 +76,9 @@ const waitForRateLimit = async () => {
 describe(
   'ResendTransport E2E Test 1',
   {
-    skip: !hasApiKey() || !setupTransport() || !hasVerifiedDomain(),
+    skip:
+      (!hasApiKey() || !setupTransport() || !hasVerifiedDomain()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should send and deliver email successfully', async () => {
@@ -132,7 +134,9 @@ describe(
 describe(
   'ResendTransport E2E Test 2',
   {
-    skip: !hasApiKey() || !setupTransport() || !hasVerifiedDomain(),
+    skip:
+      (!hasApiKey() || !setupTransport() || !hasVerifiedDomain()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should send HTML email with text alternative', async () => {
@@ -183,7 +187,9 @@ describe(
 describe(
   'ResendTransport E2E Test 3',
   {
-    skip: !hasApiKey() || !setupTransport() || !hasVerifiedDomain(),
+    skip:
+      (!hasApiKey() || !setupTransport() || !hasVerifiedDomain()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should send high priority email', async () => {
@@ -221,7 +227,9 @@ describe(
 describe(
   'ResendTransport E2E Test 4',
   {
-    skip: !hasApiKey() || !setupTransport() || !hasVerifiedDomain(),
+    skip:
+      (!hasApiKey() || !setupTransport() || !hasVerifiedDomain()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should send email with attachments', async () => {
@@ -271,7 +279,9 @@ describe(
 describe(
   'ResendTransport E2E Test 5',
   {
-    skip: !hasApiKey() || !setupTransport() || !hasVerifiedDomain(),
+    skip:
+      (!hasApiKey() || !setupTransport() || !hasVerifiedDomain()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should send multiple emails sequentially', async () => {
@@ -345,7 +355,9 @@ describe(
 describe(
   'ResendTransport E2E Test 6',
   {
-    skip: !hasApiKey() || !setupTransport(),
+    skip:
+      (!hasApiKey() || !setupTransport()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should handle invalid sender address gracefully', async () => {
@@ -377,7 +389,9 @@ describe(
 describe(
   'ResendTransport E2E Test 7',
   {
-    skip: !hasApiKey() || !setupTransport(),
+    skip:
+      (!hasApiKey() || !setupTransport()) &&
+      'the RESEND_* variables or a verified domain are missing',
   },
   () => {
     it('should handle malformed recipient address gracefully', async () => {
@@ -407,7 +421,7 @@ describe(
 );
 
 describe('ResendTransport E2E quota helpers', () => {
-  it('only accepts daily sending quota failures', () => {
+  it('should only accept daily sending quota failures', () => {
     const dailyQuota = createFailedReceipt('You have reached your daily email sending quota.', {
       provider: 'resend',
       statusCode: 429,

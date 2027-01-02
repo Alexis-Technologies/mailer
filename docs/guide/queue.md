@@ -18,12 +18,12 @@ worker     driver ──▶ render ──▶ attachments ──▶ createMessage
 
 ```js
 const { Queue, Worker } = require('bullmq');
-const { createMailQueue } = require('@alexify/mailer/queue');
+const { createQueue } = require('@alexify/mailer/queue');
 const { createBullMQDriver } = require('@alexify/mailer/bullmq');
 const { createLoggerAuditSink } = require('@alexify/mailer/audit');
 
 const driver = createBullMQDriver({ bullmq: { Queue, Worker }, connection: { host: 'valkey' } });
-const queue = createMailQueue({ driver, audit: createLoggerAuditSink(logger), logger });
+const queue = createQueue({ driver, audit: createLoggerAuditSink(logger), logger });
 
 // The producer: an HTTP handler, a cron.
 await queue.enqueue({
@@ -87,12 +87,78 @@ week), on every driver. Once a job is done with, the store drops its message
 retry by hand; `'all'` keeps every one, `'none'` none. The version and the hash
 of a job stay, so an enqueue again is still told a duplicate.
 
-A job is of version 1 (`v: 1`), and its fields are those of that version. A
-worker that meets a later version, or a field it does not know, gives the job
-back for a worker that reads it (`queue.unsupported_version`) instead of
-failing it for a hash it cannot recompute: during a rolling deploy, the jobs
-the new producers write wait for the new workers. A field is never added to
-version 1; a new field is a new version.
+An email job is of version 1 (`v: 1`), as in 1.x, and its fields are those of
+that version; a job of another channel is of version 2. A worker that meets a
+later version, or a field it does not know, gives the job back for a worker
+that reads it (`queue.unsupported_version`) instead of failing it for a hash it
+cannot recompute: during a rolling deploy, the jobs the new producers write
+wait for the new workers. A field is never added to a version; a new field is
+a new version.
+
+## The channels
+
+A message of SMS, RCS, WhatsApp, Messenger, Instagram, Telegram, Viber, Slack,
+Discord, Teams, Google Chat or push goes through the same queue, its `channel`
+beside the fields of [`createChannelMessage`](/channels/messages):
+
+```js
+const queue = createQueue({ driver, audit, defaultCountry: 'UA' });
+await queue.enqueue({
+  channel: 'sms',
+  kind: 'content',
+  to: '067 123 45 67', // +380671234567 in the job
+  text: 'Your code is 1234',
+  idempotencyKey: `otp:${login.id}`,
+  priority: 'high',
+  expiresAt: new Date(Date.now() + 5 * 60_000),
+});
+await queue.enqueue({
+  channel: 'push',
+  kind: 'template',
+  template: 'order-shipped', // its subject is the title, its text the body
+  context: { order: order.number },
+  locale: user.locale,
+  to: { token: device.token },
+  data: { order: order.id },
+});
+
+const worker = queue.createWorker({
+  transport: createRouter({ email: emailTransport, sms: smsTransport, push: pushTransport }),
+  renderer: templates,
+});
+```
+
+- The job is checked as `createChannelMessage` checks the message, so a number
+  that is no phone fails the caller; `defaultCountry` of the queue reads one
+  written without its calling code, and the job holds it in E.164.
+- A template renders the text of the message (from its HTML when it gives no
+  text, so one template can serve an email and a push); its subject is the
+  `title` of a push that has none, and is not read for the other channels. A
+  template job takes no `text`.
+- The template WhatsApp approved goes as `providerTemplate`, as `template`
+  names a template of the renderer.
+- A medium goes as `{ url }`, `{ id }`, its bytes (with the attachments' bound),
+  or `{ ref, contentType }`, which `resolveAttachment(ref, { job, medium,
+  signal })` resolves to its content or to `{ url }`, such as a URL signed
+  for a while.
+- `expiresAt` is passed on with the message (the time to live of a push, the
+  validity of an SMS where the provider has one); `scheduledAt` is a delay of
+  the queue, as for email.
+- The id of the job is derived from its key and its channel: an SMS and an
+  email under one key are two jobs. Its name is its channel (`sms`), which a
+  dashboard of the driver shows; an email job is named `mail`, as in 1.x.
+- A job holds no Message-ID: `enqueue` gives `{ id, correlationId, channel,
+  duplicate }`.
+- A receipt that says `state: 'sent'`, from a channel that reports no delivery
+  (a work chat, a push), tells the audit `sent` after `accepted`.
+
+**Give the channels a queue of their own:** another `queueName` of BullMQ,
+another collection of the outbox. Nothing routes a job by its name, so a
+worker of 1.x on a shared queue gives each job of a channel back every five
+minutes for a week, too late for a code of sign-in; and a rate limit of
+Telegram that pauses its queue (`rateLimitScope: 'queue'`) should not pause
+email. A sealed job keeps its channel among the sealed fields, so a worker of
+1.x reads its version only.
 
 ## Signed jobs
 
@@ -101,10 +167,12 @@ forged: whoever can write to Redis or MongoDB can recompute a SHA-256, and a
 worker would send their message from your domain, signed with your DKIM key.
 Give the queue `signingKeys`, and each job is signed with an HMAC-SHA256 (`kid`
 and `mac`); its workers send only jobs that one of the keys signed, and fail
-any other with `queue.signature_invalid`, unsent, logged at `error`:
+any other with `queue.signature_invalid`, unsent, logged at `error`. The
+signature is checked before anything else of the job, so an unsigned job that
+claims a later version is failed rather than given back for its worker:
 
 ```js
-const queue = createMailQueue({
+const queue = createQueue({
   driver,
   signingKeys: [{ id: '2026-10', secret: process.env.MAIL_JOB_KEY }], // 32 bytes at least
 });
@@ -141,7 +209,7 @@ const codec = {
     return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString();
   },
 };
-const queue = createMailQueue({ driver, codec, signingKeys });
+const queue = createQueue({ driver, codec, signingKeys });
 ```
 
 A sealed job keeps in clear only `v`, `hash` (a duplicate is still told by
@@ -156,7 +224,7 @@ can seal can still forge, so seal with `signingKeys` too.
 
 The id of a job is a UUID of its namespace, tenant and `idempotencyKey`: the
 same message enqueued again is the same job (`duplicate: true`), and another
-message under the key is refused with `MailQueueError` `queue.key_reused`, its
+message under the key is refused with `QueueError` `ALX_ERR_QUEUE_KEY_REUSED`, its
 `jobIds` the jobs refused. `enqueueMany` refuses them only once every other
 job of the call is enqueued and told to the audit, and gives what those gave as
 the error's `answers`.
@@ -193,7 +261,7 @@ from (an HMAC under `idSecret` for the id of the job), and it must give the same
 identifier for the same seed, which the queue checks:
 
 ```js
-const queue = createMailQueue({
+const queue = createQueue({
   driver,
   generateId: () => ulid(), // drawn: new at each call
   deriveId: (kind, seed) => (kind === 'job-id' ? `job_${seed.slice(0, 26)}` : `m${seed.slice(0, 32)}`),
@@ -216,7 +284,7 @@ again would get another id, and so be another job, sent twice.
 | a template missing or broken, no subject, no renderer | failed at once (`render.*`); a broken one's reason names the template and where it failed, its text (a helper's error, an excerpt, a value of the context) going to the log at `debug` only | `failed` |
 | an outage of the template loader (`TemplateLoadError`) or of `resolveAttachment`, a render that timed out | retried | `queued` |
 | a bug: a `TypeError` thrown by the transport | failed at once (`queue.thrown`), logged with its stack | `failed` |
-| a job past `expiresAt`, or whose retry would come after it | failed (`queue.expired`) | `failed` |
+| a job past `expiresAt`, or whose retry would come after it | failed (`queue.expired`) | `failed`; `expired` for a job of a channel |
 | a job written by a later version of the worker, or sealed for a codec it lacks | given back, its attempts not spent, for a worker that reads it; failed once it expires or has waited a week | — |
 | the worker stops before the send | given back, its attempt not spent | — |
 | a job whose runs ended unsettled more than `maxRedeliveries` times (3): it kills or blocks its worker | failed before it renders (`queue.redelivery_exhausted`) | `delivery_unknown` |
@@ -255,14 +323,18 @@ and leave `RetryTransport` out.
 
 The worker tells the [audit sink](/guide/audit) each state: `queued` at the
 enqueue (in the transaction of an outbox), `rendered`, `submitted` just before
-the send, then `accepted`, `failed` or `delivery_unknown`, and `queued` again
-for a retry. A sink that fails is a warning (`MAILER_AUDIT_FAILED`);
+the send, then `accepted` (and `sent`, for a receipt that says so), `failed` or
+`delivery_unknown`, and `queued` again for a retry. An event of a job of a
+channel carries its `channel` and no Message-ID; one of email names no
+channel, as in 1.x. A sink that fails is a warning (`MAILER_AUDIT_FAILED`), to
+the `logger` of the queue or the worker, a process warning without one, and none
+with `logger: false`;
 `auditStrict: true` makes it retry the job before the send, so that no message
 goes unrecorded. Without a transaction, `queued` is told before the job is
 enqueued, so a strict sink that fails refuses the enqueue and nothing is
 enqueued, rather than a job enqueued and reported as failed. A driver that
 writes no transaction (BullMQ, the memory queue) refuses `{ transaction }` with
-a `TypeError` rather than ignore it; the outbox is `transactional`.
+a `MailerTypeError` (`ALX_ERR_INVALID_ARGUMENT`) rather than ignore it; the outbox is `transactional`.
 
 Spans and metrics of the worker (`mailer.queue.jobs`, `mailer.queue.lag`,
 `mailer.queue.job.duration`, `mailer.queue.redeliveries`) come from
@@ -348,19 +420,19 @@ code in step.
 
 | Code | Where | What |
 | --- | --- | --- |
-| `queue.invalid_job` | failure | the data of a job is not that of a mail job |
-| `queue.unsupported_version` | failure | written by a later version: given back, then failed after a week |
+| `queue.invalid_job` | failure | the data of a job is not that of a job of this package |
+| `queue.unsupported_version` | failure | written by a later version, or of a channel this worker does not send: given back, then failed after a week |
 | `queue.hash_mismatch` | failure | the job is not what was enqueued |
 | `queue.signature_invalid` | failure | not signed by a key of `signingKeys` |
 | `queue.codec_missing` | failure | sealed, and the worker has no codec: given back, then failed after a week |
 | `queue.codec_failed` | failure | the codec could not open it |
-| `queue.key_reused` | thrown | a key enqueued before for another message |
+| `ALX_ERR_QUEUE_KEY_REUSED` | thrown | a key enqueued before for another message |
 | `queue.refused` | failure | `checkJob` threw |
 | `queue.expired` | failure | past `expiresAt`, or its retry would be |
 | `queue.attempts_exhausted` | failure | a retryable failure on the last attempt |
 | `queue.redelivery_exhausted` | failure | its runs ended unsettled more than `maxRedeliveries` times |
 | `queue.redelivered` | failure | a run again after a run that may have sent it (`redelivered: 'delivery_unknown'`) |
-| `queue.attachment_unresolved` | failure | an attachment by reference, and no `resolveAttachment` |
+| `queue.attachment_unresolved` | failure | an attachment or a medium by reference, and no `resolveAttachment` |
 | `queue.attachment_failed` | failure | `resolveAttachment` threw or gave no content |
 | `queue.invalid_message` | failure | the job does not make a message |
 | `queue.invalid_receipt` | failure | the transport gave no receipt |
@@ -373,6 +445,7 @@ code in step.
 | `queue.released` | failure | a release without a token, a retry on BullMQ |
 | `render.no_renderer` | failure | a template job, and the worker has no renderer |
 | `render.no_subject` | failure | neither the template nor the job gives a subject |
+| `render.no_text` | failure | the template of a job of a channel gives no text |
 | `render.failed` | failure | the template failed to render or was not found |
 | `audit.failed` | failure | a strict sink failed before the send: retried |
 | `queue.enqueued` | log | a job enqueued |
@@ -391,8 +464,10 @@ code in step.
 | `queue.settle_fenced` | log | a settle the token fenced off: the job may run twice |
 | `queue.settle_failed` | log | the store failed a settle: the lease will run out |
 | `queue.reserve_failed` | log | the store failed a reserve |
+| `queue.sleep_failed` | log | the `sleep` of a polling driver failed: its own wait is used |
 | `queue.close_abandoned` | log | jobs still running past twice the timeout of `close()` |
 | `queue.change_stream_failed` | log | the change stream failed, to be opened again |
+| `queue.change_stream_abandoned` | log | the sleep before a reopen failed: the polling goes on alone |
 | `queue.job.lost` | log | BullMQ failed a job itself |
 | `queue.job.stalled` | log | BullMQ found a job stalled |
 | `MAILER_AUDIT_FAILED` | warning | the audit sink failed |

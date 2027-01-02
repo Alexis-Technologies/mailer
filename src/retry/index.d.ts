@@ -4,6 +4,7 @@
 /// <reference lib="esnext.disposable" />
 
 import type {
+  AnyMessage,
   IdOptions,
   Logger,
   Message,
@@ -12,7 +13,6 @@ import type {
   Transport,
   TransportOptions,
   RawMessage,
-  RawTransport,
   VerifiableTransport,
 } from '../../index.js';
 
@@ -174,8 +174,9 @@ export interface RetryConfig<TProviderId extends string = string> extends IdOpti
   readonly sendMany?: SendManyRetryConfig;
   /**
    * A logger: it hears each retry it schedules at `debug`.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 /**
  * Resolved retry configuration with defaults applied.
@@ -194,14 +195,18 @@ interface ResolvedRetryConfig<TProviderId extends string = string> {
  *
  * @param config Retry configuration.
  * @returns The resolved configuration.
- * @throws {RangeError} If a numeric option is out of range.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if a numeric option is
+ * out of range.
  */
 
 /**
  * Transport decorator that retries transient delivery failures.
  */
-export declare class RetryTransport<TProviderId extends string = string>
-  implements RawTransport<TProviderId>, VerifiableTransport<TProviderId>, AsyncDisposable
+export declare class RetryTransport<
+  TProviderId extends string = string,
+  TMessage extends AnyMessage = Message,
+>
+  implements VerifiableTransport<TProviderId, TMessage>, AsyncDisposable
 {
   readonly id: TProviderId;
   /**
@@ -213,9 +218,10 @@ export declare class RetryTransport<TProviderId extends string = string>
    *
    * @param transport The transport to wrap.
    * @param config Retry configuration.
-   * @throws {RangeError} If retry configuration is invalid.
+   * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if retry configuration is
+   *         invalid.
    */
-  constructor(transport: Transport<TProviderId>, config?: RetryConfig<TProviderId>);
+  constructor(transport: Transport<TProviderId, TMessage>, config?: RetryConfig<TProviderId>);
   /**
    * Sends one message, retrying retryable failures.
    *
@@ -224,7 +230,7 @@ export declare class RetryTransport<TProviderId extends string = string>
    * @returns The final delivery receipt.
    * @throws {DOMException} If the operation is aborted.
    */
-  send(message: Message, options?: TransportOptions): Promise<Receipt<TProviderId>>;
+  send(message: TMessage, options?: TransportOptions): Promise<Receipt<TProviderId>>;
   /**
    * Sends serialized MIME through the wrapped transport, retrying retryable failures as `send()` does.  A wrapped
    * transport without `sendRaw()` gives a failed receipt of the category
@@ -246,7 +252,7 @@ export declare class RetryTransport<TProviderId extends string = string>
    * @throws {DOMException} If the operation is aborted.
    */
   sendMany(
-    messages: Iterable<Message> | AsyncIterable<Message>,
+    messages: Iterable<TMessage> | AsyncIterable<TMessage>,
     options?: TransportOptions,
   ): AsyncIterable<Receipt<TProviderId>>;
   /**
@@ -263,9 +269,13 @@ export declare class RetryTransport<TProviderId extends string = string>
  * @param baseTransport The transport to wrap.
  * @param config Retry configuration.
  * @returns A retrying transport decorator.
- * @throws {RangeError} If retry configuration is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_INVALID_CONFIG` if retry configuration is
+ *         invalid.
  */
-export declare function createRetryTransport<TProviderId extends string = string>(
-  baseTransport: Transport<TProviderId>,
+export declare function createRetryTransport<
+  TProviderId extends string = string,
+  TMessage extends AnyMessage = Message,
+>(
+  baseTransport: Transport<TProviderId, TMessage>,
   config?: RetryConfig<TProviderId>,
-): RetryTransport<TProviderId>;
+): RetryTransport<TProviderId, TMessage>;

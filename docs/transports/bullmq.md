@@ -1,12 +1,12 @@
 # BullMQ
 
-`createBullMQDriver` is a driver of the [mail queue](/guide/queue) over
+`createBullMQDriver` is a driver of the [queue](/guide/queue) over
 [BullMQ](https://docs.bullmq.io), on Redis or Valkey. The package depends on
 neither: you pass in BullMQ's `Queue` and `Worker` classes.
 
 ```js
 const { Queue, Worker } = require('bullmq');
-const { createMailQueue } = require('@alexify/mailer/queue');
+const { createQueue } = require('@alexify/mailer/queue');
 const { createBullMQDriver } = require('@alexify/mailer/bullmq');
 
 const driver = createBullMQDriver({
@@ -14,7 +14,7 @@ const driver = createBullMQDriver({
   connection: { host: 'valkey', port: 6379 },
   prefix: 'app',
 });
-const queue = createMailQueue({ driver });
+const queue = createQueue({ driver });
 ```
 
 A process that only enqueues passes `{ Queue }`, or a queue of its own
@@ -45,14 +45,21 @@ only in BullMQ Pro (groups): give each tenant, or each stream (transactional and
 bulk), a queue and workers of its own:
 
 ```js
-const transactional = createMailQueue({ driver: createBullMQDriver({ bullmq, queueName: 'mail-transactional' }) });
-const bulk = createMailQueue({ driver: createBullMQDriver({ bullmq, queueName: 'mail-bulk' }) });
+const transactional = createQueue({ driver: createBullMQDriver({ bullmq, queueName: 'mail-transactional' }) });
+const bulk = createQueue({ driver: createBullMQDriver({ bullmq, queueName: 'mail-bulk' }) });
 ```
+
+The same goes for the [channels](/guide/queue#the-channels): a queue of SMS, of
+push, of chats apart from email (`queueName: 'sms'`), so that a pause for a rate
+limit of one does not hold the others, and a worker of 1.x never meets their
+jobs. A job of a channel is named by it (`sms`), which Bull Board shows; an
+email job is named `mail`.
 
 A job BullMQ fails itself, which the handler never settled (stalled more than
 `maxStalledCount`), is logged as `queue.job.lost` and told to the queue's audit
 sink as `delivery_unknown` (code `queue.lost`): its run may have sent it before
-it stalled.
+it stalled. The event of a job of a channel carries its channel, read from its
+name when the job is sealed.
 
 Its jobs by state, the failed ones and a retry of one by hand are BullMQ's own
 (`queue.getJobCounts()`, `queue.getFailed()`, `job.retry()`), and a dashboard
@@ -85,17 +92,17 @@ one stalled more than `maxStalledCount` times, which the handler never saw
 
 ```js
 const { Worker } = require('bullmq');
-const { createMailJobHandler } = require('@alexify/mailer/queue');
+const { createJobHandler } = require('@alexify/mailer/queue');
 const { createBullMQBackoffStrategy, createBullMQProcessor } = require('@alexify/mailer/bullmq');
 
-const processor = createBullMQProcessor(createMailJobHandler({ transport, renderer }));
+const processor = createBullMQProcessor(createJobHandler({ transport, renderer }));
 new Worker('mail', processor, {
   connection,
   settings: { backoffStrategy: createBullMQBackoffStrategy(myOtherStrategy) },
 });
 ```
 
-Without that strategy, BullMQ cannot retry a mail job: it fails with "Unknown
+Without that strategy, BullMQ cannot retry a job of the queue: it fails with "Unknown
 backoff strategy alexify-mailer".
 
 ## Notes

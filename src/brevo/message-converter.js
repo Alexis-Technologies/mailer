@@ -15,22 +15,15 @@ const { generateId } = require('../core/id.js');
 const { base64Attachments, headerFieldsOf, mailboxesOf, mailboxOf } = require('../internal/api.js');
 const { toUuid } = require('../internal/uuid.js');
 const { RefusalError } = require('../internal/refusal.js');
+const { checkEmailMessage } = require('../internal/email-only.js');
 
 const addressOf = (address) => mailboxOf(address, 'email', 'name');
 
 const addressesOf = (addresses) => mailboxesOf(addresses, 'email', 'name');
 
-/**
- * Converts a message to a request of Brevo's `/v3/smtp/email`.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The request.
- * @throws {RangeError} If the message has two reply-to addresses or an
- * inline attachment.
- */
+// Converts a message to a request of Brevo's `/v3/smtp/email`.
 const convertMessage = async (message, config, signal) => {
+  checkEmailMessage(message, 'Brevo');
   if (message.replyRecipients.length > 1) {
     throw new RefusalError('Brevo takes one reply-to address.');
   }

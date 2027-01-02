@@ -178,7 +178,7 @@ export declare function isAttachment(attachment: unknown): attachment is Attachm
  * @param content Replayable content to read.
  * @param signal Optional cancellation signal.
  * @returns An iterable of byte chunks, valid until the next read.
- * @throws {TypeError} If a source or yielded chunk is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a source or yielded chunk is invalid.
  * @throws {Error} If reading fails or cancellation is requested.
  */
 export declare function iterateAttachmentContent(
@@ -191,8 +191,9 @@ export declare function iterateAttachmentContent(
  * @param content Replayable content to collect.
  * @param signal Optional cancellation signal.
  * @returns The complete attachment bytes.
- * @throws {TypeError} If a source or yielded chunk is invalid.
- * @throws {RangeError} If the attachment cannot fit in a byte array.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if a source or yielded chunk is invalid.
+ * @throws {MailerRangeError} `ALX_ERR_LIMIT_EXCEEDED` if the attachment cannot fit in a byte
+ *   array.
  * @throws {Error} If reading fails or cancellation is requested.
  */
 export declare function readAttachmentContent(
@@ -308,8 +309,8 @@ export declare function parseCalendarMethod(content: string): CalendarMethod | u
  *
  * @param calendar The payload to check.
  * @returns The payload with CRLF line endings and a resolved method.
- * @throws {TypeError} If the content is not a single well-formed calendar
- * object with valid content line syntax, if it does not declare exactly one
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the content is not a single
+ * well-formed calendar object with valid content line syntax, if it does not declare exactly one
  * supported method, or if it declares a method other than the one asserted.
  */
 export declare function resolveCalendarContent(calendar: CalendarConstructor): CalendarContent;
@@ -327,7 +328,7 @@ export declare function resolveCalendarContent(calendar: CalendarConstructor): C
  *
  * @param calendar The payload to carry.
  * @returns An attachment holding the calendar object.
- * @throws {TypeError} If the payload is not valid; see
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the payload is not valid; see
  * {@link resolveCalendarContent}.
  */
 export declare function createCalendarAttachment(calendar: CalendarConstructor): Attachment;
@@ -341,6 +342,12 @@ export declare function createCalendarAttachment(calendar: CalendarConstructor):
  * convenient API for creating messages.
  */
 export interface Message {
+  /**
+   * The channel of the message, `email`, which {@link createMessage} sets.
+   * A message without one, such as an object of 1.x made by hand, is read as
+   * an email message at run time.
+   */
+  readonly channel: 'email';
   /**
    * The email address of the sender of the message.
    */
@@ -421,6 +428,14 @@ export interface Message {
    * transport documentation for details.
    */
   readonly idempotencyKey?: string;
+  /**
+   * The tenant the message is sent for: 1 to 256 characters without control
+   * characters.  No provider is sent it; the worker of `./queue` sets it from
+   * its job, and the decorators, the logs and the audit read it.  The
+   * fingerprint of the message and the keys of `./idempotency` do not: a
+   * tenant goes into an idempotency key through the key or its namespace.
+   */
+  readonly tenantId?: string;
   /**
    * The RFC 5322 message identifier of the message, without the enclosing
    * angle brackets.
@@ -646,6 +661,10 @@ export interface MessageConstructor {
    */
   readonly idempotencyKey?: string;
   /**
+   * The tenant the message is sent for.  See {@link Message.tenantId}.
+   */
+  readonly tenantId?: string;
+  /**
    * The RFC 5322 message identifier of the message.  The enclosing angle
    * brackets are optional and stripped, so both `abc@example.com` and
    * `<abc@example.com>` are accepted.
@@ -752,8 +771,10 @@ export interface ListFields {
 }
 /**
  * Creates a new email {@link Message} based on the provided constructor
- * parameters.  This function provides a more convenient API for creating
- * messages compared to constructing a {@link Message} object directly.
+ * parameters, its `channel` `email`.  This function provides a more
+ * convenient API for creating messages compared to constructing a
+ * {@link Message} object directly.  The messages of the other channels are
+ * made by `createChannelMessage` of `./channels`.
  *
  * @example
  * ```typescript
@@ -772,19 +793,242 @@ export interface ListFields {
  *                a `File` attachment instead of a UUID.
  * @returns A new {@link Message} object with all properties normalized and
  *          validated.
- * @throws {TypeError} When any email address string cannot be parsed, when an
- *                     address or attachment carries a carriage return or line
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` when any email address string cannot
+ *                     be parsed, when an address or attachment carries a carriage return or line
  *                     feed that could forge header fields, when an attachment
  *                     object is invalid, when a message identifier is not
  *                     valid, when the date is not one RFC 5322 can express, or
  *                     when the calendar content is not a single well-formed
- *                     iCalendar object declaring one supported method, or when
- *                     `generateId` returns no dot-atom-text.
+ *                     iCalendar object declaring one supported method, when
+ *                     `tenantId` is not a string of 1 to 256 characters without
+ *                     control characters, or when `generateId` returns no
+ *                     dot-atom-text.
  */
 export declare function createMessage(
   constructor: MessageConstructor,
   options?: IdOptions,
 ): Message;
+
+// ─── The messages of the channels ────────────────────────────────────────────
+
+/**
+ * The channel a message goes through.  `email` is the {@link Message} of
+ * {@link createMessage}; the others are made by `createChannelMessage` of
+ * `./channels`, each with its own recipient and fields.
+ */
+export type Channel =
+  | 'email'
+  | 'sms'
+  | 'rcs'
+  | 'whatsapp'
+  | 'messenger'
+  | 'instagram'
+  | 'telegram'
+  | 'viber'
+  | 'slack'
+  | 'discord'
+  | 'teams'
+  | 'google-chat'
+  | 'push';
+/**
+ * A phone number in E.164: `+`, a country calling code and the national
+ * number, 15 digits at most, as `normalizePhone` of `./channels` gives it.
+ */
+export type E164 = `+${string}`;
+/**
+ * A picture, a video, an audio or a document of a message: at a URL the
+ * provider fetches, already held by the provider under its id (a WhatsApp
+ * media id, a Telegram `file_id`), or its bytes, which the transport uploads.
+ */
+export type ChannelMedia =
+  | {
+      readonly url: string;
+      readonly contentType?: `${string}/${string}`;
+      readonly filename?: string;
+      readonly caption?: string;
+    }
+  | {
+      readonly id: string;
+      readonly contentType?: `${string}/${string}`;
+      readonly filename?: string;
+      readonly caption?: string;
+    }
+  | {
+      readonly content: AttachmentContent;
+      readonly contentType: `${string}/${string}`;
+      readonly filename?: string;
+      readonly caption?: string;
+    };
+/**
+ * A button of a message: a link, a reply the recipient taps (a quick reply,
+ * a callback, whose `id` comes back in an inbound event), or a call.  How
+ * many a channel takes, and of which kind, its transport checks.
+ */
+export type ChannelButton =
+  | { readonly type: 'url'; readonly text: string; readonly url: string }
+  | { readonly type: 'reply'; readonly text: string; readonly id: string }
+  | { readonly type: 'call'; readonly text: string; readonly phone: E164 };
+/**
+ * Who a message of a work chat may notify.  None by default: `@everyone`,
+ * `@here` and `<!channel>` in the text are neutralized unless `everyone` is
+ * set, and only the users and roles named here are mentioned.
+ */
+export interface ChannelMentions {
+  readonly everyone?: boolean;
+  readonly users?: readonly string[];
+  readonly roles?: readonly string[];
+}
+/**
+ * A template the provider holds, such as an approved template of WhatsApp,
+ * which a message outside the 24-hour window must be: its name, its
+ * language, and the values of its parameters as the provider takes them.
+ */
+export interface ProviderTemplate {
+  readonly name: string;
+  readonly language: string;
+  readonly components?: readonly JsonObject[];
+}
+/**
+ * What every message of a channel other than email has.  Its recipient and
+ * the fields only it has are in its own type.
+ */
+export interface ChannelMessageBase<
+  TChannel extends Exclude<Channel, 'email'>,
+  TPayload extends JsonObject = JsonObject,
+> {
+  readonly channel: TChannel;
+  /** The sender: a number or a sender id, a bot, a page, as the channel names it. */
+  readonly from?: string;
+  /** The text, as the channel formats it (its own escaping by `./channels`). */
+  readonly text?: string;
+  readonly media?: readonly ChannelMedia[];
+  readonly buttons?: readonly ChannelButton[];
+  /**
+   * What the channel takes as it is, beside or instead of the text: a Block
+   * Kit of Slack, an Adaptive Card of Teams, an embed of Discord, the
+   * overrides of a push.  Its transport passes it on unchanged.
+   */
+  readonly payload?: TPayload;
+  readonly mentions?: ChannelMentions;
+  readonly tags: readonly string[];
+  readonly priority: Priority;
+  /**
+   * Values the provider keeps with the message and gives back with its
+   * events, `correlationId` among them, as for email.
+   */
+  readonly metadata?: Readonly<Record<string, string>>;
+  /** The tenant the message is sent for.  See {@link Message.tenantId}. */
+  readonly tenantId?: string;
+  readonly idempotencyKey?: string;
+  readonly scheduledAt?: Date;
+  /**
+   * When the message is no longer worth delivering: the validity period of
+   * an SMS, the TTL of a push.
+   */
+  readonly expiresAt?: Date;
+}
+/** An SMS, or an MMS with `media`. */
+export interface SmsMessage extends ChannelMessageBase<'sms'> {
+  readonly to: E164;
+}
+/** A message of RCS Business Messaging. */
+export interface RcsMessage extends ChannelMessageBase<'rcs'> {
+  readonly to: E164;
+}
+/** A message of the WhatsApp Business Platform. */
+export interface WhatsAppMessage extends ChannelMessageBase<'whatsapp'> {
+  readonly to: E164;
+  /** A template WhatsApp approved: what a message outside the 24-hour window must be. */
+  readonly template?: ProviderTemplate;
+}
+/** A message of Messenger, to a page-scoped id. */
+export interface MessengerMessage extends ChannelMessageBase<'messenger'> {
+  readonly to: string;
+}
+/** A message of Instagram, to an Instagram-scoped id. */
+export interface InstagramMessage extends ChannelMessageBase<'instagram'> {
+  readonly to: string;
+}
+/** A message of a Telegram bot, to a chat id or the `@username` of a channel. */
+export interface TelegramMessage extends ChannelMessageBase<'telegram'> {
+  readonly to: string | number;
+  /** The topic of a forum, or the message this one replies to, as Telegram names them. */
+  readonly thread?: string;
+}
+/** A message of a Viber bot, to a user id. */
+export interface ViberMessage extends ChannelMessageBase<'viber'> {
+  readonly to: string;
+}
+/**
+ * A message of Slack: to a channel or a user through the Web API, or to the
+ * channel of an incoming webhook, whose URL names it, without `to`.
+ */
+export interface SlackMessage extends ChannelMessageBase<'slack'> {
+  readonly to?: string;
+  /** The `ts` of the message this one replies to in a thread. */
+  readonly thread?: string;
+}
+/**
+ * A message of Discord: to a channel through a bot, or to the channel of a
+ * webhook, whose URL names it, without `to`.
+ */
+export interface DiscordMessage extends ChannelMessageBase<'discord'> {
+  readonly to?: string;
+  /** The thread of a forum or a channel. */
+  readonly thread?: string;
+}
+/**
+ * A message of Microsoft Teams: to a conversation a bot was installed in,
+ * or to the channel of a Workflows webhook, whose URL names it, without `to`.
+ */
+export interface TeamsMessage extends ChannelMessageBase<'teams'> {
+  readonly to?: { readonly serviceUrl: string; readonly conversationId: string };
+}
+/**
+ * A message of Google Chat: to a space through a Chat app, or to the space
+ * of a webhook, whose URL names it, without `to`.
+ */
+export interface GoogleChatMessage extends ChannelMessageBase<'google-chat'> {
+  readonly to?: string;
+  /** The key of the thread, which a webhook creates or replies in. */
+  readonly thread?: string;
+}
+/**
+ * A subscription of Web Push, as `PushManager.subscribe()` gives it in a
+ * browser: its endpoint and its keys, in base64url.
+ */
+export interface PushSubscription {
+  readonly endpoint: string;
+  readonly keys: { readonly p256dh: string; readonly auth: string };
+}
+/**
+ * A push notification: to the token of a device (FCM, APNs), a topic of FCM,
+ * or a subscription of Web Push.
+ */
+export interface PushMessage extends ChannelMessageBase<'push'> {
+  readonly to: { readonly token: string } | { readonly topic: string } | PushSubscription;
+  readonly title?: string;
+  /** The data the application receives with the notification, or alone for a silent one. */
+  readonly data?: Readonly<Record<string, string>>;
+}
+/** A message of a channel other than email. */
+export type ChannelMessage =
+  | SmsMessage
+  | RcsMessage
+  | WhatsAppMessage
+  | MessengerMessage
+  | InstagramMessage
+  | TelegramMessage
+  | ViberMessage
+  | SlackMessage
+  | DiscordMessage
+  | TeamsMessage
+  | GoogleChatMessage
+  | PushMessage;
+/** A message of any channel, email among them. */
+export type AnyMessage = Message | ChannelMessage;
+/** The message of a channel: `MessageOf<'sms'>` is {@link SmsMessage}. */
+export type MessageOf<C extends Channel> = Extract<AnyMessage, { readonly channel: C }>;
 
 /**
  * Generates a globally unique message identifier rooted in a domain.
@@ -811,8 +1055,8 @@ export declare function createMessage(
  * @param domain The domain the identifier is rooted in.
  * @param options `generateId`, which makes the left half instead of a UUID.
  * @returns A bare message identifier, without angle brackets.
- * @throws {TypeError} If the domain is not a valid identifier right-hand side,
- *                     or `generateId` returns no dot-atom-text.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` if the domain is not a valid identifier
+ *                     right-hand side, or `generateId` returns no dot-atom-text.
  */
 export declare function generateMessageId(domain: string, options?: IdOptions): string;
 
@@ -871,10 +1115,12 @@ export interface TransportDependencies extends IdOptions {
    * SMTP protocol, `warn` for a degradation).  The failures of messages are
    * in their receipts and are not logged again.  Without a logger the
    * transport writes nothing, except a warning through `console.warn` when it
-   * sends mail without TLS or without the DKIM signature it was asked for.
+   * sends mail without TLS or without the DKIM signature it was asked for, and
+   * a process warning when a token it holds (APNs, FCM, RBM, Google Chat,
+   * Teams) could not be made anew; `false` writes nothing, not even those.
    * Credentials and addresses are never logged.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
   /**
    * The `fetch` of the requests, such as one bound to an undici `Agent` with
    * keep-alive and connection limits, a `ProxyAgent` or mTLS:
@@ -935,7 +1181,7 @@ export declare function parseMessageId(value: string): string | undefined;
  *
  * @param id The bare identifier to format.
  * @returns The identifier enclosed in angle brackets.
- * @throws {TypeError} If the value is not a valid bare identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the value is not a valid bare identifier.
  */
 export declare function formatMessageId(id: string): string;
 /**
@@ -965,7 +1211,8 @@ export declare function formatMessageId(id: string): string;
  *
  * @param message The message being converted.
  * @returns The header fields the message owns, keyed by canonical name.
- * @throws {TypeError} If the message carries an invalid identifier.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_MESSAGE` if the message carries an invalid
+ *   identifier.
  */
 export declare function resolveThreadingHeaders(
   message: Message,
@@ -995,7 +1242,7 @@ export type Priority = 'high' | 'normal' | 'low';
 export declare function comparePriority(a: Priority, b: Priority): number;
 
 /**
- * A machine-readable category for an email delivery failure.
+ * A machine-readable category for a delivery failure.
  *
  * `validation` and `rejected` say that the message itself was refused: no
  * transport would take it, so `./pool` stops failing over.  `unsupported`
@@ -1003,7 +1250,35 @@ export declare function comparePriority(a: Priority, b: Priority): number;
  * cannot express (`scheduledAt`, a second tag) or a limit of its provider
  * (recipients, attachments): another transport may, so `./pool` fails over
  * with it.  Neither is retried.
+ *
+ * The categories of the channels, which only their providers give, each
+ * by its own codes: `invalid-recipient`, a number or an id that is no
+ * recipient; `opted-out`, a recipient who asked for no more (an SMS STOP);
+ * `outside-window`, a message a channel takes only within its window of
+ * customer care (WhatsApp, 24 hours) unless it is a template; `blocked`, a
+ * recipient who blocked the sender (a Telegram bot); `not-on-channel`, a
+ * recipient the channel does not reach (no Viber, no RCS); `unregistered`,
+ * a device token or a subscription no longer valid; and `unreachable`, a
+ * phone out of reach for now.  Only `unreachable` is retryable.
  */
+/**
+ * Why the delivery of a message is unknown: the request went and no answer
+ * came before its deadline (`timeout`), or its connection was lost
+ * (`lost-answer`); the provider answered with a status after which it may
+ * have taken the message (`server-error`); a 2xx could not be read
+ * (`unreadable-answer`); the provider took it and named no id (`no-id`); it
+ * says it took the same message before (`duplicate`); or another send of its
+ * idempotency key is under way (`in-flight`).
+ */
+export type DeliveryUnknownReason =
+  | 'timeout'
+  | 'lost-answer'
+  | 'server-error'
+  | 'unreadable-answer'
+  | 'no-id'
+  | 'duplicate'
+  | 'in-flight';
+
 export type ReceiptErrorCategory =
   | 'auth'
   | 'rate-limit'
@@ -1015,9 +1290,16 @@ export type ReceiptErrorCategory =
   | 'server-error'
   | 'service-unavailable'
   | 'configuration'
-  | 'unknown';
+  | 'unknown'
+  | 'invalid-recipient'
+  | 'opted-out'
+  | 'outside-window'
+  | 'blocked'
+  | 'not-on-channel'
+  | 'unregistered'
+  | 'unreachable';
 /**
- * Structured information about an email delivery failure.
+ * Structured information about a delivery failure.
  */
 export interface ReceiptError<TProviderId extends string = string> {
   /**
@@ -1033,7 +1315,9 @@ export interface ReceiptError<TProviderId extends string = string> {
    */
   readonly category: ReceiptErrorCategory;
   /**
-   * Whether retrying the same message may succeed.
+   * Whether retrying the same message may succeed.  Unless the error says,
+   * `unreachable` is retryable, the other categories of the channels are
+   * not, and those of email follow its classification.
    */
   readonly retryable: boolean;
   /**
@@ -1054,7 +1338,7 @@ export interface ReceiptError<TProviderId extends string = string> {
   readonly providerDetails?: unknown;
 }
 /**
- * The response from the email service after sending an email message.
+ * The response of the service that was given a message.
  *
  * This type uses a discriminated union to ensure type safety:
  *
@@ -1084,6 +1368,21 @@ export type Receipt<TProviderId extends string = string> =
        * Provider or transport that produced this receipt.
        */
       readonly provider?: TProviderId;
+      /**
+       * The channel of the message, when the transport tells it.
+       */
+      readonly channel?: Channel;
+      /**
+       * How many parts of SMS the provider counts for the message, when it
+       * tells.
+       */
+      readonly segments?: number;
+      /**
+       * How far the provider took the message: `accepted` (the default), its
+       * delivery to come in its events, or `sent`, by a channel that reports
+       * no delivery (a work chat, a push), so that no later state comes.
+       */
+      readonly state?: 'accepted' | 'sent';
       /**
        * Number of attempts made before this receipt was produced.
        */
@@ -1122,10 +1421,20 @@ export type Receipt<TProviderId extends string = string> =
        * events instead.
        */
       readonly deliveryUnknown?: boolean;
+      /** Why the delivery is unknown, when the transport tells it. */
+      readonly deliveryUnknownReason?: DeliveryUnknownReason;
       /**
        * Provider or transport that produced this receipt.
        */
       readonly provider?: TProviderId;
+      /**
+       * The channel of the message, when the transport tells it.
+       */
+      readonly channel?: Channel;
+      /**
+       * How many parts of SMS the provider counted, when it tells.
+       */
+      readonly segments?: number;
       /**
        * Number of attempts made before this receipt was produced.
        */
@@ -1164,11 +1473,17 @@ export interface CreateFailedReceiptOptions<
   readonly errors?: readonly ReceiptError<TProviderId>[];
   readonly attempts?: number;
   readonly timestamp?: string;
+  /** The channel of the message. */
+  readonly channel?: Channel;
+  /** How many parts of SMS the provider counted. */
+  readonly segments?: number;
   /**
    * Marks the delivery as unknown; the receipt and the errors made for it are
    * then not retryable.  See {@link Receipt}.
    */
   readonly deliveryUnknown?: boolean;
+  /** Why the delivery is unknown; kept only with `deliveryUnknown`. */
+  readonly deliveryUnknownReason?: DeliveryUnknownReason;
 }
 /**
  * Classifies an HTTP status code for delivery error handling.
@@ -1225,44 +1540,49 @@ export declare function parseRetryAfter(
 ): number | undefined;
 
 /**
- * A common interface for email sending services.
+ * A common interface for the services that send messages: of email by
+ * default, of a channel with `TMessage` (`Transport<'twilio', SmsMessage>`),
+ * or of any channel (`Transport<'router', AnyMessage>`).
  */
-export interface Transport<TProviderId extends string = string> {
+export interface Transport<
+  TProviderId extends string = string,
+  TMessage extends AnyMessage = Message,
+> {
   /**
    * Stable provider identifier for receipts produced by this transport.
    */
   readonly id: TProviderId;
   /**
-   * Sends a single message using the email service.
+   * Sends a single message using the service.
    * @param message The message to send.
    * @param options Optional parameters for sending the message.
    * @returns A promise that resolves to a receipt containing the result of
    *          the send operation.
    */
-  send(message: Message, options?: TransportOptions): Promise<Receipt<TProviderId>>;
+  send(message: TMessage, options?: TransportOptions): Promise<Receipt<TProviderId>>;
   /**
-   * Sends multiple messages using the email service.
+   * Sends multiple messages using the service.
    * @param messages An iterable of messages to send.
    * @param options Optional parameters for sending the messages.
    * @return An async iterable that yields receipts for each sent message.
    */
   sendMany(
-    messages: Iterable<Message>,
+    messages: Iterable<TMessage>,
     options?: TransportOptions,
   ): AsyncIterable<Receipt<TProviderId>>;
   /**
-   * Sends multiple messages using the email service.
+   * Sends multiple messages using the service.
    * @param messages An async iterable of messages to send.
    * @param options Optional parameters for sending the messages.
    * @return An async iterable that yields receipts for each sent message.
    */
   sendMany(
-    messages: AsyncIterable<Message>,
+    messages: AsyncIterable<TMessage>,
     options?: TransportOptions,
   ): AsyncIterable<Receipt<TProviderId>>;
 }
 /**
- * Options for operations on the email service.
+ * Options for operations on a transport.
  */
 export interface TransportOptions {
   /**
@@ -1273,9 +1593,12 @@ export interface TransportOptions {
    * Called before a request is sent again after a failure: by an HTTP
    * provider that retries its own requests (`retries`), and by the `./retry`
    * decorator.  The decorators pass it on to the transport they wrap, so one
-   * callback hears the retries of every level.  An error it throws rejects
-   * the send.  The JMAP transport calls it for the reads it retries, such as
-   * its discovery; it never sends a submission again.
+   * callback hears the retries of every level.  It watches and decides
+   * nothing: what it throws, or the rejection of a promise it returns, is
+   * told (`MAILER_RETRY_LISTENER_FAILED`, to the transport's logger or as a
+   * process warning) and the retry goes on.  The JMAP transport calls it for
+   * the reads it retries, such as its discovery; it never sends a submission
+   * again.
    */
   readonly onRetry?: (event: RetryEvent) => void;
 }
@@ -1305,6 +1628,12 @@ export interface RetryEvent {
  * (a suppressed address, a refused message), `complained` as spam,
  * `unsubscribed`, `opened` and `clicked`; `unknown` for an event the model
  * has no name for, kept with its `raw` record.
+ *
+ * The channels add `sent` to the carrier or the platform, `delivered` to the
+ * device, `read` by the recipient, `failed` after the attempt (an SMS the
+ * carrier refused, its `error` classified), `expired` with its validity
+ * period over, and `subscribed` (an inbound START); an inbound STOP is
+ * `unsubscribed`.
  */
 export type DeliveryEventType =
   | 'accepted'
@@ -1316,7 +1645,12 @@ export type DeliveryEventType =
   | 'opened'
   | 'clicked'
   | 'unsubscribed'
-  | 'unknown';
+  | 'unknown'
+  | 'sent'
+  | 'read'
+  | 'failed'
+  | 'expired'
+  | 'subscribed';
 /**
  * How a recipient bounced: `hard` for good (an address that does not exist),
  * `soft` for now (a full mailbox), `undetermined` when the provider does not
@@ -1336,6 +1670,8 @@ export interface DeliveryBounce {
 export interface DeliveryEvent<TProviderId extends string = string> {
   /** The provider that told it. */
   readonly provider: TProviderId;
+  /** The channel of the message: `email` for the providers of email. */
+  readonly channel: Channel;
   /** What happened. */
   readonly type: DeliveryEventType;
   /**
@@ -1373,6 +1709,12 @@ export interface DeliveryEvent<TProviderId extends string = string> {
   readonly occurredAt?: Date;
   /** How the recipient bounced, for `bounced` and for a `deferred` bounce. */
   readonly bounce?: DeliveryBounce;
+  /**
+   * Why a message of a channel failed, for `failed` and `rejected`: the
+   * provider's code of the failure (a DLR status, an error code) and its
+   * category, as a receipt would give it.
+   */
+  readonly error?: { readonly category: ReceiptErrorCategory; readonly code: string };
   /** Why, for a rejection, a deferral or a bounce, as the provider words it. */
   readonly reason?: string;
   /** The link of a click. */
@@ -1392,7 +1734,10 @@ export interface DeliveryEvent<TProviderId extends string = string> {
  * transport), `accepted` by the provider, then `delivered`, `bounced` or
  * `complained` as its events tell; `failed` when no attempt will be made
  * again, and `delivery_unknown` when an attempt may have been taken, which
- * only its events can settle.
+ * only its events can settle.  A message of a channel may be `sent` to the
+ * carrier or the platform after `accepted` (the last state of a channel that
+ * reports no delivery), `read` after `delivered`, and `expired` when its
+ * validity period ended undelivered.
  */
 export type MessageState =
   | 'queued'
@@ -1403,7 +1748,10 @@ export type MessageState =
   | 'bounced'
   | 'complained'
   | 'failed'
-  | 'delivery_unknown';
+  | 'delivery_unknown'
+  | 'sent'
+  | 'read'
+  | 'expired';
 /** Why an attempt failed, in an audit event: no address in it. */
 export interface AuditError {
   readonly category: ReceiptErrorCategory;
@@ -1431,6 +1779,8 @@ export interface AuditEvent {
   /** The job of the queue; absent on the events of a webhook. */
   readonly jobId?: string;
   readonly tenantId?: string;
+  /** The channel of the message; absent for email, as the events of 1.x were written. */
+  readonly channel?: Channel;
   /** The attempt, from 1; 0 at enqueue and for the events of a webhook. */
   readonly attempt: number;
   /** The SHA-256 of the job, as enqueued. */
@@ -1442,6 +1792,8 @@ export interface AuditEvent {
   readonly provider?: string;
   /** The provider's id of the message: the `messageId` of its receipt. */
   readonly providerMessageId?: string;
+  /** The parts of an SMS the provider counted, with `accepted`. */
+  readonly segments?: number;
   readonly priority?: Priority;
   readonly template?: string;
   readonly tags?: readonly string[];
@@ -1634,8 +1986,12 @@ export interface QueueSource {
   pause?(until: number, scope?: { readonly tenantId?: string }): Promise<void>;
   /** Ends a pause of the whole queue, or of one tenant's jobs, before its time. */
   resume?(scope?: { readonly tenantId?: string }): Promise<void>;
-  /** Wakes the readers when a job may be ready: an enqueue, a change stream. */
-  subscribe?(listener: () => void): () => void;
+  /**
+   * Wakes the readers when a job may be ready: an enqueue, a change stream.
+   * The unsubscribe, or `undefined` when the source has nothing to subscribe
+   * to (an outbox without its change stream).
+   */
+  subscribe?(listener: () => void): (() => void) | undefined;
 }
 /**
  * Optional capability for delivering already serialized MIME messages.
@@ -1667,7 +2023,8 @@ export declare function isRawTransport<TProviderId extends string>(
  */
 export interface VerifiableTransport<
   TProviderId extends string = string,
-> extends Transport<TProviderId> {
+  TMessage extends AnyMessage = Message,
+> extends Transport<TProviderId, TMessage> {
   /**
    * Checks connectivity, configured authentication, and transport prerequisites.
    * @param options Optional cancellation signal.
@@ -1682,9 +2039,12 @@ export interface VerifiableTransport<
  * @param transport The transport to inspect.
  * @returns Whether the transport implements the optional verification capability.
  */
-export declare function isVerifiableTransport<TProviderId extends string>(
-  transport: Transport<TProviderId>,
-): transport is VerifiableTransport<TProviderId>;
+export declare function isVerifiableTransport<
+  TProviderId extends string,
+  TMessage extends AnyMessage = Message,
+>(
+  transport: Transport<TProviderId, TMessage>,
+): transport is VerifiableTransport<TProviderId, TMessage>;
 
 /** Replayable, already serialized MIME bytes. @since 0.6.0 */
 export type RawMessageContent = AttachmentContent;
@@ -1720,6 +2080,127 @@ export interface RawMessage {
    */
   readonly encoding?: RawMessageEncoding;
 }
+/**
+ * The code of an error mailer throws for input it refuses, before it sends
+ * anything (a send that fails has a receipt instead):
+ *
+ * - `ALX_ERR_INVALID_CONFIG`: an option of a transport, a decorator, a queue,
+ *   a store, a driver, a renderer or a verifier is missing, of the wrong type
+ *   or out of its range, or a function given as an option returned what it
+ *   may not;
+ * - `ALX_ERR_INVALID_ARGUMENT`: an argument of a call that is neither an
+ *   option nor a message, such as a template name or the data of a job;
+ * - `ALX_ERR_INVALID_MESSAGE`: a message, or a field of one (an address, a
+ *   header, an attachment, a calendar part, a Message-ID);
+ * - `ALX_ERR_UNSUPPORTED`: a transport cannot send the message as it is, as
+ *   its provider cannot express a field;
+ * - `ALX_ERR_LIMIT_EXCEEDED`: a size, a count or a depth over its limit;
+ * - `ALX_ERR_NOT_ALLOWED`: a URL, a path or a name the options do not allow.
+ *
+ * The table of the docs (`/guide/errors`) lists them, with the codes of
+ * `QueueError` (`./queue`) and of the errors of `./templates`.
+ */
+export type ErrorCode =
+  | 'ALX_ERR_INVALID_CONFIG'
+  | 'ALX_ERR_INVALID_ARGUMENT'
+  | 'ALX_ERR_INVALID_MESSAGE'
+  | 'ALX_ERR_UNSUPPORTED'
+  | 'ALX_ERR_LIMIT_EXCEEDED'
+  | 'ALX_ERR_NOT_ALLOWED';
+/** The options of `MailerTypeError` and `MailerRangeError`. */
+export interface MailerErrorOptions extends ErrorOptions {
+  /** What failed: `ALX_ERR_INVALID_ARGUMENT` unless given. */
+  readonly code?: ErrorCode;
+}
+/**
+ * The names of the channels of `node:diagnostics_channel` the package
+ * publishes on, for the instrumentation of an application to subscribe to
+ * (`diagnostics_channel.subscribe(DIAGNOSTICS_CHANNELS.httpRequest, …)`). A
+ * message is built only while a channel has subscribers, and holds no
+ * recipient, content, path of a URL or secret. A subscriber that throws is
+ * rethrown by Node.js on a later tick, as for any channel: it does not fail
+ * the operation, and it is the application's to guard.
+ */
+export declare const DIAGNOSTICS_CHANNELS: {
+  /** Each attempt of a request of an HTTP provider: {@link HttpRequestDiagnostic}. */
+  readonly httpRequest: 'alexify:mailer:http.request';
+  /** Each run of a job by `createJobHandler` of `./queue`: {@link QueueJobDiagnostic}. */
+  readonly queueJob: 'alexify:mailer:queue.job';
+  /** Each request a webhook verifier takes or refuses: {@link WebhookDiagnostic}. */
+  readonly webhook: 'alexify:mailer:webhook';
+};
+/** An attempt of a request of an HTTP provider. */
+export interface HttpRequestDiagnostic {
+  /** The id of the transport, such as `sendgrid`. */
+  readonly provider: string;
+  readonly method: string;
+  /** The host and port of the URL; never its path, which may hold a token. */
+  readonly host: string;
+  /** From 1. */
+  readonly attempt: number;
+  /** The status of the answer, when there was one. */
+  readonly statusCode?: number;
+  /** `answered` (any status), `timeout`, or `failed` with no answer. */
+  readonly outcome: 'answered' | 'timeout' | 'failed';
+  readonly durationMs: number;
+}
+/** A run of a job. */
+export interface QueueJobDiagnostic {
+  readonly jobId: string;
+  /** The name of the job: `mail`, or the channel of a job of a channel. */
+  readonly name?: string;
+  readonly attempt: number;
+  readonly outcome: QueueOutcome['type'];
+  /** The code of a retry or a failure. */
+  readonly code?: string;
+  readonly durationMs: number;
+}
+/** A request a webhook verifier took or refused, as its `onVerify` hears it. */
+export interface WebhookDiagnostic {
+  readonly provider: string;
+  readonly status: 'taken' | 'refused' | 'error';
+  readonly reason?: string;
+  readonly events: number;
+  readonly durationMs: number;
+}
+
+/**
+ * An option, an argument or a message of the wrong type or shape. It
+ * replaces the plain `TypeError` of 1.x, so `instanceof TypeError` holds.
+ */
+export declare class MailerTypeError extends TypeError {
+  /** What failed. */
+  readonly code: ErrorCode;
+  /**
+   * @param message What is wrong.
+   * @param options `code`, what failed, and `cause`.
+   */
+  constructor(message: string, options?: MailerErrorOptions);
+}
+/**
+ * A value out of its range: an option, a size over its limit, a message a
+ * transport cannot send as it is, a URL or a path the options do not allow.
+ * It replaces the plain `RangeError` of 1.x, so `instanceof RangeError`
+ * holds.
+ */
+export declare class MailerRangeError extends RangeError {
+  /** What failed. */
+  readonly code: ErrorCode;
+  /**
+   * @param message What is wrong.
+   * @param options `code`, what failed, and `cause`.
+   */
+  constructor(message: string, options?: MailerErrorOptions);
+}
+/** The options of `RawMessageValidationError`. */
+export interface RawMessageValidationErrorOptions extends ErrorOptions {
+  /** The invalid message field. */
+  readonly field: 'envelope' | 'content' | 'encoding';
+  /** Zero-based byte offset, when the error refers to content. */
+  readonly byteOffset?: number;
+  /** One-based line number, when the error refers to content. */
+  readonly lineNumber?: number;
+}
 /** Invalid raw-message metadata or wire structure. @since 0.6.0 */
 export declare class RawMessageValidationError extends TypeError {
   /** The invalid message field. */
@@ -1731,16 +2212,9 @@ export declare class RawMessageValidationError extends TypeError {
   /**
    * Creates a raw-message validation error.
    * @param message Description of the failure.
-   * @param field The invalid field.
-   * @param byteOffset Optional zero-based content offset.
-   * @param lineNumber Optional one-based line number.
+   * @param options The field, the byte offset, the line number and the cause.
    */
-  constructor(
-    message: string,
-    field: 'envelope' | 'content' | 'encoding',
-    byteOffset?: number,
-    lineNumber?: number,
-  );
+  constructor(message: string, options: RawMessageValidationErrorOptions);
 }
 /** @internal */
 export interface RawMessagePlan extends RawMessage {

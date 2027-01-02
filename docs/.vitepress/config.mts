@@ -5,11 +5,12 @@ import { defineConfig } from 'vitepress';
 // needs no hand-edit here.
 const { version } = createRequire(import.meta.url)('../../package.json') as { version: string };
 
-const ogTitle = '@alexify/mailer — email for Node.js, with a reliability layer';
+const ogTitle =
+  '@alexify/mailer — email, SMS, chat and push for Node.js, with a reliability layer';
 const ogDescription =
-  'Zero-dependency email for Node.js: its own SMTP client, MIME builder, DKIM, Amazon SES and ' +
-  'seven more HTTP providers, JMAP, failover, retries and OpenTelemetry; a reliability layer ' +
-  '(persistent queue, audit log, delivery events) is next.';
+  'Zero-dependency email, SMS, chat apps and push for Node.js: its own SMTP client, MIME builder ' +
+  'and DKIM, thirty-seven providers, failover and retries, and a reliability layer: a persistent ' +
+  'queue, a MongoDB outbox, an audit log and verified webhooks.';
 const repo = 'https://github.com/Alexis-Technologies/mailer';
 const base = '/';
 const hostname = 'https://mailerat.vercel.app/';
@@ -24,6 +25,9 @@ const keywords = [
   'dkim',
   'amazon ses',
   'transactional email',
+  'sms api',
+  'whatsapp api',
+  'push notifications',
   'email queue',
   'email outbox',
   'email audit log',
@@ -59,7 +63,10 @@ const guide = [
       { text: 'Why @alexify/mailer?', link: '/guide/why' },
       { text: 'Getting Started', link: '/guide/getting-started' },
       { text: 'Compared with alternatives', link: '/guide/comparison' },
+      { text: 'Compared for the channels', link: '/guide/comparison-channels' },
       { text: 'Known issues', link: '/guide/known-issues' },
+      { text: 'Errors', link: '/guide/errors' },
+      { text: 'Diagnostics channels', link: '/guide/diagnostics' },
     ],
   },
   {
@@ -72,6 +79,32 @@ const guide = [
       { text: 'Webhooks and events', link: '/guide/webhooks' },
       { text: 'Calendar invitations', link: '/messages/calendar' },
       { text: 'MIME composition', link: '/messages/mime' },
+    ],
+  },
+  {
+    text: 'Channels',
+    items: [
+      { text: 'Messages of the channels', link: '/channels/messages' },
+      { text: 'Router', link: '/channels/router' },
+      { text: 'Telegram', link: '/channels/telegram' },
+      { text: 'Slack', link: '/channels/slack' },
+      { text: 'Discord', link: '/channels/discord' },
+      { text: 'Microsoft Teams', link: '/channels/teams' },
+      { text: 'Google Chat', link: '/channels/google-chat' },
+      { text: 'Firebase Cloud Messaging', link: '/channels/fcm' },
+      { text: 'Web Push', link: '/channels/webpush' },
+      { text: 'APNs', link: '/channels/apns' },
+      { text: 'WhatsApp, Messenger, Instagram', link: '/channels/meta' },
+      { text: 'Viber', link: '/channels/viber' },
+      { text: 'Twilio', link: '/channels/twilio' },
+      { text: 'AWS SMS', link: '/channels/aws-sms' },
+      { text: 'Vonage', link: '/channels/vonage' },
+      { text: 'Infobip', link: '/channels/infobip' },
+      { text: 'Sinch', link: '/channels/sinch' },
+      { text: 'TurboSMS', link: '/channels/turbosms' },
+      { text: 'AlphaSMS', link: '/channels/alphasms' },
+      { text: 'SMS Club', link: '/channels/smsclub' },
+      { text: 'RCS Business Messaging', link: '/channels/rbm' },
     ],
   },
   {
@@ -135,6 +168,8 @@ export default defineConfig({
   lang: 'en-US',
   base,
   cleanUrls: true,
+  // The notes for agents of this folder are not a page.
+  srcExclude: ['**/CLAUDE.md'],
   lastUpdated: true,
   sitemap: { hostname },
 
@@ -189,6 +224,7 @@ export default defineConfig({
     sidebar: {
       '/guide/': guide,
       '/messages/': guide,
+      '/channels/': guide,
       '/transports/': guide,
       '/api/': [
         {

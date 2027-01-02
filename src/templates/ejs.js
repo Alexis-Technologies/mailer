@@ -40,14 +40,7 @@ const forget = (ejs, key) => {
   else if (typeof cache?.delete === 'function') cache.delete(key);
 };
 
-/**
- * Makes the EJS engine.
- *
- * @param options `ejs`, the module of `ejs`; `options` of `ejs.compile`, such as
- * `async`, `strict` or the delimiters; `extensions` (`['.ejs']`).
- * @returns The engine.
- * @throws {TypeError} If `ejs` is not EJS or an option is reserved.
- */
+// Makes the EJS engine.
 const createEjsEngine = (options = {}) => {
   const ejs = checkModule(
     options.ejs,

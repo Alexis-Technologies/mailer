@@ -4,17 +4,11 @@
 const { checkConcurrency, checkRequestOptions, checkSecureUrl } = require('../internal/config.js');
 const { checkValidateSsl } = require('../internal/validate-ssl.js');
 
-/**
- * Creates a resolved Plunk configuration by applying default values to optional fields.
- *
- * This function takes a partial Plunk configuration and returns a complete
- * configuration with all optional fields filled with sensible defaults.
- * It is used internally by the Plunk transport.
- *
- * @param config - The Plunk configuration with optional fields
- * @returns A resolved configuration with all defaults applied
- * @internal
- */
+// Creates a resolved Plunk configuration by applying default values to optional fields.
+//
+// This function takes a partial Plunk configuration and returns a complete
+// configuration with all optional fields filled with sensible defaults.
+// It is used internally by the Plunk transport.
 const createPlunkConfig = (config) => {
   checkValidateSsl(config.validateSsl);
   const resolved = {

@@ -108,7 +108,7 @@ export type ResolvedJmapConfig = TransportDependencies & {
  * Creates a resolved JMAP configuration with default values applied.
  * @param config The user-provided configuration.
  * @returns The resolved configuration with all fields populated.
- * @throws Error if neither bearerToken nor basicAuth is provided.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` if neither bearerToken nor basicAuth is provided.
  */
 export declare function createJmapConfig(config: JmapConfig): ResolvedJmapConfig;
 
@@ -168,6 +168,19 @@ export declare class JmapTransport implements RawTransport<'jmap'>, VerifiableTr
   ): AsyncIterable<Receipt<'jmap'>>;
 }
 
+/** The options of `JmapApiError`. */
+export interface JmapApiErrorOptions extends ErrorOptions {
+  /** The HTTP status of the answer. */
+  readonly statusCode?: number;
+  /** The body of the answer. */
+  readonly responseBody?: string;
+  /** The type of a JMAP error (RFC 8620), such as `JMAP_ERROR_TYPES.limit`. */
+  readonly jmapErrorType?: string;
+  /** The wait the server asked for. */
+  readonly retryAfterMilliseconds?: number;
+  /** The attempts made before this error. */
+  readonly attempts?: number;
+}
 /**
  * Error class for JMAP API errors.
  */
@@ -177,15 +190,12 @@ export declare class JmapApiError extends Error {
   readonly jmapErrorType?: string;
   readonly retryAfterMilliseconds?: number;
   readonly attempts?: number;
-  constructor(
-    message: string,
-    statusCode?: number,
-    responseBody?: string,
-    jmapErrorType?: string,
-    retryAfterMilliseconds?: number,
-    attempts?: number,
-    options?: { readonly cause?: unknown },
-  );
+  /**
+   * @param message What failed.
+   * @param options The status, the body, the JMAP error type, the wait, the
+   * attempts and the cause.
+   */
+  constructor(message: string, options?: JmapApiErrorOptions);
 }
 /**
  * JMAP-specific error types from RFC 8620.

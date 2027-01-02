@@ -11,27 +11,62 @@ const { disposeOf, refuseUnlessRaw, verifyWrapped } = require('../internal/decor
 const { iteratorOf } = require('../internal/iterate.js');
 const { computeBackoff, isReceiptError, retryAfterOf } = require('../internal/backoff.js');
 const { isProgrammerError, receiptOfThrown } = require('../internal/thrown.js');
+const { callListener } = require('../internal/callback.js');
 
-/**
- * Transport decorator that retries transient delivery failures.
- */
+// Creates a retrying transport around another transport.
+const createRetryTransport = (baseTransport, config = {}) => {
+  return new RetryTransport(baseTransport, config);
+};
+
+// The next read of an iterator, a rejection when next() throws.
+const nextOf = (iterator) => {
+  try {
+    return Promise.resolve(iterator.next());
+  } catch (error) {
+    return Promise.reject(error);
+  }
+};
+
+const raceWithAbort = (promise, signal) => {
+  if (signal.aborted) return Promise.reject(abortReason(signal));
+
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      cleanup();
+      reject(abortReason(signal));
+    };
+    const cleanup = () => {
+      signal.removeEventListener('abort', abort);
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(
+      // oxlint-disable-next-line promise/always-return -- upstream
+      (value) => {
+        cleanup();
+        resolve(value);
+      },
+      (error) => {
+        cleanup();
+        reject(error);
+      },
+    );
+  });
+};
+
+const toReceiptError = (value) => {
+  return isReceiptError(value) ? value : undefined;
+};
+
+// Transport decorator that retries transient delivery failures.
 class RetryTransport {
   id;
 
-  /**
-   * Resolved retry configuration.
-   */
+  // Resolved retry configuration.
   config;
 
   wrappedTransport;
 
-  /**
-   * Creates a retrying transport around another transport.
-   *
-   * @param transport The transport to wrap.
-   * @param config Retry configuration.
-   * @throws {RangeError} If retry configuration is invalid.
-   */
+  // Creates a retrying transport around another transport.
   constructor(transport, config = {}) {
     this.wrappedTransport = transport;
     this.id = transport.id;
@@ -39,14 +74,7 @@ class RetryTransport {
     this.log = createLog(this.config.logger, { transport: 'retry' });
   }
 
-  /**
-   * Sends one message, retrying retryable failures.
-   *
-   * @param message The message to send.
-   * @param options Optional transport options.
-   * @returns The final delivery receipt.
-   * @throws {DOMException} If the operation is aborted.
-   */
+  // Sends one message, retrying retryable failures.
   async send(message, options) {
     options?.signal?.throwIfAborted();
 
@@ -57,17 +85,10 @@ class RetryTransport {
     );
   }
 
-  /**
-   * Sends serialized MIME through the wrapped transport, retrying retryable
-   * failures as `send()` does; the content of a raw message can be read
-   * again.  A wrapped transport without `sendRaw()` gives a failed receipt of
-   * the category `configuration`.
-   *
-   * @param message The serialized message and its envelope.
-   * @param options Optional transport options.
-   * @returns The final delivery receipt.
-   * @throws {DOMException} If the operation is aborted.
-   */
+  // Sends serialized MIME through the wrapped transport, retrying retryable
+  // failures as `send()` does; the content of a raw message can be read
+  // again.  A wrapped transport without `sendRaw()` gives a failed receipt of
+  // the category `configuration`.
   async sendRaw(message, options) {
     const refusal = refuseUnlessRaw(this.wrappedTransport, options);
     if (refusal !== undefined) return refusal;
@@ -77,28 +98,20 @@ class RetryTransport {
     );
   }
 
-  /**
-   * Verifies the wrapped transport once, without retries; it has nothing to
-   * check when it cannot verify.
-   */
+  // Verifies the wrapped transport once, without retries; it has nothing to
+  // check when it cannot verify.
   verify(options) {
     return verifyWrapped(this.wrappedTransport, options);
   }
 
-  /**
-   * Sends once, then again while the failure is retryable and attempts are
-   * left, waiting between attempts.
-   *
-   * @param sendOnce Sends the message once with the given options.
-   * @param options Optional transport options.
-   * @returns The final delivery receipt.
-   */
+  // Sends once, then again while the failure is retryable and attempts are
+  // left, waiting between attempts.
   async #withRetries(sendOnce, options) {
-    let lastThrownError;
+    let lastThrownError = undefined;
     for (let attempt = 1; attempt <= this.config.maxAttempts; attempt++) {
       options?.signal?.throwIfAborted();
 
-      let receipt;
+      let receipt = undefined;
       try {
         receipt = await sendOnce(options);
       } catch (error) {
@@ -163,16 +176,9 @@ class RetryTransport {
     return this.createThrownFailure(lastThrownError, this.config.maxAttempts);
   }
 
-  /**
-   * Sends messages with per-message retry behavior.
-   *
-   * Receipts are yielded in the same order as input messages.
-   *
-   * @param messages Messages to send.
-   * @param options Optional transport options.
-   * @returns An async iterable of receipts.
-   * @throws {DOMException} If the operation is aborted.
-   */
+  // Sends messages with per-message retry behavior.
+  //
+  // Receipts are yielded in the same order as input messages.
   async *sendMany(messages, options) {
     const controller = new AbortController();
     const combinedSignal = combineSignals(controller.signal, options?.signal);
@@ -205,12 +211,7 @@ class RetryTransport {
     }
   }
 
-  /**
-   * Disposes the wrapped transport when it supports disposal.
-   *
-   * @throws {unknown} If the wrapped transport's async or sync disposal hook
-   *   throws or rejects.
-   */
+  // Disposes the wrapped transport when it supports disposal.
   async [Symbol.asyncDispose]() {
     await disposeOf(this.wrappedTransport);
   }
@@ -237,32 +238,32 @@ class RetryTransport {
 
   shouldRetryReceipt(receipt) {
     const shouldRetry = this.config.shouldRetry;
-    if (shouldRetry != null) {
+    if (shouldRetry !== undefined && shouldRetry !== null) {
       return shouldRetry({ kind: 'receipt', receipt });
     }
     // The message may have been accepted: sending it again may deliver it twice.
     if (receipt.deliveryUnknown === true) return false;
-    if (receipt.retryable != null) return receipt.retryable;
+    if (receipt.retryable !== undefined && receipt.retryable !== null) return receipt.retryable;
     return this.hasRetryableError(receipt.errors);
   }
 
   shouldRetryError(error) {
     const receiptError = toReceiptError(error);
     const shouldRetry = this.config.shouldRetry;
-    if (shouldRetry != null) {
+    if (shouldRetry !== undefined && shouldRetry !== null) {
       return shouldRetry({
         kind: 'error',
         error,
         receiptError,
       });
     }
-    if (receiptError != null) return receiptError.retryable;
+    if (receiptError !== undefined) return receiptError.retryable;
     if (error instanceof Error && error.name === 'AbortError') return true;
     return classifyReceiptError(error).retryable;
   }
 
   hasRetryableError(errors) {
-    if (errors == null) return false;
+    if (errors === undefined || errors === null) return false;
     for (const error of errors) {
       if (error.retryable) return true;
     }
@@ -283,13 +284,14 @@ class RetryTransport {
   calculateDelay(attempt, failure) {
     const retryAfterMilliseconds = retryAfterOf(failure);
     const cappedRetryAfter =
-      retryAfterMilliseconds == null ||
+      retryAfterMilliseconds === undefined ||
+      retryAfterMilliseconds === null ||
       !Number.isFinite(retryAfterMilliseconds) ||
       retryAfterMilliseconds < 0
         ? undefined
         : Math.min(retryAfterMilliseconds, this.config.backoff.maxDelayMilliseconds);
 
-    if (cappedRetryAfter != null) return cappedRetryAfter;
+    if (cappedRetryAfter !== undefined) return cappedRetryAfter;
     return computeBackoff(attempt, this.config.backoff, this.config.jitter, this.config.random);
   }
 
@@ -299,11 +301,14 @@ class RetryTransport {
       () => ({ attempt: context.attempt, delayMilliseconds: context.delayMilliseconds }),
       'Retrying send',
     );
-    onRetry?.({
+    const event = {
       attempt: context.attempt,
       delayMilliseconds: context.delayMilliseconds,
       error: context.error ?? context.receipt?.errors?.[0],
-    });
+    };
+    callListener(this.log, 'The onRetry of a send', 'MAILER_RETRY_LISTENER_FAILED', () =>
+      onRetry?.(event),
+    );
     const wait = this.config.wait;
     return wait(context, signal);
   }
@@ -329,28 +334,14 @@ class RetryTransport {
   }
 }
 
-/**
- * Creates a retrying transport around another transport.
- *
- * @param baseTransport The transport to wrap.
- * @param config Retry configuration.
- * @returns A retrying transport decorator.
- * @throws {RangeError} If retry configuration is invalid.
- */
-const createRetryTransport = (baseTransport, config = {}) => {
-  return new RetryTransport(baseTransport, config);
-};
-
-/**
- * The state of one sendMany() of the retry decorator.  Messages are read and
- * sent up to `maxConcurrent` at a time, and a slot freed by a later message
- * is refilled while an earlier one is still out; a send that finishes waits
- * among the completed ones until the receipts before it are given, and no
- * more than `maxConcurrent` wait, so that a slow first message cannot let the
- * whole input be sent and its receipts held.  Each send that settles, and each
- * launch that ends, wakes the loop through progress(), with no race over the
- * sends in flight.
- */
+// The state of one sendMany() of the retry decorator.  Messages are read and
+// sent up to `maxConcurrent` at a time, and a slot freed by a later message
+// is refilled while an earlier one is still out; a send that finishes waits
+// among the completed ones until the receipts before it are given, and no
+// more than `maxConcurrent` wait, so that a slow first message cannot let the
+// whole input be sent and its receipts held.  Each send that settles, and each
+// launch that ends, wakes the loop through progress(), with no race over the
+// sends in flight.
 class SendManyRun {
   inFlight = 0;
   launching = undefined;
@@ -369,18 +360,13 @@ class SendManyRun {
   #wake = undefined;
   #woken = false;
 
-  /**
-   * @param transport The retry decorator.
-   * @param iterator The async iterator of the messages.
-   * @param sendOptions The options of each send, with the signal of the batch.
-   */
   constructor(transport, iterator, sendOptions) {
     this.#transport = transport;
     this.#iterator = iterator;
     this.#sendOptions = sendOptions;
   }
 
-  /** Starts reading and sending the next message, when a slot is free. */
+  // Starts reading and sending the next message, when a slot is free.
   launch() {
     const maxConcurrent = this.#transport.config.sendMany.maxConcurrent;
     if (
@@ -404,7 +390,7 @@ class SendManyRun {
       });
   }
 
-  /** The result of the next message in order, once it is there. */
+  // The result of the next message in order, once it is there.
   takeNext() {
     const result = this.#completed.get(this.#nextYieldIndex);
     if (result === undefined) return undefined;
@@ -422,7 +408,7 @@ class SendManyRun {
     );
   }
 
-  /** Settles at the next send that settles or launch that ends, at once if one did since. */
+  // Settles at the next send that settles or launch that ends, at once if one did since.
   progress() {
     if (this.#woken) {
       this.#woken = false;
@@ -431,7 +417,7 @@ class SendManyRun {
     return new Promise((resolve) => (this.#wake = resolve));
   }
 
-  /** Closes the input unless it ended, without waiting for a read in progress. */
+  // Closes the input unless it ended, without waiting for a read in progress.
   close() {
     this.launching?.catch(() => {});
     if (this.#inputDone) return undefined;
@@ -462,13 +448,7 @@ class SendManyRun {
 
   async #pull() {
     this.#pullingInput = true;
-    let inputPull;
-    try {
-      inputPull = Promise.resolve(this.#iterator.next());
-    } catch (error) {
-      inputPull = Promise.reject(error);
-    }
-    const pulled = inputPull.finally(() => {
+    const pulled = nextOf(this.#iterator).finally(() => {
       this.#pullingInput = false;
     });
     return await raceWithAbort(pulled, this.#sendOptions.signal);
@@ -495,34 +475,4 @@ class SendManyRun {
   }
 }
 
-const raceWithAbort = (promise, signal) => {
-  if (signal.aborted) return Promise.reject(abortReason(signal));
-
-  return new Promise((resolve, reject) => {
-    const abort = () => {
-      cleanup();
-      reject(abortReason(signal));
-    };
-    const cleanup = () => {
-      signal.removeEventListener('abort', abort);
-    };
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(
-      // oxlint-disable-next-line promise/always-return -- upstream
-      (value) => {
-        cleanup();
-        resolve(value);
-      },
-      (error) => {
-        cleanup();
-        reject(error);
-      },
-    );
-  });
-};
-
-const toReceiptError = (value) => {
-  return isReceiptError(value) ? value : undefined;
-};
-
-module.exports = { RetryTransport, createRetryTransport };
+module.exports = { createRetryTransport, RetryTransport };

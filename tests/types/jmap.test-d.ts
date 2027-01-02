@@ -38,7 +38,9 @@ expectType<Promise<Receipt<'jmap'>>>(transport.send(message));
 expectType<Promise<void>>(transport.verify());
 
 expectAssignable<JmapConfig>({ sessionUrl: 'https://x', bearerToken: 't', accountId: 'a1' });
-expectAssignable<Error>(new JmapApiError('Bad request', 400));
+expectAssignable<Error>(new JmapApiError('Bad request', { statusCode: 400 }));
+// The error takes (message, options), not the positional arguments of 1.x.
+expectError(new JmapApiError('Bad request', 400));
 expectType<boolean>(isCapabilityError(new Error('x')));
 expectType<'urn:ietf:params:jmap:error:unknownCapability'>(JMAP_ERROR_TYPES.unknownCapability);
 expectError(new JmapTransport({ bearerToken: 'token' }));

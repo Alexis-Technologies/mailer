@@ -101,14 +101,14 @@ export interface FileLoaderOptions {
 /**
  * Makes a loader of the templates in a directory.
  *
- * @throws {TypeError} If an option is invalid.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid.
  */
 export declare function createFileLoader(options: FileLoaderOptions): SyncTemplateLoader<string>;
 
 /**
  * Makes a loader of templates held in memory, by name.
  *
- * @throws {TypeError} If a key is not a template name.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If a key is not a template name.
  */
 export declare function createMemoryLoader<TSource = string>(
   templates: Readonly<Record<string, TSource>>,
@@ -137,7 +137,7 @@ export interface TemplateIncludes<TSource = string> {
    */
   join(from: string | undefined, include: string): string | undefined;
   read(name: string): Promise<TemplateSource<TSource> | undefined>;
-  /** @throws {TypeError} If the loader has no loadSync. */
+  /** @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If the loader has no loadSync. */
   readSync(name: string): TemplateSource<TSource> | undefined;
   /**
    * The template an include names: as joined, then under each directory of
@@ -229,7 +229,7 @@ export interface CssInlinerOptions {
 /**
  * Makes the CSS inliner of a template renderer.
  *
- * @throws {TypeError} If `inline` is not a function.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If `inline` is not a function.
  */
 export declare function createCssInliner(options: CssInlinerOptions): CssInliner;
 
@@ -314,8 +314,9 @@ export interface TemplateRendererOptions<TSource = string> {
    * compile, and `templates.rendered` (`template`, `requested`, `locale`,
    * `engine`, `cache`: `'hit'`, or `'miss'` when the render resolved or
    * compiled a template itself, `durationMs`) for each render. None by default.
+   * `false` writes nothing, not even the warnings it prints without a logger.
    */
-  readonly logger?: Logger;
+  readonly logger?: Logger | false;
 }
 
 /** A renderer of templates by name, a `Renderer` of `./render`. */
@@ -326,7 +327,7 @@ export interface TemplateRenderer<
    * @throws {TemplateNotFoundError} If there is no such template.
    * @throws {TemplateRenderError} If it does not render.
    * @throws {TemplateLoadError} If the loader failed to read one.
-   * @throws {TypeError} If the input is invalid.
+   * @throws {MailerTypeError} `ALX_ERR_INVALID_ARGUMENT` If the input is invalid.
    * @throws {RangeError} If the locale is no BCP 47 tag.
    */
   render(input: TInput): Promise<TemplateOutput>;
@@ -349,8 +350,8 @@ export interface TemplateRenderer<
  *   template: 'reset-password', context: { url }, locale: 'uk',
  * });
  * ```
- * @throws {TypeError} If an option is invalid, or a layout is given with an
- * engine that gives its parts at once.
+ * @throws {MailerTypeError} `ALX_ERR_INVALID_CONFIG` If an option is invalid, or a layout is given
+ * with an engine that gives its parts at once.
  * @throws {RangeError} If `defaultLocale` or one of `locales` is no BCP 47 tag.
  */
 export declare function createTemplateRenderer<
@@ -390,13 +391,17 @@ export interface TemplateErrorOptions extends ErrorOptions, TemplateErrorFields 
 
 /** The options of {@link TemplateNotFoundError}. */
 export interface TemplateNotFoundErrorOptions extends TemplateErrorOptions {
+  /** The name looked up. */
+  readonly template: string;
+  /** The names looked up, in order; none unless given. */
+  readonly tried?: readonly string[];
   /** The template that included it, for an include, a partial or a layout. */
   readonly from?: string;
 }
 
 /** No template, include, partial or layout by that name. Not retryable. */
 export declare class TemplateNotFoundError extends Error implements TemplateErrorFields {
-  readonly code: 'MAILER_TEMPLATE_NOT_FOUND';
+  readonly code: 'ALX_ERR_TEMPLATE_NOT_FOUND';
   readonly retryable: false;
   /** The name looked up: the template asked for, or an include, partial or layout of it. */
   readonly template: string;
@@ -407,11 +412,18 @@ export declare class TemplateNotFoundError extends Error implements TemplateErro
   readonly engine?: string;
   readonly requested?: string;
   readonly locale?: string;
-  constructor(template: string, tried: readonly string[], options?: TemplateNotFoundErrorOptions);
+  /**
+   * @param message What failed: `No template "welcome": tried welcome.hbs.`
+   * @param options The name, the names tried, the template that included it,
+   * the fields of the render and the cause.
+   */
+  constructor(message: string, options: TemplateNotFoundErrorOptions);
 }
 
 /** The options of {@link TemplateLoadError}. */
 export interface TemplateLoadErrorOptions extends TemplateErrorOptions {
+  /** The name the loader was asked for. */
+  readonly template: string;
   /** The template that included it, for an include, a partial or a layout. */
   readonly from?: string;
 }
@@ -424,7 +436,7 @@ export interface TemplateLoadErrorOptions extends TemplateErrorOptions {
  * is unset, for a queue to classify by the cause.
  */
 export declare class TemplateLoadError extends Error implements TemplateErrorFields {
-  readonly code: 'MAILER_TEMPLATE_LOAD';
+  readonly code: 'ALX_ERR_TEMPLATE_LOAD';
   readonly retryable?: true;
   /** The name the loader was asked for. */
   readonly template: string;
@@ -433,14 +445,20 @@ export declare class TemplateLoadError extends Error implements TemplateErrorFie
   readonly engine?: string;
   readonly requested?: string;
   readonly locale?: string;
-  constructor(template: string, options?: TemplateLoadErrorOptions);
+  /**
+   * @param message What failed: `The template "welcome.hbs" failed to load: EMFILE`.
+   * @param options The name, the template that included it, the fields of
+   * the render, and the loader's error as `cause`.
+   */
+  constructor(message: string, options: TemplateLoadErrorOptions);
 }
 
 /** The options of {@link TemplateRenderError}. */
-export interface TemplateRenderErrorOptions extends ErrorOptions {
-  readonly engine?: string;
-  readonly requested?: string;
-  readonly locale?: string;
+export interface TemplateRenderErrorOptions extends TemplateErrorOptions {
+  /** The template that failed. */
+  readonly template: string;
+  /** Where it failed; `timeout` makes the error retryable. */
+  readonly phase: TemplateRenderPhase;
 }
 
 /**
@@ -451,7 +469,7 @@ export interface TemplateRenderErrorOptions extends ErrorOptions {
  * another attempt.
  */
 export declare class TemplateRenderError extends Error implements TemplateErrorFields {
-  readonly code: 'MAILER_TEMPLATE_RENDER';
+  readonly code: 'ALX_ERR_TEMPLATE_RENDER';
   /** false; true for phase `timeout`. */
   readonly retryable: boolean;
   /** The template that failed, as its loader names it: `welcome.uk.hbs`, a layout, a partial. */
@@ -460,12 +478,12 @@ export declare class TemplateRenderError extends Error implements TemplateErrorF
   readonly engine?: string;
   readonly requested?: string;
   readonly locale?: string;
-  constructor(
-    template: string,
-    phase: TemplateRenderPhase,
-    message: string,
-    options?: TemplateRenderErrorOptions,
-  );
+  /**
+   * @param message What failed: `The template "welcome" failed to compile: …`.
+   * @param options The template, the phase, the engine, the fields of the
+   * render and the engine's error as `cause`.
+   */
+  constructor(message: string, options: TemplateRenderErrorOptions);
 }
 
 // ---- Engines: each module typed by the members the adapter calls ----
@@ -590,6 +608,11 @@ export interface MjmlEngineOptions {
   readonly includes?: boolean;
   /** Hears what MJML finds under 'soft'; by default a process warning (MAILER_TEMPLATE_MJML). */
   readonly onErrors?: (errors: readonly MjmlError[], template: string) => void;
+  /**
+   * Hears, at `warn`, what MJML found when there is no `onErrors`; without one
+   * that is a process warning (`MAILER_TEMPLATE_MJML`), and `false` silences it.
+   */
+  readonly logger?: Logger | false;
   /** @default ['.mjml'], or '.mjml' before each extension of `engine` (['.mjml.hbs', '.mjml.handlebars']) */
   readonly extensions?: readonly string[];
 }

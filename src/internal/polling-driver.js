@@ -3,6 +3,7 @@
 // it runs, and settle it by what the handler made of it, written once for
 // every such source.
 
+const { MailerTypeError } = require('../core/errors.js');
 const { combineSignals } = require('../core/abort-signal.js');
 const { describeThrown, warnThrown } = require('./callback.js');
 const { createLog } = require('./log.js');
@@ -16,24 +17,20 @@ const DEFAULTS = Object.freeze({
   defaultRetryDelayMilliseconds: 1000,
 });
 
-/**
- * The reason a job's signal aborts when its lease is lost: another worker
- * may run it now.
- */
-class QueueLeaseLostError extends Error {
-  constructor(jobId) {
-    super(`The lease of job ${jobId} was lost.`);
-    this.name = 'QueueLeaseLostError';
-  }
-}
+const leaseLost = (jobId) =>
+  new QueueLeaseLostError(`The lease of job ${jobId} was lost.`, { jobId });
 
 const checkSource = (source) => {
   for (const name of ['enqueue', 'reserve', 'extend', 'ack', 'retry', 'fail', 'release']) {
     if (typeof source?.[name] !== 'function') {
-      throw new TypeError(`A queue source has ${name}(): ${String(source?.id ?? source)}`);
+      throw new MailerTypeError(`A queue source has ${name}(): ${String(source?.id ?? source)}`, {
+        code: 'ALX_ERR_INVALID_CONFIG',
+      });
     }
   }
-  if (typeof source.id !== 'string') throw new TypeError('A queue source has an id.');
+  if (typeof source.id !== 'string') {
+    throw new MailerTypeError('A queue source has an id.', { code: 'ALX_ERR_INVALID_CONFIG' });
+  }
   return source;
 };
 
@@ -57,12 +54,11 @@ const createWaker = (source) => {
   const wake = () => {
     for (const controller of waiting) {
       waiting.delete(controller);
-      controller.abort();
-      return;
+      return void controller.abort();
     }
     pending = true;
   };
-  const unsubscribe = typeof source.subscribe === 'function' ? source.subscribe(wake) : undefined;
+  let unsubscribe = typeof source.subscribe === 'function' ? source.subscribe(wake) : undefined;
   return {
     // The signal of one wait, aborted by a wake.
     take() {
@@ -78,7 +74,12 @@ const createWaker = (source) => {
     release(controller) {
       waiting.delete(controller);
     },
-    unsubscribe: () => unsubscribe?.(),
+    // Once: when the lanes end, and again by close().
+    unsubscribe() {
+      const done = unsubscribe;
+      unsubscribe = undefined;
+      done?.();
+    },
   };
 };
 
@@ -125,16 +126,7 @@ const settle = async (source, lease, outcome, config) => {
   }
 };
 
-/**
- * Makes a queue driver of a source that lends its jobs.
- *
- * @param source The source: `enqueue`, `reserve`, `extend`, `ack`, `retry`,
- * `fail`, `release`, and optionally `pause` and `subscribe`.
- * @param options `pollIntervalMilliseconds` (1000), `leaseMilliseconds`
- * (60000), `defaultRetryDelayMilliseconds` (1000), `now`, `sleep`, `logger`.
- * @returns The driver.
- * @throws {TypeError} If the source or an option is invalid.
- */
+// Makes a queue driver of a source that lends its jobs.
 const createPollingDriver = (source, options = {}) => {
   checkSource(source);
   const config = createPollingConfig(options);
@@ -143,7 +135,11 @@ const createPollingDriver = (source, options = {}) => {
     id: source.id,
     enqueue: (request, enqueueOptions) => source.enqueue(request, enqueueOptions),
     consume(handler, consumeOptions = {}) {
-      if (typeof handler !== 'function') throw new TypeError('consume() needs a handler.');
+      if (typeof handler !== 'function') {
+        throw new MailerTypeError('consume() needs a handler.', {
+          code: 'ALX_ERR_INVALID_ARGUMENT',
+        });
+      }
       const concurrency = checkPositiveInteger(consumeOptions.concurrency ?? 1, 'concurrency');
       return startConsumer(source, handler, concurrency, consumeOptions.signal, config, log);
     },
@@ -159,7 +155,7 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
   const keep = async () => {
     try {
       const kept = await source.extend(lease, config.leaseMilliseconds);
-      if (!kept) lost.abort(new QueueLeaseLostError(lease.job.id));
+      if (!kept) lost.abort(leaseLost(lease.job.id));
       else keptAt = config.now();
     } catch (error) {
       log.write(
@@ -167,22 +163,34 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
         () => ({ jobId: lease.job.id, error: describeThrown(error) }),
         'queue.lease.extend_failed',
       );
-      // The store does not answer: past the next keep the lease will have run
-      // out, and another worker may take the job. The run stops now, before
-      // it sends what the other would send too.
-      if (config.now() - keptAt + every >= config.leaseMilliseconds) {
-        lost.abort(new QueueLeaseLostError(lease.job.id));
+      // The store does not answer: the next keep would come too near the end
+      // of the lease to count on, and past it another worker may take the
+      // job. The run stops now, before it sends what the other would send
+      // too. Half of `every` is the margin: a timer may fire a moment early,
+      // on the time the event loop cached, and an extend takes time to answer.
+      if (config.now() - keptAt + every + every / 2 >= config.leaseMilliseconds) {
+        lost.abort(leaseLost(lease.job.id));
       }
     }
   };
-  const keeper = setInterval(keep, every);
-  // A run that never ends does not keep the process alive by its lease.
-  keeper.unref?.();
-  let outcome;
+  // The next keep is set once the last has answered, so that a store slower
+  // than `every` never has two extends of one lease in flight.
+  let keeper = null;
+  let isRunning = true;
+  const scheduleKeep = () => {
+    keeper = setTimeout(async () => {
+      await keep();
+      if (isRunning) scheduleKeep();
+    }, every);
+    // A run that never ends does not keep the process alive by its lease.
+    keeper.unref?.();
+  };
+  scheduleKeep();
+  let outcome = undefined;
   try {
     outcome = await handler(lease.job, signal);
   } catch (error) {
-    warnThrown('The handler of a queue', error, 'MAILER_QUEUE_HANDLER_THREW');
+    warnThrown(log, 'The handler of a queue', error, 'MAILER_QUEUE_HANDLER_THREW');
     outcome = {
       type: 'retry',
       delayMilliseconds: config.defaultRetryDelayMilliseconds * lease.job.attempt,
@@ -190,13 +198,13 @@ const runLease = async (source, handler, lease, jobsSignal, config, log) => {
       reason: 'The handler threw.',
     };
   } finally {
-    clearInterval(keeper);
+    isRunning = false;
+    clearTimeout(keeper);
     cleanup();
   }
   // Another worker may hold the job now: what this run made of it is moot.
   if (lost.signal.aborted) {
-    log.write('warn', () => ({ jobId: lease.job.id }), 'queue.lease.lost');
-    return;
+    return void log.write('warn', () => ({ jobId: lease.job.id }), 'queue.lease.lost');
   }
   try {
     const settled = await settle(source, lease, outcome, config);
@@ -231,8 +239,14 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
     const { signal, cleanup } = combineSignals(stopping.signal, woken.signal);
     try {
       await config.sleep(milliseconds, signal);
-    } catch {
-      // Woken: a job may be ready, or the consumer stops.
+    } catch (error) {
+      // Woken: a job may be ready, or the consumer stops.  A sleep of the
+      // application that fails otherwise would make a loop of reserves with
+      // no wait: the wait is the package's own then.
+      if (!signal.aborted) {
+        log.write('warn', () => ({ error: describeThrown(error) }), 'queue.sleep_failed');
+        await sleep(milliseconds, signal).catch(() => {});
+      }
     } finally {
       cleanup();
       waker.release(woken);
@@ -240,7 +254,7 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
   };
   const lane = async () => {
     while (!stopping.signal.aborted) {
-      let reserved;
+      let reserved = undefined;
       try {
         reserved = await source.reserve(config.leaseMilliseconds);
       } catch (error) {
@@ -257,20 +271,29 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
       await wait(Math.max(1, Math.min(config.pollIntervalMilliseconds, until)));
     }
   };
+  // A lane that throws, a bug of the driver, is told rather than left an
+  // unhandled rejection.
+  const runLane = () =>
+    lane().catch((error) =>
+      warnThrown(log, 'A lane of a queue consumer', error, 'MAILER_QUEUE_WORKER_THREW'),
+    );
   const lanes = [];
-  for (let index = 0; index < concurrency; index++) lanes.push(lane());
+  for (let index = 0; index < concurrency; index++) lanes.push(runLane());
   const all = Promise.all(lanes);
+  // The lanes end on close() or on the consumer's signal: either way the
+  // source's change stream is closed.
+  all.then(() => waker.unsubscribe());
   return {
     async close(closeOptions = {}) {
       stopping.abort();
-      const timeout = closeOptions.timeoutMilliseconds ?? 30_000;
+      const timeoutMs = closeOptions.timeoutMilliseconds ?? 30_000;
       // The jobs still running past the timeout are told to stop: one not
       // yet sent goes back. One that does not hear it is left, its lease to
       // run out, after as long again.
-      if ((await settledWithin(all, timeout)) === 'timeout') {
+      if ((await settledWithin(all, timeoutMs)) === 'timeout') {
         jobs.abort(new DOMException('The consumer closed.', 'AbortError'));
-        if ((await settledWithin(all, timeout)) === 'timeout') {
-          log.write('warn', () => ({ timeoutMilliseconds: timeout }), 'queue.close_abandoned');
+        if ((await settledWithin(all, timeoutMs)) === 'timeout') {
+          log.write('warn', () => ({ timeoutMilliseconds: timeoutMs }), 'queue.close_abandoned');
         }
       }
       outerSignal?.removeEventListener('abort', onOuterAbort);
@@ -279,4 +302,14 @@ const startConsumer = (source, handler, concurrency, outerSignal, config, log) =
   };
 };
 
-module.exports = { QueueLeaseLostError, createPollingDriver };
+// The reason a job's signal aborts when its lease is lost: another worker
+// may run it now.
+class QueueLeaseLostError extends Error {
+  constructor(message, options = {}) {
+    super(message, options);
+    this.name = 'QueueLeaseLostError';
+    this.jobId = options.jobId;
+  }
+}
+
+module.exports = { createPollingDriver, QueueLeaseLostError };

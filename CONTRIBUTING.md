@@ -1,7 +1,8 @@
 # Contributing
 
 Thanks for helping improve mailer. This page covers the rules that are easy to break by accident;
-[CLAUDE.md](CLAUDE.md) describes how the codebase fits together.
+[CLAUDE.md](CLAUDE.md) describes how the codebase fits together, and the `CLAUDE.md` of a folder the
+rules of the code in it.
 
 ## Getting set up
 
@@ -33,7 +34,8 @@ the runtime exports and the declarations drift apart.
 
 ## Tests
 
-Node's built-in `node:test`, no external framework.
+Node's built-in `node:test` with `node:assert/strict`, no external framework: `describe` for an
+area, `it` for a case, each title starting with `should`.
 
 - `tests/unit/*.test.js`: one file per area. Run one with `node --test tests/unit/mailer.test.js`.
 - `tests/runtime/*.test.js`: the package by its name, with no mock (sockets, TLS, `fetch`, a child
@@ -54,6 +56,7 @@ pnpm run test:coverage
 pnpm run test:runtime
 pnpm run test:types
 pnpm run check:dts
+pnpm run check:consumer
 pnpm size --check
 pnpm run check:pack
 ```

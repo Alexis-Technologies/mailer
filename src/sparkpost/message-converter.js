@@ -13,6 +13,7 @@ const { base64Attachments, headerFieldsOf } = require('../internal/api.js');
 const { formatAddresses } = require('../internal/provider.js');
 const { rawMessageText } = require('../internal/raw.js');
 const { RefusalError } = require('../internal/refusal.js');
+const { checkEmailMessage } = require('../internal/email-only.js');
 
 // "Maximum number of tags - 10 per recipient".
 const MAX_TAGS = 10;
@@ -90,16 +91,9 @@ const contentOf = async (message, signal) => {
   return content;
 };
 
-/**
- * Converts a message to a transmission.
- *
- * @param message The message.
- * @param config The configuration.
- * @param signal Cancels the reads of the attachments.
- * @returns The transmission.
- * @throws {RangeError} If the message has more than ten tags.
- */
+// Converts a message to a transmission.
 const convertMessage = async (message, config, signal) => {
+  checkEmailMessage(message, 'SparkPost');
   if (message.tags.length > MAX_TAGS) {
     throw new RefusalError(`SparkPost takes at most ${MAX_TAGS} tags.`);
   }
@@ -114,14 +108,8 @@ const convertMessage = async (message, config, signal) => {
   return transmission;
 };
 
-/**
- * Converts a raw message, read with `readRawMessage`, to a transmission of
- * its RFC 822 text to the recipients of its envelope.
- *
- * @param raw The envelope and bytes.
- * @param config The configuration.
- * @returns The transmission.
- */
+// Converts a raw message, read with `readRawMessage`, to a transmission of
+// its RFC 822 text to the recipients of its envelope.
 const convertRawMessage = (raw, config) => {
   const recipients = [];
   for (const email of raw.envelope.to) recipients.push({ address: { email } });

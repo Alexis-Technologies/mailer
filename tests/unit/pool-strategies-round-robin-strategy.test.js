@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const assert = require('node:assert/strict');
-const { describe, test } = require('node:test');
+const { describe, it } = require('node:test');
 const { RoundRobinStrategy } = require('../../src/pool/strategies/round-robin-strategy.js');
 const { createTestMessage } = require('../helpers/pool/test-config.js');
 const { MockTransport } = require('../../src/mock/index.js');
@@ -37,7 +37,7 @@ describe('RoundRobinStrategy', () => {
     ];
   };
 
-  test('should cycle through enabled transports in order', () => {
+  it('should cycle through enabled transports in order', () => {
     const strategy = new RoundRobinStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -60,7 +60,7 @@ describe('RoundRobinStrategy', () => {
     assert.equal(selection4?.index, 0);
   });
 
-  test('should skip already attempted transports', () => {
+  it('should skip already attempted transports', () => {
     const strategy = new RoundRobinStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -77,7 +77,7 @@ describe('RoundRobinStrategy', () => {
     assert.equal(selection2, undefined);
   });
 
-  test('should return undefined when no enabled transports', () => {
+  it('should return undefined when no enabled transports', () => {
     const strategy = new RoundRobinStrategy();
     const transports = [
       {
@@ -100,7 +100,7 @@ describe('RoundRobinStrategy', () => {
     assert.equal(selection, undefined);
   });
 
-  test('should reset counter on reset()', () => {
+  it('should reset counter on reset()', () => {
     const strategy = new RoundRobinStrategy();
     const transports = createTestEntries();
     const message = createTestMessage();
@@ -117,7 +117,7 @@ describe('RoundRobinStrategy', () => {
     assert.equal(selection2?.index, 0);
   });
 
-  test('should handle single enabled transport', () => {
+  it('should handle single enabled transport', () => {
     const strategy = new RoundRobinStrategy();
     const transports = [
       {

@@ -7,6 +7,567 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-02
+
+The channels: SMS, RCS, WhatsApp, Messenger, Instagram, Telegram, Viber, Slack, Discord,
+Teams, Google Chat and push go through the transports, the decorators, the queue and the
+audit of email, under one model of messages. A major, so that there is one name for each
+thing rather than one for email and one for the channels; what a store, a log of audit or a
+worker of 1.2 holds reads the same.
+
+### Upgrading from 1.2
+
+- **Import each webhook verifier from its own entry:** `require('@alexify/mailer/webhooks')`
+  of `createSesWebhookVerifier` becomes `require('@alexify/mailer/webhooks/ses')`, and so on
+  for the fifteen providers; the names, options and results are those of 1.x.
+  `createMemoryReplayStore` and `WebhookVerificationError` stay in `./webhooks`.
+- **Rename the API of `./queue`:** `createMailQueue` → `createQueue`, `createMailJobHandler` →
+  `createJobHandler`, `prepareMailJob` → `prepareJob`, `parseMailJob` → `parseJob`,
+  `MailQueueError` → `QueueError`, `MAIL_JOB_NAME` → `EMAIL_JOB_NAME`, `MAIL_JOB_VERSION` →
+  `EMAIL_JOB_VERSION`, and the types without `Mail` (`MailJobData` → `JobData`, `MailQueue` →
+  `MessageQueue`, `MailWorkerOptions` → `JobHandlerOptions`); in `./bullmq`,
+  `BullMQMailJobOptions` → `BullMQJobOptions`, `BullMQMailWorkerOptions` → `BullMQWorkerOptions`.
+  The other `queue.*` codes, the options and the behavior do not change.
+- **Update dashboards and alerts:** the metrics are `mailer.message.*` (was `mailer.email.*`,
+  and `mailer.email.message.size` is `mailer.message.size`) with `mailer.channel`, the priority
+  attribute `mailer.priority` (was `email.priority`); the events of `./logger` are `message.*`
+  (was `email.*`); the logger sink of `./audit` writes `message.<state>` (was `mail.<state>`);
+  a span is named by its channel (`email send`) unless `spanPrefix` says otherwise.
+  The metrics of the queue (`mailer.queue.jobs`, `mailer.queue.job.duration`) take
+  `mailer.job.outcome` and `mailer.job.code` (were `outcome` and `code`), the names of the
+  attributes of its span.
+- **Cover the new members of the unions** in an exhaustive `switch`: the seven categories of the
+  channels in `ReceiptErrorCategory`, `sent`, `read`, `failed`, `expired` and `subscribed` in
+  `DeliveryEventType`, `sent`, `read` and `expired` in `MessageState`. A `DeliveryEvent` built
+  by hand sets `channel` (`'email'`).
+- **Nothing persisted changes:** an email job of 1.2 (its JSON, hash, MAC, id, Message-ID and
+  Content-IDs), the ids of audit events, the ranks of states in MongoDB and the keys of
+  `./idempotency` are the same bytes, so workers of 1.2 and 2.0 can share a queue of email
+  while they are replaced, and a key enqueued before the upgrade is a duplicate after it.
+- **Give the channels a queue of their own** (another `queueName` of BullMQ, another collection
+  of the outbox): a worker of 1.2 that meets a job of a channel releases it as
+  `unsupported_version`, and it waits there until a worker of 2.0 takes it.
+- **A message built by hand without `channel` is still email** at run time; its type now asks
+  for `channel: 'email'`, which `createMessage` sets.
+- **Tell refused input by `error.code`:** what threw a plain `TypeError` or `RangeError` for an
+  invalid option, argument or message throws a `MailerTypeError` or a `MailerRangeError` with an
+  `ALX_ERR_*` code. `instanceof TypeError` and `instanceof RangeError` hold as before; a check
+  of `error.name === 'TypeError'` does not, as `name` is that of the class.
+- **Read the warnings of a decorator from its logger:** with a `logger`, a listener, a hook, an
+  audit sink, a handler or a store that throws, and a token that cannot be made anew, are a
+  `warn` record with their `code` (`MAILER_BREAKER_LISTENER_FAILED`, `MAILER_AUDIT_FAILED`…),
+  no longer a process warning; without one they still are.
+- **Construct an error of mailer with `(message, options)`,** as `Error` does: where a test or
+  a custom transport built one with positional arguments, the fields go into `options`.
+  `new SendGridApiError(message, 400, errors, 1000, 2, { cause })` is
+  `new SendGridApiError(message, { statusCode: 400, errors, retryAfterMilliseconds: 1000,
+  attempts: 2, cause })`, and so for `MailgunApiError`, `MailerooApiError`,
+  `LettermintApiError` and `MailtrapApiError`; a timeout error takes its message and
+  `{ timeout, attempts }`, and `MailtrapResponseError` its message and `{ cause, attempts }`.
+  `JmapApiError` takes `{ statusCode, responseBody, jmapErrorType, retryAfterMilliseconds,
+  attempts, cause }`, `RawMessageValidationError` (the root) `{ field, byteOffset,
+  lineNumber }`, `SmtpResponseError` and `SmtpAuthResponseError` (`./smtp`)
+  `{ code, command, response, rejectedRecipients }`, `QueueError` (`./queue`) `{ code, jobIds,
+  answers, cause }` and `QueueLeaseLostError` `{ jobId }`. The errors of `./templates` take
+  the whole message: `new TemplateNotFoundError(message, { template, tried, from })`,
+  `new TemplateRenderError(message, { template, phase, engine, cause })` and
+  `new TemplateLoadError(message, { template, from, cause })`, and
+  `new WebhookVerificationError(message, { reason, statusCode, cause })`.
+- **Answer a refused webhook with `error.statusCode`:** the status a `WebhookVerificationError`
+  asks for, which was its `status`; `statusCode` is the name an error of an HTTP status has in
+  the Alexis libraries.
+- **Match `ALX_ERR_QUEUE_KEY_REUSED`** where you matched `queue.key_reused`: the `code` of the
+  `QueueError` an enqueue throws for a key used before for another message.
+- **Match `ALX_ERR_TEMPLATE_NOT_FOUND`** where you matched `MAILER_TEMPLATE_NOT_FOUND`: the
+  `code` of `TemplateNotFoundError`.
+- **Match `ALX_ERR_TEMPLATE_RENDER`** where you matched `MAILER_TEMPLATE_RENDER`: the `code` of
+  `TemplateRenderError`.
+- **Match `ALX_ERR_TEMPLATE_LOAD`** where you matched `MAILER_TEMPLATE_LOAD`: the `code` of
+  `TemplateLoadError`.
+- **Read the spans of `./otel` under `mailer.`:** `operation.name` is `mailer.operation.name`,
+  `email.to.count` `mailer.email.to.count`, `error.count` and `email.error.count`
+  `mailer.error.count`, and so on for every attribute that is not one of the semantic
+  conventions (the table is in the guide of `./otel`); `error.type`, `server.*`, `network.*`,
+  `messaging.*` and `exception.*` keep their names.
+- **Read `mailer.queue.lag` and `mailer.queue.job.duration` in seconds,** as the semantic
+  conventions and `mailer.message.duration` have them: they were milliseconds in 1.2.
+- **Expect `onRetry` to stop nothing:** an error it throws, or a promise it returns that
+  rejects, is told (`MAILER_RETRY_LISTENER_FAILED`) and the retry goes on, where it rejected
+  the send of `./retry` and failed the request of an HTTP provider; stop a send with its signal.
+- **Read the code of a provider's refusal in `verify()` as `receiptCode`:** the error of
+  TurboSMS and Viber kept it in `code` (`turbosms.301`), which is the place of an `ALX_ERR_*`
+  code; it is a `ProviderApiError` with `statusCode` and `receiptCode` now.
+- **Match `ALX_ERR_INVALID_CONFIG` where an option was refused with a plain `Error`:** a pool
+  without transports or with an unknown strategy, a Mailgun region, JMAP without credentials,
+  otel without its providers, a backoff of BullMQ with no fallback, a DKIM key that cannot be
+  imported and sendmail not found throw `MailerTypeError`; `fromUrl` past `maxRedirects` throws
+  `MailerRangeError` with `ALX_ERR_LIMIT_EXCEEDED`. `instanceof Error` still holds.
+- **Give the SMTP transport timeouts above 0:** `connectionTimeout` and `socketTimeout` of 0, a
+  negative number or a string are refused when it is made (`ALX_ERR_INVALID_CONFIG`).
+- **Give `fromUrl` a `fetch` of yours, or an `allowUrl`, to keep the global `fetch`:** without
+  either, the request now goes over `node:https` on an agent of its own whose lookup checks
+  the address it connects to; the same holds for Web Push without a `fetch` or an
+  `allowEndpoint`. An IPv6 address outside `2000::/3` is refused by the default check.
+- **Pass ids of the outbox and of the audit sink as strings:** `get`, `retryFailed` and
+  `failed({ after })`, `has`, `eventsOf`, `stateOf` and `eventsOfProviderMessage` refuse
+  another value (`ALX_ERR_INVALID_ARGUMENT`) before any query.
+
+### Changed (breaking)
+
+- **The codes only thrown take the prefix of the Alexis libraries.** `queue.key_reused` is
+  `ALX_ERR_QUEUE_KEY_REUSED`, and `MAILER_TEMPLATE_NOT_FOUND`, `MAILER_TEMPLATE_RENDER` and
+  `MAILER_TEMPLATE_LOAD` are `ALX_ERR_TEMPLATE_NOT_FOUND`, `ALX_ERR_TEMPLATE_RENDER` and
+  `ALX_ERR_TEMPLATE_LOAD`. The codes that stores keep do not change: those of a job's failure
+  and of its audit (`queue.*`, `render.*`, the six a `QueueError` of `parseJob` shares with
+  them), and the `category` and `code` of a receipt; nor do the codes of process warnings
+  (`MAILER_*`), which are not thrown.
+- **A warning goes to the logger when there is one.** `./breaker`, `./tee` (its `onMirror`),
+  `./queue`, `./bullmq`, `./mongodb` and the memory queue told a function of the application
+  that threw as a process warning even when they had a logger, and so did the token caches of
+  `./apns`, `./fcm`, `./rbm`, `./google-chat` and `./teams` of a token that could not be made
+  anew, where `./idempotency`, `./ratelimit` and `./tee` (a mirror that failed) told their
+  logger: every one tells it to the logger now, and a process warning stays for a component
+  without one.
+- **Every error class takes `(message, options)`,** as `Error` does and as alexiskills 1.2.0
+  asks: the fields the classes ported from upyo took as positional arguments, and the `cause`,
+  are in `options`, which go to `super` whole, so a cause is set only when given. Their names,
+  fields and messages are those of 1.x, and each subpath declares the type of their options:
+  - the errors of the providers (`SendGridApiError`, `MailgunApiError`, `MailerooApiError`,
+    `LettermintApiError`, `MailtrapApiError`, and the timeout and response errors of Maileroo,
+    Lettermint and Mailtrap; `SendGridApiErrorOptions`…) and `JmapApiError`
+    (`JmapApiErrorOptions`);
+  - `RawMessageValidationError` of the root (`RawMessageValidationErrorOptions`), and
+    `MimeAttachmentReplayError` of `./mime`, which takes an optional message and a cause;
+  - the errors of `./smtp`: `SmtpResponseError` and `SmtpAuthResponseError` take the reply in
+    `options` (`SmtpResponseErrorOptions`, `SmtpAuthResponseErrorOptions`), and the others a
+    cause after their message, which is optional where the class had one of its own
+    (`SmtpDsnUnsupportedError`, `SmtpAttachmentReplayError`, `Smtp8BitMimeUnsupportedError`);
+  - `QueueError` of `./queue`, its code in `options` with `jobIds` and `answers`
+    (`QueueErrorOptions`), and `QueueLeaseLostError`, its `jobId`, a field it now has;
+  - the errors of `./templates`, which take the message they wrote from their name, the names
+    tried or the phase, and those in `options` (`TemplateNotFoundErrorOptions` holds `template`
+    and `tried`, `TemplateRenderErrorOptions` `template` and `phase`);
+  - `WebhookVerificationError` of `./webhooks`, its `reason` in `options`; the status to answer
+    with is its `statusCode`, in place of `status`, as alexiskills names an HTTP status on an
+    error.
+- **Errors of refused input have classes and codes.** Each plain `TypeError` and `RangeError`
+  that an invalid option, argument or message threw is a `MailerTypeError` or a
+  `MailerRangeError` of the same built-in (exported by the root entry), with a `code`:
+  `ALX_ERR_INVALID_CONFIG`, `ALX_ERR_INVALID_ARGUMENT`, `ALX_ERR_INVALID_MESSAGE`,
+  `ALX_ERR_UNSUPPORTED`, `ALX_ERR_LIMIT_EXCEEDED` or `ALX_ERR_NOT_ALLOWED` (`ErrorCode`). The
+  messages are the same; `name` is the class's. Each takes `(message, { code, cause })`, as
+  `Error` does, its code `ALX_ERR_INVALID_ARGUMENT` unless given (`MailerErrorOptions`).
+- **One model of messages for every channel.** `Message` has `channel: 'email'`,
+  which `createMessage` sets; a message without one, built by hand for 1.x, is still read as
+  email. The root gains the types of the twelve other channels (`SmsMessage` to
+  `PushMessage`, `ChannelMessage`, `AnyMessage`, `MessageOf<C>`, `Channel`), and `Transport`
+  and `VerifiableTransport` take the type of their messages as a second parameter,
+  `Message` by default, so that a transport of SMS takes no email and an email transport no
+  SMS.
+- **The unions of the root are wider,** so a `switch` over one that was exhaustive is
+  not: `ReceiptErrorCategory` has `invalid-recipient`, `opted-out`, `outside-window`,
+  `blocked`, `not-on-channel`, `unregistered` and `unreachable`, which only the providers of
+  the channels give, by their codes (no words of an error lead to them, so no failure of
+  email is classified anew), each retryable by its category (`unreachable` alone);
+  `DeliveryEventType` has `sent`, `read`, `failed`, `expired` and `subscribed`, and
+  `MessageState` `sent`, `read` and `expired`.
+- **A delivery event names its channel,** `channel` required in `DeliveryEvent`:
+  `email` for the fifteen verifiers of `./webhooks`.
+- **The events of `./logger` are `message.sending`, `message.sent`,
+  `message.failed` and `message.retrying`** (were `email.*`), each with the `channel` of its
+  message (`email` for an email and raw MIME), and their texts name a message (`Sending
+  message.`). A message of a channel is logged with `recipientCount`, `mediaCount`,
+  `buttonCount`, `hasTemplate`, `hasPayload` and `priority`, where its properties threw, its
+  recipient only within the message of `recordMessage`, and `inline` writes its text; without
+  `recordMessage`, the text of a failure or a retry is redacted of the recipient as the message
+  names it (a chat id, a push token, an endpoint). `LoggerTransport<P, TMessage>` takes the
+  messages of the transport wrapped.
+- **The logger sink of `./audit` writes `message.<state>`** (was `mail.<state>`),
+  with the `channel` of the message, `email` for an event of 1.x, which names none.
+- **The metrics of `./otel` are `mailer.message.*`** (were `mailer.email.*`):
+  `attempts`, `duration`, `messages`, `retries`, `size` (was `mailer.email.message.size`),
+  `attachments`, `active_sends` and the new `segments` (of an SMS, as its receipt counts them),
+  each with `mailer.channel`, and the priority is `mailer.priority` (was `email.priority`). A
+  span is named by the channel of its message (`email send`, `sms send`) unless `spanPrefix` is
+  set, whose default is no longer `email`; a batch by the channel its messages share
+  (`message send_batch` for several). A message of a channel, whose size read its subject and
+  threw, has a span of its own attributes (`mailer.channel`, the length of its text, its media,
+  the segments and encoding of an SMS, its tenant, its sender only with `recordSensitiveData`,
+  its recipient never) and events (`message.sent`, `message.send_failed`), and its error text is
+  redacted of its recipient as it names it. A span of email adds `mailer.channel` and
+  `mailer.tenant.id`; its other attributes are those of 1.x. `OpenTelemetryTransport<P,
+  TMessage>` takes the messages of the transport wrapped.
+- **The API of `./queue` names no mail.** `createMailQueue` is `createQueue`,
+  `createMailJobHandler` `createJobHandler`, `prepareMailJob` and `parseMailJob` are
+  `prepareJob` and `parseJob`, and `MailQueueError` is `QueueError`, with the same `queue.*`
+  codes; `MAIL_JOB_NAME` and `MAIL_JOB_VERSION` are `EMAIL_JOB_NAME` and `EMAIL_JOB_VERSION`.
+  The types lose `Mail` likewise (`MailJobData` is `JobData`, `MailQueue` is `MessageQueue`,
+  `MailWorkerOptions` is `JobHandlerOptions`, `MailEnqueueResult` is `EnqueueResult`,
+  `MailQueueStats` is `QueueStats`), and the texts of its errors and warnings name a queue and
+  a worker. An email job keeps its name, `mail`, and its bytes.
+- **The option types of `./bullmq` name no mail:** `BullMQMailJobOptions` is
+  `BullMQJobOptions` and `BullMQMailWorkerOptions` `BullMQWorkerOptions`.
+- **Each verifier of `./webhooks` is an entry of its own,** `./webhooks/<provider>`
+  named as its transport (`./webhooks/ses`, `./webhooks/resend` … `./webhooks/scaleway`), with
+  the name, options and behavior of 1.x, so that a function that verifies one provider loads the
+  request layer and that provider (5 to 7.5 KB min+gzip) rather than all fifteen (15 KB):
+  `require('@alexify/mailer/webhooks')` of a verifier becomes
+  `require('@alexify/mailer/webhooks/<provider>')`. `./webhooks` keeps
+  `createMemoryReplayStore`, `WebhookVerificationError` and the types the verifiers share
+  (`WebhookRequest`, `WebhookResult`, `WebhookVerifier`, `ReplayStore`…); each entry declares
+  the options and results of its own.
+- **The types of a worker of `./queue` take every channel:** `transport` is any
+  transport (of email, of a channel, a router), the context of `resolveAttachment` is that of
+  an `attachment` of an email or of a `medium` of a channel (so an `attachment` is checked
+  before it is read), and `enqueue` of an email gives an `EmailEnqueueResult`, of a channel a
+  `ChannelEnqueueResult`, `EnqueueResult` being either.
+
+### Added
+
+- **Channels of `node:diagnostics_channel`:** `alexify:mailer:http.request` (each attempt of a
+  request of an HTTP provider), `alexify:mailer:queue.job` (each run of a job) and
+  `alexify:mailer:webhook` (each request a verifier takes or refuses), their names in
+  `DIAGNOSTICS_CHANNELS` of the root entry and their messages typed, none holding a recipient,
+  a content, the path of a URL or a secret (the guide's `/guide/diagnostics`).
+- **A `logger` of `./otel`,** which hears a tracer, a meter, an extractor or a classifier
+  that throws (`MAILER_OTEL_FAILED`), for the decorator and for `instrumentHandler`.
+- **A `{ signal }` given to the stores of `./ratelimit` and `./idempotency`:** `take` and
+  `reserve` receive the signal of the send, which the decorator stops waiting at.
+- **`logger: false` on every entry that prints without a logger.** A transport, a decorator,
+  the queue and its drivers, the outbox, a webhook verifier, the memory replay store and the
+  MJML engine write nothing with it: not the `console.warn` of mail sent without TLS or
+  without its DKIM signature, not the process warnings of a listener, a hook, a sink or a
+  store that threw, of ids or buckets dropped, or of a token that could not be made anew.
+  `./hooks`, `createBullMQProcessor`, the webhook verifiers, `createMemoryReplayStore` and
+  `createMjmlEngine` take a `logger` for the first time.
+- **`tenantId` of a message,** 1 to 256 characters without control characters, as a job takes
+  it. No provider is sent it; the fingerprint of a message and the keys of `./idempotency`
+  leave it out, so that a job 1.2 began to send finds its key after the upgrade.
+- **The states of the channels in `./audit`:** `sent` ranks between `accepted` and
+  `delivered` (3.5), `expired` with `failed` (4) and `read` after `delivered` (4.5), so that
+  the ranks a store keeps from 1.2 stay; `read` and `expired` are final. `sent`, `read`,
+  `failed` and `expired` delivery events become those states, and an audit event takes the
+  `channel` of a delivery event that is not email. The logger sink writes `sent` and `read` at
+  info, `expired` at warn.
+- **`./channels`, the messages of the channels:** `createChannelMessage` checks and copies a
+  message of any of the twelve (a recipient of the channel's kind, media, buttons, mentions, a
+  payload of JSON, a WhatsApp template, the fields of another channel refused),
+  `checkChannelMessage` checks a copy again, and `isChannelMessage` tells one from an email.
+  `normalizePhone` gives E.164 from the way people write a number, a national one by the trunk
+  prefix and calling code of `defaultCountry` (ITU-T E.164, no library of numbering plans), and
+  `isE164` checks one. `countSegments` counts the segments of an SMS (GSM-7 with its extension,
+  UCS-2 by code unit, 160/153 and 70/67, no character split; the tables and cases of Twilio's
+  message-segment-calculator and of split-sms). `escapeTelegramHtml`, `escapeSlackText`,
+  `escapeDiscordMarkdown` and `neutralizeMentions` put text into the markup of a chat as text.
+- **`./router`, a transport of every channel:** `createRouter({ email, sms, telegram, … })`
+  sends each message through the transport of its `channel` (none is email), a channel
+  without a route failing as `unsupported`; `sendMany` gives the messages of a channel that
+  come in a row to its transport's `sendMany`, the receipts in order; `verify` checks each
+  route, and disposal disposes of each transport once.
+- **Phone numbers are redacted with the addresses:** every text that went through
+  `redactAddresses` (the records and spans of the decorators, the warnings, the retries of the
+  HTTP providers, the reasons the queue writes into its store and its audit, the drivers of
+  BullMQ and of a source) has its phone numbers in E.164 replaced by `[REDACTED]` too; and the
+  credentials of the channels (`authToken`, `botToken`, `webhookUrl`, `signingSecret`,
+  `vapidPrivateKey`, `serviceAccount` and the fields of its JSON, the headers of Viber and Google)
+  are redacted from an inspected or serialized transport by their names.
+- **What a receipt tells of a channel:** `channel`, `segments` (the parts of an SMS) and
+  `state` (`sent` for a channel that reports no delivery); a delivery event its `error`, and an
+  audit event its `channel`.
+- **`./mock` takes the messages of the channels:** `getMessagesTo` matches the `to` of one (a
+  number or an id, or the token, topic, endpoint or conversation it names), where it threw;
+  `getMessagesByChannel` gives the messages of a channel; `getMessagesBySubject` looks at email
+  alone, where a message of a channel matched `undefined`. `MockTransport<TMessage>` takes email
+  by default.
+- **`./pool` stops its failover at a recipient no provider of the channel would reach:**
+  `invalid-recipient`, `opted-out`, `outside-window`, `blocked`, `unregistered` and
+  `not-on-channel`, as at `validation` and `rejected`, where an opted-out number went through
+  every provider of the pool; `unreachable` fails over, as another route may reach the handset.
+  `PoolTransport<P, TMessage>`, its entries, selectors and strategies take the messages of one
+  channel, and a pool of transports of several channels is a type error (a `./router` sends
+  them). The categories are in the guide of a custom transport.
+- **`./idempotency` takes the messages of the channels:** a message of a channel, whose
+  fingerprint threw, is told from another by its channel, recipient, text, media, buttons,
+  payload and the rest (never its tenant or its key), so that two SMS of another text under one
+  key are one sent and one refused. `IdempotencyTransport<P, TMessage>` and its `key` take the
+  messages of the transport guarded.
+- **The types of `./retry`, `./breaker`, `./ratelimit` and `./tee` take the messages of a
+  channel,** a second parameter `TMessage`, email by default, as their runtime did already:
+  `./retry` retries `unreachable` alone of the categories of the channels, and `./breaker`
+  counts none of them against a provider.
+- **`./hooks` takes the messages of the channels:** a copy `beforeSend` returns of one is
+  checked again as `createChannelMessage` checks it, where every such copy was refused as
+  `rejected`, which also stopped the failover of a pool. `HooksTransport<P, TMessage>` and
+  `Hooks<TMessage>` take the messages of the transport wrapped.
+- **`./telegram`, the Bot API of Telegram:** a text by `sendMessage`, one medium by the method
+  of its type with the text as its caption, an album of up to ten by `sendMediaGroup`, a URL or
+  a `file_id` as it is and bytes as a file of a form; buttons as an inline keyboard, `thread` a
+  topic of a forum, a `low` priority without sound, `parseMode` (`HTML`, `MarkdownV2`) and the
+  `payload` of the call. A refusal is told by its description (`blocked`, `not-on-channel`,
+  `invalid-recipient`, a 429 retried after its `retry_after`); a 5xx or a timeout is of unknown
+  delivery, never sent again, as the Bot API has no idempotency key; the receipt says `sent`,
+  its id `<chat>:<message_id>`. What Telegram would refuse (a text over 4096 characters, an
+  album with buttons) fails before any request.
+- **`./slack`, chat.postMessage and incoming webhooks:** a message with `to` goes through the
+  Web API with the token of a bot, one without it to the channel of the webhook, whose URL is
+  its credential and never shown in an error. Its text is mrkdwn, its mentions of a whole
+  channel, of users and of groups neutralized unless its `mentions` name them; `thread` is
+  `thread_ts`; buttons and pictures at a URL become Block Kit; `payload` the fields of the
+  body. An `ok: false` is told by its error (`not_in_channel` is `not-on-channel`, an
+  archived channel `invalid-recipient`), a `fatal_error`, a 5xx or a lost answer is of unknown
+  delivery and never posted again; the receipt says `sent`, its id `<channel>:<ts>`.
+- **`./discord`, the REST API of a bot and webhooks:** a message with `to` is created by the bot
+  under a nonce of its `idempotencyKey` that Discord enforces, so that it is retried safely after
+  a timeout or a 5xx; one without it goes to the webhook (`?wait=true`, `thread_id`), never sent
+  again after an ambiguous answer. No mention notifies unless the message names it
+  (`allowed_mentions` is `{ parse: [] }`); buttons are components, pictures at a URL embeds,
+  bytes files, a `low` priority a silent message. A send waits for the bucket of its route
+  (`X-RateLimit-*`), a 429 its `retry_after`; a refusal is told by its JSON code.
+- **`./fcm`, Firebase Cloud Messaging HTTP v1:** a push to a token or a topic, its title and
+  text as the notification, one picture, its data (FCM's own keys refused before any request),
+  and its priority and `expiresAt` on Android, APNs and Web Push alike; `payload` merges over
+  the message key by key. The token of the service account is asked for once and shared, and
+  dropped when FCM refuses it. An error is told by the `errorCode` of its FcmError first
+  (`UNREGISTERED` and a malformed token are `unregistered`); a lost answer is of unknown
+  delivery, never sent again; `verify()` is a dry run.
+- **`./webpush`, Web Push on `node:crypto` alone:** a push to the subscription of a browser,
+  encrypted as one record of aes128gcm (RFC 8291, the vector of its §5 in the tests) and signed
+  with VAPID (RFC 8292, a JWT held per origin of a push service). The service worker reads JSON
+  of its title, text, picture, data and buttons (`actions`) with the fields of `payload`;
+  `payload.topic` is its `Topic`, `expiresAt` its `TTL`, the priority its `Urgency`. A push of
+  more than 3993 bytes is refused before any request, an endpoint that is not a public HTTPS
+  URL (`allowEndpoint` to replace the check) or keys not of P-256 are `invalid-recipient`, and a
+  subscription gone (404, 410) is `unregistered`. The VAPID keys are checked when the transport
+  is made.
+- **`./meta`, WhatsApp, Messenger and Instagram over the Graph API:** a block per channel, each
+  with its number, page or account and its token. WhatsApp sends a text, one medium, a `template`
+  it approved, or interactive buttons (three replies or one link), its correlation id as
+  `biz_opaque_callback_data`; Messenger and Instagram a text or an attachment, buttons as a
+  button template or quick replies, as a `RESPONSE` unless the payload tags it. An error is told
+  by its code and subcode: a recipient not on WhatsApp is `not-on-channel`, a message outside
+  the 24-hour window `outside-window`, a user who stopped marketing `opted-out`. The receipt
+  says `accepted`; `graphVersion` is `v27.0` by default.
+- **`./twilio`, SMS, MMS, WhatsApp and RCS over the Messages API:** the recipient with the
+  prefix of its channel, the sender of its channel or the Messaging Service, media as the URLs
+  of an MMS, a template of the Content API by its ContentSid, `expiresAt` as `ValidityPeriod`,
+  and the correlation id in the query of `StatusCallback`; an auth token or an API key, a
+  region and an edge from Twilio's lists. An error is told by its code (`codes.js`: a STOP is
+  `opted-out`, 63016 `outside-window`, 21612 `configuration`); the receipt says `accepted`, with
+  the `segments` Twilio counted. RCS has not been tested live: it takes a paid account and an
+  RCS sender.
+- **`./aws-sms`, AWS End User Messaging SMS:** `SendTextMessage` signed with SigV4 at each
+  attempt, with credentials or a function that gives them (those of a role); the origination
+  identity, the type by the priority, `expiresAt` as `TimeToLive`, the configuration set, and
+  the `metadata` as the `Context` its events give back. An error is told by its reason (a
+  number opted out is `opted-out`, a destination not verified in the sandbox `configuration`),
+  then its type; the receipt says `accepted`, with the segments counted.
+- **`./vonage`, the SMS API of Vonage:** an SMS as `unicode` when it is no text of GSM-7,
+  `expiresAt` as its `ttl`, the correlation id as its `client-ref`; every part of the answer
+  is read, the receipt's segments the `message-count`, a refused part its status (7 a number
+  barred is `opted-out`), of unknown delivery when an earlier part went.
+- **`./infobip`, the SMS API of Infobip:** `/sms/3/messages` with the `App` key, the base URL
+  the host of the account or a URL; `expiresAt` as the validity period, the correlation id as
+  `callbackData`; a status of the groups REJECTED, UNDELIVERABLE or EXPIRED in the 200 fails
+  the message by its name (`REJECTED_DND` is `opted-out`), and the receipt's segments are the
+  `messageCount` of the answer.
+- **`./sinch`, SMS over the Conversation API of Sinch:** a message of an app to one number, on the
+  host of its region, with the token of an access key held until it nears its end; the sender as
+  `SMS_SENDER`, `expiresAt` as `ttl`, a `high` priority as the fast queue, and the correlation id
+  as the `message_metadata` its receipts give back. The SMS API of a service plan is not used: since
+  its end of sale on 15 April 2026 it is for existing integrations only. It has not been tested
+  live: Sinch refused our sign-up.
+- **`./apns`, the Apple Push Notification service:** pushes over one HTTP/2 session of its
+  origin (`internal/http2.js`), with the ES256 token of the team signed once for 55 minutes and
+  shared, and made anew once when APNs says it expired; the environment named, never read from
+  `NODE_ENV`; a push of data alone a background one with priority 5; a 5xx of unknown delivery,
+  never retried; `Unregistered` is `unregistered`, and the `apns-id` the receipt's id.
+- **`./rbm`, Google's RCS Business Messaging:** a message of RCS from an agent, its text, one medium
+  by URL (a standalone rich card with a text), its buttons as suggestions; a messageId of the
+  idempotency key, which the API takes once, so a lost answer is sent again under it; a user without
+  RCS is `not-on-channel`, and the token of the service account is shared as `./fcm` shares its. It
+  has not been tested live: Google registers a company alone as a partner.
+- **`./viber`, the REST Bot API of Viber:** a text or a picture to a user subscribed to the bot, its
+  buttons as a keyboard, the correlation id as `tracking_data`; the `status` of the 200 fails the
+  message (5 and 6, a user not on Viber or not subscribed, are `not-on-channel`), and the
+  `message_token`, a 64-bit integer, keeps every digit. It has not been tested live: a bot is made
+  on commercial terms alone, at 100 euros a month.
+- **`./teams`, Microsoft Teams:** a message to a channel through a webhook of Workflows, as an
+  Adaptive Card (its text, a picture, its buttons as actions), whose 202 is `accepted`; or to a
+  conversation through a bot of the Bot Framework, with the token of its app (client
+  credentials) sent only to a service URL of Teams or of `serviceUrls`; a bot removed from the
+  conversation is `blocked`, and a 5xx of unknown delivery.
+- **`./google-chat`, Google Chat:** a message to the space of a webhook, or to a space of a Chat
+  app with the token of its service account and a `requestId` of the idempotency key, which
+  the API answers again with its message, so a lost answer is sent again; `<users/all>` and a
+  mention the message does not name are broken, a picture and links are a card, and `thread`
+  the key of the thread.
+- **`./turbosms`, TurboSMS:** SMS and Viber to a phone number, a hybrid of Viber with an SMS by
+  `sms` in the payload; each send under a `sequence_id` TurboSMS executes once, so a lost
+  answer is sent again; the `response_code` of the 200, then of its recipient, fails the
+  message (404, the stoplist, is `opted-out`).
+- **`./alphasms`, AlphaSMS:** SMS and Viber to a phone number through its JSON API, a hybrid by
+  `type: 'viber+sms'` in the payload; the `success` of the 200, then of its item, fails the message
+  by the words of its error, and the receipt's segments are its `parts`. It has not been tested
+  live: an SMS takes a signature approved for a registered business, and Viber a contract and 200
+  euros a month at least.
+- **`./smsclub`, SMS Club:** SMS through its JSON API with the token of the account, the id of the
+  SMS the key of the `info` of the answer; a refusal told by its status (453, the same SMS within
+  two minutes, is of unknown delivery). It has not been tested live, for want of an account.
+- **`./queue` takes the messages of the channels:** `enqueue({ channel: 'sms', kind:
+  'content', to, text })` makes a job of version 2, checked as `createChannelMessage` checks
+  its message (a phone in E.164 by the `defaultCountry` of the queue), its id derived from its
+  key and its channel, named by its channel, its channel sealed with its other fields by a
+  codec, never beside them, so that a worker of 1.2 waits for it (`queue.unsupported_version`)
+  rather than failing it. A template renders its text (from its HTML when it gives none), its
+  subject the title of a push; the template WhatsApp approved is `providerTemplate`; media go
+  as a URL, an id, their bytes or a `ref` that `resolveAttachment` resolves to content or a URL;
+  `expiresAt` is passed on with the message. Its audit events carry `channel` and no
+  Message-ID, `sent` follows `accepted` for a receipt that says so, and `enqueue` gives its
+  `channel` in place of a `messageId`. An email job is that of 1.2 byte for byte. The channels
+  are best given a queue of their own (the guide says why).
+- **An email a worker of `./queue` builds carries the `tenantId` of its job,** as one of a
+  channel does, for the decorators that read it (a rate limit per tenant, a span); no provider
+  is sent it, and its fingerprint is that of 1.2.
+- **`instrumentHandler` of `./otel` names the channel of a job:** its span and each metric of
+  the queue (`mailer.queue.jobs`, `lag`, `job.duration`, `redeliveries`) carry
+  `mailer.channel`, `email` for an email job, the name of a sealed job of a channel, none for a
+  job of no known channel.
+- **The audit keeps no hash of an SMS that gives its code back:** the `messageHash` of a message
+  of a channel is an HMAC under a key derived from the worker's first signing key, and absent
+  without one; that of an email is the SHA-256 of 1.2.
+- **A receipt of unknown delivery tells why:** `deliveryUnknownReason` is `timeout`,
+  `lost-answer`, `server-error`, `unreadable-answer`, `no-id`, `duplicate` or `in-flight`
+  (`DeliveryUnknownReason`), for every transport of email and of the channels, so a message
+  to reconcile is told from one that most likely went.
+- **The outbox tells the jobs of one channel:** `outbox.stats({ name })` and
+  `outbox.failed({ name })`, under the new index `mailer_name` of `ensureIndexes()`.
+- **The logs of the queue name the channel of a job,** and `queue.job.completed` the state of its
+  message; the audit event `accepted` keeps the `segments` the provider counted.
+- **`./otel` counts a message of a channel by the state its provider took it in:**
+  `mailer.message.messages` carries `mailer.message.state`, `accepted` when its delivery comes in
+  the events of the provider, `sent` when none will.
+- **`./bullmq` tells the channel of a job it gives up:** the `delivery_unknown` event of a job
+  of a channel that stalled too often carries its `channel`, read from its name when it is
+  sealed; that of an email names none, as in 1.x.
+
+### Fixed
+
+What the review of 2.0 found that an email of 1.x meets too (the fixes of the code of the
+channels, which 1.x has not, are in the commits and in `BUGS.md`):
+
+- **A send whose connection failed in the making is retried,** through every HTTP provider: one
+  reset in its TLS handshake, or timed out before it, was reported as `deliveryUnknown` and not
+  sent again, though no request had left. On Node, whose `fetch` tells it apart; on Bun and Deno
+  such a reset stays of unknown delivery.
+- **A bug a transport threw is told by its type, code and cause, not by its words:**
+  `this.config.connect is not a function` was retried as a failure of the network, and
+  `reading 'config'` hidden in a receipt.
+- **An instrument of `./otel` that throws fails no send:** a meter that threw after the
+  wrapped transport answered made a sent message a throw, which a queue retried; and in
+  `instrumentHandler` an `ack` a throw, which the driver retried.
+- **A logger whose `child()` or `isLevelEnabled()` throws fails nothing,** and an `async`
+  listener of `./tee`, `./breaker` or a webhook verifier that rejects is told, not left an
+  unhandled rejection; nor is a mirror of `./tee` whose `send` throws.
+- **The polling driver of the outbox and the memory queue** waits its own interval after a
+  `sleep` that fails, keeps a lease with one extend in flight, tells a lane that throws, and
+  closes the change stream when the consumer's signal aborts; the outbox reopens a change
+  stream whose `watch()` throws. A run whose store does not answer stops at the second failed
+  keep of its lease even when its timer fires a moment early, rather than at a third, at the end
+  of the lease, when another worker may take the job.
+- **An id given to the outbox or its audit sink is a value, never an operator** of MongoDB.
+- **Every wait has a deadline:** a slot of a full SMTP pool (`connectionTimeout`), a place among
+  the processes of `./sendmail` (`timeout`), and the stores of `./ratelimit` and
+  `./idempotency` (the caller's signal); `fromStream` hears an abort while its source is quiet.
+- **An SMTP timeout of `Infinity` waits** rather than firing after a millisecond, and a reply
+  to DATA whose UTF-8 is split between packets is read whole.
+- **The address `fromUrl` and Web Push check is the address they connect to** (DNS rebinding),
+  an IPv6 address is public only in the global unicast space, and an RSA key of RS256 has 2048
+  bits or more.
+
+- **A request that failed before it was sent is not of unknown delivery:** a provider whose
+  credentials or token could not be had, or a header field `Headers` refused, left a receipt of
+  unknown delivery, which a queue never retries, though nothing went; it is marked unsent, and
+  the error of a refused header field no longer prints its value, which could be a credential.
+- **A base URL with a user or a password is refused when the transport is made,** where `fetch`
+  refused it at the first send with an error that printed the URL whole.
+- **`fromUrl` and the endpoints of Web Push refuse SIIT, Teredo and the reserved IPv6 ranges**
+  (`::ffff:0:0:0/96`, `2001::/32`, `100::/64`, `2001:db8::/32`, `3fff::/20`).
+- **A refusal that `verify()` reads in a 2xx is thrown at once,** not retried as a read.
+- **A sealed job carries no field outside its hash and its MAC:** a key `__proto__` in what a
+  codec opens, which made the fields under it inherited, so read by the worker though neither
+  checked, is refused, and so is data that inherits fields.
+- **A pause of the outbox expires an hour after its end:** the document of the pause of a
+  tenant kept no `expireAt`, so every pause ever made stayed, and every worker read them all.
+- **Under `signingKeys` an unsigned job is failed at once:** one that claimed a later version
+  or held a field the worker does not know was given back as `queue.unsupported_version` for
+  a week; the signature is now checked first, and fails it as `queue.signature_invalid`.
+
+### Documentation
+
+- **The notices of the projects ported are in `THIRD_PARTY_NOTICES.md`,** with the directories that
+  carry the code of each, and `LICENSE` holds the license of this package alone. Both are in the
+  tarball.
+- **An errors guide** (`/guide/errors`): the classes and codes of refused input, which the
+  union `ErrorCode` and a test hold to the code, and the codes that are not thrown (of a
+  receipt, of the queue, of the templates).
+- **A page of the diagnostics channels** (`/guide/diagnostics`), and in the guide of `./otel`
+  the table of the names of its attributes in 1.x and 2.0, and why `samplingRate` is better
+  left at 1 for the sampler of the SDK.
+- **The outbox's `MongoClient` with its timeouts** (`serverSelectionTimeoutMS`,
+  `waitQueueTimeoutMS`, `timeoutMS`) in the guide of the outbox.
+
+### Tooling
+
+- **The skills of alexiskills 1.1:** `@alexify/metaskills` 1.1.2, a devDependency, is linked
+  into `.claude/skills` by `prepare` (`alexiskills claude`), in place of the seven skills of
+  metarhia/metaskills 1.0.5 the repository kept; what they said of mailer alone is in
+  `CLAUDE.md`. `check:pack` packs with `ignore-scripts`, as `pnpm pack` now runs `prepare`.
+- **alexiskills 1.1.2,** which lets library code loop with `for…of` over any iterable and
+  `for…in` over a literal or JSON, and asks a loop that replaces an array method on a caller's
+  array to skip its holes as the method did: the `Object.keys` loops of `src/` stay, and the
+  loops over the caller's arrays, none of which replaced a method in 2.0, read a sparse array as
+  1.x did.
+- **alexiskills 1.2.0,** whose error classes take `(message, options = {})`, as `Error` does,
+  with `cause` and the class's own fields in `options` (see "Changed (breaking)"). Its
+  `npm-publish` asks to remove a `release` script that publishes; mailer keeps its own, which
+  checks the live runs of the providers before `pnpm publish`.
+- **alexiskills 1.6.0,** whose 1.3 to 1.6 follow the new majors of the sibling libraries (wrpc,
+  Kerberos, protoarray, migronaut) and syncom: the skills that hold mailer's own code and release
+  are those of 1.2.0, so nothing else changes here.
+- **The code of the rules of alexiskills 1.1, with no change of behavior:** strict
+  comparisons, `null` included (`eqeqeq` without its `null` option, `no-void` off for
+  `return void fn()`); no array destructuring in `src/`; every `let` with a value of its kind;
+  `Object.keys` and an index loop for the objects the library receives, in place of `for…in`
+  and `Object.entries`; `String()` only for a value that may be a symbol; `delete` only on
+  options a driver reads. The budgets of `./webhooks`, `./webhooks/ses`,
+  `./webhooks/sendgrid`, `./mailjet` and `./fcm` are half a kilobyte higher (34 to 87 bytes
+  more each, for the index loops).
+- **The tests in `describe` and `it('should …')`, asserting with `node:assert/strict`,** in
+  every tier: the 1832 flat `test('Area: …')` calls of the suites of this repository are
+  `describe('Area')` blocks, and the titles of the suites ported from upyo keep their
+  wording after `should`. The count of tests is the same.
+- **CI on the exact floor of `engines`:** a `floor` job runs `tests/runtime` (the package by
+  its name, with no mock) on Node 22.0.0, and the aggregate `ci-success` needs it. The unit
+  suite runs from 22.12.0, the lowest Node its tools take, then on the newest 22.x, 24 and
+  26; `engines` stays `>=22.0.0`.
+- **A live run of every channel before a release:** `pnpm test:live <route>` runs a channel of a
+  provider on a real account and records it, and `pnpm run release` stops while a route of a
+  provider has no run that passed, not a provider alone. A route may be exempt, with its reason, and
+  its docs say so: RCS through Twilio and Google RBM, SMS through Sinch and SMS Club, SMS and Viber
+  through AlphaSMS, and the bots of Viber are the seven.
+- **Node 26, now LTS, in CI:** the unit and runtime suites run on it on Linux and Windows, as on
+  24. The 401 to a streamed upload of `./jmap` that the `fetch` of Node 24 loses (see the known
+  issues) reaches the caller there.
+- **The review of the code against alexiskills 1.2.0,** with no change of behavior beyond the
+  fixes above: the JSDoc of `src/` goes (1233 blocks, the public API documented in the
+  `.d.ts`), the top of every module reads requires, constants, functions, classes and exports
+  in the order of the file, booleans are named with `is`, `has` and `should` and numbers with
+  their unit, labels that restate the next line go, and every error of a class has every field.
+- **A consumer type test** (`pnpm run check:consumer`): every entry imported by the name of the
+  package under `module: nodenext`, from ESM and from CommonJS, in `prepublishOnly` and CI.
+- **Tests:** `should` in every title, a reason for every skip of the opt-in suites, and
+  `strictEqual` for a comparison.
+
 ## [1.2.1] - 2026-11-07
 
 A patch of 1.2.0: bugs found while planning 2.0, each with a test that fails without its fix.
@@ -808,7 +1369,8 @@ for code written against upyo 0.7:
   `./resend`, `./sendgrid`, `./mailgun`, `./plunk` and `./jmap` used to retry no 4xx at all, and
   waited without jitter, the first three without a cap.
 
-[unreleased]: https://github.com/Alexis-Technologies/mailer/compare/v1.2.1...HEAD
+[unreleased]: https://github.com/Alexis-Technologies/mailer/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Alexis-Technologies/mailer/compare/v1.2.1...v2.0.0
 [1.2.1]: https://github.com/Alexis-Technologies/mailer/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Alexis-Technologies/mailer/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Alexis-Technologies/mailer/compare/v1.0.0...v1.1.0

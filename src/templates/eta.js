@@ -11,6 +11,7 @@ const {
   checkEscaping,
   checkModule,
 } = require('./options.js');
+const { MailerTypeError } = require('../core/errors.js');
 
 const RESERVED = new Set(['views', 'cache', 'cacheFilepaths', 'defaultExtension']);
 // The options of Eta that turn off its escaping, or replace it.
@@ -30,15 +31,7 @@ const cacherOf = (maxEntries) => {
   };
 };
 
-/**
- * Makes the Eta engine.
- *
- * @param options `Eta`, the `Eta` of `eta`; `options` of Eta, such as
- * `autoEscape` (true), `tags` or `varName`; `async` (false), to compile to
- * async functions for `await` and `includeAsync`; `extensions` (`['.eta']`).
- * @returns The engine.
- * @throws {TypeError} If `Eta` is not a class or an option is invalid.
- */
+// Makes the Eta engine.
 const createEtaEngine = (options = {}) => {
   const Eta = checkModule(
     options.Eta,
@@ -48,7 +41,9 @@ const createEtaEngine = (options = {}) => {
   const given = checkEngineOptions(options.options, RESERVED, 'eta');
   checkEscaping(options, given, UNESCAPED, 'eta');
   const async = options.async ?? false;
-  if (typeof async !== 'boolean') throw new TypeError('async must be a boolean.');
+  if (typeof async !== 'boolean') {
+    throw new MailerTypeError('async must be a boolean.', { code: 'ALX_ERR_INVALID_CONFIG' });
+  }
   const extensions = checkEngineExtensions(options.extensions, ['.eta']);
   const instanceOf = perIncludes((includes) => {
     const eta = new Eta({ ...given, cache: includes.cache, cacheFilepaths: false });

@@ -11,9 +11,16 @@ const path = require('node:path');
 const pkg = require('../package.json');
 
 const ROOT = path.join(__dirname, '..');
-const DOCUMENTS = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'SECURITY.md'];
+const DOCUMENTS = [
+  'package.json',
+  'README.md',
+  'CHANGELOG.md',
+  'LICENSE',
+  'THIRD_PARTY_NOTICES.md',
+  'SECURITY.md',
+];
 const ALLOWED =
-  /^(?:index\.js|index\.d\.ts|src\/.+\.(?:js|d\.ts)|package\.json|README\.md|CHANGELOG\.md|LICENSE|SECURITY\.md)$/;
+  /^(?:index\.js|index\.d\.ts|src\/.+\.(?:js|d\.ts)|package\.json|README\.md|CHANGELOG\.md|LICENSE|THIRD_PARTY_NOTICES\.md|SECURITY\.md)$/;
 
 // What is wrong with the packed paths for a package.json: a required file
 // missing, or a file outside the allowlist.
@@ -36,8 +43,12 @@ const packProblems = (files, manifest) => {
   return problems;
 };
 
+// `pnpm pack` runs `prepare` (the link of the skills), whose output would come
+// before the JSON on stdout.
+const PACK = ['pack', '--dry-run', '--json', '--config.ignore-scripts=true'];
+
 const packedFiles = () => {
-  const output = execFileSync('pnpm', ['pack', '--dry-run', '--json'], {
+  const output = execFileSync('pnpm', PACK, {
     cwd: ROOT,
     encoding: 'utf8',
     shell: process.platform === 'win32',

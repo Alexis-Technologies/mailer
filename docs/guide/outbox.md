@@ -1,6 +1,6 @@
 # MongoDB outbox
 
-`@alexify/mailer/mongodb` keeps the [mail queue](/guide/queue) in a collection
+`@alexify/mailer/mongodb` keeps the [queue](/guide/queue) in a collection
 of MongoDB: the transactional outbox. A job is written in the transaction of
 your own writes, so a message is queued exactly when what it tells of is
 committed, with no Redis. The same subpath keeps the [audit](/guide/audit) and
@@ -10,7 +10,7 @@ package depends on no MongoDB driver: you pass in its collections.
 ```js
 const { randomUUID } = require('node:crypto');
 const { MongoClient } = require('mongodb');
-const { createMailQueue } = require('@alexify/mailer/queue');
+const { createQueue } = require('@alexify/mailer/queue');
 const { IdempotencyTransport } = require('@alexify/mailer/idempotency');
 const {
   createMongoAuditSink,
@@ -18,7 +18,14 @@ const {
   createMongoOutbox,
 } = require('@alexify/mailer/mongodb');
 
-const client = new MongoClient(process.env.MONGODB_URL);
+// Every wait of the driver bounded: the choice of a server, a connection of
+// the pool, and the whole of an operation, so that a database that does not
+// answer fails a reserve or an enqueue rather than holding a worker.
+const client = new MongoClient(process.env.MONGODB_URL, {
+  serverSelectionTimeoutMS: 5000,
+  waitQueueTimeoutMS: 5000,
+  timeoutMS: 10_000,
+});
 const db = client.db('app');
 
 const outbox = createMongoOutbox({ collection: db.collection('mail_outbox'), changeStream: true });
@@ -26,7 +33,7 @@ const audit = createMongoAuditSink({ collection: db.collection('mail_audit') });
 const store = createMongoIdempotencyStore({ collection: db.collection('mail_idempotency') });
 await Promise.all([outbox.ensureIndexes(), audit.ensureIndexes(), store.ensureIndexes()]);
 
-const queue = createMailQueue({ driver: outbox, audit });
+const queue = createQueue({ driver: outbox, audit });
 
 // The producer: the job and its audit event go in the transaction.
 const session = client.startSession();
@@ -58,6 +65,22 @@ If the transaction aborts, neither the job nor its `queued` event is written.
 A job enqueued again under its key in the transaction is a duplicate, and does
 not abort it: the outbox writes with an upsert, never an insert that would
 fail on the key.
+
+The messages of the [channels](/guide/queue#the-channels) go in an outbox of
+their own, another collection, with its queue and workers; the audit and the
+keys may be shared:
+
+```js
+const messages = createQueue({
+  driver: createMongoOutbox({ collection: db.collection('message_outbox') }),
+  audit,
+  defaultCountry: 'UA',
+});
+await messages.enqueue(
+  { channel: 'sms', kind: 'content', to: user.phone, text, idempotencyKey: `otp:${login.id}` },
+  { transaction: session },
+);
+```
 
 ## How workers share it
 
@@ -139,7 +162,7 @@ its backups.
 ```js
 {
   _id: '1b9d…',          // the id of the job: a UUID of namespace, tenant and key
-  name: 'mail', data: { … }, hash: '…',
+  name: 'mail', data: { … }, hash: '…',   // a job of a channel is named by it: 'sms'
   priority: 'high', rank: 0, maxAttempts: 5,
   state: 'ready',        // 'active', 'completed', 'failed'
   attempts: 0, availableAt: ISODate(…), enqueuedAt: ISODate(…),
@@ -157,7 +180,9 @@ its backups.
 waited (`oldestReadyMilliseconds`, the lag of the workers, to alert on) and its
 pauses; `outbox.failed({ limit, after })` lists the failed jobs a page at a
 time, and `outbox.retryFailed(id)` sends one again, its attempts anew, before
-`retainFailedSeconds` drops it. The data of a job is stored as it is, a token of a
+`retainFailedSeconds` drops it. On an outbox the channels share, `{ name }`
+gives either of one name, the channel of a job of a channel (`mail` for an email
+job): `outbox.stats({ name: 'sms' })`. The data of a job is stored as it is, a token of a
 reset link among it, unless the queue seals it with a
 [codec](/guide/queue#sealed-jobs): restrict who reads the collection.
 

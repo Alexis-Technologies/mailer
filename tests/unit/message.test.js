@@ -269,7 +269,11 @@ describe('createMessage', () => {
           },
         };
 
-        assert.throws(() => createMessage(constructor), { name: 'TypeError', message: pattern });
+        assert.throws(() => createMessage(constructor), {
+          name: 'MailerTypeError',
+          code: 'ALX_ERR_INVALID_MESSAGE',
+          message: pattern,
+        });
       });
     }
 
@@ -282,7 +286,8 @@ describe('createMessage', () => {
       };
 
       assert.throws(() => createMessage(constructor), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid recipient address/,
       });
     });
@@ -305,7 +310,8 @@ describe('createMessage', () => {
       };
 
       assert.throws(() => createMessage(constructor), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid attachment content type/,
       });
     });
@@ -328,7 +334,8 @@ describe('createMessage', () => {
       };
 
       assert.throws(() => createMessage(constructor), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid attachment content ID/,
       });
     });
@@ -368,7 +375,8 @@ describe('createMessage', () => {
     };
 
     assert.throws(() => createMessage(constructor), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid sender address/,
     });
   });
@@ -382,7 +390,8 @@ describe('createMessage', () => {
     };
 
     assert.throws(() => createMessage(constructor), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid recipient address/,
     });
   });
@@ -397,7 +406,8 @@ describe('createMessage', () => {
     };
 
     assert.throws(() => createMessage(constructor), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid CC address/,
     });
   });
@@ -412,7 +422,8 @@ describe('createMessage', () => {
     };
 
     assert.throws(() => createMessage(constructor), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid BCC address/,
     });
   });
@@ -427,7 +438,8 @@ describe('createMessage', () => {
     };
 
     assert.throws(() => createMessage(constructor), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid reply-to address/,
     });
   });
@@ -500,18 +512,21 @@ describe('createMessage() identity and threading', () => {
   for (const invalid of invalidIds) {
     it(`should reject ${JSON.stringify(invalid)} as a message ID`, () => {
       assert.throws(() => createMessage({ ...base, messageId: invalid }), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid message ID/,
       });
     });
 
     it(`should reject ${JSON.stringify(invalid)} in a reply reference`, () => {
       assert.throws(() => createMessage({ ...base, inReplyTo: invalid }), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid in-reply-to message ID/,
       });
       assert.throws(() => createMessage({ ...base, references: [invalid] }), {
-        name: 'TypeError',
+        name: 'MailerTypeError',
+        code: 'ALX_ERR_INVALID_MESSAGE',
         message: /Invalid references message ID/,
       });
     });
@@ -519,14 +534,16 @@ describe('createMessage() identity and threading', () => {
 
   it('should reject an invalid date', () => {
     assert.throws(() => createMessage({ ...base, date: new Date('nonsense') }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid date/,
     });
   });
 
   it('should reject a date RFC 5322 cannot express', () => {
     assert.throws(() => createMessage({ ...base, date: new Date('1899-12-31T23:59:59Z') }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
       message: /Invalid date/,
     });
     assert.doesNotThrow(() => createMessage({ ...base, date: new Date('1900-01-01T00:00:00Z') }));
@@ -590,7 +607,7 @@ describe('createMessage() calendar', () => {
           ...base,
           calendar: { method: 'CANCEL', content: request },
         }),
-      { name: 'TypeError', message: /METHOD:REQUEST/ },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /METHOD:REQUEST/ },
     );
   });
 
@@ -603,7 +620,7 @@ describe('createMessage() calendar', () => {
             content: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n',
           },
         }),
-      { name: 'TypeError', message: /METHOD/ },
+      { name: 'MailerTypeError', code: 'ALX_ERR_INVALID_MESSAGE', message: /METHOD/ },
     );
   });
 
@@ -623,7 +640,8 @@ describe('createMessage() calendar', () => {
 
   it('should reject content that is not a calendar object', () => {
     assert.throws(() => createMessage({ ...base, calendar: { content: 'METHOD:REQUEST' } }), {
-      name: 'TypeError',
+      name: 'MailerTypeError',
+      code: 'ALX_ERR_INVALID_MESSAGE',
     });
   });
 });

@@ -9,22 +9,11 @@ const { prepareMimeStream } = require('./stream.js');
 
 const { MimeAttachmentReplayError } = require('./stream.js');
 
-/**
- * Composes complete MIME bytes without SMTP framing or a Bcc header.
- * Unsigned messages read attachments lazily. DKIM reads the body during
- * preparation; streaming mode reads it again and verifies every replay.
- * Metadata is snapshotted before asynchronous work. Keep attachment bytes
- * immutable and provide independent, identical factory readers.
- * @param message The structured message to serialize.
- * @param options Signing and cancellation options.
- * @returns Replayable bytes accepted by raw-message transports.
- * @throws {RawMessageValidationError} If the derived envelope is invalid.
- * @throws {TypeError} If message metadata or signing configuration is invalid.
- * @throws {RangeError} If a MIME header exceeds the hard line-length limit.
- * @throws {Error} If signing, attachment reading, or cancellation fails.
- * Attachment errors can also occur during later content reads, after partial
- * output. Streaming DKIM changes throw {@link MimeAttachmentReplayError}.
- */
+// Composes complete MIME bytes without SMTP framing or a Bcc header.
+// Unsigned messages read attachments lazily. DKIM reads the body during
+// preparation; streaming mode reads it again and verifies every replay.
+// Metadata is snapshotted before asynchronous work. Keep attachment bytes
+// immutable and provide independent, identical factory readers.
 const envelopeRecipients = (message) => {
   const addresses = [];
   for (const list of [message.recipients, message.ccRecipients, message.bccRecipients]) {

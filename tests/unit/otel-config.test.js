@@ -2,7 +2,7 @@
 // https://github.com/dahlia/upyo — MIT, Copyright 2025 Hong Minhee
 
 const { describe, it } = require('node:test');
-const { strict: assert } = require('node:assert');
+const assert = require('node:assert/strict');
 const { createOpenTelemetryConfig, defaultErrorClassifier } = require('../../src/otel/config.js');
 const { MockMeterProvider, MockTracerProvider } = require('../helpers/otel/mock-otel-providers.js');
 
@@ -29,7 +29,9 @@ describe('config', () => {
       assert.equal(config.tracing.enabled, true);
       assert.equal(config.tracing.samplingRate, 1.0);
       assert.equal(config.tracing.recordSensitiveData, false);
-      assert.equal(config.tracing.spanPrefix, 'email');
+      // Changed after the port: a span is named by the channel of its
+      // message unless a prefix is set.
+      assert.equal(config.tracing.spanPrefix, undefined);
     });
 
     it('should merge custom configuration', () => {

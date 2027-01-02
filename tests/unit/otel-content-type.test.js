@@ -37,7 +37,7 @@ const invitation = (content) =>
 describe('content type detection', () => {
   const extractor = new EmailAttributeExtractor('test');
   const spanContentType = (message) =>
-    extractor.extractMessageAttributes(message)['email.content.type'];
+    extractor.extractMessageAttributes(message)['mailer.email.content.type'];
 
   it('should report a message with no calendar as before', () => {
     assert.equal(spanContentType(createMessage({ ...base, content: { text: 'Lunch.' } })), 'text');
@@ -68,7 +68,7 @@ describe('content type detection', () => {
     const labelled = meterProvider.meters
       .flatMap((meter) => meter.histograms)
       .flatMap((histogram) => histogram.records)
-      .map((record) => record.attributes?.['email.content.type'])
+      .map((record) => record.attributes?.['mailer.email.content.type'])
       .filter((value) => value !== undefined);
     assert.ok(labelled.length > 0, 'no histogram recorded a content type');
     for (const value of labelled) assert.equal(value, 'multipart');

@@ -1,0 +1,170 @@
+{
+  "apns": {
+    "result": "pass",
+    "date": "2027-01-02",
+    "version": "1.2.1",
+    "commit": "f22307a",
+    "tests": 11
+  },
+  "aws-sms": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "f805336",
+    "tests": 8
+  },
+  "discord-bot": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "66dcddb",
+    "tests": 17
+  },
+  "discord-webhook": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "66dcddb",
+    "tests": 15
+  },
+  "fcm": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "a5e8752",
+    "tests": 19
+  },
+  "google-chat-app": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "71856ee",
+    "tests": 20
+  },
+  "google-chat-webhook": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "feff277",
+    "tests": 16
+  },
+  "infobip": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "5f978a2",
+    "tests": 7
+  },
+  "meta-instagram": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "c94a324",
+    "tests": 15
+  },
+  "meta-messenger": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "cf0e162",
+    "tests": 17
+  },
+  "meta-whatsapp": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "66dcddb",
+    "tests": 20
+  },
+  "slack-bot": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "69b6db0",
+    "tests": 19
+  },
+  "slack-webhook": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "69b6db0",
+    "tests": 14
+  },
+  "teams-bot": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "71856ee",
+    "tests": 14
+  },
+  "teams-webhook": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "c336652",
+    "tests": 11
+  },
+  "telegram": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "66dcddb",
+    "tests": 22
+  },
+  "turbosms-sms": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "f1dcaed",
+    "tests": 7
+  },
+  "turbosms-viber": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "f1dcaed",
+    "tests": 6
+  },
+  "twilio-sms": {
+    "result": "pass",
+    "date": "2027-01-02",
+    "version": "1.2.1",
+    "commit": "6ab95ab",
+    "tests": 9
+  },
+  "twilio-whatsapp": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "984133c",
+    "tests": 6
+  },
+  "vonage": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "1b681b8",
+    "tests": 7
+  },
+  "webpush-chrome": {
+    "result": "pass",
+    "date": "2026-12-31",
+    "version": "1.2.1",
+    "commit": "a5e8752",
+    "tests": 11
+  },
+  "webpush-firefox": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "9ad862d",
+    "tests": 11
+  },
+  "webpush-safari": {
+    "result": "pass",
+    "date": "2026-12-30",
+    "version": "1.2.1",
+    "commit": "9ad862d",
+    "tests": 10
+  }
+}
