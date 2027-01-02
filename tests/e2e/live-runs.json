@@ -125,6 +125,13 @@
     "commit": "f1dcaed",
     "tests": 6
   },
+  "twilio-sms": {
+    "result": "pass",
+    "date": "2027-01-02",
+    "version": "1.2.1",
+    "commit": "6ab95ab",
+    "tests": 9
+  },
   "twilio-whatsapp": {
     "result": "pass",
     "date": "2026-12-31",
