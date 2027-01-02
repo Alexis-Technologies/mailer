@@ -1,7 +1,8 @@
 # Contributing
 
 Thanks for helping improve mailer. This page covers the rules that are easy to break by accident;
-[CLAUDE.md](CLAUDE.md) describes how the codebase fits together.
+[CLAUDE.md](CLAUDE.md) describes how the codebase fits together, and the `CLAUDE.md` of a folder the
+rules of the code in it.
 
 ## Getting set up
 

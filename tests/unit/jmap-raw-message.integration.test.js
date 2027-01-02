@@ -552,7 +552,7 @@ describe('JMAP raw messages', () => {
   }
 
   // The fetch of Node 24 (undici) answers a 401 to a streamed request body with
-  // "expected non-null body source" instead of the response (CLAUDE.md, known
+  // "expected non-null body source" instead of the response (BUGS.md, known
   // upstream bug 14). Requests and raw messages up to 4 MiB go from a buffer, so
   // only a raw message of unknown size, streamed, still meets it. The fetch of
   // Node 26 answers with the 401.

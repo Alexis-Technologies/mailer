@@ -453,7 +453,7 @@ worker of 1.2 holds reads the same.
 ### Fixed
 
 What the review of 2.0 found that an email of 1.x meets too (the fixes of the code of the
-channels, which 1.x has not, are in the commits and in `CLAUDE.md`):
+channels, which 1.x has not, are in the commits and in `BUGS.md`):
 
 - **A send whose connection failed in the making is retried,** through every HTTP provider: one
   reset in its TLS handshake, or timed out before it, was reported as `deliveryUnknown` and not

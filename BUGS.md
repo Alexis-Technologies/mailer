@@ -1,7 +1,7 @@
 # Bugs found and fixed
 
 The ledgers of the bugs of the sources this package was ported from, and of those its reviews
-found, each fixed in its own commit with a test that fails without it. `CLAUDE.md` holds the
+found, each fixed in its own commit with a test that fails without it. `src/CLAUDE.md` holds the
 rules of a port and of a fix; each new fix adds its entry here, under the prefix of its source
 or review: 1–89 upyo, N nodemailer, U unemail, S sently, R the review of 1.1, the letters of
 the sources of the channels (T, V, NV, TG, TW, VG, SN, AP, FB, DC, SL, VB, BB, EC), and C the

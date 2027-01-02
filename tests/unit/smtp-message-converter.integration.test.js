@@ -1110,7 +1110,7 @@ describe('Message Converter Integration Tests', () => {
 
       // Changed after the port: upstream also delivered a sender whose domain
       // carries a port, as `URL` accepts it.  A domain is now held to host-name
-      // characters (CLAUDE.md, upstream bugs fixed after the port), so such a
+      // characters (BUGS.md, upstream bugs fixed after the port), so such a
       // sender is no address and never reaches `MAIL FROM`.
       await assert.rejects(
         convertMessage(createTestMessage({ sender: { address: 'john@example.com:8080' } })),

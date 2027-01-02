@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { convertMessage, formatAddress } = require('../../src/jmap/message-converter.js');
 
 // Changed after the port: uploaded blobs are keyed by the attachment, not its
-// content ID, which repeats or is empty (CLAUDE.md, fixed after the port).
+// content ID, which repeats or is empty (BUGS.md, fixed after the port).
 const attachmentWithId = (message, contentId) =>
   message.attachments.find((attachment) => attachment.contentId === contentId);
 

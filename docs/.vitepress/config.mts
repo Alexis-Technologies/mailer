@@ -164,6 +164,8 @@ export default defineConfig({
   lang: 'en-US',
   base,
   cleanUrls: true,
+  // The notes for agents of this folder are not a page.
+  srcExclude: ['**/CLAUDE.md'],
   lastUpdated: true,
   sitemap: { hostname },
 

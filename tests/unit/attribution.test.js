@@ -1,7 +1,7 @@
 // Every file the package ships says where it comes from: the attribution header
 // of the project it is a port of (upyo for most of the transport; nodemailer,
 // unemail and sently for the features of 1.1; the libraries of the channels
-// for 2.0; the notices are in THIRD_PARTY_NOTICES.md), or that it is not ported (CLAUDE.md,
+// for 2.0; the notices are in THIRD_PARTY_NOTICES.md), or that it is not ported (src/CLAUDE.md,
 // "Code ported from upyo", "Code ported from nodemailer, unemail and sently"
 // and "Code ported for the channels").
 const { describe, it } = require('node:test');
