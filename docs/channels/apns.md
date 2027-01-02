@@ -90,7 +90,7 @@ The receipt says `state: 'sent'`, as APNs tells no delivery, its id the
 | ----------------------------------------------------------------------------------------- | ------------------------------ |
 | `Unregistered`, `ExpiredToken` (410)                                                      | `unregistered`: drop the token |
 | `BadDeviceToken`, `DeviceTokenNotForTopic`                                                | `invalid-recipient`            |
-| `BadTopic`, `TopicDisallowed`, `BadCertificateEnvironment`, `TooManyProviderTokenUpdates` | `configuration`                |
+| `BadTopic`, `TopicDisallowed`, `BadEnvironmentKeyIdInToken` (a key of the other environment), `BadCertificateEnvironment`, `TooManyProviderTokenUpdates` | `configuration` |
 | `InvalidProviderToken`, `ExpiredProviderToken`, `MissingProviderToken`                    | `auth`                         |
 | `TooManyRequests`                                                                         | `rate-limit`, retried          |
 | `PayloadTooLarge`, another 400                                                            | `validation`                   |

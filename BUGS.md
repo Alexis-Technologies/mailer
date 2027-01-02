@@ -1270,3 +1270,6 @@ that fails without it; C for the channels):
   registered or not supported, a country not enabled, a price over `MaxPrice`) were a
   `validation`, as if the message were wrong. They are a `configuration`. C120 and C121 were
   found in AWS's own model of the API while its live run was prepared.
+- C122. apns: `BadEnvironmentKeyIdInToken`, a key made for the other environment, was an `auth`
+  failure, as if the key were wrong. A key may be of one environment alone, and it is a
+  `configuration`. Found in the documentation while the live run of APNs was prepared.

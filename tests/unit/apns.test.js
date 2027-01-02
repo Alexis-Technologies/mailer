@@ -312,6 +312,8 @@ describe('APNs', () => {
       [refused(400, 'PayloadEmpty'), 'validation', false],
       [refused(403, 'InvalidProviderToken'), 'auth', false],
       [refused(403, 'BadCertificateEnvironment'), 'configuration', false],
+      // Before (C122): an auth failure, as if the key were wrong.
+      [refused(403, 'BadEnvironmentKeyIdInToken'), 'configuration', false],
       [refused(413, 'PayloadTooLarge'), 'validation', false],
       [refused(429, 'TooManyProviderTokenUpdates'), 'configuration', false],
       [refused(429, 'TooManyRequests'), 'rate-limit', true],

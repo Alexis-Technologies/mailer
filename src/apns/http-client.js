@@ -35,6 +35,8 @@ const REASONS = new Map([
   ['MissingTopic', 'configuration'],
   ['TopicDisallowed', 'configuration'],
   ['BadCertificateEnvironment', 'configuration'],
+  // A key may be of one environment alone.
+  ['BadEnvironmentKeyIdInToken', 'configuration'],
   ['BadPath', 'configuration'],
   ['MethodNotAllowed', 'configuration'],
   ['TooManyProviderTokenUpdates', 'configuration'],
